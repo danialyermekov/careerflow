@@ -1,0 +1,24 @@
+"""The one vacancy shape every source produces."""
+from dataclasses import dataclass, field
+from datetime import datetime
+
+
+@dataclass(frozen=True)
+class Vacancy:
+    source: str
+    source_id: str
+    title: str
+    company: str | None
+    url: str  # always the posting on the source site, as the sources' terms require
+    profession: str  # one of the seven CareerFlow professions
+    skills: tuple[str, ...]  # canonical skill names, see ingestion.classify
+    is_remote: bool
+    worldwide: bool  # remote with no restriction on where the candidate lives
+    location_country: str | None = None  # ISO 3166-1 alpha-2 of the office, for on-site/hybrid jobs
+    eligible_countries: tuple[str, ...] = field(default=())  # countries the source confirmed can apply
+    seniority: str | None = None
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_currency: str | None = None
+    salary_period: str | None = None
+    published_at: datetime | None = None

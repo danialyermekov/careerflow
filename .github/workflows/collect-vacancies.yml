@@ -1,0 +1,29 @@
+name: Collect vacancies
+on:
+  schedule:
+    - cron: '30 2 * * *'  # daily, 02:30 UTC (08:30 in Almaty)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: collect-vacancies
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --no-dev
+        working-directory: backend
+      - name: Fetch, classify and store vacancies
+        run: uv run --locked --no-dev python -m ingestion.run
+        working-directory: backend
+        env:
+          # Supabase session-pooler URL (same value as on Render), stored as a repository secret.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -1,0 +1,75 @@
+"""Collect vacancies from every source and store them.
+
+    uv run python -m ingestion.run --dry-run       # fetch and classify, print a summary, write nothing
+    uv run python -m ingestion.run                 # also upsert into careerflow.vacancies (needs DATABASE_URL)
+
+A failing source is reported and skipped, so one broken API does not stop the others.
+"""
+import argparse
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+
+import httpx
+
+from ingestion.record import Vacancy
+from ingestion.sources import himalayas, remoteok
+from ingestion.store import merge_duplicates, purge, upsert
+
+COUNTRIES = ('KZ',)  # candidate countries to collect remote jobs for; extend to add a country
+USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
+
+
+def collect(client: httpx.Client, sources: set[str]) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
+    jobs: list[Vacancy] = []
+    stats: dict[str, Counter] = {}
+    failures: list[str] = []
+    feeds = []
+    if 'himalayas' in sources:
+        feeds += [(himalayas, lambda country=country: himalayas.fetch(client, country)) for country in COUNTRIES]
+    if 'remoteok' in sources:
+        feeds.append((remoteok, lambda: remoteok.fetch(client)))
+    for module, fetch in feeds:
+        counter = stats.setdefault(module.NAME, Counter())
+        try:
+            for raw in fetch():
+                counter['fetched'] += 1
+                item = module.parse(raw)
+                if item:
+                    counter[item.profession] += 1
+                    jobs.append(item)
+        except httpx.HTTPError as error:
+            failures.append(f'{module.NAME}: {error}')
+    return merge_duplicates(jobs), stats, failures
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--dry-run', action='store_true', help='do not write to the database')
+    parser.add_argument('--sources', default='himalayas,remoteok', help='comma-separated source names')
+    args = parser.parse_args(argv)
+
+    with httpx.Client(timeout=30, headers={'User-Agent': USER_AGENT}, follow_redirects=True) as client:
+        jobs, stats, failures = collect(client, set(args.sources.split(',')))
+    for source, counter in stats.items():
+        kept = sum(value for key, value in counter.items() if key != 'fetched')
+        print(f"{source}: fetched {counter['fetched']}, kept {kept}: "
+              + ', '.join(f'{name} {count}' for name, count in sorted(counter.items()) if name != 'fetched'))
+    print(f'{len(jobs)} unique vacancies')
+
+    if not args.dry_run and jobs:
+        from infrastructure.database import get_connection
+
+        now = datetime.now(timezone.utc)
+        with get_connection() as connection:
+            written = upsert(connection, jobs, now)
+            removed = purge(connection, now)
+        print(f'stored {written}, removed {removed} not seen for 90 days')
+    for failure in failures:
+        print(f'FAILED {failure}', file=sys.stderr)
+    # Fail the run only when nothing at all could be collected.
+    return 1 if failures and not jobs else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

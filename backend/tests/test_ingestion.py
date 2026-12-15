@@ -1,0 +1,118 @@
+"""Vacancy collection: classification and source parsing, without network or database."""
+from datetime import datetime, timezone
+
+import pytest
+
+from ingestion import run
+from ingestion.classify import extract_skills, profession_for_title
+from ingestion.record import Vacancy
+from ingestion.sources import himalayas, remoteok
+from ingestion.store import merge_duplicates
+
+
+@pytest.mark.parametrize(('title', 'expected'), [
+    ('Senior Machine Learning Engineer', 'Machine Learning Engineer'),
+    ('ML Engineer (Edge / On-Device SLM)', 'Machine Learning Engineer'),
+    ('Data Scientist (Masters)', 'Data Scientist'),
+    ('Analytics Engineer', 'Data Engineer'),
+    ('Senior Data Analyst - SQL, R Shiny and Snowflake', 'Data Analyst'),
+    ('Business Analyst', 'Business Analyst'),
+    ('Системный аналитик', 'Business Analyst'),
+    ('Аналитик данных', 'Data Analyst'),
+    ('Senior Site Reliability Engineer - Public Cloud', 'Cloud Engineer'),
+    ("Senior DevOp's Engineer", 'Cloud Engineer'),
+    ('Backend Engineer', 'Software Engineer'),
+    ('Senior Java разработчик', 'Software Engineer'),
+    ('QA Engineer', 'Software Engineer'),
+    ('Developer Relations Lead', None),
+    ('Cloud & Strategic Partnerships Manager (EMEA, Remote)', None),
+    ('VP, Software Engineering', None),
+    ('Account Executive', None),
+    ('AI Trainer (Life Sciences), Remote', None),
+    ('Mechanical Design Engineer', None),
+])
+def test_profession_comes_from_the_title(title, expected):
+    assert profession_for_title(title) == expected
+
+
+def test_skills_are_canonical_and_avoid_false_positives():
+    text = '<p>We use Python, PostgreSQL &amp; Power BI. JavaScript and C++ help; Spring Boot APIs on K8s.</p>'
+    assert set(extract_skills(text)) == {'python', 'postgresql', 'powerbi', 'javascript', 'c++', 'spring', 'kubernetes'}
+    assert extract_skills('Go to market, java script, R&D, spring season') == ()
+
+
+HIMALAYAS_JOB = {
+    'title': 'Senior Data Engineer', 'companyName': 'Acme', 'guid': 'https://himalayas.app/companies/acme/jobs/1',
+    'applicationLink': 'https://himalayas.app/companies/acme/jobs/1?utm_source=api',
+    'locationRestrictions': ['Kazakhstan', 'Poland'], 'seniority': ['Senior'], 'minSalary': 60000,
+    'maxSalary': 80000, 'currency': 'EUR', 'salaryPeriod': 'annual', 'pubDate': 1797105031,
+    'description': '<p>Airflow, dbt and Snowflake.</p>', '_searched_country': 'KZ',
+}
+
+
+def test_himalayas_job_maps_to_vacancy():
+    item = himalayas.parse(HIMALAYAS_JOB)
+    assert item == Vacancy(
+        source='himalayas', source_id=HIMALAYAS_JOB['guid'], title='Senior Data Engineer', company='Acme',
+        url=HIMALAYAS_JOB['applicationLink'], profession='Data Engineer', skills=('airflow', 'snowflake', 'dbt'),
+        is_remote=True, worldwide=False, eligible_countries=('KZ',), seniority='Senior', salary_min=60000,
+        salary_max=80000, salary_currency='EUR', salary_period='annual',
+        published_at=datetime.fromtimestamp(1797105031, timezone.utc),
+    )
+    assert himalayas.parse({**HIMALAYAS_JOB, 'locationRestrictions': []}).worldwide is True
+    assert himalayas.parse({**HIMALAYAS_JOB, 'title': 'Truck Dispatcher'}) is None
+
+
+def test_remoteok_job_maps_to_vacancy():
+    job = {'id': '1138948', 'position': 'DevOps Engineer', 'company': 'Acme', 'tags': ['aws', 'terraform'],
+           'location': 'Worldwide', 'salary_min': 90000, 'salary_max': 0, 'date': '2026-12-14T18:20:21+00:00',
+           'url': 'https://remoteOK.com/remote-jobs/1138948', 'description': ''}
+    item = remoteok.parse(job)
+    assert item is not None
+    assert (item.profession, item.skills, item.worldwide, item.eligible_countries) == (
+        'Cloud Engineer', ('aws', 'terraform'), True, ())
+    assert (item.salary_min, item.salary_max, item.salary_currency) == (90000, None, 'USD')
+    assert remoteok.parse({**job, 'location': 'US Only'}).worldwide is False
+
+
+def test_duplicates_from_several_country_searches_merge_countries():
+    first = himalayas.parse(HIMALAYAS_JOB)
+    second = himalayas.parse({**HIMALAYAS_JOB, '_searched_country': 'PL'})
+    assert first and second
+    assert [item.eligible_countries for item in merge_duplicates([first, second])] == [('KZ', 'PL')]
+
+
+class FailingClient:
+    def get(self, *args, **kwargs):
+        import httpx
+        raise httpx.ConnectError('down')
+
+
+def test_a_failing_source_is_reported_not_fatal(monkeypatch):
+    monkeypatch.setattr(remoteok, 'fetch', lambda client: iter([
+        {'id': '1', 'position': 'Data Scientist', 'url': 'https://remoteok.com/1', 'location': ''}]))
+    jobs, stats, failures = run.collect(FailingClient(), {'himalayas', 'remoteok'})
+    assert [job.profession for job in jobs] == ['Data Scientist']
+    assert failures and failures[0].startswith('himalayas')
+
+
+class RecordingConnection:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, statement, rows=None):
+        from sqlalchemy.dialects import postgresql
+        self.calls.append((str(statement.compile(dialect=postgresql.dialect())), rows))
+
+
+def test_upsert_keeps_first_seen_and_refreshes_the_rest():
+    from ingestion.store import upsert
+    item = himalayas.parse(HIMALAYAS_JOB)
+    assert item
+    connection = RecordingConnection()
+    seen = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    assert upsert(connection, [item] * 3, seen) == 3  # type: ignore[arg-type]
+    sql, rows = connection.calls[0]
+    assert 'ON CONFLICT (source, source_id) DO UPDATE' in sql
+    assert 'first_seen_at = excluded.first_seen_at' not in sql and 'last_seen_at = excluded.last_seen_at' in sql
+    assert rows[0]['skills'] == ['airflow', 'snowflake', 'dbt'] and rows[0]['first_seen_at'] == seen
