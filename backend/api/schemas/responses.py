@@ -73,9 +73,11 @@ class RoadmapSummary(BaseModel):
 
 
 class DemandScore(BaseModel):
-    trend_score: float
     market_share: float
-    predicted_vacancies: int
+    trend_score: float | None = None  # built-in 2023 profiles only
+    predicted_vacancies: int | None = None  # built-in 2023 profiles only: forecast for the week
+    market_signal: float | None = None  # live profiles: smoothed share used in ranking
+    vacancies: int | None = None  # live profiles: vacancies collected in the last 30 days
 
 
 class RankedSkill(BaseModel):
@@ -87,7 +89,7 @@ class RankedSkill(BaseModel):
 
 class ScoringWeights(BaseModel):
     skill_matcher: float
-    demand_trend: float
+    demand_trend: float | None = None  # absent when ranking from live vacancies
     demand_market_share: float
 
 

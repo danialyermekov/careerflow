@@ -1,0 +1,140 @@
+"""Professions and their skill profiles, built from the vacancies collected in the last 30 days.
+
+A profession is offered when at least MIN_JOBS current vacancies carry it. Its profile is the share of
+those vacancies that require each skill. A user's fit with a profession combines two questions: how much
+of the profile they cover (share-weighted, as in the vacancy block) and how many of their skills the
+profession uses at all, so a few generic skills (Agile, Jira) cannot make a thin profile win. The roadmap
+lists the profile's skills they still miss. Profiles are cached in the process: the collector runs once a day.
+"""
+import logging
+import time
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from threading import Lock
+
+from application.vacancy_matches import MARKET_MIN_SHARE
+
+log = logging.getLogger(__name__)
+
+COUNTRY = 'KZ'
+WINDOW_DAYS = 30
+MIN_JOBS = 25  # fewer vacancies than this give noisy shares, so the profession is not offered
+PROFILE_TOP = 12  # skills kept per profession, by share
+RELATED_MIN_SHARE = 0.05  # a user's skill counts as used by a profession from this share of its vacancies
+MIN_PROFILE_WEIGHT = 1.5  # coverage divides by at least this many skills per vacancy: thin profiles are uncertain
+ROADMAP_TOP = 8  # profile skills a roadmap shows
+CACHE_SECONDS = 3600
+RETRY_SECONDS = 300  # after a failed load, before trying the database again
+
+# Roadmap groups for the skill names the vacancy collector recognises (ingestion/classify.py).
+SKILL_CATEGORIES: dict[str, tuple[str, ...]] = {
+    'programming': ('python', 'sql', 'r', 'java', 'scala', 'go', 'c', 'javascript', 'typescript', 'c++', 'c#', 'php',
+                    'ruby', 'rust', 'dart', 'bash', 'kotlin', 'swift', 'vba', '1c'),
+    'webframeworks': ('react.js', 'react native', 'flutter', 'android', 'ios', 'html', 'css', 'angular.js', 'vue.js',
+                      'next.js', 'node.js', 'django', 'ruby on rails', 'laravel', 'flask', 'fastapi', 'spring'),
+    'libraries': ('pandas', 'numpy', 'scikit-learn', 'tensorflow', 'pytorch', 'machine learning', 'deep learning', 'llm',
+                  'nlp', 'computer vision', 'rag', 'mlops', 'statistics', 'spark', 'airflow', 'kafka', 'dbt', 'hadoop',
+                  'databricks', 'etl', 'data modeling'),
+    'databases': ('postgresql', 'mongodb', 'redis', 'elasticsearch', 'cassandra', 'no-sql', 'clickhouse', 'bigquery',
+                  'snowflake'),
+    'analyst_tools': ('excel', 'tableau', 'powerbi', 'looker', 'sas', 'a/b testing', 'salesforce', 'sap', 'product analytics'),
+    'management': ('agile', 'jira', 'confluence', 'bpmn', 'uml', 'requirements', 'stakeholder management', 'product management',
+                   'risk management', 'pmp', 'ms project'),
+    'cloud': ('aws', 'azure', 'gcp'),
+    'devops': ('docker', 'kubernetes', 'terraform', 'ansible', 'jenkins', 'ci/cd', 'helm', 'monitoring'),
+    'infrastructure': ('linux', 'networking', 'windows server', 'active directory', 'vmware', 'cisco', 'vpn', 'zabbix',
+                       'microsoft 365', 'itil'),
+    'design': ('figma', 'adobe photoshop', 'adobe illustrator', 'adobe after effects', 'adobe indesign', 'ux research',
+               'prototyping', 'design systems'),
+    'testing': ('test automation', 'manual testing', 'selenium', 'playwright', 'cypress', 'postman', 'jmeter'),
+    'security': ('siem', 'soc', 'iam', 'owasp', 'iso 27001', 'penetration testing', 'vulnerability management',
+                 'firewalls'),
+}
+CATEGORY_OF = {skill: category for category, skills in SKILL_CATEGORIES.items() for skill in skills}
+
+
+@dataclass(frozen=True)
+class ProfessionProfile:
+    name: str
+    jobs: int
+    shares: dict[str, float]  # skills required by at least MARKET_MIN_SHARE of the jobs, largest first
+    related: frozenset[str] = frozenset()  # skills required by at least RELATED_MIN_SHARE of the jobs
+
+
+def build_profiles(rows: Iterable[dict], min_jobs: int = MIN_JOBS) -> dict[str, ProfessionProfile]:
+    """Group vacancy rows (profession, skills) into the professions with at least `min_jobs` vacancies."""
+    jobs: Counter[str] = Counter()
+    mentions: dict[str, Counter[str]] = defaultdict(Counter)
+    for row in rows:
+        jobs[row['profession']] += 1
+        mentions[row['profession']].update(set(row.get('skills') or []))
+    profiles = {}
+    for name, count in jobs.most_common():
+        if count < min_jobs:
+            continue
+        shares = sorted(((skill, seen / count) for skill, seen in mentions[name].items() if seen / count >= MARKET_MIN_SHARE),
+                        key=lambda item: (-item[1], item[0]))[:PROFILE_TOP]
+        if shares:
+            related = frozenset(skill for skill, seen in mentions[name].items() if seen / count >= RELATED_MIN_SHARE)
+            profiles[name] = ProfessionProfile(name, count, {skill: round(share, 3) for skill, share in shares}, related)
+    return profiles
+
+
+def fit(profile: ProfessionProfile, known: set[str]) -> float:
+    """From 0 to 1: the geometric mean of profile coverage and the part of the user's skills the profession uses."""
+    if not known:
+        return 0.0
+    covered = sum(share for skill, share in profile.shares.items() if skill in known)
+    coverage = covered / max(sum(profile.shares.values()), MIN_PROFILE_WEIGHT)
+    used = len(known & (profile.related | profile.shares.keys())) / len(known)
+    return round((coverage * used) ** 0.5, 4)
+
+
+def demand(profiles: dict[str, ProfessionProfile]) -> dict[str, dict]:
+    """Each profession's share of the offered vacancies. `market_signal` is its square root, which ranking uses
+    so that one broad profession (Software Engineer) cannot outweigh skill fit for everyone."""
+    total = sum(profile.jobs for profile in profiles.values()) or 1
+    return {name: {'market_share': round(profile.jobs / total, 4), 'market_signal': round((profile.jobs / total) ** 0.5, 4),
+                   'vacancies': profile.jobs}
+            for name, profile in profiles.items()}
+
+
+def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict[str, list[str]]]:
+    """The profile's top skills grouped for the roadmap, and the ones the user still lacks."""
+    full: dict[str, list[str]] = {}
+    gap: dict[str, list[str]] = {}
+    for skill in list(profile.shares)[:ROADMAP_TOP]:
+        category = CATEGORY_OF.get(skill, 'other')
+        full.setdefault(category, []).append(skill)
+        if skill not in known:
+            gap.setdefault(category, []).append(skill)
+    return {'full': full, 'gap': gap}
+
+
+class MarketProfiles:
+    """Profiles from the database, reloaded at most once per CACHE_SECONDS. None when unavailable."""
+
+    def __init__(self, load: Callable[[], Iterable[dict]] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+        self._load = load or _load_recent
+        self._clock = clock
+        self._lock = Lock()
+        self._profiles: dict[str, ProfessionProfile] | None = None
+        self._expires = 0.0
+
+    def get(self) -> dict[str, ProfessionProfile] | None:
+        with self._lock:
+            if self._clock() >= self._expires:
+                try:
+                    self._profiles = build_profiles(self._load()) or None
+                    self._expires = self._clock() + CACHE_SECONDS
+                except Exception:
+                    log.exception('Could not load vacancy profiles; using the built-in profession profiles')
+                    self._expires = self._clock() + RETRY_SECONDS
+            return self._profiles
+
+
+def _load_recent() -> list[dict]:
+    from infrastructure.database import list_vacancy_skills
+    return list_vacancy_skills(COUNTRY, datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS))

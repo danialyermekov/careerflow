@@ -6,7 +6,7 @@ export default function BestMatchPanel({ profession, rank, isTop, name, t, score
   skillGap, vacancies, explanation, alternatives, profLabel, onSelect, onRoadmap, onCompare,
   aiCtaInfo, onAdvisor, ranks, incompleteProfile, headingRef }) {
   const { lang } = useApp()
-  const description = t.hero.trackDescriptions[['Data Analyst', 'Software Engineer', 'Machine Learning Engineer', 'Cloud Engineer', 'Data Scientist', 'Data Engineer', 'Business Analyst'].indexOf(profession.name)]
+  const description = t.hero.professionDescriptions?.[profession.name]
   return <div className={styles.bestPanel}>
     <section className={styles.recommendationHero}>
       <div data-tour-slot="recommendation" />
@@ -15,8 +15,10 @@ export default function BestMatchPanel({ profession, rank, isTop, name, t, score
           <span className={styles.bestRank}>#{rank} {isTop ? t.results.bestMatch : t.results.selectedProfession}</span>
           <h2 className={styles.bestName} ref={headingRef} tabIndex={-1}>{name}</h2>
           {description && <p className={styles.summaryText}>{description}</p>}
-          {profession.vacancies_per_week != null && <p className={styles.methodNote}>
-            {profession.vacancies_per_week.toLocaleString(lang)} {t.results.vacanciesWeek}
+          {profession.vacancy_count != null ? <p className={styles.methodNote}>
+            {profession.vacancy_count.toLocaleString(lang)} {t.results.vacanciesWeek}
+          </p> : profession.vacancies_per_week != null && <p className={styles.methodNote}>
+            {profession.vacancies_per_week.toLocaleString(lang)} {t.results.vacanciesWeekLegacy}
           </p>}
           <div className={styles.heroActions}>
             <button type="button" className={styles.primaryAction} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>

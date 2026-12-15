@@ -8,11 +8,11 @@
 
 > **Live:** [careerflow.live](https://careerflow.live) runs on Render's free plan; the first request after about 15 idle minutes waits for the service to wake up. See [Production Deployment](#production-deployment).
 
-CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using the similarity of your skills to job-posting skill profiles and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
+CareerFlow helps IT students explore a career direction. The application ranks IT professions found in current vacancies by how well your skills fit what those vacancies ask for and how many vacancies each profession has, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
 
 **Status:** v1.1 MVP. It ran on Azure Container Apps until the subscription ended and now deploys to Render's free plan. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
 
-**Data scope:** Skill profiles and market signals come from historical 2023 job postings, not a live vacancy feed. Scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
+**Data scope:** Professions, skill profiles and demand shares come from tech vacancies open to candidates in Kazakhstan, collected daily from freehire.me, Himalayas and Remote OK (last 30 days). They describe these sources, not the whole job market. Scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
 
 **Diploma version:** the version defended as a diploma project, which also ranked careers with a CatBoost profile classifier trained on synthetic student data, is preserved at the [`v1.1-diploma`](https://github.com/danialyermekov/careerflow/tree/v1.1-diploma) tag. The classifier was removed from the application afterwards because its synthetic training labels do not reflect real career outcomes; the research notebooks remain under `ml/classification/`.
 
@@ -64,14 +64,18 @@ The app does not only return a single top profession. It shows all supported car
 
 ### Recommendation Pipeline
 
-The final recommendation score combines three signals:
+Professions come from the vacancies collected in the last 30 days (`backend/application/market_profiles.py`): a profession is offered when at least 25 current vacancies carry it, which today gives 20 professions. Each profession's profile is the share of its vacancies that require each skill. The score combines two signals:
 
 ```text
 Final score =
-  0.70 * normalized skill-match score
-+ 0.20 * normalized demand-trend score
-+ 0.10 * normalized demand market-share score
+  0.85 * normalized skill fit
++ 0.15 * normalized market signal
 ```
+
+- **Skill fit** is the geometric mean of two parts: the share-weighted part of the profession's profile the user covers (divided by at least 1.5, so a profile with only a few recognised skills such as Agile and Jira cannot be covered by them alone), and the part of the user's skills that at least 5% of the profession's vacancies require.
+- **Market signal** is the square root of the profession's share of the vacancies, so one broad profession (Software Engineer) does not outweigh skill fit.
+
+There is no demand trend yet: it returns once enough daily snapshots have accumulated. The roadmap shows the profile's eight most requested skills, grouped by category, and courses for the missing ones. If the vacancy table cannot be read, the service falls back to the original seven-profession model below (TF-IDF skill similarity 0.70, 2023 demand trend 0.20 and market share 0.10).
 
 These weights and the scoring function live in `backend/domain/ranking.py`: each signal is divided by its largest value across the scored careers. A zero denominator uses 1. The weighted sum is rounded to four decimal places, without a final normalization across careers. The frontend displays it as a match score out of 100, not a probability of career success. The breakdown uses these same normalized values; expandable details also show the raw API values.
 
@@ -792,8 +796,9 @@ See the [demand research methodology](<ml/demand prediction/README.md>) for temp
 - Production Google/GitHub login is maintainer-confirmed; development callback allow-lists, infrastructure retention and provider-log handling need separate configuration/review.
 - Course price values are numeric because the dataset does not include a currency column.
 - Resume parsing does not include OCR for scanned PDFs or dedicated DOCX support.
-- Demand scores are precomputed per 2023 week from packaged data with LightGBM; there is no live vacancy feed. Weeks before mid-February have too little history to train on and reuse the year-end forecast.
-- Only seven careers are supported, and the ranking weights are chosen by hand; they are not validated on real student outcomes.
+- Professions are assigned from job titles by rules (`backend/ingestion/classify.py`) and skills by a dictionary of patterns; titles outside the rules and skills outside the dictionary are not counted. Roles whose postings name few technical skills (Product Manager, Project Manager) have thinner profiles.
+- The ranking weights are chosen by hand and checked on labelled profiles (`backend/tests/test_recommendations.py`); they are not validated on real student outcomes. There is no demand trend until enough daily snapshots exist.
+- The fallback model's demand scores are precomputed per 2023 week from packaged data with LightGBM.
 
 ## Future Directions
 

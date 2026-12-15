@@ -143,12 +143,18 @@ class DummyLLM:
         yield "Mock streamed advisor response"
 
 
+class NoMarket:
+    """No live vacancy profiles: recommendations use the built-in 2023 profiles."""
+    def get(self):
+        return None
+
+
 @pytest.fixture
 def mocked_services(monkeypatch):
     course_finder = DummyCourseFinder()
     monkeypatch.setattr(app_main.app.state.runtime, 'instances', {
         'skill_matcher': DummySkillMatcher(),
-        'demand': DummyDemand(), 'course_finder': course_finder, 'llm': DummyLLM(),
+        'demand': DummyDemand(), 'course_finder': course_finder, 'llm': DummyLLM(), 'market': NoMarket(),
     })
     guest_sessions.sessions.clear()
     security.buckets.clear()

@@ -18,8 +18,8 @@ export const betaTranslations = {
     deleteError: 'Deletion could not be completed. Retry, or contact contact@careerflow.live. Server configuration may be required.',
     loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: 'completed steps', fullPrivacy: 'Read the full Privacy Policy',
     aboutText: [
-      'CareerFlow helps IT students and people exploring IT careers compare seven supported directions. Enter your profile and skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
-      'Recommendations combine TF-IDF skill similarity, historical LightGBM market estimates and rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
+      'CareerFlow helps IT students and people exploring IT careers compare IT professions found in current vacancies. Enter your profile and skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
+      'Recommendations compare your skills with what vacancies collected every day ask for in each profession, weigh in each profession’s share of those vacancies, and build rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
       'CareerFlow v1.1 is a Public Beta, developed and maintained by Danial Yermekov. Original project contributors: Danial Yermekov, Nurbek Seiilbek and Turan Tastan.',
     ],
     contactText: 'Contact the maintainer by email, report reproducible problems on GitHub, or send feedback in the app.',
@@ -41,7 +41,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Match scores are ranking signals, not probabilities of career success. They compare your listed skills with job-posting skill profiles and do not predict real career outcomes.',
-      'Market estimates use historical 2023 data rather than real-time job availability. Course availability, ratings and pricing may be outdated. Optional AI responses can be incorrect; verify important decisions independently.',
+      'Market figures come from vacancies collected in the last 30 days from a few job boards, not from the whole job market. Course availability, ratings and pricing may be outdated. Optional AI responses can be incorrect; verify important decisions independently.',
     ],
   },
   ru: {
@@ -63,8 +63,8 @@ export const betaTranslations = {
     deleteError: 'Не удалось завершить удаление. Повторите попытку или напишите contact@careerflow.live. Может потребоваться настройка сервера.',
     loadError: 'Не удалось загрузить историю аккаунта. Повторите попытку.', emptyHistory: 'Сохранённых рекомендаций пока нет.', savedProgress: 'шагов выполнено', fullPrivacy: 'Читать полную политику конфиденциальности',
     aboutText: [
-      'CareerFlow помогает студентам IT и тем, кто выбирает IT-профессию, сравнить семь направлений. Заполните профиль и навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
-      'Рекомендации объединяют сходство навыков TF-IDF, исторические оценки рынка LightGBM и учебные планы на основе правил. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
+      'CareerFlow помогает студентам IT и тем, кто выбирает IT-профессию, сравнить IT-профессии из текущих вакансий. Заполните профиль и навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
+      'Рекомендации сравнивают ваши навыки с тем, что просят ежедневно собираемые вакансии каждой профессии, учитывают долю профессии среди этих вакансий и строят учебные планы по правилам. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
       'CareerFlow v1.1 находится в публичной бете. Разработку и поддержку осуществляет Danial Yermekov. Авторы первоначального проекта: Danial Yermekov, Nurbek Seiilbek и Turan Tastan.',
     ],
     contactText: 'Напишите разработчику по email, сообщите о воспроизводимой проблеме в GitHub или отправьте отзыв в приложении.', issues: 'Сообщить о проблеме в GitHub',
@@ -85,7 +85,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Баллы соответствия — сигналы ранжирования, а не вероятности карьерного успеха. Они сравнивают указанные навыки с профилями навыков из вакансий и не предсказывают реальные карьерные результаты.',
-      'Оценки рынка используют исторические данные 2023 года, а не вакансии в реальном времени. Доступность, рейтинг и цены курсов могут устареть. Ответы AI могут быть ошибочными; самостоятельно проверяйте важные решения.',
+      'Рыночные показатели считаются по вакансиям нескольких сайтов за последние 30 дней, а не по всему рынку труда. Доступность, рейтинг и цены курсов могут устареть. Ответы AI могут быть ошибочными; самостоятельно проверяйте важные решения.',
     ],
   },
   kk: {
@@ -107,8 +107,8 @@ export const betaTranslations = {
     deleteError: 'Жою аяқталмады. Қайталаңыз немесе contact@careerflow.live мекенжайына жазыңыз. Серверді баптау қажет болуы мүмкін.',
     loadError: 'Аккаунт тарихын жүктеу мүмкін болмады. Қайталаңыз.', emptyHistory: 'Сақталған ұсыныстар әзірге жоқ.', savedProgress: 'қадам орындалды', fullPrivacy: 'Толық құпиялық саясатын оқу',
     aboutText: [
-      'CareerFlow IT студенттеріне және IT мамандығын таңдаушыларға жеті бағытты салыстыруға көмектеседі. Профиль мен дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
-      'Ұсыныстар TF-IDF дағдылар ұқсастығын, LightGBM тарихи нарық бағаларын және ережелерге негізделген оқу жоспарын біріктіреді. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
+      'CareerFlow IT студенттеріне және IT мамандығын таңдаушыларға ағымдағы вакансиялардағы IT мамандықтарын салыстыруға көмектеседі. Профиль мен дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
+      'Ұсыныстар дағдыларыңызды күн сайын жиналатын вакансиялардың әр мамандықтағы талаптарымен салыстырады, мамандықтың сол вакансиялардағы үлесін ескереді және ережелер бойынша оқу жоспарын құрады. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
       'CareerFlow v1.1 ашық бета нұсқасында. Әзірлеу мен қолдауды Danial Yermekov жүзеге асырады. Бастапқы жоба авторлары: Danial Yermekov, Nurbek Seiilbek және Turan Tastan.',
     ],
     contactText: 'Әзірлеушіге email жазыңыз, қайталанатын мәселені GitHub-та хабарлаңыз немесе қолданбада пікір жіберіңіз.', issues: 'GitHub-та мәселе хабарлау',
@@ -129,7 +129,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Олар көрсетілген дағдыларды вакансиялардағы дағды профильдерімен салыстырады және нақты мансап нәтижелерін болжамайды.',
-      'Нарық бағалары нақты уақыттағы бос орындарға емес, 2023 жылғы тарихи деректерге сүйенеді. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
+      'Нарық көрсеткіштері бүкіл еңбек нарығы емес, бірнеше сайттың соңғы 30 күндегі вакансиялары бойынша есептеледі. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
     ],
   },
 }

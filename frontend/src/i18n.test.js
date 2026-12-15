@@ -24,13 +24,15 @@ test.each(supportedLanguages)('%s uses the same demand and historical trend labe
   expect(t.results.marketShare).toBe(t.review.demandShare)
   expect(t.results.sortOptions.trend).toBe(t.review.historicalTrend)
   expect(t.results.trend).toBe(t.review.historicalTrend)
-  expect(t.review.signals[1][0]).toBe(t.review.historicalTrend)
-  expect(t.review.signals[2][0]).toBe(t.review.demandShare)
+  expect(t.review.signals).toHaveLength(2)
+  expect(t.review.signals[1][0]).toBe(t.review.demandShare)
 })
 
 test.each(['en', 'ru', 'kk'])('%s supplies the complete four-step editorial landing and form labels', lang => {
   expect(translations[lang].review.steps).toHaveLength(4)
-  expect(translations[lang].hero.trackDescriptions).toHaveLength(7)
+  for (const profession of supportedProfessions) {
+    expect(translations[lang].hero.professionDescriptions[profession]).toBeTruthy()
+  }
   for (const key of ['previewTitle', 'previewPending', 'methodology', 'tracksTitle', 'privacyText']) {
     expect(translations[lang].hero[key]).toBeTruthy()
   }
@@ -54,6 +56,19 @@ const supportedProfessions = [
   'Machine Learning Engineer',
   'Software Engineer',
   'Cloud Engineer',
+  'Backend Developer',
+  'Frontend Developer',
+  'Full-stack Developer',
+  'Mobile Developer',
+  'QA Engineer',
+  '1C Developer',
+  'Security Engineer',
+  'System Administrator',
+  'IT Support Specialist',
+  'Solutions Architect',
+  'Product Manager',
+  'Project Manager',
+  'UI/UX Designer',
 ]
 
 const roadmapCategories = [
@@ -65,6 +80,12 @@ const roadmapCategories = [
   'webframeworks',
   'other',
   'os',
+  'devops',
+  'infrastructure',
+  'design',
+  'testing',
+  'security',
+  'management',
 ]
 
 describe('translations', () => {

@@ -143,12 +143,20 @@ def get_engine():
     return sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=5, max_overflow=5,
         pool_pre_ping=True, pool_recycle=300, hide_parameters=True, connect_args={'connect_timeout': 10})
 
+def _open_to(country: str):
+    return sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
+                  sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
+
 def list_recent_vacancies(profession: str, country: str, since: datetime) -> list[dict]:
     """Vacancies of a profession seen since `since` that a resident of `country` can apply to."""
-    eligible = sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
-                      sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
-    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since, eligible)
+    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since, _open_to(country))
              .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000))
+    with get_engine().connect() as conn:
+        return [dict(row._mapping) for row in conn.execute(query)]
+
+def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
+    """Profession and required skills of every vacancy seen since `since` that a resident of `country` can apply to."""
+    query = sa.select(vacancies.c.profession, vacancies.c.skills).where(vacancies.c.last_seen_at >= since, _open_to(country))
     with get_engine().connect() as conn:
         return [dict(row._mapping) for row in conn.execute(query)]
 
@@ -182,7 +190,9 @@ def save_recommendation_session(*, session_id, user_id, profile, result_payload,
         for profession, score in result_payload.get('final_scores', {}).items():
             demand = result_payload.get('demand_scores', {}).get(profession, {})
             conn.execute(scores.insert().values(session_id=session_id, profession=profession, final_score=score,
-                skill_score=result_payload.get('skill_scores', {}).get(profession), **demand))
+                skill_score=result_payload.get('skill_scores', {}).get(profession), trend_score=demand.get('trend_score'),
+                market_share=demand.get('market_share'),
+                predicted_vacancies=demand.get('vacancies', demand.get('predicted_vacancies'))))
         for profession, summary in roadmaps_by_profession.items():
             missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
             for category, skills in summary.get('full', {}).items():

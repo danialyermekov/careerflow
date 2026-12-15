@@ -1,32 +1,17 @@
-"""
-Representativeness rationale
-─────────────────────────────
-Test profiles are drawn from three tiers:
+"""Live API evaluation: labelled skill profiles against a running backend (CAREERFLOW_TEST_API_URL).
 
-  TIER 1 – Clear profiles (1 per profession, 7 total)
-    Skill lists constructed so that the TF-IDF matcher picks the expected
-    profession unambiguously.  A correct system must
-    place the expected profession at top-1.
+CI skips this file; run it against a local server with collected vacancies. Professions and their skill
+profiles come from current vacancies, so the expectations describe today's market, not a fixed model.
 
-  TIER 2 – Borderline profiles (derived from confusion matrix, Section 4.4)
-    The confusion matrix shows four dominant misclassification pairs:
-      DE ↔ CE  (DevOps/cloud overlap)
-      DE ↔ SE  (backend/pipeline overlap)
-      DS ↔ MLE (ML-research vs ML-engineering)
-      DS ↔ DA  (analytical skills shared)
-    For each pair, one profile is designed so the expected profession
-    sits at top-1 OR top-2.  These cases specifically test whether
-    the weight combination can resolve genuinely ambiguous inputs.
+  TIER 1 – Clear profiles, one per profession, including the professions added from vacancy data.
+    The expected profession must be top-1, except Machine Learning Engineer: current ML vacancies ask
+    mostly for LLM and RAG work, so a classic ML stack (scikit-learn, PyTorch) may rank Data Scientist
+    first; top-2 is accepted there.
 
-  TIER 3 – Edge profiles (2 total)
-    A broad generalist and a specialist with very few hard skills.
-    These probe robustness: the system must not collapse to a single
-    profession for all weak profiles.
+  TIER 2 – Borderline profiles for overlapping pairs (DE ↔ Cloud, Backend ↔ DE, DS ↔ MLE, DS ↔ DA,
+    BA ↔ DA); top-1 or top-2 is accepted.
 
-The full set covers all 7 professions at Tier 1, the 4 highest-confusion
-pairs at Tier 2, and 2 robustness checks — 13 labeled cases in total.
-The expected_top2 flag marks cases where top-2 membership is
-acceptable, matching the accept criterion in test_top_profession_matches_expected.
+  TIER 3 – Edge profiles: a broad generalist and a specialist with few recognised skills.
 """
 
 import os
@@ -47,7 +32,7 @@ CLEAR_PROFILES = [
                         "deep learning", "pytorch", "tensorflow", "mlops"],
         },
         "Machine Learning Engineer",
-        False,
+        True,
     ),
     (
         {
@@ -97,6 +82,17 @@ CLEAR_PROFILES = [
         "Software Engineer",
         False,
     ),
+    ({"skills": ["figma", "photoshop", "prototyping", "ux research", "design systems"]}, "UI/UX Designer", False),
+    ({"skills": ["selenium", "postman", "sql", "jira", "manual testing", "test automation"]}, "QA Engineer", False),
+    ({"skills": ["1c", "sql", "xml"]}, "1C Developer", False),
+    ({"skills": ["windows server", "active directory", "networking", "linux", "vmware", "bash"]}, "System Administrator", False),
+    ({"skills": ["siem", "iam", "owasp", "networking", "python", "linux"]}, "Security Engineer", False),
+    ({"skills": ["jira", "agile", "confluence", "scrum", "excel"]}, "Project Manager", False),
+    ({"skills": ["product management", "a/b testing", "sql", "jira", "analytics", "agile"]}, "Product Manager", True),
+    ({"skills": ["react", "typescript", "javascript", "html", "css", "next.js"]}, "Frontend Developer", False),
+    ({"skills": ["kotlin", "android", "java", "git"]}, "Mobile Developer", False),
+    ({"skills": ["python", "django", "postgresql", "docker", "redis", "rest api"]}, "Backend Developer", False),
+    ({"skills": ["react", "node.js", "typescript", "postgresql", "docker"]}, "Full-stack Developer", False),
 ]
 
 # ─────────────────────────────────────────────────────────────────
@@ -113,13 +109,13 @@ BORDERLINE_PROFILES = [
         "Data Engineer",
         True,
     ),
-    # DE ↔ SE: backend dev who writes data pipelines
+    # Backend ↔ DE: backend dev who works with queues and databases
     (
         {
             "skills": ["python", "java", "postgresql", "rest api",
                         "kafka", "rabbitmq", "docker", "git"],
         },
-        "Data Engineer",
+        "Backend Developer",
         True,
     ),
     # DS ↔ MLE: strong ML but also writes production code
@@ -223,7 +219,7 @@ def test_response_has_all_required_fields():
 
 
 def test_all_professions_appear_in_scores():
-    """All 7 supported professions must appear in final_scores."""
+    """The original seven professions have enough vacancies to stay in the ranking."""
     expected_profs = {
         "Business Analyst", "Cloud Engineer", "Data Analyst",
         "Data Engineer", "Data Scientist",
@@ -233,7 +229,7 @@ def test_all_professions_appear_in_scores():
     r = httpx.post(f"{BASE_URL}/recommend", json=profile, headers=GUEST_HEADERS, timeout=30)
     data = r.json()
     returned = set(data["final_scores"].keys())
-    assert expected_profs == returned, f"Score keys mismatch: {returned ^ expected_profs}"
+    assert expected_profs <= returned, f"Missing professions: {expected_profs - returned}"
 
 
 def test_scores_sum_sanity():

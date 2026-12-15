@@ -287,6 +287,10 @@ class CourseFinderService:
             results.append(self._serialize_course_row(row))
         return results
 
+    def find_courses(self, skill: str, lang: str = 'en') -> list:
+        """Courses for one skill in the user's language, best first."""
+        return self._find_courses_for_locale(skill, lang)
+
     def get_roadmap_with_courses(
         self,
         profession: str,
