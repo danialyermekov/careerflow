@@ -31,6 +31,12 @@ services:
       # Load the models right after start instead of on the first visitor's request.
       - key: WARM_UP_ON_START
         value: "true"
-      # The server-funded Gemini preview stays off until a dedicated key is added in the dashboard.
+      # Server-funded Gemini preview: set the key and GEMINI_DEMO_ENABLED=true in the dashboard.
+      # It stays off while either is missing.
+      - key: GEMINI_DEMO_API_KEY
+        sync: false
       - key: GEMINI_DEMO_ENABLED
-        value: "false"
+        sync: false
+      # Free messages a day across the whole site; keeps a small prepaid key lasting.
+      - key: GEMINI_DEMO_GLOBAL_DAILY_LIMIT
+        value: "30"

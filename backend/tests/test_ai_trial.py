@@ -268,3 +268,22 @@ def test_postgres_concurrent_lifetime_quota(monkeypatch):
         assert schema.startswith('careerflow_trial_test_') and len(schema) == len('careerflow_trial_test_') + 32
         with engine.begin() as conn:
             conn.execute(sa.schema.DropSchema(schema, cascade=True))
+
+
+def test_out_of_credit_key_closes_preview_for_the_day(client, recommendation_response, provider, signed_in):
+    exhausted = RuntimeError('RESOURCE_EXHAUSTED')
+    exhausted.code = 429
+    provider.side_effect = exhausted
+    response = client.post('/ai/preview', json=payload(recommendation_response['session_id']))
+    assert response.status_code == 503 and response.json()['detail']['code'] == 'trial_unavailable'
+    status = client.get('/ai/preview').json()
+    assert status['available'] is False and status['remaining'] == 3
+    assert client.post('/ai/preview', json=payload(recommendation_response['session_id'])).status_code == 503
+    assert provider.call_count == 1
+
+
+def test_preview_question_carries_live_market_context(client, recommendation_response, provider, signed_in, monkeypatch):
+    rows = [{'title': 'Data Role', 'company': 'Acme', 'skills': ['python', 'sql'], 'nice_skills': [], 'worldwide': True}]
+    monkeypatch.setattr(db, 'list_recent_vacancies', lambda *args: rows)
+    assert client.post('/ai/preview', json=payload(recommendation_response['session_id'])).status_code == 200
+    assert '## Live job market for' in provider.call_args.args[4]

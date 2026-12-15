@@ -99,6 +99,17 @@ def reserve(request, response, user):
     return key, reservation, total - row['used'] - 1, model
 
 
+def close_for_today():
+    """Spend the rest of today's global budget, e.g. when the provider says the key is out of quota or credit.
+
+    Everyone then sees the preview as unavailable until tomorrow instead of each person losing a try to a failure.
+    """
+    _, _, _, daily = settings()
+    with db.get_connection() as conn:
+        budget_lock(conn, db.now())
+        conn.execute(db.ai_trial_budget.update().where(db.ai_trial_budget.c.id == 'gemini').values(attempts=daily))
+
+
 def finish(key, reservation, *, refund=False):
     with db.get_connection() as conn:
         conn.execute(db.ai_trial_usage.update().where(db.ai_trial_usage.c.identity == key,
