@@ -69,6 +69,13 @@ class Settings(EnvironmentSettings):
     def trim_url(cls, value: str) -> str:
         return value.rstrip('/')
 
+    @field_validator('database_url', mode='before')
+    @classmethod
+    def trim_database_url(cls, value: Any) -> Any:
+        # Pasting into a dashboard easily adds a space or newline, which would corrupt the last
+        # query parameter (sslmode=require) and fail every connection.
+        return value.strip().strip('"\'') if isinstance(value, str) else value
+
     @field_validator('cors_origins', 'developer_supabase_user_ids', mode='before')
     @classmethod
     def comma_separated(cls, value: Any) -> Any:

@@ -77,3 +77,11 @@ def test_dotenv_interpolation_keeps_inherited_environment_priority(tmp_path, mon
     monkeypatch.delenv('GEMINI_DEMO_API_KEY', raising=False)
     assert Settings(_env_file=source).database_url.get_secret_value() == 'postgresql://inherited-host/db'
     assert PreviewSettings(_env_file=source).api_key == 'inherited-key'
+
+
+def test_database_url_ignores_whitespace_and_quotes_from_pasting(monkeypatch):
+    from core.settings import Settings
+    url = 'postgresql://user:secret@db.example.com:5432/postgres?sslmode=require'
+    for pasted in (f'{url} ', f'{url}\n', f'  "{url}"'):
+        monkeypatch.setenv('DATABASE_URL', pasted)
+        assert Settings(_env_file=None).database_url.get_secret_value() == url
