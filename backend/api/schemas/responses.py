@@ -124,12 +124,26 @@ class VacancyMatch(BaseModel):
     missing_skills: list[str]
 
 
+class MarketSkill(BaseModel):
+    skill: str
+    share: float
+    known: bool
+
+
+class MarketProfile(BaseModel):
+    sample: int
+    reliable: bool
+    coverage: float | None = None
+    skills: list[MarketSkill]
+
+
 class VacancyMatchesResponse(BaseModel):
     profession: str
     total: int
     days: int
     ready: list[VacancyMatch]
     almost: list[VacancyMatch]
+    market: MarketProfile
 
 
 class CoursesResponse(BaseModel):

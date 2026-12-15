@@ -72,3 +72,22 @@ def test_endpoint_reports_unavailable_database(client, monkeypatch):
 def test_endpoint_validates_input(client):
     assert client.post('/vacancies/matches', json={'profession': '', 'skills': []}).status_code == 422
     assert client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': [], 'country': 'US'}).status_code == 422
+
+
+def test_market_profile_weights_coverage_by_how_often_skills_are_asked():
+    rows = [job(f'j{i}', skills) for i, skills in enumerate(
+        [['python', 'sql']] * 6 + [['python', 'airflow']] * 3 + [['sql', 'kafka']] + [['rust', 'sql']] * 0)]
+    market = match_vacancies(rows, ['Python'])['market']
+    assert market['sample'] == 10 and market['reliable'] is False
+    assert market['skills'] == [
+        {'skill': 'python', 'share': 0.9, 'known': True}, {'skill': 'sql', 'share': 0.7, 'known': False},
+        {'skill': 'airflow', 'share': 0.3, 'known': False}, {'skill': 'kafka', 'share': 0.1, 'known': False}]
+    assert market['coverage'] == round(0.9 / 2.0, 3)
+
+
+def test_market_profile_drops_rare_skills_and_handles_no_data():
+    rows = [job(f'j{i}', ['python', 'sql']) for i in range(30)] + [job('rare', ['python', 'rust'])]
+    market = match_vacancies(rows, ['Python', 'SQL'])['market']
+    assert market['reliable'] is True and market['coverage'] == 1.0
+    assert [item['skill'] for item in market['skills']] == ['python', 'sql']
+    assert match_vacancies([], ['Python'])['market'] == {'sample': 0, 'reliable': False, 'coverage': None, 'skills': []}

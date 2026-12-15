@@ -1,9 +1,13 @@
 """Match a user's skills against recently collected vacancies of one profession.
 
+The market profile is the share of vacancies that mention each skill; the user's coverage weights
+each skill by that share, so missing SQL (asked in most jobs) costs more than missing Kafka.
+
 A vacancy is `ready` when the user lacks at most one of its skills and `almost` when two or three
 are missing. Vacancies with fewer than two recognised skills are left out: they cannot support
 either claim.
 """
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime
 
@@ -14,6 +18,9 @@ READY_MAX_MISSING = 1
 ALMOST_MAX_MISSING = 3
 MIN_JOB_SKILLS = 2
 LIMIT = 6
+MARKET_MIN_SAMPLE = 30  # fewer vacancies than this give noisy shares, so the profile is marked unreliable
+MARKET_MIN_SHARE = 0.10  # skills in fewer jobs than this are noise
+MARKET_TOP = 12
 # Entry and mid-level first: most CareerFlow users are students and career changers.
 SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'senior': 3}
 PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'seniority', 'salary_min', 'salary_max',
@@ -38,9 +45,11 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str]) -> dict:
     known = canonical_skills(user_skills)
     ready, almost = [], []
     total = 0
+    mentions: Counter[str] = Counter()
     for row in rows:
         total += 1
         job_skills = list(dict.fromkeys(row.get('skills') or []))
+        mentions.update(job_skills)
         if len(job_skills) < MIN_JOB_SKILLS:
             continue
         missing = [skill for skill in job_skills if skill not in known]
@@ -50,7 +59,23 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str]) -> dict:
         item['matched_skills'] = [skill for skill in job_skills if skill in known]
         item['missing_skills'] = missing
         (ready if len(missing) <= READY_MAX_MISSING else almost).append(item)
-    return {'total': total, 'ready': _best(ready), 'almost': _best(almost)}
+    return {'total': total, 'ready': _best(ready), 'almost': _best(almost), 'market': market_profile(mentions, total, known)}
+
+
+def market_profile(mentions: Counter[str], total: int, known: set[str]) -> dict:
+    """Skills asked in at least MARKET_MIN_SHARE of the vacancies and the user's weighted coverage of them."""
+    shares = {skill: count / total for skill, count in mentions.items()} if total else {}
+    significant = sorted(((skill, share) for skill, share in shares.items() if share >= MARKET_MIN_SHARE),
+                         key=lambda item: (-item[1], item[0]))
+    weight = sum(share for _, share in significant)
+    covered = sum(share for skill, share in significant if skill in known)
+    return {
+        'sample': total,
+        'reliable': total >= MARKET_MIN_SAMPLE,
+        'coverage': round(covered / weight, 3) if weight else None,
+        'skills': [{'skill': skill, 'share': round(share, 3), 'known': skill in known}
+                   for skill, share in significant[:MARKET_TOP]],
+    }
 
 
 def _best(items: list[dict]) -> list[dict]:

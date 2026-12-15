@@ -26,6 +26,22 @@ function salaryText(job, lang, t) {
   return `${range}${period}`
 }
 
+function MarketProfile({ market, t }) {
+  if (!market?.skills?.length) return null
+  const percent = value => Math.round(value * 100)
+  return <div className={styles.market}>
+    <h3>{t.marketTitle}</h3>
+    {market.coverage != null && <p className={styles.coverage}>{t.coverage(percent(market.coverage))}</p>}
+    {!market.reliable && <p className={styles.note}>{t.unreliable(market.sample)}</p>}
+    <ul className={styles.marketList}>{market.skills.map(item => <li key={item.skill} data-known={item.known}>
+      <span className={styles.marketSkill}>{skillLabel(item.skill)}</span>
+      <span className={styles.marketBar} aria-hidden="true"><i style={{ width: `${percent(item.share)}%` }} /></span>
+      <span className={styles.marketShare}>{t.marketShare(percent(item.share))}</span>
+      <span className={styles.marketStatus}>{item.known ? `✓ ${t.known}` : t.toLearnShort}</span>
+    </li>)}</ul>
+  </div>
+}
+
 function VacancyCard({ job, lang, t }) {
   const source = SOURCE_NAMES[job.source] || job.source
   const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t), job.worldwide ? t.worldwide : null].filter(Boolean)
@@ -71,6 +87,7 @@ export default function VacancyMatches({ profession, professionLabel, skills }) 
     {data && !data.total && <p className={styles.note}>{text.noJobs}</p>}
     {data && !!data.total && <>
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
+      <MarketProfile market={data.market} t={text} />
       <div className={styles.toggle} role="group" aria-label={text.title}>
         <button type="button" aria-pressed={view === 'ready'} onClick={() => setView('ready')}>{text.ready(data.ready.length)}</button>
         <button type="button" aria-pressed={view === 'almost'} onClick={() => setView('almost')}>{text.almost(data.almost.length)}</button>
