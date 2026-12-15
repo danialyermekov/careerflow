@@ -51,3 +51,42 @@ jobs:
         env:
           REACT_APP_SUPABASE_URL: https://build-fixture.supabase.co
           REACT_APP_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_fixture
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build the production image with public test fixtures (no secrets)
+        run: |
+          docker build -t careerflow:ci \
+            --build-arg REACT_APP_SUPABASE_URL=https://build-fixture.supabase.co \
+            --build-arg REACT_APP_SUPABASE_PUBLISHABLE_KEY=sb_publishable_build_fixture \
+            .
+      - name: Start the container and check /health
+        run: |
+          docker run -d --name careerflow -p 8000:8000 careerflow:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs careerflow
+          exit 1
+      - name: Report image size
+        # A registry stores compressed layers; gzip of `docker save` approximates that size.
+        # Artifact Registry's free tier is 0.5 GB, and a cleanup policy keeps two image versions.
+        run: |
+          uncompressed=$(docker image inspect careerflow:ci --format '{{.Size}}')
+          compressed=$(docker save careerflow:ci | gzip -1 | wc -c)
+          mb() { awk -v b="$1" 'BEGIN { printf "%.0f", b / 1048576 }'; }
+          {
+            echo "### Docker image size"
+            echo "| Uncompressed | Compressed (≈ registry) |"
+            echo "| ---: | ---: |"
+            echo "| $(mb "$uncompressed") MB | $(mb "$compressed") MB |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Uncompressed: $(mb "$uncompressed") MB, compressed: $(mb "$compressed") MB"
+          if [ "$compressed" -gt $((250 * 1048576)) ]; then
+            echo "::warning title=Docker image size::Compressed image is $(mb "$compressed") MB; two versions would exceed the 0.5 GB free registry tier."
+          fi
