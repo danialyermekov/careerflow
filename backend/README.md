@@ -6,7 +6,7 @@ A backend for ranking supported IT career directions from a student's profile, s
 
 ##  Key Features
 
-*   **Career Ranking**: Combines a pre-trained **CatBoost** profile classifier, TF-IDF skill similarity and historical demand signals across seven supported professions. The final match score is not a probability of career success.
+*   **Career Ranking**: Combines TF-IDF skill similarity (weight 0.70) with historical demand trend (0.20) and market share (0.10) across seven supported professions. The final match score is not a probability of career success.
 *   **Skill Assessment**: Compares normalized user skills with profession profiles derived from the project's historical job-posting data.
 *   **Market Demand Evaluation**: Uses **LightGBM** estimates from the checked-in 2023 weekly vacancy snapshot. These are historical market signals, not live job counts or current hiring growth.
 *   **Personalized Roadmaps & Courses**: Automatically generates tailored learning roadmaps and curates course recommendations to cover skill gaps.
@@ -25,7 +25,6 @@ backend/
 │   ├── all_courses.csv       # Course catalog; freshness and currency unverified
 │   └── vacancy_data.csv      # Historical 2023 weekly vacancy observations
 ├── models/                   # Serialized ML models, vectorizers, and JSON data
-│   ├── classifier_model.joblib
 │   ├── demand_model_params.json
 │   ├── tfidf_vectorizer.joblib
 │   └── ...                   # Preprocessors, taxonomy data, etc.
@@ -64,7 +63,7 @@ The backend requires **Python >=3.11,<3.14**, as specified in [pyproject.toml](p
 
 **Core Libraries:**
 *   [FastAPI](https://fastapi.tiangolo.com/) & [Uvicorn](https://www.uvicorn.org/) for building the REST API
-*   [CatBoost](https://catboost.ai/) & [LightGBM](https://lightgbm.readthedocs.io/) for Machine Learning predictive modeling
+*   [LightGBM](https://lightgbm.readthedocs.io/) for the historical demand model
 *   [Scikit-learn](https://scikit-learn.org/) for NLP (TF-IDF) and preprocessing pipelines
 *   [Google Gen AI SDK](https://github.com/googleapis/python-genai) and [Anthropic SDK](https://github.com/anthropics/anthropic-sdk-python) for the optional LLM integrations
 *   [Pandas](https://pandas.pydata.org/) for data manipulation and alignment
@@ -129,7 +128,7 @@ uv run --locked python -m pyright
 
 ### `POST /recommend`
 *   **Description**: Evaluates a `StudentProfile` payload and returns the recommended IT profession, skill gap roadmap, course recommendations, and initiates an LLM session context.
-*   **Payload Example**: Defines skills (e.g. `['Python', 'SQL']`), academic details (GPA, Field of Study), and quantified proficiencies across various IT branches.
+*   **Payload Example**: `{"skills": ["Python", "SQL"], "lang": "en"}`. Other fields sent by older clients (GPA, study field, self-ratings) are ignored.
 *   **Response**: A detailed JSON object including `top_profession`, `final_scores`, skill analytics, course roadmaps, and a generated `session_id`.
 *   **Identity**: Requires a verified `Authorization: Bearer` token or a random `X-Guest-Token`; session operations enforce ownership. Private history requires authentication.
 
@@ -146,7 +145,6 @@ See the root [API endpoint table](../README.md#api-endpoints) for streaming, res
 
 ##  Under the Hood (Machine Learning)
 
-*   **Classifier Service**: A saved CatBoost model produces profile-fit scores for the [seven supported tracks](../README.md#supported-career-tracks), using study field, GPA, technical indicators, soft-skill ratings and derived features. Synthetic training labels do not validate real career outcomes.
 *   **Demand Service**: Fits LightGBM at service initialization using bundled 2023 vacancy observations, saved preprocessing and selected features. Calendar dates are mapped to 2023 weeks and scores are cached; this is not a live market feed.
 *   **Skill Matcher & Course Finder**: Uses TF-IDF/cosine skill similarity and deterministic gap/roadmap rules, then looks up courses in `data/all_courses.csv`. Language and some price handling are heuristic; price, availability and rating freshness are unverified.
 
@@ -154,4 +152,4 @@ The exact weighting formula, dataset provenance, saved experiment metrics and li
 
 ## Evaluation tools
 
-`uv run --locked python evaluate_speed.py` runs local guest-mode benchmarks and writes the existing report/plots. It never initializes a database or creates shared demo users. LLM timing is explicitly simulated unless the benchmark method receives BYOK credentials. `uv run --locked python optimize_weights.py --help` documents the offline optimizer, which collects scores from the configured local test API using guest credentials and reuses the production ranking function. Neither tool updates production weights or trained artifacts.
+The latency benchmark (`evaluate_speed.py`) and the weight optimizer (`optimize_weights.py`) measured and tuned the four-signal ranking that included the profile classifier. They were removed with the classifier and remain available at the [`v1.1-diploma`](https://github.com/danialyermekov/careerflow/tree/v1.1-diploma) tag.

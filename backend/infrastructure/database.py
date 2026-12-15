@@ -149,8 +149,7 @@ def save_recommendation_session(*, session_id, user_id, profile, result_payload,
         for profession, score in result_payload.get('final_scores', {}).items():
             demand = result_payload.get('demand_scores', {}).get(profession, {})
             conn.execute(scores.insert().values(session_id=session_id, profession=profession, final_score=score,
-                skill_score=result_payload.get('skill_scores', {}).get(profession),
-                classification_score=result_payload.get('classification_scores', {}).get(profession), **demand))
+                skill_score=result_payload.get('skill_scores', {}).get(profession), **demand))
         for profession, summary in roadmaps_by_profession.items():
             missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
             for category, skills in summary.get('full', {}).items():

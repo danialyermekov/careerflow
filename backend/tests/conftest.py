@@ -28,24 +28,6 @@ def isolated_preview_configuration(monkeypatch):
 
 TEST_PROFILE = {
     "skills": ["python", "sql", "tensorflow", "pytorch", "aws"],
-    "field_of_study": "Data Science",
-    "gpa": 3.5,
-    "python": 1,
-    "java": 0,
-    "c_cpp": 0,
-    "sql": 1,
-    "machine_learning": 1,
-    "data_analysis": 1,
-    "cloud_computing": 1,
-    "cybersecurity": 0,
-    "web_development": 0,
-    "devops": 0,
-    "networking": 0,
-    "communication": 4,
-    "leadership": 3,
-    "problem_solving": 5,
-    "teamwork": 4,
-    "adaptability": 3,
     "lang": "en",
 }
 
@@ -64,20 +46,6 @@ class DummySkillMatcher:
             "Data Scientist": 0.70 if has_ml else 0.30,
             "Machine Learning Engineer": 0.95 if has_ml else 0.25,
             "Software Engineer": 0.30,
-        }
-
-
-class DummyClassifier:
-    def get_scores(self, profile):
-        ml_signal = profile.get("machine_learning", 0)
-        return {
-            "Business Analyst": 0.05,
-            "Cloud Engineer": 0.08,
-            "Data Analyst": 0.10,
-            "Data Engineer": 0.12,
-            "Data Scientist": 0.18 if ml_signal else 0.12,
-            "Machine Learning Engineer": 0.42 if ml_signal else 0.10,
-            "Software Engineer": 0.05,
         }
 
 
@@ -159,8 +127,10 @@ class DummyLLM:
     def build_context(
         self,
         skills,
+        top_profession,
+        alternative_profession,
+        final_scores,
         skill_scores,
-        classification_scores,
         demand_scores,
         roadmap_with_courses,
     ):
@@ -177,7 +147,7 @@ class DummyLLM:
 def mocked_services(monkeypatch):
     course_finder = DummyCourseFinder()
     monkeypatch.setattr(app_main.app.state.runtime, 'instances', {
-        'skill_matcher': DummySkillMatcher(), 'classifier': DummyClassifier(),
+        'skill_matcher': DummySkillMatcher(),
         'demand': DummyDemand(), 'course_finder': course_finder, 'llm': DummyLLM(),
     })
     guest_sessions.sessions.clear()

@@ -1,7 +1,11 @@
-// Mirrors backend/top_profession.py. API values stay untouched; these are display values.
+// Mirrors backend/domain/ranking.py. API values stay untouched; these are display values.
+// Results saved before the profile classifier was removed still carry its weight and scores,
+// so their breakdown keeps that signal to stay consistent with their stored final score.
 export function getScoreBreakdown(results, profession) {
+  const legacyProfile = results.scoring_weights?.classifier != null
+    ? [['profile_match', 'classifier', results.classification_scores || {}, true]] : []
   const sources = [
-    ['profile_match', 'classifier', results.classification_scores || {}, true],
+    ...legacyProfile,
     ['skill_match', 'skill_matcher', results.skill_scores || {}, false],
     ['trend_score', 'demand_trend', Object.fromEntries(Object.entries(results.demand_scores || {}).map(([name, data]) => [name, data.trend_score])), false],
     ['market_share', 'demand_market_share', Object.fromEntries(Object.entries(results.demand_scores || {}).map(([name, data]) => [name, data.market_share])), false],

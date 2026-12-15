@@ -4,8 +4,8 @@ Representativeness rationale
 Test profiles are drawn from three tiers:
 
   TIER 1 – Clear profiles (1 per profession, 7 total)
-    Skill vectors constructed so that both the TF-IDF matcher AND the
-    CatBoost classifier agree unambiguously.  A correct system must
+    Skill lists constructed so that the TF-IDF matcher picks the expected
+    profession unambiguously.  A correct system must
     place the expected profession at top-1.
 
   TIER 2 – Borderline profiles (derived from confusion matrix, Section 4.4)
@@ -19,7 +19,7 @@ Test profiles are drawn from three tiers:
     the weight combination can resolve genuinely ambiguous inputs.
 
   TIER 3 – Edge profiles (2 total)
-    Low-GPA generalist and a high-GPA specialist with minimal hard skills.
+    A broad generalist and a specialist with very few hard skills.
     These probe robustness: the system must not collapse to a single
     profession for all weak profiles.
 
@@ -45,13 +45,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["python", "pandas", "scikit-learn", "machine learning",
                         "deep learning", "pytorch", "tensorflow", "mlops"],
-            "field_of_study": "Data Science",
-            "gpa": 3.8,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 0,
-            "machine_learning": 1, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Machine Learning Engineer",
         False,
@@ -60,13 +53,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["sql", "excel", "power bi", "tableau", "statistics",
                         "data visualization", "google analytics"],
-            "field_of_study": "Data Science",
-            "gpa": 3.5,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 1,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Analyst",
         False,
@@ -75,13 +61,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["python", "spark", "airflow", "kafka", "postgresql",
                         "etl", "data warehouse", "dbt", "hadoop"],
-            "field_of_study": "Computer Science",
-            "gpa": 3.6,
-            "python": 1, "java": 1, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 0, "cloud_computing": 1,
-            "cybersecurity": 0, "web_development": 0, "devops": 1,
-            "networking": 0, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Engineer",
         False,
@@ -90,13 +69,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["requirements gathering", "bpmn", "jira", "confluence",
                         "sql", "excel", "uml", "stakeholder management"],
-            "field_of_study": "Data Science",
-            "gpa": 3.3,
-            "python": 0, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 1,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Business Analyst",
         False,
@@ -105,13 +77,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["aws", "terraform", "docker", "kubernetes", "ci/cd",
                         "linux", "networking", "ansible"],
-            "field_of_study": "Computer Science",
-            "gpa": 3.4,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 0,
-            "machine_learning": 0, "data_analysis": 0, "cloud_computing": 1,
-            "cybersecurity": 0, "web_development": 0, "devops": 1,
-            "networking": 1, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Cloud Engineer",
         False,
@@ -120,13 +85,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["python", "statistics", "r", "hypothesis testing",
                         "feature engineering", "xgboost", "research", "bayesian"],
-            "field_of_study": "AI",
-            "gpa": 3.9,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 1, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Scientist",
         False,
@@ -135,13 +93,6 @@ CLEAR_PROFILES = [
         {
             "skills": ["java", "spring boot", "react", "rest api", "git",
                         "design patterns", "unit testing", "agile"],
-            "field_of_study": "Software Engineering",
-            "gpa": 3.4,
-            "python": 0, "java": 1, "c_cpp": 1, "sql": 1,
-            "machine_learning": 0, "data_analysis": 0, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 1, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Software Engineer",
         False,
@@ -158,13 +109,6 @@ BORDERLINE_PROFILES = [
         {
             "skills": ["python", "spark", "airflow", "aws", "s3", "glue",
                         "postgresql", "etl", "terraform"],
-            "field_of_study": "Computer Science",
-            "gpa": 3.4,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 0, "cloud_computing": 1,
-            "cybersecurity": 0, "web_development": 0, "devops": 1,
-            "networking": 0, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Engineer",
         True,
@@ -174,13 +118,6 @@ BORDERLINE_PROFILES = [
         {
             "skills": ["python", "java", "postgresql", "rest api",
                         "kafka", "rabbitmq", "docker", "git"],
-            "field_of_study": "Software Engineering",
-            "gpa": 3.3,
-            "python": 1, "java": 1, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 0, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 1,
-            "networking": 0, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Engineer",
         True,
@@ -190,13 +127,6 @@ BORDERLINE_PROFILES = [
         {
             "skills": ["python", "pytorch", "scikit-learn", "mlflow",
                         "docker", "fastapi", "feature engineering", "statistics"],
-            "field_of_study": "Data Science",
-            "gpa": 3.7,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 1, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 1,
-            "networking": 0, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Machine Learning Engineer",
         True,
@@ -206,13 +136,6 @@ BORDERLINE_PROFILES = [
         {
             "skills": ["python", "pandas", "sql", "tableau",
                         "scikit-learn", "statistics", "ab testing"],
-            "field_of_study": "Data Science",
-            "gpa": 3.5,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 1, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Scientist",
         True,
@@ -222,13 +145,6 @@ BORDERLINE_PROFILES = [
         {
             "skills": ["excel", "sql", "power bi", "stakeholder management",
                         "process mapping", "jira", "reporting"],
-            "field_of_study": "Business Administration",
-            "gpa": 3.2,
-            "python": 0, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 1,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Business Analyst",
         True,
@@ -239,33 +155,19 @@ BORDERLINE_PROFILES = [
 # TIER 3 — Edge / robustness profiles
 # ─────────────────────────────────────────────
 EDGE_PROFILES = [
-    # Low-GPA generalist: system should still pick SOMETHING reasonable
+    # Broad generalist: system should still pick SOMETHING reasonable
     (
         {
             "skills": ["python", "sql", "excel"],
-            "field_of_study": "Computer Science",
-            "gpa": 2.4,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 1,
-            "machine_learning": 0, "data_analysis": 1, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 1, "leadership": 0,
-            "problem_solving": 1, "teamwork": 1, "adaptability": 1,
         },
         "Data Analyst",
         True,
     ),
-    # High-GPA AI specialist with no hard-skill checkboxes
+    # AI specialist with very few listed skills
     (
         {
             "skills": ["pytorch", "transformers", "nlp", "paper implementation",
                         "research", "latex", "python"],
-            "field_of_study": "AI",
-            "gpa": 4.0,
-            "python": 1, "java": 0, "c_cpp": 0, "sql": 0,
-            "machine_learning": 1, "data_analysis": 0, "cloud_computing": 0,
-            "cybersecurity": 0, "web_development": 0, "devops": 0,
-            "networking": 0, "communication": 0, "leadership": 0,
-            "problem_solving": 1, "teamwork": 0, "adaptability": 1,
         },
         "Data Scientist",
         True,
@@ -315,7 +217,7 @@ def test_response_has_all_required_fields():
     data = r.json()
     for field in ["top_profession", "alternative_profession",
                   "final_scores", "skill_scores",
-                  "classification_scores", "demand_scores",
+                  "demand_scores",
                   "roadmap_with_courses", "full_roadmap"]:
         assert field in data, f"Missing field: {field}"
 
@@ -347,13 +249,6 @@ def test_roadmap_lists_missing_skills():
     """Roadmap should contain at least one missing skill for a non-expert profile."""
     profile = {
         "skills": ["python"],
-        "field_of_study": "Data Science",
-        "gpa": 3.0,
-        "python": 1, "java": 0, "c_cpp": 0, "sql": 0,
-        "machine_learning": 0, "data_analysis": 0, "cloud_computing": 0,
-        "cybersecurity": 0, "web_development": 0, "devops": 0,
-        "networking": 0, "communication": 1, "leadership": 0,
-        "problem_solving": 1, "teamwork": 1, "adaptability": 1,
     }
     r = httpx.post(f"{BASE_URL}/recommend", json=profile, headers=GUEST_HEADERS, timeout=30)
     data = r.json()

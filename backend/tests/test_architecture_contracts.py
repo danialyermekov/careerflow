@@ -13,20 +13,19 @@ def test_recommendation_wire_contract(client):
     result = client.post('/recommend', json=TEST_PROFILE).json()
     assert set(result) == {
         'top_profession', 'session_id', 'alternative_profession', 'final_scores',
-        'skill_scores', 'classification_scores', 'demand_scores',
-        'skill_explanations', 'shap_explanations', 'scoring_weights',
+        'skill_scores', 'demand_scores', 'scoring_weights',
         'user_skills_ranked', 'roadmap_with_courses', 'full_roadmap',
         'roadmaps_by_profession', 'context', '_formData', 'persistent',
     }
     assert result['_formData'] == TEST_PROFILE
     assert result['top_profession'] == 'Machine Learning Engineer'
-    assert result['alternative_profession'] == 'Data Engineer'
+    assert result['alternative_profession'] == 'Data Scientist'
     state = client.get(f"/recommendation/{result['session_id']}/state").json()
     assert state == {'results': result, 'progress': {}, 'filters': {}}
 
 
 def test_validation_does_not_echo_profile_or_headers(client):
-    response = client.post('/recommend', json={**TEST_PROFILE, 'gpa': 5},
+    response = client.post('/recommend', json={**TEST_PROFILE, 'lang': 'de'},
                            headers={'X-LLM-API-Key': 'private-test-key'})
     assert response.status_code == 422
     assert response.json() == {'detail': 'Invalid request fields.'}

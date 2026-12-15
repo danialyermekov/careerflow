@@ -3,28 +3,9 @@ from typing import Optional, Literal, Annotated, Any
 from uuid import UUID
 
 class StudentProfile(BaseModel):
-    # For roadmap and skill matcher
+    # Skills drive skill matching, the roadmap and the course search. Fields that older clients still
+    # send (GPA, study field, self-ratings) are ignored.
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
-    
-    # For classifier
-    field_of_study: str = Field(min_length=1, max_length=120)
-    gpa: float = Field(ge=2, le=4)
-    python: int = Field(ge=0, le=1)
-    java: int = Field(ge=0, le=1)
-    c_cpp: int = Field(ge=0, le=1)
-    sql: int = Field(ge=0, le=1)
-    machine_learning: int = Field(ge=0, le=1)
-    data_analysis: int = Field(ge=0, le=1)
-    cloud_computing: int = Field(ge=0, le=1)
-    cybersecurity: int = Field(ge=0, le=1)
-    web_development: int = Field(ge=0, le=1)
-    devops: int = Field(ge=0, le=1)
-    networking: int = Field(ge=0, le=1)
-    communication: int = Field(ge=0, le=5)
-    leadership: int = Field(ge=0, le=5)
-    problem_solving: int = Field(ge=0, le=5)
-    teamwork: int = Field(ge=0, le=5)
-    adaptability: int = Field(ge=0, le=5)
     lang: Literal['en', 'ru', 'kk'] = 'en'
 
 class ChatMessage(BaseModel):

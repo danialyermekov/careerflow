@@ -19,7 +19,7 @@ export const betaTranslations = {
     loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: 'completed steps', fullPrivacy: 'Read the full Privacy Policy',
     aboutText: [
       'CareerFlow helps IT students and people exploring IT careers compare seven supported directions. Enter your profile and skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
-      'Recommendations combine a CatBoost profile classifier, TF-IDF skill similarity, historical LightGBM market estimates and rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
+      'Recommendations combine TF-IDF skill similarity, historical LightGBM market estimates and rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
       'CareerFlow v1.1 is a Public Beta, developed and maintained by Danial Yermekov. Original project contributors: Danial Yermekov, Nurbek Seiilbek and Turan Tastan.',
     ],
     contactText: 'Contact the maintainer by email, report reproducible problems on GitHub, or send feedback in the app.',
@@ -40,7 +40,7 @@ export const betaTranslations = {
       'Use the service lawfully, provide only information you are entitled to share and do not attempt to access other accounts, abuse uploads or send spam. Third-party courses and AI services have their own terms. The Public Beta may change or be unavailable; contact the maintainer for questions.',
     ],
     disclaimerText: [
-      'Match scores are ranking signals, not probabilities of career success. Classifier training includes synthetic student profiles and does not establish real career outcomes.',
+      'Match scores are ranking signals, not probabilities of career success. They compare your listed skills with job-posting skill profiles and do not predict real career outcomes.',
       'Market estimates use historical 2023 data rather than real-time job availability. Course availability, ratings and pricing may be outdated. Optional AI responses can be incorrect; verify important decisions independently.',
     ],
   },
@@ -64,7 +64,7 @@ export const betaTranslations = {
     loadError: 'Не удалось загрузить историю аккаунта. Повторите попытку.', emptyHistory: 'Сохранённых рекомендаций пока нет.', savedProgress: 'шагов выполнено', fullPrivacy: 'Читать полную политику конфиденциальности',
     aboutText: [
       'CareerFlow помогает студентам IT и тем, кто выбирает IT-профессию, сравнить семь направлений. Заполните профиль и навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
-      'Рекомендации объединяют классификатор профиля CatBoost, сходство навыков TF-IDF, исторические оценки рынка LightGBM и учебные планы на основе правил. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
+      'Рекомендации объединяют сходство навыков TF-IDF, исторические оценки рынка LightGBM и учебные планы на основе правил. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
       'CareerFlow v1.1 находится в публичной бете. Разработку и поддержку осуществляет Danial Yermekov. Авторы первоначального проекта: Danial Yermekov, Nurbek Seiilbek и Turan Tastan.',
     ],
     contactText: 'Напишите разработчику по email, сообщите о воспроизводимой проблеме в GitHub или отправьте отзыв в приложении.', issues: 'Сообщить о проблеме в GitHub',
@@ -84,7 +84,7 @@ export const betaTranslations = {
       'Используйте сервис законно, отправляйте только данные, которыми вправе делиться, не пытайтесь получить доступ к чужим аккаунтам, злоупотреблять загрузками или рассылать спам. У сторонних курсов и AI-сервисов свои условия. Публичная бета может меняться или быть недоступна; вопросы можно направить разработчику.',
     ],
     disclaimerText: [
-      'Баллы соответствия — сигналы ранжирования, а не вероятности карьерного успеха. Обучение классификатора включает синтетические профили студентов и не подтверждает реальные карьерные результаты.',
+      'Баллы соответствия — сигналы ранжирования, а не вероятности карьерного успеха. Они сравнивают указанные навыки с профилями навыков из вакансий и не предсказывают реальные карьерные результаты.',
       'Оценки рынка используют исторические данные 2023 года, а не вакансии в реальном времени. Доступность, рейтинг и цены курсов могут устареть. Ответы AI могут быть ошибочными; самостоятельно проверяйте важные решения.',
     ],
   },
@@ -108,7 +108,7 @@ export const betaTranslations = {
     loadError: 'Аккаунт тарихын жүктеу мүмкін болмады. Қайталаңыз.', emptyHistory: 'Сақталған ұсыныстар әзірге жоқ.', savedProgress: 'қадам орындалды', fullPrivacy: 'Толық құпиялық саясатын оқу',
     aboutText: [
       'CareerFlow IT студенттеріне және IT мамандығын таңдаушыларға жеті бағытты салыстыруға көмектеседі. Профиль мен дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
-      'Ұсыныстар CatBoost профиль жіктеуішін, TF-IDF дағдылар ұқсастығын, LightGBM тарихи нарық бағаларын және ережелерге негізделген оқу жоспарын біріктіреді. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
+      'Ұсыныстар TF-IDF дағдылар ұқсастығын, LightGBM тарихи нарық бағаларын және ережелерге негізделген оқу жоспарын біріктіреді. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
       'CareerFlow v1.1 ашық бета нұсқасында. Әзірлеу мен қолдауды Danial Yermekov жүзеге асырады. Бастапқы жоба авторлары: Danial Yermekov, Nurbek Seiilbek және Turan Tastan.',
     ],
     contactText: 'Әзірлеушіге email жазыңыз, қайталанатын мәселені GitHub-та хабарлаңыз немесе қолданбада пікір жіберіңіз.', issues: 'GitHub-та мәселе хабарлау',
@@ -128,7 +128,7 @@ export const betaTranslations = {
       'Сервисті заңды қолданыңыз, бөлісуге құқығыңыз бар деректерді ғана жіберіңіз, өзгенің аккаунтына кіруге, жүктеуді теріс пайдалануға немесе спам жіберуге тырыспаңыз. Сыртқы курстар мен AI қызметтерінің өз шарттары бар. Ашық бета өзгеруі немесе қолжетімсіз болуы мүмкін; сұрақтарды әзірлеушіге жіберіңіз.',
     ],
     disclaimerText: [
-      'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Жіктеуіш синтетикалық студент профильдерімен де оқытылған және нақты мансап нәтижелерін дәлелдемейді.',
+      'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Олар көрсетілген дағдыларды вакансиялардағы дағды профильдерімен салыстырады және нақты мансап нәтижелерін болжамайды.',
       'Нарық бағалары нақты уақыттағы бос орындарға емес, 2023 жылғы тарихи деректерге сүйенеді. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
     ],
   },

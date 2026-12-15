@@ -11,7 +11,6 @@ class Runtime:
 
     def get(self, name: str) -> Any:
         factories = {
-            'classifier': ('infrastructure.ml.classifier', 'ClassifierService'),
             'demand': ('infrastructure.ml.demand', 'DemandService'),
             'skill_matcher': ('infrastructure.ml.skill_matcher', 'SkillMatcherService'),
             'course_finder': ('infrastructure.ml.course_finder', 'CourseFinderService'),

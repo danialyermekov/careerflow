@@ -41,7 +41,7 @@ def test_artifact_paths_follow_configured_directories(tmp_path, monkeypatch):
     monkeypatch.setenv('MODELS_DIR', str(tmp_path / 'models'))
     monkeypatch.setenv('DATA_DIR', str(tmp_path / 'data'))
     settings = Settings(_env_file=None)
-    assert settings.models_dir / 'classifier_model.joblib' == tmp_path / 'models/classifier_model.joblib'
+    assert settings.models_dir / 'tfidf_vectorizer.joblib' == tmp_path / 'models/tfidf_vectorizer.joblib'
     assert settings.data_dir / 'all_courses.csv' == tmp_path / 'data/all_courses.csv'
 
 

@@ -207,31 +207,29 @@ Rules:
     def build_context(
         self,
         skills: list[str],
+        top_profession: str,
+        alternative_profession: str,
+        final_scores: dict,
         skill_scores: dict,
-        classification_scores: dict,
         demand_scores: dict,
         roadmap_with_courses: dict,
     ) -> str:
-        '''Build a comprehensive context string for the LLM based on the student's profile and other relevant information.'''
-        top_profession = list(skill_scores.keys())[0]
-        top_2 = list(skill_scores.keys())[1]
-        description = PROFESSION_DESCRIPTIONS.get(top_profession, '')
-
+        '''Build a context string for the LLM from the student's skills, ranking and roadmap.'''
         return f"""
 ## Student Skills
 {', '.join(skills)}
 
 ## Recommended Profession
-{top_profession} — {description}
+{top_profession} — {PROFESSION_DESCRIPTIONS.get(top_profession, '')}
 
 ## Alternative Profession
-{top_2} — {PROFESSION_DESCRIPTIONS.get(top_2, '')}
+{alternative_profession} — {PROFESSION_DESCRIPTIONS.get(alternative_profession, '')}
+
+## Final Ranking Scores
+{json.dumps(final_scores, indent=2, ensure_ascii=False)}
 
 ## Skill Match Scores
 {json.dumps(skill_scores, indent=2, ensure_ascii=False)}
-
-## Classifier Scores
-{json.dumps(classification_scores, indent=2, ensure_ascii=False)}
 
 ## Market Demand
 {json.dumps(demand_scores, indent=2, ensure_ascii=False)}

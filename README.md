@@ -8,11 +8,13 @@
 
 > **Live demo is offline.** The Azure deployment was shut down when the trial subscription ended; run it locally with Docker (see [Quick Start With Docker](#quick-start-with-docker)).
 
-CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using profile classification, skill similarity and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
+CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using the similarity of your skills to job-posting skill profiles and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
 
 **Status:** v1.1 MVP. It ran on Azure Container Apps until the trial subscription ended; the deployment setup below is kept for reference. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
 
-**Data scope:** Market signals come from historical 2023 job postings, not a live vacancy feed. The profile classifier is trained on synthetic educational data; scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
+**Data scope:** Skill profiles and market signals come from historical 2023 job postings, not a live vacancy feed. Scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
+
+**Diploma version:** the version defended as a diploma project, which also ranked careers with a CatBoost profile classifier trained on synthetic student data, is preserved at the [`v1.1-diploma`](https://github.com/danialyermekov/careerflow/tree/v1.1-diploma) tag. The classifier was removed from the application afterwards because its synthetic training labels do not reflect real career outcomes; the research notebooks remain under `ml/classification/`.
 
 **Repository:** [danialyermekov/careerflow](https://github.com/danialyermekov/careerflow). **Current maintainer:** [Danial Yermekov](#contact).
 
@@ -32,14 +34,13 @@ The original project authors are:
 
 The system helps students choose an IT career direction by combining:
 
-- student profile classification with a CatBoost classifier;
 - skill matching against profession profiles;
 - historical labor-market demand and trend scoring;
 - weighted final scoring across all supported professions;
 - skill-gap analysis;
 - personalized roadmaps with course recommendations;
 - advanced course filtering by certificate, price, language, platform, and level;
-- skill-level explainability with SHAP or fallback feature-importance logic;
+- transparent score breakdown with the raw value, normalized index, weight and contribution of every signal;
 - private recommendation history and roadmap progress in Supabase PostgreSQL;
 - Google and GitHub OAuth through Supabase Auth, plus guest mode without sign-in;
 - an interactive Guided Demo using the real recommendation pipeline, with temporary progress;
@@ -63,36 +64,31 @@ The app does not only return a single top profession. It shows all supported car
 
 ### Recommendation Pipeline
 
-The final recommendation score combines four signals:
+The final recommendation score combines three signals:
 
 ```text
 Final score =
-  0.38 * normalized classifier/profile score
-+ 0.35 * normalized skill-match score
+  0.70 * normalized skill-match score
 + 0.20 * normalized demand-trend score
-+ 0.07 * normalized demand market-share score
++ 0.10 * normalized demand market-share score
 ```
 
-These weights and the scoring function live in `backend/domain/ranking.py`: classifier values are divided by their sum; the other three signals are separately divided by their largest value across the scored careers. A zero denominator uses 1. The weighted sum is rounded to four decimal places, without a final normalization across careers. The frontend displays it as a match score out of 100, not a probability of career success. The breakdown uses these same normalized values; expandable details also show the raw API values.
+These weights and the scoring function live in `backend/domain/ranking.py`: each signal is divided by its largest value across the scored careers. A zero denominator uses 1. The weighted sum is rounded to four decimal places, without a final normalization across careers. The frontend displays it as a match score out of 100, not a probability of career success. The breakdown uses these same normalized values; expandable details also show the raw API values.
 
 Normalized user skills are sorted before vectorization because the saved TF-IDF vectorizer includes bigrams. This prevents Python set iteration order from changing scores between worker processes; the vectorizer and profession vectors are unchanged.
 
 ### Data and reviewer workflow
 
-The landing-page **Guided Demo** immediately sends a fixed Computer Science profile through the real recommendation API and opens a five-step results tour; no manual form submission is required. It uses guest credentials even when the visitor is signed in, so demo results and progress remain temporary. The profile form separately offers an editable demo profile with GPA 3.2, Python/SQL/Pandas/Git/Excel and moderate self-ratings; this form still requires submission. Demo labels are browser-tab metadata; no history is fabricated. GPA is the only field the form requires users to enter; other API fields are populated with visible defaults.
+The landing-page **Guided Demo** immediately sends a fixed skill list through the real recommendation API and opens a five-step results tour; no manual form submission is required. It uses guest credentials even when the visitor is signed in, so demo results and progress remain temporary. The profile form separately offers an editable demo profile with Python/SQL/Pandas/Git/Excel; this form still requires submission. Demo labels are browser-tab metadata; no history is fabricated. The form asks only for skills, typed or imported from a CV; at least one skill is required.
 
 Dataset provenance (source pages supplied by the project owner; upstream metadata checked on 2026-10-07):
 
 | Source | Local use and derived artifacts | Upstream declared license |
 |---|---|---|
 | Luke Barousse’s [Data Jobs on Hugging Face](https://huggingface.co/datasets/lukebarousse/data_jobs) | Historical 2023 job postings. Demand and skill notebooks read `data/raw/data_jobs_norm.csv`; demand aggregation produces `ml/demand prediction/data/aggregated/weekly_vacancy_counts.csv`, identical to `backend/data/vacancy_data.csv`. Skill notebooks derive the TF-IDF vectorizer and profession vectors/profiles used for skill matching and roadmaps. | Apache 2.0 (`apache-2.0`), verified in the [upstream dataset card](https://huggingface.co/datasets/lukebarousse/data_jobs/raw/main/README.md). |
-| hafsaatm’s [Career Path Recommendation on Kaggle](https://www.kaggle.com/datasets/hafsaatm/career-path-recommendation) | Synthetic profiles in `ml/classification/data/raw/career_multilabel_dataset.csv`, followed by local balancing, feature engineering and classifier training. The file has education/background fields, technical indicators, soft skills and three recommended-job labels; the current classifier targets `recommended_job_1`. | The [Kaggle metadata endpoint](https://www.kaggle.com/api/v1/datasets/view/hafsaatm/career-path-recommendation) reports `licenseName: "Unknown"`. License terms remain unverified; clarify them before broader reuse. |
-
-The upstream Hugging Face card describes postings collected through Google from multiple sources; this project does not claim direct or complete coverage of LinkedIn, Glassdoor or any other platform. The Kaggle description explicitly identifies its profiles as synthetic educational/research data, not observed career outcomes. Upstream download revisions and checksums were not recorded, and the intermediate `data_jobs_norm.csv` files referenced by the notebooks are not checked in, so exact reproduction of the original imports remains unverified. These dataset declarations do not assign a license to CareerFlow itself.
+The upstream Hugging Face card describes postings collected through Google from multiple sources; this project does not claim direct or complete coverage of LinkedIn, Glassdoor or any other platform. Upstream download revisions and checksums were not recorded, and the intermediate `data_jobs_norm.csv` files referenced by the notebooks are not checked in, so exact reproduction of the original imports remains unverified. These dataset declarations do not assign a license to CareerFlow itself.
 
 The checked-in demand file `backend/data/vacancy_data.csv` contains 371 weekly career observations dated 2023-01-01 through 2023-12-31. The service maps the current calendar date to a 2023 week; these estimates are historical and do not represent live job availability. Trend is predicted volume divided by each career's historical weekly peak; market share is predicted volume divided by the total for the supported tracks, before ranking normalization.
-
-The raw profile file contains 2,000 rows. The training preparation adds synthetic examples for missing Data Analyst and Data Engineer classes. The serving preprocessor uses study field, GPA, technical indicators, soft-skill ratings and derived features; it does not use age or gender. Synthetic-label classification is exploratory guidance and does not establish real career outcomes.
 
 The course catalog contains 41,690 rows in `backend/data/all_courses.csv`, not a verified count of distinct, currently available courses. Price, availability and rating freshness are unverified. The public hero does not advertise this count. The roadmap uses normalized skill gaps, category limits and framework/language compatibility rules; progress counts user-marked learning steps.
 
@@ -100,7 +96,6 @@ Private application views use URL hashes (`#profile`, `#results/<session_id>`); 
 
 Backend services:
 
-- `ClassifierService`: CatBoost model for profile-fit probabilities.
 - `SkillMatcherService`: TF-IDF profession vectors and cosine similarity.
 - `DemandService`: fits LightGBM on bundled historical data when the service is first initialized in a process, then caches weekly demand scores; it does not fetch live vacancies.
 - `CourseFinderService`: roadmap course lookup from the course catalog.
@@ -138,24 +133,7 @@ Some metadata is heuristic: the catalog has no language or currency column, and 
 
 ### Explainability
 
-The app has two explanation layers:
-
-- score-level explanation: profile match, skill match, market share, trend score;
-- skill-level explanation: which skills increased or decreased the classifier confidence for the selected profession.
-
-Skill-level explainability is implemented in `backend/infrastructure/ml/classifier.py`:
-
-1. It first tries CatBoost local SHAP values.
-2. If SHAP cannot be computed for the runtime/model, it falls back to a model-aware feature-importance and counterfactual delta approach.
-
-The frontend shows:
-
-- bar chart of skill impact;
-- top positive skills;
-- top missing or negative skills;
-- plain-language explanation for students.
-
-When the user selects another profession, the explanation panel updates for that selected profession.
+The results page explains every score: each signal's raw API value, its normalized index, its weight and the points it adds. The TF-IDF weight of each entered skill is listed in the same section. Results saved before the profile classifier was removed keep their original four-signal breakdown, so they still add up to their stored score.
 
 ### PostgreSQL Persistence
 
@@ -173,7 +151,7 @@ Current tables:
 | --- | --- |
 | `users` | Verified Supabase Auth identity, display name, deletion status and timestamps |
 | `recommendation_sessions` | Recommendation payloads, profile JSON, LLM context, progress JSON |
-| `specialization_scores` | Final, classifier, skill, trend, market, vacancy scores per profession |
+| `specialization_scores` | Final, skill, trend, market and vacancy scores per profession (the classifier column is empty for new results) |
 | `skill_gaps` | Full and missing skills by profession/category |
 | `roadmap_items` | Roadmap tasks, order, completion state, related courses |
 | `course_progress` | Per-course progress placeholders |
@@ -280,7 +258,6 @@ Student profile / uploaded resume
         v
 FastAPI backend
         |
-        |-- CatBoost classifier -> profile probabilities + SHAP/fallback skill explanations
         |-- TF-IDF skill matcher -> profession skill similarity
         |-- LightGBM demand model -> trend and market-share scores
         |-- Roadmap engine -> skill gaps
@@ -294,7 +271,7 @@ React frontend
         |
         |-- profile form
         |-- all-profession visual analytics
-        |-- SHAP/fallback skill impact UI
+        |-- score breakdown and methodology details
         |-- course filters
         |-- roadmap and dependency tree
         |-- AI advisor side panel
@@ -308,7 +285,7 @@ React frontend
 | Backend | Python, FastAPI, Uvicorn, Pydantic, pydantic-settings |
 | Database | Supabase PostgreSQL, SQLAlchemy Core, Alembic, psycopg 3 |
 | Authentication | Supabase Auth, Google/GitHub OAuth with PKCE |
-| ML | CatBoost, LightGBM, scikit-learn, pandas, NumPy, joblib |
+| ML | LightGBM, scikit-learn, pandas, NumPy, joblib |
 | Resume parsing | PyMuPDF |
 | Frontend | React, Framer Motion, CSS Modules |
 | AI advisor | Gemini Free Preview; optional Claude/Gemini BYOK via `anthropic` / `google-genai` |
@@ -658,24 +635,6 @@ In Docker/production, the React build is served by FastAPI on port `8000`, so `R
 ```json
 {
   "skills": ["python", "sql", "machine learning", "data analysis"],
-  "field_of_study": "Computer Science",
-  "gpa": 3.4,
-  "python": 1,
-  "java": 0,
-  "c_cpp": 0,
-  "sql": 1,
-  "machine_learning": 1,
-  "data_analysis": 1,
-  "cloud_computing": 0,
-  "cybersecurity": 0,
-  "web_development": 0,
-  "devops": 0,
-  "networking": 0,
-  "communication": 4,
-  "leadership": 3,
-  "problem_solving": 5,
-  "teamwork": 4,
-  "adaptability": 4,
   "lang": "en"
 }
 ```
@@ -688,9 +647,7 @@ The response includes:
 - `alternative_profession`
 - `final_scores`
 - `skill_scores`
-- `classification_scores`
 - `demand_scores`
-- `skill_explanations`
 - `roadmap_with_courses`
 - `full_roadmap`
 - `roadmaps_by_profession`
@@ -799,7 +756,7 @@ Frontend tests cover session-only key storage, saving/removal and masking, the a
 
 ### Docker build fails with `IncompleteRead`
 
-This is usually a network interruption while downloading large Python wheels such as CatBoost, pandas, scikit-learn, or LightGBM.
+This is usually a network interruption while downloading large Python wheels such as pandas, scikit-learn, or LightGBM.
 
 Retry:
 
@@ -808,7 +765,7 @@ docker compose -p careerflow-local --env-file frontend/.env build app
 docker compose -p careerflow-local --env-file frontend/.env up -d --no-build app
 ```
 
-### `/recommend` returns `No module named 'catboost'`
+### `/recommend` returns `No module named 'lightgbm'`
 
 The backend is running outside the environment where dependencies were installed.
 
@@ -865,7 +822,7 @@ The parser works best with text-based PDFs. Image-only scanned resumes need OCR,
 
 ## Model Results
 
-### Career Classification
+### Career Classification (diploma research, not used by the app)
 
 Recorded experiment: **CatBoost (processed dataset)** in [classification_report_fixed.csv](ml/classification/results/classification_report_fixed.csv).
 
@@ -875,7 +832,7 @@ Recorded experiment: **CatBoost (processed dataset)** in [classification_report_
 | Macro F1 | 0.8094 |
 | Weighted F1 | 0.8413 |
 
-These are saved research results on the synthetic profile task, not a new audit run, end-to-end recommendation accuracy or a measure of career success. See the [classification methodology](ml/classification/README.md) and its notebooks for preparation, balancing and experiments. The CSV is the source for the values above.
+The application no longer serves this classifier; it remains available at the `v1.1-diploma` tag. These are saved research results on the synthetic profile task, not a new audit run, end-to-end recommendation accuracy or a measure of career success. See the [classification methodology](ml/classification/README.md) and its notebooks for preparation, balancing and experiments. The CSV is the source for the values above.
 
 ### Demand Forecasting
 
@@ -893,8 +850,8 @@ See the [demand research methodology](<ml/demand prediction/README.md>) for temp
 
 | Dataset | Purpose |
 | --- | --- |
-| `ml/classification/data/raw/career_multilabel_dataset.csv` | Initial synthetic student-profile data |
-| `ml/classification/data/balanced/career_multilabel_dataset_balanced.csv` | Balanced classifier training data |
+| `ml/classification/data/raw/career_multilabel_dataset.csv` | Synthetic student-profile data for the diploma classifier research (not used by the app) |
+| `ml/classification/data/balanced/career_multilabel_dataset_balanced.csv` | Balanced classifier training data (research only) |
 | `backend/data/vacancy_data.csv` | Historical 2023 weekly vacancy-demand observations |
 | `backend/data/all_courses.csv` | Course recommendations with platform, difficulty, certificate and price metadata |
 
@@ -905,9 +862,8 @@ See the [demand research methodology](<ml/demand prediction/README.md>) for temp
 - Production Google/GitHub login is maintainer-confirmed; development callback allow-lists, infrastructure retention and provider-log handling need separate configuration/review.
 - Course price values are numeric because the dataset does not include a currency column.
 - Resume parsing does not include OCR for scanned PDFs or dedicated DOCX support.
-- SHAP is attempted for the CatBoost classifier, but the code intentionally falls back to feature-importance/counterfactual explanations when SHAP is unavailable in the current runtime.
 - Demand scoring fits LightGBM from packaged 2023 data and saved preprocessing/configuration; there is no live vacancy feed.
-- The classifier uses synthetic labels and only seven careers. Its saved classification metrics do not validate the final weighted ranking on real student outcomes.
+- Only seven careers are supported, and the ranking weights are chosen by hand; they are not validated on real student outcomes.
 
 ## Future Directions
 

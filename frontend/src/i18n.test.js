@@ -11,7 +11,7 @@ test('public product pages have matching translated keys and roadmap items', () 
   for (const lang of ['ru', 'kk']) {
     expect(Object.keys(translations[lang].product).sort()).toEqual(Object.keys(translations.en.product).sort())
     expect(Object.keys(translations[lang].product.roadmapItems).sort()).toEqual(Object.keys(translations.en.product.roadmapItems).sort())
-    expect(translations[lang].product.howSteps).toHaveLength(5)
+    expect(translations[lang].product.howSteps).toHaveLength(4)
     expect(translations[lang].product.mvpChanges).toHaveLength(4)
   }
 })
@@ -24,8 +24,8 @@ test.each(supportedLanguages)('%s uses the same demand and historical trend labe
   expect(t.results.marketShare).toBe(t.review.demandShare)
   expect(t.results.sortOptions.trend).toBe(t.review.historicalTrend)
   expect(t.results.trend).toBe(t.review.historicalTrend)
-  expect(t.review.signals[2][0]).toBe(t.review.historicalTrend)
-  expect(t.review.signals[3][0]).toBe(t.review.demandShare)
+  expect(t.review.signals[1][0]).toBe(t.review.historicalTrend)
+  expect(t.review.signals[2][0]).toBe(t.review.demandShare)
 })
 
 test.each(['en', 'ru', 'kk'])('%s supplies the complete four-step editorial landing and form labels', lang => {
@@ -34,7 +34,7 @@ test.each(['en', 'ru', 'kk'])('%s supplies the complete four-step editorial land
   for (const key of ['previewTitle', 'previewPending', 'methodology', 'tracksTitle', 'privacyText']) {
     expect(translations[lang].hero[key]).toBeTruthy()
   }
-  for (const key of ['addSkill', 'reset', 'selected', 'academicHint', 'step']) {
+  for (const key of ['addSkill', 'reset', 'selected', 'step']) {
     expect(translations[lang].form[key]).toBeTruthy()
   }
 })

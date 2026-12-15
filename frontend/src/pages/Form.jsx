@@ -1,26 +1,9 @@
-import { formatNumber } from '../utils/scoring'
 import { useState, useRef, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
 import { parseResume } from '../utils/api'
 import styles from './Form.module.css'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 
-const TECH_SKILLS = [
-  { key: 'python',           label: 'Python'           },
-  { key: 'java',             label: 'Java'             },
-  { key: 'c_cpp',            label: 'C/C++'            },
-  { key: 'sql',              label: 'SQL'              },
-  { key: 'machine_learning', label: 'Machine Learning' },
-  { key: 'data_analysis',    label: 'Data Analysis'    },
-  { key: 'cloud_computing',  label: 'Cloud Computing'  },
-  { key: 'cybersecurity',    label: 'Cybersecurity'    },
-  { key: 'web_development',  label: 'Web Development'  },
-  { key: 'devops',           label: 'DevOps'           },
-  { key: 'networking',       label: 'Networking'       },
-]
-
-const SOFT_KEYS = ['communication', 'leadership', 'problem_solving', 'teamwork', 'adaptability']
-const FIELDS    = ['Data Science', 'Computer Science', 'Software Engineering', 'AI', 'Cybersecurity']
 // Autocomplete suggestions list - add as many as you want here
 const SKILL_SUGGESTIONS = [
   'Python', 'Java', 'JavaScript', 'TypeScript', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'Swift',
@@ -48,17 +31,11 @@ const ROLE_PATTERNS = [
   'Full Stack Developer',
 ]
 
-const DEFAULT = {
-  skills: [], gpa: '', field_of_study: 'Computer Science',
-  python: 0, java: 0, c_cpp: 0, sql: 0, machine_learning: 0,
-  data_analysis: 0, cloud_computing: 0, cybersecurity: 0,
-  web_development: 0, devops: 0, networking: 0,
-  communication: 3, leadership: 3, problem_solving: 3, teamwork: 3, adaptability: 3,
-}
+const DEFAULT = { skills: [] }
 
 export default function Form({ onSubmit, loading, initialDemo = false, initialProfile }) {
   const { t, lang } = useApp()
-  const [form,       setForm]       = useState(() => initialProfile ? { ...DEFAULT, ...initialProfile } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
+  const [form,       setForm]       = useState(() => initialProfile ? { skills: [...(initialProfile.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
   const [isDemo, setIsDemo] = useState(initialDemo)
   const [skillInput, setSkillInput] = useState('')
   const [errors,     setErrors]     = useState({})
@@ -97,6 +74,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     const s = raw.trim()
     if (s && !form.skills.map(x => x.toLowerCase()).includes(s.toLowerCase())) {
       set('skills', [...form.skills, s])
+      setErrors({})
     }
     setSkillInput('')
     setAcVisible(false)
@@ -114,6 +92,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       }
     })
     set('skills', next)
+    if (next.length) setErrors({})
   }
 
   const removeSkill = (s) => set('skills', form.skills.filter(x => x !== s))
@@ -159,7 +138,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
   const validate = () => {
     const e = {}
-    if (!form.gpa || Number(form.gpa) < 2 || Number(form.gpa) > 4) e.gpa = t.errors.gpa
+    if (!form.skills.length) e.skills = t.errors.skills
     setErrors(e)
     return !Object.keys(e).length
   }
@@ -167,10 +146,10 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!validate()) {
-      e.currentTarget.elements.namedItem('gpa')?.focus()
+      inputRef.current?.focus()
       return
     }
-    onSubmit({ ...form, gpa: Number(form.gpa), lang }, isDemo)
+    onSubmit({ skills: form.skills, lang }, isDemo)
   }
 
   const parseResumeText = (text) => {
@@ -233,7 +212,6 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       const detectedRole = parsed.role || ''
       setParsedResume({ skills: detectedSkills, role: detectedRole, fileName: file.name })
       if (detectedSkills.length) mergeSkills(detectedSkills)
-      if (detectedRole && FIELDS.includes(detectedRole)) set('field_of_study', detectedRole)
       if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
     } catch (error) {
       const reader = new FileReader()
@@ -257,9 +235,6 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     setResumeNotice('')
     if (resumeRef.current) resumeRef.current.value = ''
   }
-
-  const techChecked  = TECH_SKILLS.filter(s => form[s.key] === 1).length
-  const softAvg      = SOFT_KEYS.reduce((a, k) => a + form[k], 0) / SOFT_KEYS.length
 
   const useDemo = () => {
     setForm({ ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] })
@@ -288,29 +263,6 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
           <form id="career-profile" className={styles.form} onSubmit={handleSubmit}>
 
-            <section className={styles.section}>
-              <h2 className={styles.sectionLabel}>{t.form.personal.label}</h2>
-              <p className={styles.hint}>{t.form.academicHint}</p>
-              <div className={styles.grid2}>
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="profile-gpa">{t.form.personal.gpa} *</label>
-                  <input className={`${styles.input} ${errors.gpa ? styles.error : ''}`}
-                    id="profile-gpa" name="gpa" required type="number" min="2" max="4" step="0.1"
-                    value={form.gpa} placeholder="3.5" aria-invalid={!!errors.gpa} aria-describedby="gpa-hint gpa-error"
-                    onInvalid={event => { setErrors({ gpa: t.errors.gpa }); event.currentTarget.focus() }}
-                    onChange={e => set('gpa', e.target.value)} />
-                  <p id="gpa-hint" className={styles.hint}>{t.review.required}</p>
-                  <span id="gpa-error" className={styles.errorMsg} role={errors.gpa ? 'alert' : undefined}>{errors.gpa}</span>
-                </div>
-                <div className={styles.field}>
-                  <label className={styles.label} htmlFor="profile-field">{t.form.personal.field}</label>
-                  <select id="profile-field" name="field_of_study" className={styles.select} value={form.field_of_study} onChange={e => set('field_of_study', e.target.value)}>
-                    {FIELDS.map(f => <option key={f} value={f}>{t.form.fields[f]}</option>)}
-                  </select>
-                </div>
-              </div>
-            </section>
-
             {/* ── Custom Skills with Autocomplete ── */}
             <div className={styles.section}>
               <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.skills.label}</h2><span className={styles.badge}>{form.skills.length} {t.form.selected}</span></div>
@@ -325,6 +277,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     role="combobox" aria-expanded={acVisible && acFiltered.length > 0} aria-controls="skill-suggestions"
                     aria-autocomplete="list" aria-activedescendant={acVisible && acIndex >= 0 ? `skill-option-${acIndex}` : undefined}
                     aria-label={t.form.skills.label}
+                    aria-invalid={!!errors.skills} aria-describedby="skills-error"
                     className={styles.tagsInner}
                     value={skillInput}
                     onChange={handleSkillInput}
@@ -357,6 +310,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                 )}
               </div>
 
+              <span id="skills-error" className={styles.errorMsg} role={errors.skills ? 'alert' : undefined}>{errors.skills}</span>
+
               <div className={styles.tags}>
                 {form.skills.map(s => <span key={s} className={styles.tag}>{s}
                   <button type="button" className={styles.tagX} onClick={() => removeSkill(s)} aria-label={`${t.review.removeSkill}: ${s}`}>×</button>
@@ -378,48 +333,6 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     </button>
                   )
                 })}
-              </div>
-            </div>
-
-            {/* ── Technical Skills ── */}
-            <div className={styles.section}>
-              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.technical.label}</h2><span className={styles.badge}>{techChecked} / 11</span></div>
-              <p className={styles.hint}>{t.form.knowledgeDescription}</p>
-              <div className={styles.checkGrid}>
-                {TECH_SKILLS.map(({ key, label }) => (
-                  <label key={key} className={styles.checkItem}>
-                    <input
-                      type="checkbox" name={key} className={styles.checkbox}
-                      checked={form[key] === 1}
-                      onChange={e => set(key, e.target.checked ? 1 : 0)}
-                    />
-                    <span className={styles.checkLabel}>{t.form.technicalLabels[key] || label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* ── Soft Skills ── */}
-            <div className={styles.section}>
-              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.soft.label}</h2><span className={styles.badge}>{t.form.average} {formatNumber(softAvg, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5</span></div>
-              <p className={styles.hint}>{t.form.softDescription}</p>
-              <div className={styles.softGrid}>
-                {SOFT_KEYS.map(key => (
-                  <div key={key} className={styles.softItem}>
-                    <span className={styles.softLabel}>{t.form.soft[key]}</span>
-                    <div className={styles.stars}>
-                      {[1,2,3,4,5].map(n => (
-                        <button
-                          key={n} type="button"
-                           className={`${styles.star} ${form[key] === n ? styles.starOn : ''}`}
-                          onClick={() => set(key, n)}
-                          aria-label={`${t.form.soft[key]}: ${n} / 5`}
-                          aria-pressed={form[key] === n}
-                         >{n}</button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
 
@@ -448,7 +361,6 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
               {loading ? t.form.submitting : t.form.submit}
             </button>
             </div>
-            <p className={styles.hint}>{t.review.optional}</p>
           </form>
         </div>
       </div>

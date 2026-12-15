@@ -39,11 +39,8 @@ frontend/node_modules
 frontend/build
 frontend/coverage
 
-# Backend development scripts, benchmarks and tests (not needed in production runtime)
+# Backend tests (not needed in production runtime)
 backend/tests
-backend/evaluate_speed.py
-backend/optimize_weights.py
-backend/benchmark_report.md
 
 # ML research, experiments, notebooks and data
 ml
