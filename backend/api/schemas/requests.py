@@ -8,6 +8,11 @@ class StudentProfile(BaseModel):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
 
+class VacancyMatchRequest(BaseModel):
+    profession: str = Field(min_length=1, max_length=100)
+    skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
+    country: Literal['KZ'] = 'KZ'
+
 class ChatMessage(BaseModel):
     role: Literal['user', 'assistant']
     content: str = Field(max_length=16000)

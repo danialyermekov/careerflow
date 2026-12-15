@@ -108,6 +108,30 @@ class RecommendationResponse(BaseModel):
     persistent: bool = False
 
 
+class VacancyMatch(BaseModel):
+    title: str
+    company: str | None = None
+    url: str
+    source: str
+    seniority: str | None = None
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_currency: str | None = None
+    salary_period: str | None = None
+    worldwide: bool
+    published_at: datetime | None = None
+    matched_skills: list[str]
+    missing_skills: list[str]
+
+
+class VacancyMatchesResponse(BaseModel):
+    profession: str
+    total: int
+    days: int
+    ready: list[VacancyMatch]
+    almost: list[VacancyMatch]
+
+
 class CoursesResponse(BaseModel):
     courses_by_skills: dict[str, list[CourseResponse]]
 
