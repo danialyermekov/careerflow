@@ -120,7 +120,7 @@ describe('Results component', () => {
   })
 
   test('AI CTA button is rendered near top recommendation and dynamically updates label', async () => {
-    const ctaBtn = container.querySelector('.aiRecommendationCta button')
+    const ctaBtn = container.querySelector('.heroActions .advisorLink')
     expect(ctaBtn).not.toBeNull()
     expect(ctaBtn.textContent).toContain(translations.en.results.askAiRecommendation)
 
@@ -305,8 +305,10 @@ describe('editorial results navigation and Best Match', () => {
     expect(context.querySelector('.evaluationInputs')).toBeNull()
     const technical = container.querySelector('.methodologyDetails')
     expect(technical.open).toBe(false)
-    expect(technical.textContent).toContain('java0')
-    expect(technical.textContent).toContain('0.123456')
+    expect(container.querySelector('.inputTable').textContent).toContain('java0')
+    expect(container.querySelector('.formulaBanner').textContent).toContain('0.123456')
+    const weights = [...container.querySelectorAll('.formulaBanner > details')].find(el => el.textContent.includes('0.123456'))
+    expect(weights.querySelector('p').textContent).toBe(translations.en.results.skillsTooltip)
 
   })
 
@@ -321,7 +323,7 @@ describe('editorial results navigation and Best Match', () => {
   })
 
   test('feedback is contextual to History and remains reachable through More actions', async () => {
-    const feedback = container.querySelector('.betaCard[aria-label="Feedback & Ideas"]').parentElement
+    const feedback = container.querySelector('.betaCard[aria-label="Feedback & Ideas"]').closest('[hidden]')
     expect(feedback.hidden).toBe(true)
     const action = [...container.querySelectorAll('.actionsMenu button')].find(el => el.textContent === translations.en.product.shareFeedback)
     expect(action).not.toBeUndefined()
@@ -329,6 +331,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('#results-tab-history').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.feedbackColumn').hidden).toBe(false)
     expect(container.querySelector('.feedbackColumn form')).not.toBeNull()
+    expect(container.querySelector('.historyFeedback').open).toBe(true)
   })
 
   test('feature explanation separates raw profile values and signed contributions from classifier and composite scores', async () => {
@@ -343,7 +346,7 @@ describe('editorial results navigation and Best Match', () => {
     } }} /></AppProvider>))
     const panel = container.querySelector('.explainCard')
     expect(panel.textContent).not.toContain('0.60000')
-    expect(container.querySelector('.methodologyDetails').textContent).toContain('0.60000')
+    expect(container.querySelector('.inputTable').closest('details').textContent).toContain('0.60000')
     expect(panel.textContent).not.toContain('95.0 / 100')
     const leading = panel.querySelector('.featureSummary')
     expect([...leading.querySelectorAll('.skillImpactValue')].map(node => node.textContent)).toEqual(['+30.00%', '+10.00%', '-40.00%', '-20.00%'])
@@ -359,8 +362,8 @@ describe('editorial results navigation and Best Match', () => {
     expect(panel.textContent).toContain('Profile value: Selected')
     expect(panel.textContent).toContain('Profile value: 3.2')
     expect(panel.textContent).not.toContain('Model input (preprocessed)')
-    expect(container.querySelector('.methodologyDetails').textContent).toContain('-1.2500')
-    const inputs = [...container.querySelectorAll('.technicalGroup')].find(el => el.querySelector('summary')?.textContent === translations.en.review.modelInputs)
+    expect(container.querySelector('.inputTable').textContent).toContain('-1.2500')
+    const inputs = container.querySelector('.inputTable').closest('details')
     expect(inputs.open).toBe(false)
     const gpaRow = [...inputs.querySelectorAll('tbody tr')].find(row => row.querySelector('code').textContent === 'gpa')
     expect([...gpaRow.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['3.2', '-1.2500'])
@@ -456,6 +459,12 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => button(translations.en.results.downloadPdf).click())
     expect(printWindow.document.write.mock.calls[0][0]).toContain('<div class="prof-name">Data Scientist</div>')
     expect(printWindow.document.write.mock.calls[0][0]).toContain('40.0 / 100')
+    const html = printWindow.document.write.mock.calls[0][0]
+    expect(html).not.toContain('score-circles')
+    expect(html).not.toContain('score-fill')
+    expect(html).toContain(translations.en.review.manualProgress)
+    expect(html).toContain(translations.en.results.courseCatalogNote)
+    expect(html).toContain('Noto+Serif')
     await act(async () => button(translations.en.results.tabs.best).click())
     expect(container.querySelectorAll('[data-tour-slot="recommendation"],[data-tour-slot="explanation"]')).toHaveLength(2)
     await act(async () => container.querySelector('button[aria-label*="Ask"]').click())
@@ -564,9 +573,9 @@ describe('editorial All Professions master-detail', () => {
     expect(document.activeElement).toBe(row)
     expect(detail()).toBeNull()
     await act(async () => container.querySelector('.careerSort button[data-sort="trend"]').click())
-    const cta = container.querySelector('.careerToolbar .primaryAction')
-    expect(cta.textContent).toBe(translations.en.review.openCareer(names[1]))
-    expect(container.querySelectorAll('.allPanel .primaryAction')).toHaveLength(1)
+    const cta = container.querySelector('.careerRowSelected .careerOpen')
+    expect(cta.textContent).toContain(translations.en.review.openCareer(names[1]))
+    expect(container.querySelectorAll('.allPanel .careerOpen')).toHaveLength(1)
     await act(async () => cta.click())
     expect(container.querySelector('.bestName').textContent).toBe(names[1])
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
@@ -582,7 +591,7 @@ describe('editorial All Professions master-detail', () => {
   test('selected-career details and roadmap retain one career identity across tabs', async () => {
     const hash = window.location.hash
     await act(async () => rows().find(row => row.dataset.profession === names[2]).click())
-    await act(async () => container.querySelector('.careerToolbar .primaryAction').click())
+    await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('#results-tab-roadmap').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.roadmapHint').textContent).toContain(names[2])
@@ -590,7 +599,7 @@ describe('editorial All Professions master-detail', () => {
     expect(window.location.hash).toBe(hash)
     await openAll()
     expect(rows().find(row => row.getAttribute('aria-pressed') === 'true').dataset.profession).toBe(names[2])
-    await act(async () => container.querySelector('.careerToolbar .primaryAction').click())
+    await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     expect(container.querySelector('.bestName').textContent).toBe(names[2])
   })
 
@@ -600,7 +609,7 @@ describe('editorial All Professions master-detail', () => {
     expect(rows().find(row => row.dataset.profession === names[1]).textContent).toContain(translations.en.review.gapUnavailable)
     await act(async () => container.querySelector('.careerSort button[data-sort="market"]').click())
     expect(rows().find(row => row.dataset.profession === names[1]).textContent).not.toContain('0.0%')
-    await act(async () => container.querySelector('.careerToolbar .primaryAction').click())
+    await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     const details = container.querySelector('.bestPanel')
     expect(details.textContent).toContain(translations.en.review.missingWeights)
     expect(details.textContent).toContain(translations.en.review.partialSignals)
@@ -616,7 +625,7 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => root.render(<AppProvider><Results results={{ ...result, final_scores: undefined }} /></AppProvider>))
     expect(rows()).toHaveLength(0)
     expect(container.querySelector('.allPanel').textContent).toContain(translations.en.review.rankingEmpty)
-    expect(container.querySelector('.careerToolbar .primaryAction')).toBeNull()
+    expect(container.querySelector('.careerRowSelected .careerOpen')).toBeNull()
   })
 
   test('an unavailable saved selection resolves a stable fallback for details, roadmap and persistence', async () => {
@@ -627,7 +636,7 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('.marketQualifier').textContent).toContain('among 7 tracks')
     expect(rows().every(row => !row.querySelector('.careerRowMeta').textContent.includes('among 7 tracks'))).toBe(true)
     await act(async () => container.querySelector('.careerSort button[data-sort="trend"]').click())
-    await act(async () => container.querySelector('.careerToolbar .primaryAction').click())
+    await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     expect(container.querySelector('.gapAssessment').textContent).toContain('Skill-1')
     expect(container.querySelector('.gapAssessment').textContent).not.toContain('Skill-4')
     expect(container.querySelector('.methodologyDetails').textContent).toContain('among 7 tracks')
@@ -643,7 +652,7 @@ describe('editorial All Professions master-detail', () => {
     expect(rows().find(row => row.getAttribute('aria-pressed') === 'true').dataset.profession).toBe(names[6])
     for (const row of rows()) { expect(row.tagName).toBe('BUTTON'); expect(row.tabIndex).toBe(0) }
     await act(async () => container.querySelector('.careerSort button[data-sort="skill"]').click())
-    await act(async () => container.querySelector('.careerToolbar .primaryAction').click())
+    await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 1')
@@ -709,7 +718,8 @@ describe('editorial Learning Roadmap', () => {
     expect(pandas.textContent).toContain('Python'); expect(pandas.textContent).toContain('Missing')
     const tableau = container.querySelector('.dependencyNode[data-skill="tableau"]')
     expect(tableau.textContent).toContain('SQL'); expect(tableau.textContent).toContain('From profile')
-    expect(container.querySelector('.dependencyPanel').textContent).toContain('Recommended next step: Python')
+    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('Recommended next step: Python')
+    expect(container.querySelector('.dependencyPanel').open).toBe(false)
     expect(container.querySelector('.dependencyPanel').textContent).not.toContain('SQL Server')
     expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
   })

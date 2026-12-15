@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
 import styles from './Results.module.css'
-import { getScoreBreakdown, formatMatchScore, formatMatchPoints, formatRawValue } from '../utils/scoring'
+import { getScoreBreakdown, formatMatchScore, formatMatchPoints, formatRawValue, formatNumber, formatDate } from '../utils/scoring'
 import { isDemoSession } from '../utils/demoProfile'
 import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
@@ -43,12 +43,6 @@ const BAR_COLORS = {
   profile_match: 'var(--accent)',
   trend_score: 'var(--text-3)',
   market_share: 'var(--text-2)',
-}
-const PDF_BAR_COLORS = {
-  skill_match:   '#5b8dee',
-  profile_match: '#9b6ddf',
-  trend_score:   '#4caf82',
-  market_share:  '#f0943a',
 }
 const PROFILE_TECH_LABELS = {
   python: 'Python', java: 'Java', c_cpp: 'C/C++', sql: 'SQL', machine_learning: 'Machine Learning',
@@ -92,7 +86,7 @@ const formatCoursePrice = (course, t) => {
   const labels = t.results.courseFilters || {}
   const numeric = Number(course?.price)
   if (type === 'free') return labels.free || 'Free'
-  if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${numeric.toFixed(2)} ${course.currency}`
+  if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${t.review.pointsValue(numeric)} ${course.currency}`
   if (type === 'paid' || numeric > 0) return `${labels.paid || 'Paid'} · ${t.results.verifyPrice}`
   return ''
 }
@@ -276,6 +270,7 @@ const CheckIcon = ({ size = 12 }) => (
 
 /* ─── Progress Ring ──────────────────────────────────────────── */
 function ProgressRing({ value, size = 64, stroke = 5, color = '#5b8dee', animKey }) {
+  const { lang } = useApp()
   const [progress, setProgress] = useState(0)
   const r    = (size - stroke) / 2
   const circ = 2 * Math.PI * r
@@ -290,7 +285,7 @@ function ProgressRing({ value, size = 64, stroke = 5, color = '#5b8dee', animKey
   return (
     <div
       style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke}/>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke}
           strokeLinecap="round"
@@ -304,12 +299,13 @@ function ProgressRing({ value, size = 64, stroke = 5, color = '#5b8dee', animKey
         justifyContent: 'center', fontSize: size < 60 ? '0.65rem' : '0.78rem',
         fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text)',
         flexDirection: 'column', lineHeight: 1.2,
-      }} aria-label={formatMatchScore(value)}><span>{formatMatchPoints(value)}</span><small style={{ fontSize: '.6rem', color: 'var(--text-2)' }}>/100</small></div>
+      }} aria-label={formatMatchScore(value, lang)}><span>{formatMatchPoints(value, lang)}</span><small style={{ fontSize: '.6rem', color: 'var(--text-2)' }}>/100</small></div>
     </div>
   )
 }
 
 function SkillImpactChart({ explanation, profile, t }) {
+  const { lang } = useApp()
   const [expanded, setExpanded] = useState(false)
   const isShap = !!explanation?.shap_explanations?.length
   const rawItems = isShap ? explanation.shap_explanations : explanation?.items || []
@@ -333,7 +329,7 @@ function SkillImpactChart({ explanation, profile, t }) {
       <i className={item.value >= 0 ? styles.skillImpactPositive : styles.skillImpactNegative}
         style={{ [item.value >= 0 ? 'left' : 'right']: '50%', width: `${Math.abs(item.value) / maxAbs * 50}%` }} />
     </span>
-    <span className={styles.skillImpactValue}>{item.value > 0 ? '+' : ''}{item.value.toFixed(2)}%</span>
+    <span className={styles.skillImpactValue}>{item.value > 0 ? '+' : ''}{formatNumber(item.value, lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</span>
   </div>)}</div>
   return <div className={styles.skillExplainBlock}>
     <div className={styles.featureSummary} id="career-feature-contributions">
@@ -342,7 +338,7 @@ function SkillImpactChart({ explanation, profile, t }) {
     </div>
     <ul className={styles.shapLegend}>{t.review.shapSigns.map(([label, description]) => <li key={label}><strong>{label}</strong><span>{description}</span></li>)}</ul>
     <p className={styles.methodNote}>{t.review.shapLimit}</p>
-    <button type="button" className={styles.featureDisclosure} aria-controls="career-feature-contributions" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? t.review.collapseFeatures : t.polish.fullFeatures} ({items.length}) <span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></button>
+    <button type="button" className={styles.featureDisclosure} aria-controls="career-feature-contributions" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? t.review.collapseFeatures : t.polish.fullFeatures} ({items.length}) <svg className={styles.disclosureChevron} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
     <details className={styles.featureDetails}><summary>{t.review.shapHelp}</summary>
       {t.review.shapReading.map(([title, text], index) => <p className={styles.methodNote} key={title}><strong>{title} </strong>{index === 0 ? isShap ? t.polish.shapDenominator : t.review.fallbackDenominator : text}</p>)}
       {!isShap && <p className={styles.methodNote}>{t.results.shapFallback}</p>}
@@ -354,12 +350,10 @@ function ExplainabilityPanel({ profession, t, skillExplanation, profile }) {
   if (!profession) return null
 
   return (
-    <section className={styles.explainCard} data-tour-detail="explanation">
-      <div className={styles.compareHeader}>
-        <span>{t.polish.classifierExplanation}</span>
-      </div>
+    <details className={styles.explainCard} data-tour-detail="explanation">
+      <summary>{t.polish.classifierExplanation}</summary>
       <SkillImpactChart explanation={skillExplanation} profile={profile} t={t}/>
-    </section>
+    </details>
   )
 }
 
@@ -384,11 +378,9 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
   if (!enriched.length) return null
 
   return (
-    <section className={styles.dependencyPanel}>
-      <div className={styles.dependencyHeading}>
-        <h3>{t.results.dependencyTree}</h3>
-        {next && <small>{t.results.nextStep}: {cap(next.skill)}</small>}
-      </div>
+    <div className={styles.nextStepContext}>
+      {next && <p className={styles.nextStep}><strong>{t.results.nextStep}: {cap(next.skill)}</strong></p>}
+    <details className={styles.dependencyPanel}><summary>{t.results.dependencyTree}</summary>
       <p className={styles.methodNote}>{t.review.dependencyShort}</p>
       <details className={styles.featureDetails}><summary>{t.review.dependencyHelp}</summary><p className={styles.methodNote}>{t.review.dependencyNote}</p></details>
       <div className={styles.dependencyTree}>
@@ -411,7 +403,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
           </div>
         ))}
       </div>
-    </section>
+    </details></div>
   )
 }
 
@@ -523,23 +515,25 @@ export function getCourseProviderUrl(course) {
 }
 
 function CourseCard({ course, t, onOpen, onCopy, copied }) {
+  const { lang } = useApp()
   const providerUrl = getCourseProviderUrl(course)
   return (
     <div className={styles.courseWrap}>
       <button type="button" className={styles.course} onClick={() => onOpen(course)}>
-        <span className={styles.coursePlatform}>{course.platform}</span>
         <span className={styles.courseTitle}>{course.title || t.review.courseUntitled}</span>
         <span className={styles.courseMeta}>
-          {course.rating > 0 && <span className={styles.courseRating}>★ {course.rating}</span>}
+          <span className={styles.coursePlatform}>{course.platform}</span>
+          {course.rating > 0 && <span className={styles.courseRating}>★ {t.review.pointsValue(Number(course.rating))}</span>}
           {course.reviews != null && (
             <span className={styles.courseReviews}>
-              {Number(course.reviews).toLocaleString()} {t.results.reviews}
+              {Number(course.reviews).toLocaleString(lang)} {t.results.reviews}
             </span>
           )}
           {course.hasLanguage !== false && <span className={styles.courseReviews}>{t.results.courseLanguages?.[course.language] || course.language}</span>}
           {course.hasLevel !== false && <span className={styles.courseReviews}>{t.results.courseFilters?.levels?.[course.level] || course.level}</span>}
           {formatCoursePrice(course, t) && <span className={styles.coursePrice}>{formatCoursePrice(course, t)}</span>}
         </span>
+        <span className={styles.courseDetailsLabel}>{t.review.courseDetails}</span>
       </button>
       <div className={styles.roadmapCourseActions}>
         {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.secondaryAction}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)}</a>}
@@ -667,7 +661,7 @@ function CourseModal({ course, onClose, t }) {
           <div className={styles.modalMeta}>
             <span className={styles.modalPlatform}>{course.platform}</span>
             {course.rating > 0 && (
-              <span className={styles.modalRating}>★ {course.rating}</span>
+              <span className={styles.modalRating}>★ {t.review.pointsValue(Number(course.rating))}</span>
             )}
           </div>
           <button type="button" className={styles.modalClose} aria-label={t.review.closeCourse} onClick={onClose}>
@@ -727,6 +721,7 @@ function DeepModeBtn({ active, onClick, disabled, lang, t }) {
 
 /* ─── Scoring Formula Header ─────────────────────────────────── */
 function ScoringFormulaHeader({ results, profession, t, profile }) {
+  const { lang } = useApp()
   const components = getScoreBreakdown(results, profession)
   const labels = {
     profile_match: t.results.classification, skill_match: t.results.skillMatch,
@@ -749,15 +744,13 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
           </div>
         ))}
       </div>
+          {!!results.user_skills_ranked?.length && <details className={styles.technicalGroup}>
+            <summary>{t.polish.calculatedSkills}</summary><p>{t.results.skillsTooltip}</p>
+            <dl className={styles.evaluationInputs}>{results.user_skills_ranked.map((item, index) => <div key={index}><dt>{item.skill}</dt><dd>{item.tfidf_weight} · {item.status === 'General/Non-IT Token' ? t.polish.generalToken : t.polish.tokenWeight}</dd></div>)}</dl>
+          </details>}
       <details className={styles.methodDetails}>
         <summary>{t.review.calculationTitle}</summary>
         <p>{hasWeights ? t.review.weightExplanation(components.map(item => Number((item.weight * 100).toFixed(2)))) : t.review.missingWeights}</p>
-        <details className={styles.methodologyDetails}><summary>{t.review.technicalDetails}</summary>
-          <section className={styles.technicalGroup} aria-label={t.review.scoreCalculation}>
-            <h3>{t.review.scoreCalculation}</h3>
-            {hasWeights && components.every(item => item.available) ? <code className={styles.scoreEquation}>
-              {components.map(item => `${(item.value * 100).toFixed(2)} × ${item.weight.toFixed(2)}`).join(' + ')} ≈ {formatMatchScore(results.final_scores[profession])}
-            </code> : <p>{hasWeights ? t.review.partialSignals : t.review.missingWeights}</p>}
             <p className={styles.tableScrollHint}>{t.review.scrollTable}</p>
             <div className={styles.methodTableWrap} tabIndex={0} role="region" aria-label={t.review.scoreCalculation}>
               <table className={styles.methodTable}>
@@ -770,6 +763,12 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
                 </tr>)}</tbody>
               </table>
             </div>
+        <details className={styles.methodologyDetails}><summary>{t.review.technicalDetails}</summary>
+          <section className={styles.technicalGroup} aria-label={t.review.scoreCalculation}>
+            <h3>{t.review.scoreCalculation}</h3>
+            {hasWeights && components.every(item => item.available) ? <code className={styles.scoreEquation}>
+              {components.map(item => `${(item.value * 100).toFixed(2)} × ${item.weight.toFixed(2)}`).join(' + ')} ≈ {formatMatchScore(results.final_scores[profession], lang)}
+            </code> : <p>{hasWeights ? t.review.partialSignals : t.review.missingWeights}</p>}
             <p>{t.review.normalization}</p>
             <p>{t.review.displayPrecision}</p>
           </section>
@@ -780,8 +779,12 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
             <p>{t.review.marketNote}</p>
             <a href="/#methodology">{t.review.sources}</a>
           </section>
+
+        </details>
+      </details>
           <details className={styles.technicalGroup}>
-            <summary>{t.review.modelInputs}</summary>
+            <summary>{t.review.technicalInspection}</summary>
+            <h3>{t.review.modelInputs}</h3>
             <p>{t.review.modelInputsNote}</p>
             <dl className={styles.evaluationInputs}><div><dt>{t.polish.classifierOutput}</dt><dd>{results.classification_scores?.[profession]?.toPrecision(5) ?? '—'}</dd></div></dl>
             <div className={styles.methodTableWrap} tabIndex={0} role="region" aria-label={t.review.modelInputs}>
@@ -798,12 +801,6 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
               </table>
             </div>
           </details>
-          {!!results.user_skills_ranked?.length && <details className={styles.technicalGroup}>
-            <summary>{t.polish.calculatedSkills}</summary><p>{t.results.skillsTooltip}</p>
-            <dl className={styles.evaluationInputs}>{results.user_skills_ranked.map((item, index) => <div key={index}><dt>{item.skill}</dt><dd>{item.tfidf_weight} · {item.status === 'General/Non-IT Token' ? t.polish.generalToken : t.polish.tokenWeight}</dd></div>)}</dl>
-          </details>}
-        </details>
-      </details>
     </section>
   )
 }
@@ -824,6 +821,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const titles = { best: t.results.title, all: t.results.allScores, roadmap: t.results.roadmap, history: t.review.historyTab }
     updatePageMetadata('results', t, lang, titles[tab])
   }, [tab, t, lang])
+  const feedbackDisclosure = useRef(null)
   const careerHeading = useRef(null)
   const detailFocusRequested = useRef(false)
   useEffect(() => {
@@ -1389,7 +1387,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [courseFilters, lang, gapSkillsList, rawRoadmap])
 
   const handleShare = () => {
-    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score) : '—'} · CareerFlow · https://careerflow.live`
+    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'} · CareerFlow · https://careerflow.live`
     if (navigator.share) {
       navigator.share({ title: 'CareerFlow', text }).catch(() => {})
     } else {
@@ -1595,78 +1593,42 @@ export default function Results({ results: initialResults, formData, onBack, onR
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
 
-  const scoreLines = rows
-    .filter(r => activeProf?.[r.key] != null)
-    .map(r => `<div class="score-row">
-      <span class="score-label">${r.label}</span>
-      <div class="score-bar-wrap">
-        <div class="score-bar">
-          <div class="score-fill" style="width:${Math.round(parseFloat(activeProf[r.key]) / r.max * 100)}%;background:${PDF_BAR_COLORS[r.key]}"></div>
-        </div>
-        <span class="score-pct">${Math.round(parseFloat(activeProf[r.key]) / r.max * 100)} / 100</span>
-      </div>
-    </div>`).join('')
-
-  const allScoreLines = sorted.map(p => {
-    const factors = rows.map(r => `<span style="background:${PDF_BAR_COLORS[r.key]};width:${(p.contributions?.[r.key] ?? 0)}%"></span>`).join('')
-    return `<div class="all-score-row">
-      <span class="all-score-name">${esc(profLabel(p.name))}</span>
-      <div class="all-score-track"><i style="width:${pct(p.final_score)}%"></i><b>${factors}</b></div>
-      <span class="all-score-pct">${formatMatchScore(p.final_score)}</span>
-    </div>`
-  }).join('')
-
-  const scoreCircles = sorted.map(p => {
-    const score = pct(p.final_score)
-    return `<div class="score-circle">
-      <div class="circle" style="--score:${score * 3.6}deg"><span>${formatMatchPoints(p.final_score)}<small>/100</small></span></div>
-      <strong>${esc(profLabel(p.name))}</strong>
-    </div>`
-  }).join('')
-
+  const allScoreLines = sorted.map(p => `<div class="all-score-row">
+    <span class="all-score-name">${esc(profLabel(p.name))}</span>
+    <span class="all-score-pct">${formatMatchScore(p.final_score, lang)}</span>
+  </div>`).join('')
+  const scoreLines = rows.filter(r => activeProf?.[r.key] != null).map(r => `<div class="all-score-row">
+    <span>${esc(r.label)}</span><span>${formatMatchScore(activeProf[r.key] / r.max, lang)}</span>
+  </div>`).join('')
   const gapRows = sorted.map(p => {
     const summary = getProfessionRoadmapSummary(results, p.name)
     const total = sumSkillCount(summary.full)
-    const gap = sumSkillCount(summary.gap)
-    const known = Math.max(total - gap, 0)
-    const completion = total ? Math.round(known / total * 100) : 0
-    return `<div class="gap-row">
-      <span>${esc(profLabel(p.name))}</span>
-      <div class="gap-track"><i style="width:${completion}%"></i></div>
-      <b>${known}/${total}</b>
-    </div>`
+    const known = Math.max(total - sumSkillCount(summary.gap), 0)
+    return `<div class="all-score-row"><span>${esc(profLabel(p.name))}</span><span>${known}/${total}</span></div>`
   }).join('')
-
-  const explainRows = rows
-    .filter(r => activeProf?.[r.key] != null)
-    .map(r => `<div class="explain-row">
-      <span>${esc(r.label)}</span>
-      <div><i style="width:${pct(activeProf[r.key], r.max)}%;background:${PDF_BAR_COLORS[r.key]}"></i></div>
-      <b>${pct(activeProf[r.key], r.max)} / 100</b>
-    </div>`)
-    .join('')
 
   const roadmapSections = Object.entries(roadmapAdapted).map(([cat, skills]) =>
     `<div class="rm-section">
       <div class="rm-cat">
-        <span>${catLabel(cat).toUpperCase()}</span>
+        <span>${esc(catLabel(cat))}</span>
         <span class="rm-count">${skillWord(skills.length)}</span>
       </div>
       ${skills.map(s => `<div class="rm-skill">
         <span class="rm-check">□</span>
         <div class="rm-skill-body">
           <span class="rm-skill-name">${esc(cap(s.skill))}</span>
-          ${s.courses.slice(0, 2).map(c => {
+          ${s.courses.map(c => {
             const rating = c.rating && !isNaN(parseFloat(c.rating))
-              ? `<span class="rm-rating">★ ${parseFloat(c.rating).toFixed(1)}</span>`
+              ? `<span class="rm-rating">★ ${formatNumber(c.rating, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>`
               : ''
             const reviews = c.reviews && Number(c.reviews) > 10
-              ? `<span class="rm-reviews">${Number(c.reviews).toLocaleString()} ${t.results.reviews}</span>`
+              ? `<span class="rm-reviews">${Number(c.reviews).toLocaleString(lang)} ${t.results.reviews}</span>`
               : ''
             return `<div class="rm-course">
-              <span class="rm-platform">${esc(c.platform)}</span>
-              <span class="rm-title">${esc(c.title)}</span>
-              <span class="rm-meta">${rating}${reviews}</span>
+              <strong class="rm-title">${esc(c.title)}</strong>
+              <span class="rm-meta">${esc(c.platform)} · ${esc(t.results.courseLanguages?.[c.language] || c.language)} · ${esc(t.results.courseFilters?.levels?.[c.level] || c.level)} · ${esc(formatCoursePrice(c, t))} ${rating}${reviews}</span>
+              <span class="rm-meta">${esc(c.certificate ? t.results.courseFilters.withCertificate : t.results.courseFilters.withoutCertificate)}</span>
+              <a href="${getCourseProviderUrl(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${esc(c.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', c.platform || t.results.courseFilters.platform))}</a>
             </div>`
           }).join('')}
         </div>
@@ -1678,73 +1640,40 @@ export default function Results({ results: initialResults, formData, onBack, onR
   // Username from formData
   const userName = formData?.name || formData?.fullName || ''
   const headerSub = userName
-    ? `${t.results.pdfFor} ${userName} · ${new Date().toLocaleDateString()}`
-    : new Date().toLocaleDateString()
+    ? `${t.results.pdfFor} ${userName} · ${formatDate(new Date(), lang)}`
+    : formatDate(new Date(), lang)
 
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+  const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8">
   <title>${t.results.pdfRoadmap}: ${esc(profLabel(activeProfName))}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500&amp;family=Noto+Sans:wght@400;500;600&amp;family=Noto+Serif:wght@400;500&amp;display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:-apple-system,Segoe UI,sans-serif;color:#1e1e1c;font-size:13px;line-height:1.5}
-    .header{background:#5b8dee;color:white;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
-    .header-title{font-size:15px;font-weight:700}
-    .header-sub{font-size:11px;opacity:0.8}
-    .body{padding:24px}
-    .prof-name{font-size:22px;font-weight:800;letter-spacing:-0.03em;margin-bottom:4px}
-    .prof-sub{font-size:12px;color:#888;margin-bottom:18px}
-    .section-title{font-size:9px;font-weight:700;letter-spacing:0.1em;color:#999;text-transform:uppercase;font-family:monospace;margin-bottom:10px}
-    .scores{margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #eee}
-    .score-circles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-    .score-circle{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #eee;border-radius:8px;break-inside:avoid}
-    .circle{width:38px;height:38px;border-radius:50%;background:conic-gradient(#5b8dee var(--score),#e8edf5 0);display:grid;place-items:center;flex-shrink:0}
-    .circle span{width:29px;height:29px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:9px;font-family:monospace;font-weight:700}
-    .score-circle strong{font-size:10px;line-height:1.25}
-    .all-scores{display:flex;flex-direction:column;gap:7px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #eee}
-    .all-score-row{display:grid;grid-template-columns:150px 1fr 88px;gap:10px;align-items:center}
-    .all-score-name{font-size:11px;color:#444}
-    .all-score-track{position:relative;height:8px;background:#edf1f7;border-radius:99px;overflow:hidden}
-    .all-score-track>i{position:absolute;inset:0 auto 0 0;background:#5b8dee;border-radius:99px}
-    .all-score-track>b{position:absolute;inset:0;display:flex;opacity:.55}
-    .all-score-track>b span{display:block;height:100%}
-    .all-score-pct{font-size:11px;font-family:monospace;text-align:right}
-    .score-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-    .score-label{font-size:11px;color:#666;font-family:monospace;min-width:130px}
-    .score-bar-wrap{flex:1;display:flex;align-items:center;gap:8px}
-    .score-bar{flex:1;height:5px;background:#eee;border-radius:3px;overflow:hidden}
-    .score-fill{height:100%;border-radius:3px}
-    .score-pct{font-size:11px;font-family:monospace;color:#444;min-width:66px;text-align:right}
-    .explain-copy{font-size:12px;color:#555;margin-bottom:10px}
-    .explain{display:flex;flex-direction:column;gap:7px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #eee}
-    .explain-row{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center}
-    .explain-row span{font-size:11px;color:#555}
-    .explain-row div{height:6px;background:#eee;border-radius:99px;overflow:hidden}
-    .explain-row i{display:block;height:100%;border-radius:99px}
-    .explain-row b{font-size:11px;font-family:monospace;text-align:right}
-    .gap-summary{display:flex;flex-direction:column;gap:7px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #eee}
-    .gap-row{display:grid;grid-template-columns:150px 1fr 42px;gap:10px;align-items:center}
-    .gap-row span{font-size:11px}
-    .gap-row b{font-size:11px;font-family:monospace;text-align:right}
-    .gap-track{height:7px;background:#edf1f7;border-radius:99px;overflow:hidden}
-    .gap-track i{display:block;height:100%;background:#4caf82;border-radius:99px}
-    .progress-line{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:10px;border:1px solid #eee;border-radius:8px}
-    .progress-line span{font-size:12px;font-weight:600;min-width:170px}
-    .progress-line i{flex:1;height:8px;background:#edf1f7;border-radius:99px;overflow:hidden}
-    .progress-line b{display:block;height:100%;background:#5b8dee;border-radius:99px}
-    .rm-section{margin-bottom:20px;break-inside:avoid}
-    .rm-cat{font-size:9px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;font-family:monospace;color:#5b8dee;background:#f0f4ff;padding:5px 10px;border-radius:4px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
-    .rm-count{font-weight:400;opacity:0.7;font-size:9px}
-    .rm-skill{display:flex;gap:8px;margin-bottom:10px;padding-left:4px}
-    .rm-check{font-size:12px;color:#bbb;margin-top:1px;flex-shrink:0;font-family:monospace}
-    .rm-skill-body{flex:1}
-    .rm-skill-name{font-size:13px;font-weight:600;display:block;margin-bottom:4px}
-    .rm-course{display:flex;gap:8px;align-items:center;margin-top:3px}
-    .rm-platform{font-size:10px;font-family:monospace;color:#aaa;min-width:48px;flex-shrink:0}
-    .rm-title{font-size:11px;color:#555;flex:1}
-    .rm-meta{display:flex;gap:6px;align-items:center;flex-shrink:0}
-    .rm-rating{font-size:10px;color:#e8a045;font-family:monospace;white-space:nowrap}
-    .rm-reviews{font-size:10px;color:#bbb;font-family:monospace;white-space:nowrap}
-    .footer{margin-top:32px;padding-top:12px;border-top:1px solid #eee;font-size:10px;color:#bbb;font-family:monospace}
-    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{margin:12mm 14mm}}
+    body{font-family:"Noto Sans","Segoe UI",sans-serif;color:#20262c;background:white;font-size:11pt;line-height:1.55}
+    .header{padding:8mm 0 5mm;border-bottom:1px solid #b9c0c5}
+    .header-title,.prof-name,.section-title,.rm-cat{font-family:${lang === 'en' ? 'Newsreader' : '"Noto Serif"'},Georgia,serif;font-weight:500;line-height:1.3}
+    .header-title{font-size:16pt;display:block}
+    .header-sub,.prof-sub,.rm-meta,.footer{font-size:10pt;color:#4b5560}
+    .body{padding-top:6mm}
+    .prof-name{font-size:26pt;margin-bottom:2mm}
+    .prof-sub{margin-bottom:4mm}
+    p{margin:2mm 0 4mm;max-width:72ch;orphans:3;widows:3}
+    .section-title{font-size:17pt;margin:7mm 0 3mm;break-after:avoid}
+    .all-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6mm;padding:2mm 0;border-bottom:1px solid #e1e4e6;break-inside:avoid}
+    .all-score-row span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+    .progress-line{padding:3mm 0;border-block:1px solid #b9c0c5}
+    .rm-cat{font-size:14pt;padding:3mm 0;margin-top:5mm;border-bottom:1px solid #b9c0c5;display:flex;justify-content:space-between;gap:5mm;break-after:avoid}
+    .rm-count{font:400 10pt "Noto Sans",sans-serif;white-space:nowrap}
+    .rm-skill{display:flex;gap:3mm;padding:4mm 0;break-inside:avoid}
+    .rm-check{flex-shrink:0}
+    .rm-skill-body{min-width:0;flex:1}
+    .rm-skill-name{font-weight:600;font-size:12pt}
+    .rm-course{margin-top:3mm;break-inside:avoid;overflow-wrap:anywhere}
+    .rm-title,.rm-meta{display:block}
+    .rm-title{font-weight:500}
+    .rm-rating,.rm-reviews{margin-left:2mm}
+    a{color:#405d73;text-underline-offset:2px;font-size:10pt}
+    .footer{margin-top:8mm;padding-top:3mm;border-top:1px solid #b9c0c5}
+    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:14mm 16mm}}
   </style></head>
   <body>
     <div class="header">
@@ -1755,18 +1684,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="prof-name">${esc(profLabel(activeProfName))}</div>
       <div class="prof-sub">${t.results.pdfSubtitle}</div><p>${esc(t.review.scoreNote)}</p><p>${esc(t.review.marketNote)}</p>
       <div class="section-title">${t.results.pdfAllScores}</div>
-      <div class="score-circles">${scoreCircles}</div>
       <div class="all-scores">${allScoreLines}</div>
       <div class="section-title">${t.results.pdfScores}</div>
-      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p>
-      <div class="section-title">${t.results.pdfExplain}</div>
-      <div class="explain-copy">${esc(t.results.whyTop ? t.results.whyTop(profLabel(activeProf.name)) : '')}</div>
-      <div class="explain">${explainRows}</div>
+      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><p>${esc(t.review.profileText)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
       <div class="section-title">${t.results.pdfSkillGap}</div>
-      <div class="gap-summary">${gapRows}</div>
+      <div class="gap-summary">${gapRows}</div><p>${esc(t.review.coverageNote)}</p>
       <div class="section-title">${t.results.pdfProgress}</div>
-      <div class="progress-line"><span>${esc(t.results.roadmapProgress(doneRoadmapSteps, totalRoadmapSteps))}</span><i><b style="width:${totalRoadmapSteps ? Math.round(doneRoadmapSteps / totalRoadmapSteps * 100) : 0}%"></b></i></div>
-      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p>
+      <div class="progress-line"><span>${esc(t.results.roadmapProgress(doneRoadmapSteps, totalRoadmapSteps))}</span><p>${esc(t.review.manualProgress)}</p></div>
+      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p><p>${esc(t.results.courseCatalogNote)}</p>
       ${roadmapSections}
       <div class="footer">${t.results.pdfGenerated}</div>
     </div>
@@ -1775,7 +1700,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const win = window.open('', '_blank', 'width=800,height=900')
   win.document.write(html)
   win.document.close()
-  win.onload = () => { win.focus(); win.print() }
+  win.onload = async () => { await win.document.fonts.ready; win.focus(); win.print() }
   setPdfLoading(false)
 }
 
@@ -1805,13 +1730,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <div className={styles.contextHeading}>
             <button className={styles.backBtn} onClick={onBack}>{t.results.back}</button>
             <h1 ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
-            {(results._formData || formData)?.gpa != null && <span className={styles.profileMeta}>GPA {(results._formData || formData).gpa}</span>}
+            {(results._formData || formData)?.gpa != null && <span className={styles.profileMeta}>GPA {formatNumber((results._formData || formData).gpa, lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span>}
             {(results._formData || formData)?.field_of_study && <span className={styles.profileMeta}>{t.form.fields[(results._formData || formData).field_of_study] || (results._formData || formData).field_of_study}</span>}
           </div>
           <ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.results.title} />
           <div className={styles.sessionNotice}>
             {(results._isDemo || isDemoSession(results.session_id)) && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
-            {!user ? <p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p>
+            {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
               : (results._isDemo || isDemoSession(results.session_id)) && <p>{t.experience.temporary}</p>}
             {persistenceError && <p role="alert">{t.beta.saveError}</p>}
           </div>
@@ -1828,7 +1753,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           </div>
         </details>
         <div className={styles.resultActions}>
-          <button type="button" hidden={tab === 'best'} className={styles.actionBtnAiSidebar} onClick={handleOpenAiAdvisor}>
+          <button type="button" hidden={tab !== 'all'} className={styles.actionBtnAiSidebar} onClick={handleOpenAiAdvisor}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
             </svg>
@@ -1837,7 +1762,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <details className={styles.actionsDisclosure}>
           <summary>{t.polish.actions}</summary>
           <div className={styles.actionsMenu}>
-          <button type="button" className={styles.actionBtn} onClick={() => setTab('history')}>{t.product.shareFeedback}</button>
+          <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
           <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
             <CheckIcon size={12}/>
             {savedCurrent ? t.results.savedResult : t.results.saveResult}
@@ -1888,20 +1813,20 @@ export default function Results({ results: initialResults, formData, onBack, onR
                 onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
                 aiCtaInfo={aiCtaInfo} onAdvisor={handleOpenAiAdvisor}
                 incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
-                score={<ProgressRing value={activeProf.final_score ?? 0} size={144} stroke={8}
+                score={<ProgressRing value={activeProf.final_score ?? 0} size={112} stroke={6}
                   color="var(--accent)" animKey={animKey} />}
                 scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} profile={profile} />}
                 skillGap={<section className={styles.gapAssessment} aria-label={t.review.skillGaps}>
                   <h2>{t.review.skillGaps}</h2>
                   {activeProf.skillCoverage && <p>{t.review.coverageCount(activeProf.skillCoverage.known.length, activeProf.skillCoverage.total)}</p>}
-                  {missingSkills == null ? <p>{t.review.gapUnavailable}</p> : <>
+                  {missingSkills == null ? <p>{t.review.gapUnavailable}</p> : <div className={styles.skillGroups}><div>
                     <h3>{t.review.knownSkills}</h3>
                     {activeProf.skillCoverage?.known.length ? <div className={styles.gapChips}>{activeProf.skillCoverage.known.map(({cat, skill}) => <span key={`${cat}-${skill}`}>{cap(skill)}</span>)}</div> : <p>{t.review.noSkills}</p>}
-                    <h3>{t.review.missingSkills}</h3>
+                    </div><div><h3>{t.review.missingSkills}</h3>
                     {missingSkills.length ? <div className={styles.gapChips}>{missingSkills.map(({cat, skill}) => <span key={`${cat}-${skill}`}>{cap(skill)}</span>)}</div> : <p>{t.review.gapEmpty}</p>}
-                  </>}
+                  </div></div>}
                   <p className={styles.methodNote}>{t.review.coverageNote}</p>
-                  <button type="button" className={styles.primaryAction} onClick={() => setTab('roadmap')}>{t.results.viewFullRoadmap}</button>
+                  <button type="button" className={styles.advisorLink} onClick={() => setTab('roadmap')}>{t.results.viewFullRoadmap}</button>
                 </section>}
                 explanation={<ExplainabilityPanel
                 profession={activeProf}
@@ -1943,18 +1868,18 @@ export default function Results({ results: initialResults, formData, onBack, onR
                   })}
                 </div>
               }}
-              advisor={<div className={styles.roadmapAdvisor}><div><h3>{aiCtaInfo.title}</h3><p>{aiCtaInfo.subtitle}</p></div><button type="button" className={styles.primaryAction} onClick={handleOpenAiAdvisor}>{aiCtaInfo.button}</button></div>}
+              advisor={<div className={styles.roadmapAdvisor}><div><h3>{aiCtaInfo.title}</h3><p>{aiCtaInfo.subtitle}</p></div><button type="button" className={styles.advisorLink} onClick={handleOpenAiAdvisor}>{aiCtaInfo.button}</button></div>}
             />
           )}
         </div>
-        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><Feedback sessionId={results.session_id} editorial={tab === 'history'} /></div>
+        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><details ref={feedbackDisclosure} className={styles.historyFeedback}><summary>{t.product.shareFeedback}</summary><Feedback sessionId={results.session_id} editorial={tab === 'history'} /></details></div>
         </div>
       </div>
 
       {/* ─ RIGHT CHAT ─ */}
       <AdvisorDrawer open={rightOpen} onClose={closeAdvisor} title={t.results.chatTitle} closeLabel={t.results.closeAiPanel}
         provider={advisorMode === 'preview' ? 'Google Gemini' : LLM_PROVIDERS.find(provider => provider.id === llmProvider)?.name || t.experience.byok}
-        context={<><strong>{profLabel(activeProfName)}</strong><span>{t.review.scoreTitle}: {activeProf?.final_score != null ? formatMatchScore(activeProf.final_score) : '—'}</span></>}
+        context={<><strong>{profLabel(activeProfName)}</strong><span>{t.review.scoreTitle}: {activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'}</span></>}
         width={chatSize.width} widthLabel={t.review.advisorWidth} onResize={startChatResize} onWidthChange={width => setChatSize(size => ({ ...size, width }))}>
         <div className="advisorModes" aria-label={t.results.chatTitle}>
           <button type="button" data-mode="preview" aria-pressed={advisorMode === 'preview'} onClick={() => setAdvisorMode('preview')}>{t.experience.free}</button>

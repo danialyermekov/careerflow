@@ -1,8 +1,10 @@
+import { useApp } from '../../context/AppContext'
 import styles from '../Results.module.css'
-import { formatMatchScore } from '../../utils/scoring'
+import { formatMatchScore, formatNumber } from '../../utils/scoring'
 
 export default function AllProfessionsPanel({ professions, selected, ranks, topName, profLabel, t,
   sortOptions, sortBy, onSort, onSelect, onOpenDetails, marketTrackCount }) {
+  const { lang } = useApp()
   const criterion = { skill: 'skill_match', profile: 'profile_match', trend: 'trend_score', market: 'market_share' }[sortBy]
   const sortLabel = sortOptions.find(option => option.key === sortBy)?.label
   const secondary = profession => {
@@ -11,7 +13,7 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
     const signal = profession.breakdown.find(item => item.key === criterion)
     if (!signal.available) return `${sortLabel}: —`
     return sortBy === 'market' ? `${t.review.demandShare}: ${t.review.marketPercentage(signal.raw)}`
-      : `${sortLabel} · ${t.review.index}: ${(signal.value * 100).toFixed(1)} / 100`
+      : `${sortLabel} · ${t.review.index}: ${formatNumber(signal.value * 100, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 100`
   }
   return <section className={styles.allPanel} aria-label={t.results.tabs.all}>
     <div data-tour-slot="comparison" />
@@ -24,8 +26,7 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
         {sortOptions.map(({ key, label }) => <button key={key} type="button" data-sort={key}
           aria-pressed={sortBy === key} onClick={() => onSort(key)}>{label}</button>)}
       </div>
-      <span>{t.results.sortedBy(sortLabel)}{sortBy !== 'score' && ` · ${t.review.rankNote}`}</span>
-      {selected && <button type="button" className={styles.primaryAction} onClick={onOpenDetails}>{t.review.openCareer(profLabel(selected.name))}</button>}
+      {sortBy !== 'score' && <span>{t.review.rankNote}</span>}
     </div>
     {sortBy === 'market' && <p className={styles.marketQualifier}>{t.review.marketScope(marketTrackCount)}</p>}
     {!professions.length ? <p className={styles.methodNote}>{t.review.rankingEmpty}</p> :
@@ -36,10 +37,11 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
             <span className={styles.careerRowHeading}>
               <span className={styles.careerRank} aria-label={`${t.results.overallRank} ${ranks[profession.name]}`}>#{ranks[profession.name]}</span>
               <span className={styles.careerName}>{profLabel(profession.name)} {profession.name === topName && <span className={styles.careerTopBadge}>{t.results.bestMatch}</span>}</span>
-              <strong className={styles.careerScore}>{profession.final_score == null ? '—' : formatMatchScore(profession.final_score)}</strong>
+              <strong className={styles.careerScore}>{profession.final_score == null ? '—' : formatMatchScore(profession.final_score, lang)}</strong>
             </span>
             <span className={styles.careerRowMeta}>{secondary(profession)}</span>
           </button>
+          {selected?.name === profession.name && <button type="button" className={styles.careerOpen} onClick={onOpenDetails}><span aria-hidden="true">✓ </span>{t.review.openCareer(profLabel(profession.name))}</button>}
         </li>)}
       </ol>}
   </section>

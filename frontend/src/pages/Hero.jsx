@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { formatNumber } from '../utils/scoring'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import styles from './Hero.module.css'
 
 const tracks = ['Data Analyst', 'Software Engineer', 'Machine Learning Engineer', 'Cloud Engineer', 'Data Scientist', 'Data Engineer', 'Business Analyst']
 
 export default function Hero({ onStart, onDemo, demoLoading = false, error = '' }) {
-  const { t } = useApp()
+  const { t, lang } = useApp()
   const [demoSource, setDemoSource] = useState('hero')
   const launchDemo = source => { setDemoSource(source); onDemo() }
   const demoButton = source => <>
-    <button className={`${styles.cta} ${styles.demoCta}`} onClick={() => launchDemo(source)} disabled={demoLoading}
+    <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={() => launchDemo(source)} disabled={demoLoading}
       aria-label={demoLoading ? t.experience.preparingDemo : t.experience.liveDemo}>
       <span aria-hidden="true" style={{ visibility: demoLoading ? 'hidden' : 'visible' }}>{t.experience.liveDemo}</span>
       <span aria-hidden="true" style={{ visibility: demoLoading ? 'visible' : 'hidden' }}>{t.experience.preparingDemo}</span>
@@ -35,13 +36,15 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <span className="visuallyHidden" role="status">{demoLoading ? t.experience.preparingDemo : ''}</span>
     <div className={styles.landing} aria-busy={demoLoading}>
     <section className={styles.hero}>
-      <h1 className={styles.title}>{t.hero.titleStart}<em>{t.hero.titleEnd}</em></h1>
+      <h1 className={styles.title}>{t.hero.titleStart}{t.hero.titleEnd}</h1>
       <p className={styles.subtitle}>{t.hero.subtitle}</p>
       <div className={styles.ctaGroup}>
+        <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
         {demoButton('hero')}
-        <button className={styles.secondaryCta} onClick={onStart}>{t.review.start}</button>
-        <a className={styles.secondaryCta} href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a>
       </div>
+      <a className={styles.methodologyLink} href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a>
+      <p className={styles.accessNote}>{t.hero.recommendationAccess}</p>
+      <p className={styles.guestNote}>{t.hero.guestNote}</p>
       <div className={styles.metrics}>
         {[t.hero.trackCount, '2023', t.hero.signalCount, t.hero.guestAccess].map((value, index) => <div key={value}>
           <strong>{value}</strong><span>{t.hero.metricDescriptions[index]}</span>
@@ -64,7 +67,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         <div className={styles.preview}>
           <div className={styles.previewHeader}>
             <div><strong>{t.hero.sampleProfile}</strong><p>{t.hero.demoInput}</p></div>
-            <span className={styles.badge}>GPA: {DEMO_PROFILE.gpa} / 4.0</span>
+            <span className={styles.badge}>GPA: {formatNumber(DEMO_PROFILE.gpa, lang, { minimumFractionDigits: 1 })} / {formatNumber(4, lang, { minimumFractionDigits: 1 })}</span>
             <div className={styles.chips}>{DEMO_PROFILE.skills.map(skill => <span key={skill}>{skill}</span>)}</div>
           </div>
           <div className={styles.previewBody}>
@@ -128,8 +131,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <div className={styles.finalCta}>
         <h2>{t.review.ctaTitle}</h2><p>{t.review.ctaText}</p>
         <div className={styles.ctaGroup}>
+          <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
           {demoButton('closing')}
-          <button className={styles.secondaryCta} onClick={onStart}>{t.hero.cta}</button>
           <a className={styles.secondaryCta} href="#career-tracks" onClick={scrollToSection}>{t.hero.tracksTitle}</a>
         </div>
         <p className={styles.note}>{t.experience.byokText}</p>
