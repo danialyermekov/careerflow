@@ -6,11 +6,11 @@
 
 <p align="center">ML-powered career recommendations, skill-gap insights, and personalized learning roadmaps.</p>
 
-> **Live demo is offline.** The Azure deployment was shut down when the trial subscription ended; run it locally with Docker (see [Quick Start With Docker](#quick-start-with-docker)).
+> **Hosting:** production is moving from Azure (whose subscription ended) to Render's free plan; see [Production Deployment](#production-deployment). Until the custom domain is switched, run it locally with Docker (see [Quick Start With Docker](#quick-start-with-docker)).
 
 CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using the similarity of your skills to job-posting skill profiles and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
 
-**Status:** v1.1 MVP. It ran on Azure Container Apps until the trial subscription ended; the deployment setup below is kept for reference. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
+**Status:** v1.1 MVP. It ran on Azure Container Apps until the subscription ended and now deploys to Render's free plan. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
 
 **Data scope:** Skill profiles and market signals come from historical 2023 job postings, not a live vacancy feed. Scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
 
@@ -290,7 +290,7 @@ React frontend
 | Frontend | React, Framer Motion, CSS Modules |
 | AI advisor | Gemini Free Preview; optional Claude/Gemini BYOK via `anthropic` / `google-genai` |
 | Testing / quality | Pytest, Ruff, Pyright, React Scripts/Jest |
-| Deployment | Azure Container Apps (production); Docker / Docker Compose (local) |
+| Deployment | Render free plan via `render.yaml` (production); Docker / Docker Compose (local) |
 
 ## Repository Structure
 
@@ -374,116 +374,46 @@ Open [http://localhost:18002](http://localhost:18002); stop with `docker stop ca
 - **Reproducible Dependency Locking:** Frontend packages are installed strictly via `npm ci` matching `package-lock.json`. Backend dependencies are synchronized via `uv sync --locked --no-dev` using the committed `uv.lock`.
 - **Durable Storage:** Supabase PostgreSQL survives container replacement. Migrations are a separate operation; no new PostgreSQL container or automatic database reset is used. Production migrations require a reviewed target, backup and release procedure.
 - **Single Instance / Worker:** Guest state and basic IP rate limits are process-local. Keep 1 replica and 1 Uvicorn worker until a shared temporary-state/rate-limit store is introduced. Authenticated AI context is loaded from the owned PostgreSQL session.
-- **Cloud Ingress (Azure Container Apps):** The container listens on internal port `8000` HTTP; Azure ingress handles public HTTPS for `careerflow.live`. The 9 October 2026 read-only check found single-revision mode, 0–1 replicas and ready image `careerflowacr.azurecr.io/careerflow:v1.1-73e220b`. Scale-to-zero can discard guest state. The image starts one Uvicorn worker with proxy-header support and access logs disabled; its wildcard forwarded-header trust assumes traffic arrives through the trusted ingress and needs review before exposing that server directly.
+- **Cloud Ingress (Render):** The container listens on port `8000` HTTP (`PORT=8000` in `render.yaml`); Render terminates public HTTPS. The service scales to zero after inactivity, which discards guest state. The image starts one Uvicorn worker with proxy-header support and access logs disabled; its wildcard forwarded-header trust assumes traffic arrives through Render's proxy.
 - **BYOK AI Security:** No LLM API keys are baked into the image. BYOK credentials stay in browser memory and travel only with explicit AI requests in secure headers. The optional free Gemini preview reads its separate backend-owned key from runtime environment, never from React configuration. No owner Anthropic key is required.
 
 ## Production Deployment
 
-Production CD is **manual only**: GitHub **Actions → Deploy production → Run workflow → branch `main`**. Merge the deployment workflow PR into `main` first. Only run it after approving that exact commit for production. Pushes and merges run CI but never deploy; non-main dispatches fail. Production runs are serialized without cancelling an in-progress deployment.
+Production runs on **Render's free plan** as one Docker web service described by [`render.yaml`](render.yaml) (a Render Blueprint). The previous Azure Container Apps pipeline was removed when the Azure subscription ended; it is preserved at the [`v1.1-diploma`](https://github.com/danialyermekov/careerflow/tree/v1.1-diploma) tag.
 
-### One-time GitHub configuration
+### How a release happens
 
-In **Settings → Secrets and variables → Actions → Secrets**, retain the existing repository **secrets** `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, and supply:
+1. A change merges into `main` through a pull request (direct pushes to `main` are blocked).
+2. **Release checks** runs `backend`, `frontend` and `docker` (builds the production image, starts it and checks `/health`, reports its size).
+3. Render deploys that `main` commit only after those checks pass (`autoDeployTrigger: checksPass`). It builds the root `Dockerfile`, starts the container and switches traffic once `/health` responds.
 
-| Repository secret | Value |
-| --- | --- |
-| `REACT_APP_SUPABASE_URL` | The existing production Supabase project's HTTPS URL |
-| `REACT_APP_SUPABASE_PUBLISHABLE_KEY` | That same project's public publishable key (or legacy `anon` key) |
+### First-time setup
 
-Use these exact secret names; the workflow reads `secrets`, not repository `vars`. Both names were verified in GitHub Settings on 14 October 2026; stored values cannot be read back. These values are public browser configuration and intentionally appear in the final JavaScript, even when stored as GitHub Secrets. Never use a database password, `sb_secret_*` key or `service_role` JWT. `REACT_APP_API_URL` is explicitly empty for same-origin production. Every production build validates the URL/public key before compilation and checks their presence in the generated main JavaScript afterward, without printing either value. Release-check builds use explicit dummy public fixtures so fork PRs need no production secrets; those builds are never deployed. The deployment builds its own image with the real repository secrets.
+1. In the Render dashboard choose **New → Blueprint**, connect this repository and select `render.yaml`.
+2. Render asks for every variable marked `sync: false`. Enter them in the dashboard; never commit them:
 
-GitHub Secrets do not populate local shells or `.env` files. For local Auth, copy `frontend/.env.example` to `frontend/.env` and fill it locally with the approved project's public URL and publishable key. For a frontend served by FastAPI on port 8000, set `REACT_APP_API_URL=` (same origin), run `npm run build` from that checkout's `frontend`, then start its backend with `uv run --locked uvicorn main:app --host 127.0.0.1 --port 8000` from `backend`. Check the existing port owner first: on 14 October 2026, localhost:8000 and :3000 came from the separate `CareerFlow-design` checkout, not this `careerflow` folder. Its served `main.cc90b52c.js` matched that checkout byte-for-byte. Rebuilding a different checkout cannot update that server. Restart when changing checkout or `FRONTEND_BUILD_DIR`; by default the backend serves its own sibling `frontend/build`. Do not replace a running checkout with a CI fixture build.
+| Variable | Where it comes from | Used at |
+| --- | --- | --- |
+| `REACT_APP_SUPABASE_URL` | Supabase → Project Settings → API → Project URL | build (React) and runtime |
+| `REACT_APP_SUPABASE_PUBLISHABLE_KEY` | Supabase → API keys → publishable key (`sb_publishable_…`) | build (React) and runtime |
+| `SUPABASE_URL` | same Project URL | runtime (token verification) |
+| `DATABASE_URL` | Supabase → Connect → Session pooler URI, with `?sslmode=require` and a URL-encoded password | runtime |
+| `SUPABASE_SECRET_KEY` | Supabase → API keys → secret key (`sb_secret_…`) | runtime (account deletion) |
 
-For development on port 3000, `npm start` reads frontend `.env` at startup; restart it after changing those values. In Supabase Auth, enable Google/GitHub and allow the exact redirect origins in use, including `http://localhost:8000/auth/callback`, `http://localhost:3000/auth/callback` or `https://careerflow.live/auth/callback`. Use `127.0.0.1` entries separately if that hostname is used. Provider credentials stay in Supabase. Enabled sign-in buttons verify client configuration only; completing OAuth is a separate check.
+   Render passes service environment variables to Docker builds as build arguments, so the two `REACT_APP_…` values reach the React bundle.
+3. In Supabase → Authentication → URL Configuration, add the Render URL (`https://<service>.onrender.com/auth/callback`) and later the custom domain to the redirect allow-list.
+4. Optional: to enable the server-funded Gemini preview, add `GEMINI_DEMO_API_KEY` and set `GEMINI_DEMO_ENABLED=true` in the dashboard.
 
-The existing `careerflow-github-deploy` Entra application uses issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`, and subject:
+### Custom domain
 
-```text
-repo:danialyermekov@188733471/careerflow@1233169767:ref:refs/heads/main
-```
+Add `careerflow.live` and `www.careerflow.live` under the service's **Settings → Custom Domains** and create the DNS records Render shows at the domain registrar. The app redirects `www` and plain HTTP to `https://careerflow.live`.
 
-The repository's immutable OIDC subject setting and owner/repository IDs were checked against this credential. No GitHub `production` environment is used: adding one changes the subject to an environment context and requires a separately approved federated credential (including these immutable IDs). Do not replace the branch subject with an older name-only example. Actions uses OIDC, not a service-principal password or registry administrator login.
+### Free-plan limits
 
-The deployment reuses `careerflow-rg`, `careerflowacr` and the existing `careerflow` Container App. GitHub-hosted Docker builds replace ACR Tasks: the pipeline never submits, polls or reads an ACR task. It does not require Pay-As-You-Go, new Azure services or a registry admin account. Existing ACR storage and Container Apps usage still consume the trial credit.
-
-For the registry's existing **LegacyRegistryPermissions** mode, the federated deployment identity needs **AcrPush** at the `careerflowacr` resource scope. Preserve registry management read access for `az acr show`/login using **Reader** at that same scope if no existing read grant covers it. **AcrPush** grants image push/pull, not registry management read or deletion. Keep **Container Apps Contributor** scoped to the existing app for image-only updates and revision inspection. The Container App's existing registry-pull identity/configuration remains separate and must remain valid. Do not grant subscription-wide Contributor or Owner to the deployment identity.
-
-An authorized Azure RBAC administrator must review and run the following manually; the workflow never assigns permissions. These commands use the existing deployment application's client ID (the value represented by `AZURE_CLIENT_ID`), not a password:
-
-```bash
-az login
-az account set --subscription '<existing-production-subscription-id>'
-DEPLOY_CLIENT_ID='<existing-careerflow-github-deploy-client-id>'
-DEPLOY_OBJECT_ID=$(az ad sp show --id "$DEPLOY_CLIENT_ID" --query id --output tsv)
-ACR_ID=$(az acr show --name careerflowacr --resource-group careerflow-rg --query id --output tsv)
-az acr show --name careerflowacr --resource-group careerflow-rg \
-  --query '{id:id,loginServer:loginServer,mode:roleAssignmentMode,adminEnabled:adminUserEnabled}'
-az role assignment list --assignee "$DEPLOY_OBJECT_ID" --scope "$ACR_ID" --include-inherited \
-  --query '[].{role:roleDefinitionName,scope:scope}' --output table
-# Add only grants missing at this scope; allow time for RBAC propagation.
-az role assignment create --assignee-object-id "$DEPLOY_OBJECT_ID" \
-  --assignee-principal-type ServicePrincipal --role AcrPush --scope "$ACR_ID"
-az role assignment create --assignee-object-id "$DEPLOY_OBJECT_ID" \
-  --assignee-principal-type ServicePrincipal --role Reader --scope "$ACR_ID"
-# After confirming no other workflow uses Tasks, remove the obsolete registry-scoped grant.
-az role assignment delete --assignee "$DEPLOY_OBJECT_ID" \
-  --role 'Container Registry Tasks Contributor' --scope "$ACR_ID"
-```
-
-Confirm the scope/login server and `LegacyRegistryPermissions` before assigning anything; leave the admin account disabled. Keep the existing OIDC federation and app-scoped grant unchanged. Removing Tasks Contributor does not remove the required read access when Reader is present. If the old grant is inherited/shared, review it separately rather than deleting it at a broader scope. See Microsoft's [AcrPush role definition](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/containers#acrpush) and [ACR authentication guidance](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-authentication).
-
-If ACR is changed to ABAC mode, this pipeline intentionally stops. That mode requires separately reviewed repository permissions (for example, Repository Writer with a `careerflow` condition); do not change the registry mode as part of this refactor.
-
-### What happens and how to verify it
-
-1. The existing **Release checks** workflow runs both `backend` (tests, deployment safety tests, Ruff, Pyright) and `frontend` (tests, build/prerender/SEO). All jobs check out the dispatch's exact `github.sha`, even if `main` advances during the run.
-2. GitHub builds the root Dockerfile for **Linux/amd64** with the existing public frontend arguments, validates the compiled frontend configuration, and loads the image into the runner's Docker daemon. GitHub build cache (`mode=max`) reuses unchanged layers, including the intermediate frontend stage, without storing a separate Azure cache image. Cache layers contain public browser configuration, never runtime credentials. Build records/summaries are disabled; GitHub masks the repository secrets, and only public browser configuration enters Docker arguments. The build finishes **before** Azure OIDC login.
-3. After OIDC login, the script checks Azure resource/configuration preflight and records the previous serving revision/image, then uses `az acr login` and `docker push`. Tags are `careerflow:sha-<full-commit-SHA>-<public-config-hash>-<GitHub-run-ID>-<attempt>`, preventing retries from overwriting earlier release tags. It validates the push digest against registry metadata before updating production. `latest` is never used. Push/login failures are reported with bounded, credential-redacted diagnostics; runner registry credentials are removed on success or failure.
-4. The existing app's single container image is updated to **`careerflowacr.azurecr.io/careerflow@sha256:<digest>`**, an immutable content reference. Domain/ingress, runtime environment and secrets, registry configuration, scaling and the Dockerfile's one worker are preserved. Migrations are separate and are never run here.
-5. The script checks the actual ready revision's digest, active/provisioned/healthy status and **100% traffic**, then requests `https://careerflow.live/health` and checks Azure state again. An old revision's HTTP 200 cannot satisfy this verification. Startup/health polling has a ten-minute budget with bounded CLI/HTTP timeouts, including scale-to-zero cold starts; Docker pushes have a thirty-minute timeout and the complete deployment job a sixty-minute limit.
-
-The run is successful only when the **deploy** job and its final **Deployment verified** summary succeed. Its summary records the commit, image tag/digest, GitHub run/attempt (in the image tag), verified revision, and **previous serving revision/image for rollback**. Record these before any manual intervention. A failed verification does not prove the update failed: the new revision may already be serving, so inspect Azure before retrying or rolling back.
-
-To identify the currently serving version (the app template can lead traffic during an update):
-
-```bash
-REVISION=$(az containerapp show --name careerflow --resource-group careerflow-rg \
-  --query properties.latestReadyRevisionName --output tsv)
-az containerapp revision show --name careerflow --resource-group careerflow-rg \
-  --revision "$REVISION" \
-  --query '{revision:name,image:properties.template.containers[0].image,active:properties.active,health:properties.healthState,provisioning:properties.provisioningState,running:properties.runningState,traffic:properties.trafficWeight}'
-```
-
-Match its digest to the successful deployment's summary. Use `az acr repository show --name careerflowacr --image 'careerflow@sha256:<digest>' --query '{digest:digest,tags:tags}'` to recover retained SHA-tag metadata without Tasks. `/health` is liveness; it does not independently establish database readiness or the deployed commit.
-
-Only one release tag is pushed per manual run/attempt; ACR deduplicates shared layers. Cache loss affects build time, not correctness. Periodically review storage manually and retain the serving digest plus approved rollback images; no automated purge or deletion role is added. Never delete an image referenced by a serving revision or the recorded rollback target.
-
-### Manual rollback
-
-Rollback requires an operator's explicit approval; it is never automatic. Stop/resolve any in-progress **Deploy production** run first and coordinate manual Azure changes with deployments. Use the **previous serving image** from the run summary, preferably its digest; keep rollback images in ACR. Check that the previous release remains compatible with the current database schema and runtime settings. Rolling back an image does not undo database migrations or restore earlier environment values.
-
-After `az login` and selecting the intended subscription:
-
-```bash
-# Set this to the recorded working digest/tag, not latest or the failed image.
-PREVIOUS_IMAGE='careerflowacr.azurecr.io/careerflow@sha256:<previous-digest>'
-az containerapp update --name careerflow --resource-group careerflow-rg \
-  --container-name careerflow --image "$PREVIOUS_IMAGE" --no-wait --output none
-```
-
-For the initial pre-CD release, the read-only check found `careerflowacr.azurecr.io/careerflow:v1.1-73e220b`, revision `careerflow--0000003`; confirm its continued availability rather than treating this historical value as a permanent rollback target. Use an image-only update in single-revision mode, rather than changing revision mode or traffic rules to activate an old revision.
-
-Repeat the version-inspection commands above for up to ten minutes until **latestRevisionName equals latestReadyRevisionName**, the ready revision uses exactly `$PREVIOUS_IMAGE`, is active/Provisioned/Healthy and has traffic `100`. Then run `curl --fail --max-time 30 https://careerflow.live/health` and inspect the ready revision again. `Running` and `RunningAtMaxScale` are healthy running states; `ScaledToZero` is valid before the health request wakes the app. If readiness/health does not converge, stop and inspect diagnostics; do not repeatedly change production settings to make the check pass.
-
-### Common failures
-
-- **Missing/public-key validation:** set both repository secrets for the existing production Supabase project; server keys are rejected before any build/update.
-- **OIDC login (`AADSTS700213` / no matching credential):** compare the issuer, audience and exact immutable branch subject; check whether an environment/custom OIDC template was added. Keep `id-token: write` confined to the deployment job. Do not create a client secret as a workaround.
-- **Runner build:** inspect the GitHub build step. The Dockerfile and frontend validation remain unchanged. A failed build stops before Azure login; retry only after fixing the reported error. Do not enable shell tracing/debug output or upload unredacted build records.
-- **ACR login/push:** verify registry-scoped AcrPush and management read permissions, legacy RBAC mode and registry connectivity. Allow RBAC propagation. `TasksOperationsNotAllowed` is avoided because no Tasks API is called; enabling admin credentials or upgrading the subscription is not a workaround used here. A failed push/digest confirmation cannot reach the Container App update.
-- **Container App authorization:** verify the app-scoped Contributor role and current CLI. Review the exact denied operation/scope before assigning additional permissions; avoid YAML/environment-changing update commands. No permission expansion is automated.
-- **Image pull or revision startup:** inspect the revision's Azure system logs/probes and the existing registry-pull configuration. Check port 8000 and runtime Supabase settings without printing their values. The workflow does not reset secrets, configure registry credentials or migrate the database.
-- **Unexpected topology or unfinished update:** the pipeline stops if revision mode, container, port, domain, 0–1 replica assumptions or latest/ready revisions differ. Resolve that state deliberately before another dispatch.
+- The service sleeps after about 15 minutes without requests. The first request after that waits for the container to start and for the demand model and course catalog to load, which can take a minute or more on the free plan's small CPU share.
+- Memory is 512 MB; the backend uses about 240 MB after its first recommendation.
+- One instance and one Uvicorn worker, which the process-local guest state and rate limits require anyway. A restart or sleep ends guest sessions early.
+- Rollback: in Render → **Events**, redeploy an earlier successful deploy.
 
 ## Local Development
 
@@ -710,7 +640,7 @@ Example response:
 
 ## Testing
 
-CI already exists in [.github/workflows/ci.yml](.github/workflows/ci.yml): backend tests (excluding the running-server recommendation tests), frontend tests and a production build run on pushes and pull requests. This workflow verifies code; it does not deploy Azure.
+CI already exists in [.github/workflows/ci.yml](.github/workflows/ci.yml): backend tests (excluding the running-server recommendation tests), frontend tests and a production build, plus a Docker image build with a /health smoke test and size report, run on pushes and pull requests. The workflow itself does not deploy; Render deploys a main commit after these checks pass.
 
 Backend unit/API tests, from a development environment:
 
@@ -857,7 +787,7 @@ See the [demand research methodology](<ml/demand prediction/README.md>) for temp
 
 ## Current Limitations
 
-- Self-service Supabase Auth deletion requires the server-only Supabase administrator key, which was not configured in the audited Azure runtime; do not assume the full deletion flow is available.
+- Self-service Supabase Auth deletion requires the server-only Supabase administrator key, which must be set as `SUPABASE_SECRET_KEY` in the Render dashboard; do not assume the full deletion flow is available.
 - Guest state and basic request limits are process-local; use one worker/replica. Restart or scale-to-zero can end guest sessions before the two-hour TTL.
 - Production Google/GitHub login is maintainer-confirmed; development callback allow-lists, infrastructure retention and provider-log handling need separate configuration/review.
 - Course price values are numeric because the dataset does not include a currency column.

@@ -2,7 +2,6 @@ name: Release checks
 on:
   push:
   pull_request:
-  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -20,10 +19,7 @@ jobs:
         working-directory: backend
       - run: uv run --locked --extra dev python -m pytest --ignore=tests/test_recommendations.py
         working-directory: backend
-      - name: Deployment safety tests (no Azure or production requests)
-        run: uv run --locked --extra dev python -m unittest discover -s ../.github/scripts -p test_deploy.py
-        working-directory: backend
-      - run: uv run --locked --extra dev python -m ruff check . ../.github/scripts
+      - run: uv run --locked --extra dev python -m ruff check .
         working-directory: backend
       - run: uv run --locked --extra dev python -m pyright
         working-directory: backend

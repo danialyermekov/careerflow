@@ -1,0 +1,33 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# One Docker web service on the free plan. The image serves both the API and the built React app.
+services:
+  - type: web
+    name: careerflow
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Deploy a new main commit only after its GitHub checks (backend, frontend, docker) pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      # The container listens on 8000 (Dockerfile CMD); Render routes traffic to PORT.
+      - key: PORT
+        value: "8000"
+      # Public values, also passed to the Docker build as build args for the React bundle.
+      - key: REACT_APP_SUPABASE_URL
+        sync: false
+      - key: REACT_APP_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # Server-only values. sync: false means they are entered in the Render dashboard, never committed.
+      - key: SUPABASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      # The server-funded Gemini preview stays off until a dedicated key is added in the dashboard.
+      - key: GEMINI_DEMO_ENABLED
+        value: "false"
