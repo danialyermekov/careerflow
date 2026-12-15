@@ -11,6 +11,7 @@ from api.routes.recommendations import recommendation_state
 from api.schemas.requests import ChatRequest, TrialRequest
 from api.schemas.responses import ChatResponse, PreviewChatResponse, PreviewStatusResponse, TranscriptionResponse
 from application import ai_trial
+from application.assistant_context import market_context
 from domain.chat_policy import is_career_chat_allowed, off_topic_response
 from core.logging import log_failure
 from infrastructure import guest_sessions
@@ -42,6 +43,10 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
     except Exception as exc:
         log_failure('Preview generation', exc)
         ai_trial.finish(key, reservation, refund=True)
+        if safe_llm_error(exc).code in ('rate_limited', 'key_rejected'):
+            # Out of quota or credit, or the key was revoked: retrying today would only fail again.
+            ai_trial.close_for_today()
+            ai_trial.error('trial_unavailable')
         ai_trial.error('trial_provider_failed')
     ai_trial.finish(key, reservation)
     return {'response': answer, 'remaining': remaining, 'provider': 'gemini'}
@@ -50,9 +55,10 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
 @router.post('/chat', response_model=ChatResponse)
 def chat(request: ChatRequest, http_request: Request, credentials: tuple[str, str] = Depends(get_llm_credentials),
          user=Depends(optional_user), llm=Depends(get_llm)):
-    context = recommendation_state(request.session_id, http_request, user)['results']['context']
+    results = recommendation_state(request.session_id, http_request, user)['results']
     if not is_career_chat_allowed(request.message):
         return {'response': off_topic_response(request.lang)}
+    context = results['context'] + market_context(results)
     provider, api_key = credentials
     try:
         return {'response': llm.chat(context=context, history=[item.model_dump() for item in request.history],
@@ -81,7 +87,8 @@ async def transcribe_voice(request: Request, lang: str = 'en',
 def chat_stream(request: ChatRequest, http_request: Request, credentials: tuple[str, str] = Depends(get_llm_credentials),
                 user=Depends(optional_user), llm=Depends(get_llm)):
     provider, api_key = credentials
-    context = recommendation_state(request.session_id, http_request, user)['results']['context']
+    results = recommendation_state(request.session_id, http_request, user)['results']
+    context = results['context'] + (market_context(results) if is_career_chat_allowed(request.message) else '')
 
     def generate():
         try:
