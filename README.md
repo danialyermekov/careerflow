@@ -6,23 +6,11 @@
 
 <p align="center">ML-powered career recommendations, skill-gap insights, and personalized learning roadmaps.</p>
 
-<p align="center">
-  <a href="https://careerflow.live">Website</a> ·
-  <a href="https://careerflow.live/feedback">Feedback</a> ·
-  <a href="mailto:contact@careerflow.live">Contact</a>
-</p>
+> **Live demo is offline.** The Azure deployment was shut down when the trial subscription ended; run it locally with Docker (see [Quick Start With Docker](#quick-start-with-docker)).
 
-<p align="center">
-  <a href="https://careerflow.live/about">About</a> ·
-  <a href="https://careerflow.live/roadmap">Roadmap</a> ·
-  <a href="https://careerflow.live/changelog">Changelog</a> ·
-  <a href="https://careerflow.live/privacy">Privacy</a> ·
-  <a href="https://careerflow.live/terms">Terms</a>
-</p>
+CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using profile classification, skill similarity and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
 
-CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using profile classification, skill similarity and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. Try the **Guided Demo** on the [live website](https://careerflow.live) for an immediate recommendation and a guided results tour, or enter your own profile in guest mode. Sign in to save private history and learning progress.
-
-**Status:** v1.1 public MVP, actively developed and deployed on Azure Container Apps. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
+**Status:** v1.1 MVP. It ran on Azure Container Apps until the trial subscription ended; the deployment setup below is kept for reference. Google/GitHub OAuth and private history use Supabase Auth and PostgreSQL. The core ML recommendations and roadmap require no AI API key. The optional AI Advisor offers an enabled **Gemini Free Preview with up to three messages** on production, plus Claude/Gemini bring-your-own-key (BYOK) chat.
 
 **Data scope:** Market signals come from historical 2023 job postings, not a live vacancy feed. The profile classifier is trained on synthetic educational data; scores are exploratory guidance, not predictions of career success. Dataset provenance and methodology are documented below.
 
@@ -37,7 +25,6 @@ The original project authors are:
 | Name | GitHub |
 | --- | --- |
 | Danial Yermekov | https://github.com/danialyermekov |
-| Adil Token | https://github.com/Adlkrut |
 | Nurbek Seiilbek | https://github.com/Nurbek399 |
 | Turan Tastan | https://github.com/another-restless-student23 |
 
