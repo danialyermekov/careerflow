@@ -27,3 +27,18 @@ jobs:
         env:
           # Supabase session-pooler URL (same value as on Render), stored as a repository secret.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Ranking quality on the vacancies just stored (scripts/evaluate_ranking.py); the report is a run artifact.
+      - name: Evaluate profession ranking
+        continue-on-error: true
+        run: |
+          uv run --locked --no-dev python scripts/evaluate_ranking.py --db --out ranking-evaluation.md
+          cat ranking-evaluation.md >> "$GITHUB_STEP_SUMMARY"
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ranking-evaluation
+          path: backend/ranking-evaluation.md
+          if-no-files-found: ignore

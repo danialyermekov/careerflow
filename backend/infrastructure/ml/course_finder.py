@@ -8,6 +8,108 @@ from core.config import TOP_N_COURSES
 from infrastructure.ml.artifacts import load_courses
 from utils.python_types import safe
 
+# How each skill is named in course titles and catalog topics, as regular expressions over lowercase text.
+# Skills not listed are searched by their own name as a whole word. Ambiguous names (c, r, go, 1c, soc)
+# need context, or a networking course called "JNCIS part 1C" would teach 1C.
+SEARCH_TERMS: dict[str, tuple[str, ...]] = {
+    'c': (r'\bc \(programming language\)', r'\bc programming\b', r'\bprogramming in c(?![\w+#])', r'\bc language\b',
+          r'\bязык[еа]? c(?![\w+#])', r'(?<![\w+#])c(?![\w+#])\s*(?:/|и)\s*c\+\+'),
+    'r': (r'\br \(programming language\)', r'\br programming\b', r'\bprogramming (?:in|with) r\b', r'\b(?:in|with|using) r\b(?![\w.\'-])',
+          r'\bязык[еа]? r\b', r'\bна r\b'),
+    'go': (r'\bgolang\b', r'\bgo programming\b', r'\bgo \(golang\)', r'\bязык[еа]? go\b', r'\bна go\b', r'\bpro go\b',
+           r'\bgo developer\b', r'\bgo-разработ'),
+    'java': (r'\bjava\b(?!\s*script)',),
+    '1c': (r'\b1[сc]\s*:', r'(?<![\w-])1[сc]\s+(?:предприятие|бухгалтерия|упп|зуп|erp|программист|разработ)',
+           r'(?:программист\w*|разработ\w*|платформ\w*|конфигураци\w*|администрирован\w*)\s+1[сc]\b'),
+    'sas': (r'\bsas\b(?! token)',),
+    'excel': (r'\bexcel\b',),
+    'powerbi': (r'\bpower\s*bi\b',),
+    'react.js': (r'\breact(?:\.?js)?\b(?!\s+native)',),
+    'angular.js': (r'\bangular(?:\.?js)?\b',),
+    'vue.js': (r'\bvue(?:\.?js)?\b',),
+    'node.js': (r'\bnode(?:\.?js)?\b',),
+    'next.js': (r'\bnext\.?js\b',),
+    'no-sql': (r'\bno-?sql\b',),
+    'ci/cd': (r'\bci\s*/\s*cd\b', r'\bcontinuous (?:integration|delivery|deployment)\b'),
+    'rest api': (r'\brest(?:ful)?\s+apis?\b', r'\brest-?api\b'),
+    'a/b testing': (r'\ba/?b[\s-]?test', r'\bа/б[\s-]?тест'),
+    'scikit-learn': (r'\bscikit[\s-]?learn\b', r'\bsklearn\b'),
+    'machine learning': (r'\bmachine learning\b', r'машинн\w+ обучени'),
+    'deep learning': (r'\bdeep learning\b', r'глубок\w+ обучени', r'нейронн\w+ сет'),
+    'llm': (r'\bllms?\b', r'\blarge language models?\b', r'\bgpt\b', r'\bprompt engineering\b'),
+    'nlp': (r'\bnlp\b', r'\bnatural language processing\b', r'обработк\w+ естественного языка'),
+    'computer vision': (r'\bcomputer vision\b', r'\bopencv\b', r'компьютерн\w+ зрени'),
+    'rag': (r'\brag\b', r'\bretrieval[\s-]augmented\b'),
+    'statistics': (r'\bstatistics\b', r'\bstatistical\b', r'статистик'),
+    'etl': (r'\betl\b', r'\bdata pipelines?\b'),
+    'data modeling': (r'\bdata model(?:l)?ing\b', r'\bdimensional model', r'моделировани\w+ данных'),
+    'postgresql': (r'\bpostgre(?:s|sql)\b',),
+    'gcp': (r'\bgcp\b', r'\bgoogle cloud\b'),
+    'aws': (r'\baws\b', r'\bamazon web services\b'),
+    'azure': (r'\bazure\b',),
+    'monitoring': (r'\bprometheus\b', r'\bgrafana\b', r'\bobservability\b', r'\b(?:system|infrastructure|application|it) monitoring\b',
+                   r'мониторинг\w*'),
+    'networking': (r'\bcomputer network', r'\bnetworking\b', r'\bccna\b', r'\btcp/ip\b', r'компьютерн\w+ сет', r'\bсет(?:и|ей) передачи'),
+    'agile': (r'\bagile\b', r'\bscrum\b', r'\bkanban\b', r'\bскрам\b', r'\bаджайл'),
+    'jira': (r'\bjira\b',),
+    'confluence': (r'\bconfluence\b',),
+    'microsoft 365': (r'\b(?:microsoft|office) 365\b', r'\bm365\b', r'\bintune\b', r'\bexchange (?:server|online)\b'),
+    'windows server': (r'\bwindows server\b',),
+    'active directory': (r'\bactive directory\b', r'\bentra id\b'),
+    'vmware': (r'\bvmware\b', r'\bvsphere\b', r'\bhyper-v\b'),
+    'cisco': (r'\bcisco\b', r'\bccna\b', r'\bccnp\b'),
+    'vpn': (r'\bvpn\b',),
+    'zabbix': (r'\bzabbix\b', r'\bnagios\b'),
+    'itil': (r'\bitil\b', r'\bitsm\b', r'\bservicenow\b'),
+    'firewalls': (r'\bfirewalls?\b', r'\bfortinet\b', r'\bfortigate\b', r'\bpalo alto\b', r'межсетев\w+ экран'),
+    'siem': (r'\bsiem\b', r'\bsplunk\b', r'\bqradar\b'),
+    'soc': (r'\bsoc analyst\b', r'\bsecurity operations cent', r'\bsoc\b(?!\s*2)'),
+    'iam': (r'\biam\b', r'\bidentity and access management\b'),
+    'owasp': (r'\bowasp\b', r'\bweb application security\b'),
+    'iso 27001': (r'\biso\s*/?\s*(?:iec\s*)?27001\b', r'\bnist\b'),
+    'penetration testing': (r'\bpenetration test', r'\bpentest', r'\bethical hacking\b', r'пентест', r'этичн\w+ хак'),
+    'vulnerability management': (r'\bvulnerability (?:management|assessment|scanning)\b', r'\bnessus\b', r'уязвимост'),
+    'figma': (r'\bfigma\b',),
+    'adobe photoshop': (r'\bphotoshop\b',),
+    'adobe illustrator': (r'\badobe illustrator\b', r'\billustrator cc\b', r'\billustrator\s+\d{4}\b', r'\billustrator\b(?= for| course| essentials| masterclass)'),
+    'adobe after effects': (r'\bafter effects\b',),
+    'adobe indesign': (r'\bindesign\b',),
+    'ux research': (r'\bux research', r'\buser research\b', r'\busability testing\b', r'ux[\s-]исследован'),
+    'prototyping': (r'\b(?:ux|ui|app|web|figma|rapid|interactive)\s+prototyp', r'\bprototyping\b(?=.*\b(?:ux|ui|figma|design))', r'\bwireframing\b',
+                    r'прототипировани\w*\s+(?:интерфейс|сайт|в figma|приложени)'),
+    'design systems': (r'\bdesign systems?\b', r'дизайн[\s-]систем'),
+    'test automation': (r'\btest automation\b', r'\bautomation testing\b', r'\bautomated testing\b', r'автоматизаци\w+ тестировани', r'автотест'),
+    'manual testing': (r'\bmanual testing\b', r'\bsoftware testing\b', r'ручн\w+ тестировани', r'тестировани\w+ (?:по|программного)'),
+    'jmeter': (r'\bjmeter\b', r'\bload testing\b', r'\bperformance testing\b', r'нагрузочн\w+ тестировани'),
+    'bpmn': (r'\bbpmn\b', r'\bbusiness process model'),
+    'uml': (r'\buml\b',),
+    'requirements': (r'\brequirements (?:gathering|elicitation|analysis|management|engineering)\b', r'\bsoftware requirements\b',
+                     r'\buser stories\b', r'\bbusiness analysis\b', r'бизнес[\s-]анализ', r'требовани\w+ к по', r'работ\w+ с требованиями'),
+    'stakeholder management': (r'\bstakeholder (?:management|engagement)\b', r'управлени\w+ стейкхолдер'),
+    'product management': (r'\bproduct management\b', r'\bproduct manager\b', r'\bproduct owner\b', r'продакт[\s-]менеджмент',
+                           r'управлени\w+ продукт'),
+    'product analytics': (r'\bproduct analytics\b', r'\bgoogle analytics\b', r'\bamplitude\b', r'\bmixpanel\b', r'продуктов\w+ аналитик'),
+    'risk management': (r'\b(?:project|it|operational) risk management\b', r'\brisk management (?:for|in) (?:projects|it)\b',
+                        r'управлени\w+ рисками проект'),
+    'pmp': (r'\bpmp\b', r'\bprince2\b', r'\bpmbok\b'),
+    'ms project': (r'\b(?:ms|microsoft) project\b',),
+    'data visualization': (r'\bdata visuali[sz]ation\b', r'визуализаци\w+ данных'),
+    'sql server': (r'\bsql server\b', r'\bt-sql\b'),
+    'chef': (r'\bchef (?:infra|automate|cookbook)', r'\bchef\b(?= devops| configuration| for devops)'),
+    'gdpr': (r'\bgdpr\b',),
+    'ssis': (r'\bssis\b', r'\bsql server integration services\b'),
+}
+
+
+def skill_pattern(skill: str) -> str:
+    """A regular expression for the skill in lowercase course titles and topics."""
+    terms = SEARCH_TERMS.get(skill)
+    if terms:
+        return '|'.join(f'(?:{term})' for term in terms)
+    name = re.escape(skill.lower().replace('_', ' '))
+    return rf'(?<![\w+#.]){name}(?![\w+#])'
+
+
 class CourseFinderService:
     def __init__(self):
         self.courses, self.profession_profiles = load_courses()
@@ -196,6 +298,7 @@ class CourseFinderService:
             df['number_of_reviews'] = pd.to_numeric(df['number_of_reviews'], errors='coerce').fillna(0).astype(np.int32)
             df['_title_lower'] = df['title'].str.lower()
             df['_desc_lower'] = df['description'].astype(str).str.lower()
+            df['_topic_lower'] = df['topic'].fillna('').astype(str).str.lower()
             
             # Ленивая нормализация для применения фильтров на уровне векторных операций
             df['_level_normalized'] = df['difficulty'].apply(self._normalize_level).astype('category')
@@ -213,79 +316,35 @@ class CourseFinderService:
         return self._df_prepared
 
     def _find_courses_en(self, skill: str, top_n: int = TOP_N_COURSES, filters: dict[str, Any] | None = None) -> list:
-        skill_clean = skill.lower().replace('_', ' ')
-        df = self._prepare_base_dataframe()
-        
-        safe_skill = re.escape(skill_clean)
-        pattern = rf'(?<!\w){safe_skill}(?!\w)'
-
-        mask_in_title = df['_title_lower'].str.contains(pattern, regex=True, na=False)
-        mask_in_desc = df['_desc_lower'].str.contains(pattern, regex=True, na=False)
-        
-        combined_mask = mask_in_title | mask_in_desc
-        df = df[combined_mask].copy()
-        
-        # Применение динамических фильтров пользователя
-        df = self._apply_dynamic_filters(df, filters or {})
-
-        if df.empty:
-            return []
-
-        # Пересчет масок под отфильтрованный датафрейм
-        mask_level_1 = df['_title_lower'].str[:40].str.contains(skill_clean, regex=False, na=False)
-        mask_level_2 = df['_title_lower'].str.contains(pattern, regex=True, na=False) & ~mask_level_1
-        mask_level_3 = df['_desc_lower'].str.contains(pattern, regex=True, na=False) & ~df['_title_lower'].str.contains(pattern, regex=True, na=False)
-
-        conditions = [mask_level_1, mask_level_2, mask_level_3]
-        df['match_level'] = np.select(conditions, [1, 2, 3], default=4)
-        df['fair_score'] = df['rating'] * np.log1p(df['number_of_reviews'])
-
-        df = df.sort_values(by=['match_level', 'fair_score'], ascending=[True, False])
-        df = df.drop_duplicates(subset=['title'], keep='first')
-        
-        return [self._serialize_course_row(row) for _, row in df.head(top_n).iterrows()]
+        return self._search(skill, top_n, filters, prefer_russian=False)
 
     def _find_courses_ru(self, skill: str, top_n: int = TOP_N_COURSES, filters: dict[str, Any] | None = None) -> list:
-        skill_clean = skill.lower().replace('_', ' ')
-        base_df = self._prepare_base_dataframe()
-        
-        # Filter out rows where priority is NaN to match original loop logic exactly
-        base_df_valid = base_df[base_df['priority'].notna()]
-        
-        # Search title and description for matching terms
-        title_lower = base_df_valid['_title_lower']
-        desc_lower  = base_df_valid['_desc_lower']
+        return self._search(skill, top_n, filters, prefer_russian=True)
 
-        mask_title_any   = title_lower.str.contains(skill_clean, regex=False, na=False)
-        mask_desc        = desc_lower.str.contains(skill_clean, regex=False, na=False)
+    def _search(self, skill: str, top_n: int, filters: dict[str, Any] | None, prefer_russian: bool) -> list:
+        """Courses whose title or catalog topic names the skill, best first.
 
-        combined_mask = mask_title_any | mask_desc
-        df = base_df_valid[combined_mask].copy()
-        
-        # Применение динамических фильтров пользователя
-        df = self._apply_dynamic_filters(df, filters or {})
-
+        Descriptions are not searched: they mention many tools in passing, which put a water-quality course
+        under "monitoring". Russian search keeps only courses with a catalog priority (Russian-language
+        platforms first) and sorts by it.
+        """
+        pattern = skill_pattern(skill)
+        df = self._prepare_base_dataframe()
+        if prefer_russian:
+            df = df[df['priority'].notna()]
+        in_topic = df['_topic_lower'].str.contains(pattern, regex=True, na=False)
+        in_title = df['_title_lower'].str.contains(pattern, regex=True, na=False)
+        df = self._apply_dynamic_filters(df[in_topic | in_title].copy(), filters or {})
         if df.empty:
             return []
-
-        # Vectorized match level calculation
-        title_sub_lower = df['_title_lower'].str[:40]
-        mask_level_1 = title_sub_lower.str.contains(skill_clean, regex=False, na=False)
-        mask_level_2 = df['_title_lower'].str.contains(skill_clean, regex=False, na=False) & ~mask_level_1
-        mask_level_3 = df['_desc_lower'].str.contains(skill_clean, regex=False, na=False) & ~df['_title_lower'].str.contains(skill_clean, regex=False, na=False)
-
-        conditions = [mask_level_1, mask_level_2, mask_level_3]
-        df['match_level'] = np.select(conditions, [1, 2, 3], default=4)
+        title_start = df['_title_lower'].str[:40].str.contains(pattern, regex=True, na=False)
+        in_title = df['_title_lower'].str.contains(pattern, regex=True, na=False)
+        df['match_level'] = np.select([title_start, in_title], [1, 2], default=3)  # 3: topic only
         df['fair_score'] = df['rating'] * np.log1p(df['number_of_reviews'])
-
-        # Multi-column sort by priority ascending, match_level ascending, and fair_score descending
-        df = df.sort_values(by=['priority', 'match_level', 'fair_score'], ascending=[True, True, False])
+        order = ['priority', 'match_level', 'fair_score'] if prefer_russian else ['match_level', 'fair_score']
+        df = df.sort_values(by=order, ascending=[True] * (len(order) - 1) + [False])
         df = df.drop_duplicates(subset=['title'], keep='first')
-
-        results = []
-        for _, row in df.head(top_n).iterrows():
-            results.append(self._serialize_course_row(row))
-        return results
+        return [self._serialize_course_row(row) for _, row in df.head(top_n).iterrows()]
 
     def find_courses(self, skill: str, lang: str = 'en') -> list:
         """Courses for one skill in the user's language, best first."""
