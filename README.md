@@ -686,7 +686,7 @@ Frontend tests cover session-only key storage, saving/removal and masking, the a
 
 ### Docker build fails with `IncompleteRead`
 
-This is usually a network interruption while downloading large Python wheels such as pandas, scikit-learn, or LightGBM.
+This is usually a network interruption while downloading large Python wheels such as pandas or scikit-learn.
 
 Retry:
 
@@ -695,7 +695,7 @@ docker compose -p careerflow-local --env-file frontend/.env build app
 docker compose -p careerflow-local --env-file frontend/.env up -d --no-build app
 ```
 
-### `/recommend` returns `No module named 'lightgbm'`
+### `/recommend` returns `No module named '…'`
 
 The backend is running outside the environment where dependencies were installed.
 
