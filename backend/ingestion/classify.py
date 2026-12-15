@@ -2,6 +2,11 @@
 
 Professions come from the job title only: descriptions mention neighbouring roles too often.
 Rules are checked in order, so the more specific roles come first.
+
+Skills come from the description, split into required and nice-to-have: a line under a heading
+such as "Nice to have" or "Будет плюсом", or a line that says "is a plus", only adds nice-to-have
+skills. Company boilerplate ("About us", "What we offer") adds nothing, so an investor called
+Spark Capital or a perk mentioning Python courses does not count.
 """
 import html
 import re
@@ -37,7 +42,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 # Titles with these words are not the IT roles CareerFlow covers, even if a rule matches.
 EXCLUDED_TITLE = re.compile(
     r'\b(?:sales|account\s+executive|recruit\w*|marketing\s+manager|support\s+(?:agent|specialist)|'
-    r'customer\s+success|developer\s+relations|devrel|vp|vice\s+president|director|teacher|tutor|trainer|instructor|writer|annotat\w*|ai\s+training|'
+    r'customer\s+success|business\s+developer|developer\s+relations|devrel|vp|vice\s+president|director|teacher|tutor|trainer|instructor|writer|annotat\w*|ai\s+training|'
     r'продаж|менеджер\s+по\s+продажам|рекрутер)\b',
     re.IGNORECASE,
 )
@@ -46,10 +51,12 @@ EXCLUDED_TITLE = re.compile(
 SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'python': (r'\bpython\d?\b', r'\bpyspark\b'),
     'sql': (r'\bsql\b', r'\bt-sql\b', r'\bpl/sql\b', r'\bmysql\b'),
-    'r': (r'\br\s+(?:programming|language|studio)\b', r'\brstudio\b', r'\btidyverse\b', r'\bggplot2?\b', r'\bdplyr\b'),
+    'r': (r'(?-i:(?<![\w&-])R(?![\w&\'-])(?!\s+(?!(?:or|and|for|with)\b)[a-z]))', r'\br\s+(?:programming|language|studio)\b', r'\brstudio\b', r'\btidyverse\b', r'\bggplot2?\b', r'\bdplyr\b'),
     'java': (r'\bjava\b(?!\s*script)',),
     'scala': (r'\bscala\b',),
-    'go': (r'\bgolang\b', r'\bgo\s+(?:developer|engineer|language|programming)\b'),
+    # "Go" and "C" are only trusted capitalised and outside a phrase ("Go beyond", "C-level", "Objective-C").
+    'go': (r'\bgolang\b', r'\bgo\s+(?:developer|engineer|language|programming)\b', r'(?-i:(?<![\w-])Go(?![\w-])(?!\s+(?!(?:or|and)\b)[a-z]))'),
+    'c': (r'(?-i:(?<![\w+#/.-])C(?![\w+#/.-])(?!\s+(?!(?:or|and)\b)[a-z]))', r'\bansi\s+c\b', r'\bembedded\s+c\b'),
     'javascript': (r'\bjavascript\b', r'\bes6\b'),
     'typescript': (r'\btypescript\b',),
     'c++': (r'(?<![\w+])c\+\+(?![\w+])', r'\bcpp\b'),
@@ -57,8 +64,10 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'php': (r'\bphp\b',),
     'ruby': (r'\bruby\b',),
     'rust': (r'\brust\b',),
+    'dart': (r'\bdart\b',),
+    'bash': (r'\bbash\b', r'\bshell\s+script', r'\bpowershell\b'),
     'kotlin': (r'\bkotlin\b',),
-    'swift': (r'\bswift\b',),
+    'swift': (r'(?-i:\bSwift(?:UI)?\b)(?!\s+(?:action|response|payment|transfer|code|network))',),
     'vba': (r'\bvba\b',),
     'sas': (r'\bsas\b',),
     'excel': (r'\bexcel\b',),
@@ -70,7 +79,17 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'scikit-learn': (r'\bscikit[-\s]?learn\b', r'\bsklearn\b'),
     'tensorflow': (r'\btensorflow\b',),
     'pytorch': (r'\bpytorch\b',),
-    'spark': (r'\bspark\b', r'\bpyspark\b'),
+    'spark': (r'\b(?:apache\s+)?spark\b(?!\s+capital)', r'\bpyspark\b'),
+    'etl': (r'\betl\b', r'\belt\s+pipelines?\b', r'\bdata\s+pipelines?\b'),
+    'data modeling': (r'\bdata\s+modell?ing\b', r'\bdimensional\s+model', r'\bstar\s+schema\b'),
+    'bigquery': (r'\bbigquery\b',),
+    'clickhouse': (r'\bclickhouse\b',),
+    'rabbitmq': (r'\brabbitmq\b',),
+    'mlops': (r'\bmlops\b', r'\bmlflow\b', r'\bkubeflow\b'),
+    'nlp': (r'\bnlp\b', r'\bnatural\s+language\s+processing\b'),
+    'computer vision': (r'\bcomputer\s+vision\b', r'\bopencv\b'),
+    'rag': (r'\brag\b', r'\bretrieval[-\s]augmented\b'),
+    'a/b testing': (r'\ba/b\s+test', r'\bexperimentation\s+platform'),
     'airflow': (r'\bairflow\b',),
     'kafka': (r'\bkafka\b',),
     'databricks': (r'\bdatabricks\b',),
@@ -91,20 +110,38 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'terraform': (r'\bterraform\b',),
     'ansible': (r'\bansible\b',),
     'jenkins': (r'\bjenkins\b',),
-    'linux': (r'\blinux\b',),
-    'git': (r'\bgit\b', r'\bgithub\b', r'\bgitlab\b'),
-    'react.js': (r'\breact(?:\.js|js)?\b',),
+    'linux': (r'\blinux\b', r'\bubuntu\b', r'\bdebian\b', r'\bred\s*hat\b', r'\bcentos\b'),
+    'networking': (r'\btcp/ip\b', r'\bnetworking\b(?!\s+(?:events?|opportunit))', r'\bnetwork\s+protocols?\b', r'\bdns\b'),
+    'ci/cd': (r'\bci\s*/\s*cd\b', r'\bcontinuous\s+(?:integration|delivery|deployment)\b', r'\bgithub\s+actions\b', r'\bgitlab\s+ci\b', r'\bargo\s*cd\b'),
+    'helm': (r'\bhelm\b',),
+    'monitoring': (r'\bprometheus\b', r'\bgrafana\b', r'\bdatadog\b', r'\bobservability\b'),
+    'microservices': (r'\bmicro-?services\b',),
+    'git': (r'\bgit\b', r'\bgit(?:hub|lab)\b(?!\s+(?:username|profile|account|handle|link|url)s?\b)'),
+    'react.js': (r'\breact(?:\.js|js)?\b(?!\s+native)(?!\s+(?:to|quickly|fast)\b)',),
+    'react native': (r'\breact\s+native\b',),
+    'flutter': (r'\bflutter\b',),
+    'android': (r'\bandroid\b',),
+    'ios': (r'\bios\b',),
+    'html': (r'\bhtml5?\b',),
+    'css': (r'\bcss3?\b', r'\bsass\b', r'\btailwind'),
+    'rest api': (r'\brest(?:ful)?\s+apis?\b', r'\brestful\b', r'\brest\b(?=\s*(?:,|/|and|or)\s*(?:graphql|grpc|soap))'),
+    'graphql': (r'\bgraphql\b',),
+    'grpc': (r'\bgrpc\b',),
     'angular.js': (r'\bangular(?:\.js|js)?\b',),
     'vue.js': (r'\bvue(?:\.js|js)?\b',),
     'next.js': (r'\bnext\.js\b', r'\bnextjs\b'),
     'node.js': (r'\bnode(?:\.js|js)\b',),
     'django': (r'\bdjango\b',),
+    'ruby on rails': (r'\bruby\s+on\s+rails\b', r'(?-i:\bRails\b)'),  # lowercase "rails" is payment rails
+    'laravel': (r'\blaravel\b',),
     'flask': (r'\bflask\b',),
     'fastapi': (r'\bfastapi\b',),
     'spring': (r'\bspring\s+(?:boot|framework)\b',),
     'jira': (r'\bjira\b',),
+    'agile': (r'\bagile\b', r'\bscrum\b', r'\bkanban\b'),
+    'salesforce': (r'\bsalesforce\b(?!\s+tower)',),
     'confluence': (r'\bconfluence\b',),
-    'machine learning': (r'\bmachine\s+learning\b',),
+    'machine learning': (r'\bmachine\s+learning\b', r'\bml\b'),
     'deep learning': (r'\bdeep\s+learning\b',),
     'llm': (r'\bllms?\b', r'\blarge\s+language\s+models?\b'),
     'statistics': (r'\bstatistics\b', r'\bstatistical\b'),
@@ -130,3 +167,62 @@ def plain_text(markup: str | None) -> str:
 def extract_skills(*texts: str | None) -> tuple[str, ...]:
     text = ' '.join(plain_text(part) for part in texts if part)
     return tuple(skill for skill, pattern in _COMPILED_SKILLS.items() if pattern.search(text))
+
+
+_BLOCK_START = re.compile(r'(?=<\s*(?:p|li|h\d|div|ul|ol|tr|section)\b)', re.IGNORECASE)
+_BLOCK_END = re.compile(r'(</\s*(?:p|li|h\d|div|ul|ol|tr|section)\s*>|<\s*br\s*/?>)', re.IGNORECASE)
+_EMPHASIS = re.compile(r'<\s*(h\d|strong|b)\b[^>]*>.*?</\s*\1\s*>', re.IGNORECASE | re.DOTALL)
+_NICE_HEADING = re.compile(
+    r'nice[\s-]+to[\s-]+have|bonus\s+points|bonus(?:es)?\s*(?:if|skills|qualifications)|\bpreferred\b|\bpluses\b|\bplus(?:es)?\s*:'
+    r'|would\s+be\s+a\s+plus|good\s+to\s+have|additional\s+skills|desired|desirable|optional|appreciate|would\s+be\s+great|extra\s+credit|не\s+обязательно'
+    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет',
+    re.IGNORECASE)
+_NICE_LINE = re.compile(
+    r'\b(?:is|are|would\s+be|as)\s+an?\s+(?:big\s+|huge\s+|strong\s+)?(?:plus|bonus|advantage|asset)\b|\ba\s+plus\b|\bnice[\s-]+to[\s-]+have\b'
+    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ',
+    re.IGNORECASE)
+_SKIP_HEADING = re.compile(
+    r'about\s+(?:us|the\s+company|[A-Z]\w+$)|who\s+we\s+are|what\s+we\s+offer|benefits|perks|compensation|our\s+(?:offer|benefits|investors)'
+    r'|why\s+(?:join|work)|how\s+to\s+apply|^process\b|hiring\s+process|application\s+process|process\s+overview|in\s+it\s+for\s+you|equal\s+opportunit'
+    r'|о\s+компании|мы\s+предлагаем|условия',
+    re.IGNORECASE)
+_PARENTHESES = re.compile(r'\([^()]*\)')
+_HEADING_MAX_WORDS = 8
+
+
+def _is_heading(line: str, raw: str) -> bool:
+    """A short line that ends with a colon or is entirely a heading or bold text."""
+    if not 0 < len(line.split()) <= _HEADING_MAX_WORDS:
+        return False
+    return line.endswith(':') or (_EMPHASIS.search(raw) is not None and not plain_text(_EMPHASIS.sub('', raw)).strip(' :.-–—'))
+
+
+def extract_skill_sections(title: str | None, description: str | None, *extra: str | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Canonical skills a posting requires, and those it only lists as nice to have."""
+    required_text: list[str] = [title or '', *(part or '' for part in extra)]
+    nice_text: list[str] = []
+    mode = 'required'
+    for raw in _BLOCK_END.sub(r'\1\n', _BLOCK_START.sub('\n', description or '')).splitlines():
+        line = ' '.join(plain_text(raw).split())
+        if not line:
+            continue
+        if _is_heading(line, raw):
+            mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'required'
+            if mode != 'required':
+                continue  # a heading such as "Python" or "Tech stack:" still names skills
+        if mode == 'skip':
+            continue
+        if mode == 'nice':
+            nice_text.append(line)
+            continue
+        marker = _NICE_LINE.search(line)
+        aside = next((m for m in _PARENTHESES.finditer(line) if marker and m.start() <= marker.start() < m.end()), None)
+        if aside is None:
+            (nice_text if marker else required_text).append(line)
+        else:
+            # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
+            nice_text.append(aside.group())
+            required_text.append(line[:aside.start()] + line[aside.end():])
+    required = extract_skills(*required_text)
+    nice = tuple(skill for skill in extract_skills(*nice_text) if skill not in required)
+    return required, nice

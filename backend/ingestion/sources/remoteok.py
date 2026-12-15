@@ -8,7 +8,7 @@ from datetime import datetime
 
 import httpx
 
-from ingestion.classify import extract_skills, profession_for_title
+from ingestion.classify import extract_skill_sections, profession_for_title
 from ingestion.record import Vacancy
 
 NAME = 'remoteok'
@@ -32,6 +32,7 @@ def parse(job: dict) -> Vacancy | None:
     location = (job.get('location') or '').strip()
     worldwide = location.lower() in WORLDWIDE
     published = job.get('date')
+    skills, nice_skills = extract_skill_sections(title, job.get('description'), ' '.join(job.get('tags') or []))
     return Vacancy(
         source=NAME,
         source_id=str(job['id']),
@@ -39,7 +40,8 @@ def parse(job: dict) -> Vacancy | None:
         company=job.get('company'),
         url=url,
         profession=profession,
-        skills=extract_skills(title, ' '.join(job.get('tags') or []), job.get('description')),
+        skills=skills,
+        nice_skills=nice_skills,
         is_remote=True,
         worldwide=worldwide,
         eligible_countries=('KZ',) if 'kazakhstan' in location.lower() else (),

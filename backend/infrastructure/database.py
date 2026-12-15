@@ -110,7 +110,8 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('company', sa.Text),
     sa.Column('url', sa.Text, nullable=False),
     sa.Column('profession', sa.String(100), nullable=False),
-    sa.Column('skills', sa.JSON, nullable=False),
+    sa.Column('skills', sa.JSON, nullable=False),  # required by the posting
+    sa.Column('nice_skills', sa.JSON, nullable=False, server_default='[]'),  # listed only as nice to have
     sa.Column('location_country', sa.String(2)),
     sa.Column('is_remote', sa.Boolean, nullable=False),
     sa.Column('worldwide', sa.Boolean, nullable=False),

@@ -46,6 +46,7 @@ def purge(connection: sa.Connection, now: datetime) -> int:
 def _row(item: Vacancy, seen_at: datetime) -> dict:
     row = asdict(item)
     row['skills'] = list(item.skills)
+    row['nice_skills'] = list(item.nice_skills)
     row['eligible_countries'] = list(item.eligible_countries)
     row['first_seen_at'] = seen_at
     row['last_seen_at'] = seen_at
