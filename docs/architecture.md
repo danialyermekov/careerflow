@@ -78,7 +78,7 @@ Importing the app creates routing/configuration objects but loads no ML artifact
 
 - The saved classifier, preprocessors, TF-IDF objects and catalog are unchanged. Loading is separated from inference in `artifacts.py`.
 - Production ranking kept weights **0.38 / 0.35 / 0.20 / 0.07**, sum/max normalization, zero-denominator fallback, four-decimal rounding and tie ordering. *Later change:* the profile classifier was removed; ranking now uses skill match **0.70**, demand trend **0.20** and market share **0.10**, each max-normalized.
-- The demand service historically fits LightGBM once at initialization against a calendar week mapped into 2023. Preparation is now explicit and separate from inference; replacing it with a different persisted estimator would change behavior. No new trained artifact was generated.
+- The demand service reads `models/demand_scores_by_week.json`. `scripts/precompute_demand.py` builds it with `infrastructure/ml/demand_training.py`, which trains LightGBM for each 2023 week exactly as the service formerly did at startup; LightGBM is an optional `train` extra that the production image does not install. With `WARM_UP_ON_START=true` the app loads the skill matcher, demand table and course catalog in a background thread at startup.
 - Offline profession-profile construction is separated from runtime skill-gap calculation. Existing research notebooks/environments and apparent data/model duplicates are retained.
 - API output models exclude unset fields recursively, preserving existing absent fields rather than adding null/default values. DataFrames, SQL rows and internal storage fields are not exposed.
 

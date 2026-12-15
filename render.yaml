@@ -28,6 +28,9 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY
         sync: false
+      # Load the models right after start instead of on the first visitor's request.
+      - key: WARM_UP_ON_START
+        value: "true"
       # The server-funded Gemini preview stays off until a dedicated key is added in the dashboard.
       - key: GEMINI_DEMO_ENABLED
         value: "false"

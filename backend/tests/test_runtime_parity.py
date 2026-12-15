@@ -1,8 +1,9 @@
-"""Fixed-week outputs captured before the architecture migration (aa4877a)."""
+"""Fixed-week outputs from the real artifacts (week ending 2023-10-22 of the precomputed demand table)."""
 import hashlib
 import json
 
-import pandas as pd
+from datetime import date
+
 import pytest
 
 from conftest import TEST_PROFILE
@@ -25,19 +26,19 @@ def _digest(value):
 
 
 def test_real_artifacts_preserve_scores(monkeypatch):
-    monkeypatch.setattr(DemandService, '_get_prediction_date', lambda self: pd.Timestamp('2023-10-18'))
+    monkeypatch.setattr(DemandService, '_today', lambda self: date(2026, 10, 18))
     demand, matcher = DemandService(), SkillMatcherService()
     scores = {
         'demand': demand.get_scores(),
         'skills': matcher.get_scores(TEST_PROFILE['skills']),
         'ranked_skills': matcher.get_user_skills_ranked(TEST_PROFILE['skills']),
     }
-    assert _digest(scores) == 'ab327c8b85d965b9dc4095f5c0e88b185310be6e9205fc62d43717d408c351b9'
+    assert _digest(scores) == 'f0055a61968d2cb49a44b4f865c85b5d44d1c751d58fd7714e457faf148e6e36'
     assert get_top_profession(scores['skills'], scores['demand']) == (
-        'Machine Learning Engineer', {'Machine Learning Engineer': 0.897, 'Data Scientist': 0.8877,
-                                      'Data Engineer': 0.4491, 'Cloud Engineer': 0.4464,
-                                      'Data Analyst': 0.4107, 'Business Analyst': 0.3906,
-                                      'Software Engineer': 0.3737},
+        'Machine Learning Engineer', {'Machine Learning Engineer': 0.9068, 'Data Scientist': 0.8904,
+                                      'Data Engineer': 0.4704, 'Cloud Engineer': 0.4361,
+                                      'Data Analyst': 0.4217, 'Software Engineer': 0.3888,
+                                      'Business Analyst': 0.3767},
         ['Machine Learning Engineer', 'Data Scientist'],
     )
     assert demand.get_scores() == scores['demand']

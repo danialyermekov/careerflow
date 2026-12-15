@@ -17,7 +17,6 @@ dependencies = [
     "fastapi>=0.136.1",
     "google-genai>=1.75.0",
     "joblib>=1.5.3",
-    "lightgbm>=4.6.0",
     "numpy>=2.4.4",
     "pandas>=3.0.2",
     "pymupdf>=1.26.0",
@@ -33,6 +32,9 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.11,<1",
     "pyright>=1.1.400,<2",
+]
+train = [
+    "lightgbm>=4.6.0",
 ]
 
 [tool.pytest.ini_options]
