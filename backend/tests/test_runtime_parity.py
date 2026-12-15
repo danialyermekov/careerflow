@@ -46,7 +46,7 @@ def test_real_artifacts_preserve_scores(monkeypatch):
 
 
 @pytest.mark.parametrize(('lang', 'expected'), [
-    ('en', '063a4cd6039dd27cbd30f9bc2e7204002043054fa5042ad6d8111745041d79e5'),
+    ('en', 'a15c647ee9d928469e8c61549fdf977b0fb3eeb82d1d660b8d1b9f4e56850cad'),
 ])
 def test_real_catalog_preserves_roadmaps_and_locale_fallback(lang, expected):
     result = CourseFinderService().get_gap_summary_for_all(TEST_PROFILE['skills'], lang=lang)

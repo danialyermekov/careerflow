@@ -65,3 +65,29 @@ def test_kazakh_interface_reuses_russian_courses(monkeypatch):
     )
 
     assert roadmap["libraries"]["pytorch"]["courses"][0]["title"] == "pytorch Russian course"
+
+
+def test_courses_are_found_by_skill_name_in_title_or_topic_not_in_passing():
+    finder = CourseFinderService()
+
+    def title(skill, lang='ru'):
+        return (finder.find_courses(skill, lang) or [{'title': ''}])[0]['title'].lower()
+
+    assert '1с' in title('1c') or '1c:' in title('1c')  # not the "JNCIS part 1C" networking course
+    assert 'javascript' not in title('java') and 'java' in title('java')
+    assert 'siemens' not in title('siem')
+    assert 'c++' in title('c++')
+    assert title('r', 'en') and ' r' in title('r', 'en') + ' '
+    assert finder.find_courses('stakeholder management') == []  # nothing fits: no course rather than a wrong one
+
+
+def test_ambiguous_skills_need_context():
+    from infrastructure.ml.course_finder import skill_pattern
+    import re
+    def matches(skill, text):
+        return re.search(skill_pattern(skill), text) is not None
+    assert matches('1c', 'программист 1с: предприятие 8.3') and not matches('1c', 'jncis part 1c - ospf')
+    assert matches('go', "google's go (golang) programming language") and not matches('go', 'go from zero to hero in excel')
+    assert matches('java', 'java для начинающих') and not matches('java', 'погружение в javascript')
+    assert matches('c', 'c programming: language foundations') and not matches('c', 'программирование на языке c++')
+    assert matches('kafka', 'apache kafka для начинающих') and not matches('kafka', 'kafkaesque stories')
