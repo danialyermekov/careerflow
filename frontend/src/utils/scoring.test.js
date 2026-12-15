@@ -5,7 +5,20 @@ test.each([[0, '0'], [0.9865577206853644, '0.986558'], [0.29306611424689877, '0.
   expect(value === 0 || Number(formatRawValue(value)) !== 0).toBe(true)
 })
 
-test('the displayed contributions reproduce backend sum/max normalization without final rescaling', () => {
+test('current results show three max-normalized signals that sum to the backend score', () => {
+  const results = {
+    skill_scores: { A: 0.15, B: 0.3 },
+    demand_scores: { A: { trend_score: 0.4, market_share: 0.2 }, B: { trend_score: 0.8, market_share: 0.6 } },
+    scoring_weights: { skill_matcher: 0.7, demand_trend: 0.2, demand_market_share: 0.1 },
+  }
+  const breakdown = getScoreBreakdown(results, 'A')
+  expect(breakdown.map(item => item.key)).toEqual(['skill_match', 'trend_score', 'market_share'])
+  breakdown.forEach((item, index) => expect(item.value).toBeCloseTo([0.5, 0.5, 1 / 3][index], 12))
+  expect(breakdown.reduce((sum, item) => sum + item.contribution, 0)).toBeCloseTo(48.333333)
+  expect(getScoreBreakdown(results, 'B').reduce((sum, item) => sum + item.contribution, 0)).toBeCloseTo(100)
+})
+
+test('saved results with the removed profile classifier keep its signal so they match their stored score', () => {
   const results = {
     classification_scores: { A: 0.2, B: 0.6 }, skill_scores: { A: 0.15, B: 0.3 },
     demand_scores: { A: { trend_score: 0.4, market_share: 0.2 }, B: { trend_score: 0.8, market_share: 0.6 } },

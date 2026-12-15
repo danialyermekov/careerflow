@@ -34,8 +34,7 @@ backend/
     resume_parser.py            PDF/TXT decoding and deterministic skill extraction
     ml/
       artifacts.py              disk loading and historical demand preparation
-      features.py               unchanged classifier/time-series transformations
-      classifier.py             classifier inference and explanation algorithms
+      features.py               demand time-series transformations
       demand.py                 inference and weekly score cache
       skill_matcher.py          TF-IDF/cosine scoring and ranked user skills
       course_finder.py           catalog preparation, filtering and course ranking
@@ -61,7 +60,7 @@ Concrete dependencies are deliberate: there is one persistence implementation, s
 
 ## Request flows
 
-1. **Recommendation:** body/rate guard → `StudentProfile` and optional Auth/guest credential → `RecommendationService.recommend(profile)` → lazy matcher/classifier/demand/catalog → domain ranking → roadmap/courses and context → owned guest storage or transactional private history → `RecommendationResponse`. `_formData`, all score dictionaries and roadmap nesting remain unchanged.
+1. **Recommendation:** body/rate guard → `StudentProfile` and optional Auth/guest credential → `RecommendationService.recommend(profile)` → lazy matcher/demand/catalog → domain ranking → roadmap/courses and context → owned guest storage or transactional private history → `RecommendationResponse`. `_formData`, all score dictionaries and roadmap nesting remain unchanged.
 2. **History/progress:** identity dependency → owner-scoped persistence or guest state → response DTO. Existing camelCase progress names and absent optional `persistent` markers are preserved; empty progress and arbitrary JSON preferences are opaque transport data.
 3. **BYOK:** header validation without echoing secret values → owned session context → domain topic policy → request-scoped provider client → JSON or original SSE events plus `[DONE]`. Provider errors remain sanitized `{detail: {code, message}}`.
 4. **Preview:** owned session → PostgreSQL budget/reservation → whitelisted context → Gemini → finalize or refund the reservation. Existing lifetime allowance, IP limits and concurrent leases remain intact.
@@ -78,7 +77,7 @@ Importing the app creates routing/configuration objects but loads no ML artifact
 ## ML preservation and compromises
 
 - The saved classifier, preprocessors, TF-IDF objects and catalog are unchanged. Loading is separated from inference in `artifacts.py`.
-- Production ranking keeps weights **0.38 / 0.35 / 0.20 / 0.07**, sum/max normalization, zero-denominator fallback, four-decimal rounding and tie ordering.
+- Production ranking kept weights **0.38 / 0.35 / 0.20 / 0.07**, sum/max normalization, zero-denominator fallback, four-decimal rounding and tie ordering. *Later change:* the profile classifier was removed; ranking now uses skill match **0.70**, demand trend **0.20** and market share **0.10**, each max-normalized.
 - The demand service historically fits LightGBM once at initialization against a calendar week mapped into 2023. Preparation is now explicit and separate from inference; replacing it with a different persisted estimator would change behavior. No new trained artifact was generated.
 - Offline profession-profile construction is separated from runtime skill-gap calculation. Existing research notebooks/environments and apparent data/model duplicates are retained.
 - API output models exclude unset fields recursively, preserving existing absent fields rather than adding null/default values. DataFrames, SQL rows and internal storage fields are not exposed.

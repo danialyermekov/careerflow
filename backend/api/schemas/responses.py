@@ -85,36 +85,7 @@ class RankedSkill(BaseModel):
     status: str
 
 
-class ShapExplanation(BaseModel):
-    feature_name: str
-    label: str
-    raw_value: float
-    influence_percent: float
-
-
-class SkillInfluence(BaseModel):
-    skill: str
-    feature: str
-    value: float
-    abs_value: float
-    direction: str
-    present: bool
-    magnitude: str
-    text: str
-
-
-class SkillExplanation(BaseModel):
-    profession: str
-    method: str
-    items: list[SkillInfluence]
-    positive: list[SkillInfluence]
-    negative: list[SkillInfluence]
-    summary: str
-    shap_explanations: list[ShapExplanation] = Field(default_factory=list)
-
-
 class ScoringWeights(BaseModel):
-    classifier: float
     skill_matcher: float
     demand_trend: float
     demand_market_share: float
@@ -126,10 +97,7 @@ class RecommendationResponse(BaseModel):
     alternative_profession: str
     final_scores: dict[str, float]
     skill_scores: dict[str, float]
-    classification_scores: dict[str, float]
     demand_scores: dict[str, DemandScore]
-    skill_explanations: dict[str, SkillExplanation]
-    shap_explanations: list[ShapExplanation]
     scoring_weights: ScoringWeights
     user_skills_ranked: list[RankedSkill]
     roadmap_with_courses: RoadmapCourses

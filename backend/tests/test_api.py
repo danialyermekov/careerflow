@@ -15,7 +15,6 @@ def test_recommend_endpoint_returns_complete_payload(recommendation_response):
         "alternative_profession",
         "final_scores",
         "skill_scores",
-        "classification_scores",
         "demand_scores",
         "roadmap_with_courses",
         "full_roadmap",
@@ -30,7 +29,6 @@ def test_recommend_endpoint_returns_complete_payload(recommendation_response):
 
 def test_recommend_scores_cover_all_supported_professions(recommendation_response):
     assert set(recommendation_response["skill_scores"]) == EXPECTED_PROFESSIONS
-    assert set(recommendation_response["classification_scores"]) == EXPECTED_PROFESSIONS
     assert set(recommendation_response["demand_scores"]) == EXPECTED_PROFESSIONS
     assert set(recommendation_response["final_scores"]) == EXPECTED_PROFESSIONS
 
@@ -100,11 +98,20 @@ def test_recommend_passes_language_to_course_finder(client, mocked_services):
 
 def test_recommend_rejects_invalid_payload(client):
     profile = dict(TEST_PROFILE)
-    profile.pop("gpa")
+    profile.pop("skills")
 
     response = client.post("/recommend", json=profile)
 
     assert response.status_code == 422
+
+
+def test_recommend_ignores_legacy_profile_fields(client):
+    legacy = {**TEST_PROFILE, "gpa": 3.5, "field_of_study": "Data Science", "machine_learning": 1, "teamwork": 4}
+
+    response = client.post("/recommend", json=legacy)
+
+    assert response.status_code == 200
+    assert response.json()["_formData"] == TEST_PROFILE
 
 
 def test_resume_parser_avoids_short_token_false_positives(client):

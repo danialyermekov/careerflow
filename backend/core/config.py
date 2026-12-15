@@ -11,8 +11,6 @@ DEVELOPER_USER_IDS = settings.developer_supabase_user_ids
 MODELS_DIR = settings.models_dir
 DATA_DIR = settings.data_dir
 DB_PATH = DATA_DIR / 'career_advisor.sqlite3'
-CLASSIFIER_PATH = MODELS_DIR / 'classifier_model.joblib'
-PREPROCESSOR_PATH_CLASSIFIER = MODELS_DIR / 'preprocessor_classifier.joblib'
 PREPROCESSOR_PATH_DEMAND = MODELS_DIR / 'preprocessor_demand.joblib'
 LASSO_FEATURES = MODELS_DIR / 'lasso_features.json'
 DEMAND_MODEL_PARAMS = MODELS_DIR / 'demand_model_params.json'
@@ -23,7 +21,3 @@ PROFESSION_NAMES_PATH = MODELS_DIR / 'profession_names.joblib'
 ROADMAP_PATH = MODELS_DIR / 'profession_profiles.json'
 COURSES_PATH = DATA_DIR / 'all_courses.csv'
 TOP_N_COURSES = 1
-CLASS_NAMES = [
-    'Business Analyst', 'Cloud Engineer', 'Data Analyst', 'Data Engineer',
-    'Data Scientist', 'Machine Learning Engineer', 'Software Engineer',
-]

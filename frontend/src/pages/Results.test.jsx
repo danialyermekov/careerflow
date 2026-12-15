@@ -287,25 +287,21 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.alternativeGrid button').textContent).toContain('#2')
   })
 
-  test('profile summary separates entered skills from optional evaluation inputs and calculated weights', async () => {
+  test('profile summary shows entered skills and keeps calculated weights in the formula details', async () => {
     await act(async () => root.render(<AppProvider><Results results={{ ...result,
-      _formData: { ...result._formData, python: 1, java: 0, teamwork: 3 },
       user_skills_ranked: [{ skill: 'python', tfidf_weight: .123456, status: 'IT Token' }],
     }} /></AppProvider>))
     const context = container.querySelector('.contextTools')
     await act(async () => context.querySelector('summary').click())
     const summary = context.querySelector('.profileInputs')
     expect(summary.textContent).not.toContain('Computer Science')
-    expect(container.querySelector('.contextHeading').textContent).toContain('3.2')
+    expect(container.querySelector('.contextHeading').textContent).not.toContain('GPA')
     expect(summary.textContent).toContain('Python')
-    expect(summary.textContent).toContain('Teamwork')
     expect(summary.textContent).not.toContain('0.12')
-    expect(summary.textContent).toContain('Teamwork 3/5')
-    expect(context.textContent).not.toContain(translations.en.form.knowledgeDescription)
     expect(context.querySelector('.evaluationInputs')).toBeNull()
     const technical = container.querySelector('.methodologyDetails')
     expect(technical.open).toBe(false)
-    expect(container.querySelector('.inputTable').textContent).toContain('java0')
+    expect(container.querySelector('.inputTable')).toBeNull()
     expect(container.querySelector('.formulaBanner').textContent).toContain('0.123456')
     const weights = [...container.querySelectorAll('.formulaBanner > details')].find(el => el.textContent.includes('0.123456'))
     expect(weights.querySelector('p').textContent).toBe(translations.en.results.skillsTooltip)
@@ -332,74 +328,6 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.feedbackColumn').hidden).toBe(false)
     expect(container.querySelector('.feedbackColumn form')).not.toBeNull()
     expect(container.querySelector('.historyFeedback').open).toBe(true)
-  })
-
-  test('feature explanation separates raw profile values and signed contributions from classifier and composite scores', async () => {
-    await act(async () => root.render(<AppProvider><Results results={{ ...result, session_id: 'polish-shap',
-      _formData: { ...result._formData, python: 1, sql: 0, teamwork: 3 }, skill_explanations: {
-      'Data Analyst': { method: 'catboost_shap', shap_explanations: [
-        { feature_name: 'gpa', label: 'GPA', raw_value: -1.25, influence_percent: 10 },
-        { feature_name: 'python', label: 'Python', raw_value: .8, influence_percent: -40 },
-        { feature_name: 'sql', label: 'SQL', raw_value: -.6, influence_percent: 30 },
-        { feature_name: 'teamwork', label: 'Teamwork', raw_value: -.4, influence_percent: -20 },
-      ] },
-    } }} /></AppProvider>))
-    const panel = container.querySelector('.explainCard')
-    expect(panel.textContent).not.toContain('0.60000')
-    expect(container.querySelector('.inputTable').closest('details').textContent).toContain('0.60000')
-    expect(panel.textContent).not.toContain('95.0 / 100')
-    const leading = panel.querySelector('.featureSummary')
-    expect([...leading.querySelectorAll('.skillImpactValue')].map(node => node.textContent)).toEqual(['+30.00%', '+10.00%', '-40.00%', '-20.00%'])
-    expect(leading.textContent).toContain('SQLProfile value: Not selected')
-    expect(leading.textContent).toContain('TeamworkProfile value: 3 / 5')
-    const expand = panel.querySelector('button[aria-expanded]')
-    expect(expand.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(expand.getAttribute('aria-controls'))).toBe(leading)
-    await act(async () => expand.click())
-    expect(expand.getAttribute('aria-expanded')).toBe('true')
-    expect(panel.querySelectorAll('.skillImpactRow')).toHaveLength(4)
-    expect(panel.textContent).toContain('-40.00%')
-    expect(panel.textContent).toContain('Profile value: Selected')
-    expect(panel.textContent).toContain('Profile value: 3.2')
-    expect(panel.textContent).not.toContain('Model input (preprocessed)')
-    expect(container.querySelector('.inputTable').textContent).toContain('-1.2500')
-    const inputs = container.querySelector('.inputTable').closest('details')
-    expect(inputs.open).toBe(false)
-    const gpaRow = [...inputs.querySelectorAll('tbody tr')].find(row => row.querySelector('code').textContent === 'gpa')
-    expect([...gpaRow.querySelectorAll('td')].map(cell => cell.textContent)).toEqual(['3.2', '-1.2500'])
-    expect(inputs.querySelectorAll('tbody tr code')).toHaveLength(6)
-    expect(panel.textContent).toContain(translations.en.polish.shapDenominator)
-    expect(panel.querySelector('.featureSummary').textContent).not.toMatch(/gap.*reduced confidence|slightly increased confidence|avoid learning/i)
-    expect(panel.querySelectorAll('.shapLegend li')).toHaveLength(2)
-    expect(panel.querySelectorAll('.featureDetails strong')).toHaveLength(4)
-    expect(expand.textContent).toContain(translations.en.review.collapseFeatures)
-  })
-
-  test.each(['ru', 'kk'])('SHAP display labels match the %s profile form without changing feature keys', async lang => {
-    await act(async () => root.render(<AppProvider key={lang} initialLanguage={lang}><Results results={{ ...result,
-      _formData: { ...result._formData, machine_learning: 0, leadership: 3 },
-      skill_explanations: { 'Data Analyst': { method: 'catboost_shap', shap_explanations: [
-        { feature_name: 'machine_learning', label: 'Machine Learning', raw_value: 0, influence_percent: 24.58 },
-        { feature_name: 'leadership', label: 'Leadership', raw_value: 3, influence_percent: 15.1 },
-      ] } },
-    }} /></AppProvider>))
-    const summary = container.querySelector('.featureSummary').textContent
-    expect(summary).toContain(translations[lang].form.technicalLabels.machine_learning)
-    expect(summary).toContain(translations[lang].form.soft.leadership)
-    expect(summary).toContain(translations[lang].polish.absent)
-    expect(summary).not.toContain('Leadership')
-  })
-
-  test.each([1, -1, 0])('one-sided or zero SHAP data creates only actual leading contribution rows (%s)', async sign => {
-    const features = [10, 40, 30, 20].map((value, index) => ({ feature_name: `feature_${index}`, label: `Feature ${index}`, raw_value: index, influence_percent: sign * value }))
-    await act(async () => root.render(<AppProvider><Results results={{ ...result, skill_explanations: { 'Data Analyst': { method: 'catboost_shap', shap_explanations: features } } }} /></AppProvider>))
-    const leading = container.querySelector('.featureSummary')
-    expect(leading.querySelectorAll('.skillImpactRow')).toHaveLength(sign ? 3 : 0)
-    expect(container.querySelectorAll('.positiveSummary,.negativeSummary')).toHaveLength(0)
-    if (sign) expect([...leading.querySelectorAll('.skillImpactValue')].map(node => node.textContent)).toEqual([40, 30, 20].map(value => `${sign > 0 ? '+' : '-'}${value.toFixed(2)}%`))
-    await act(async () => container.querySelector('.explainCard button[aria-expanded]').click())
-    expect(leading.querySelectorAll('.skillImpactRow')).toHaveLength(4)
-    expect(container.querySelector('.featureDetails').querySelectorAll('.skillImpactRow')).toHaveLength(0)
   })
 
   test('unavailable preview hides its composer and offers BYOK', async () => {
@@ -541,7 +469,7 @@ describe('editorial All Professions master-detail', () => {
 
   test.each([
     ['score', [4, 1, 2, 3, 6, 5, 0]], ['skill', [1, 5, 6, 3, 4, 2, 0]],
-    ['profile', [0, 1, 2, 3, 4, 5, 6]], ['trend', [2, 4, 3, 1, 6, 0, 5]], ['market', [4, 6, 5, 3, 1, 2, 0]],
+    ['trend', [2, 4, 3, 1, 6, 0, 5]], ['market', [4, 6, 5, 3, 1, 2, 0]],
   ])('%s sorts actual data, retaining overall ranks, scores and selection', async (sort, order) => {
     const before = JSON.stringify(result)
     const control = container.querySelector(`.careerSort button[data-sort="${sort}"]`)

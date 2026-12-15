@@ -44,11 +44,6 @@ const BAR_COLORS = {
   trend_score: 'var(--text-3)',
   market_share: 'var(--text-2)',
 }
-const PROFILE_TECH_LABELS = {
-  python: 'Python', java: 'Java', c_cpp: 'C/C++', sql: 'SQL', machine_learning: 'Machine Learning',
-  data_analysis: 'Data Analysis', cloud_computing: 'Cloud Computing', cybersecurity: 'Cybersecurity',
-  web_development: 'Web Development', devops: 'DevOps', networking: 'Networking',
-}
 const cap = s => ({ sql: 'SQL', sql_server: 'SQL Server', 'sql server': 'SQL Server', mongodb: 'MongoDB', aws: 'AWS', tensorflow: 'TensorFlow', numpy: 'NumPy', pytorch: 'PyTorch' }[String(s).toLowerCase()] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : s))
 
 const detectCourseLanguage = course => {
@@ -301,59 +296,6 @@ function ProgressRing({ value, size = 64, stroke = 5, color = '#5b8dee', animKey
         flexDirection: 'column', lineHeight: 1.2,
       }} aria-label={formatMatchScore(value, lang)}><span>{formatMatchPoints(value, lang)}</span><small style={{ fontSize: '.6rem', color: 'var(--text-2)' }}>/100</small></div>
     </div>
-  )
-}
-
-function SkillImpactChart({ explanation, profile, t }) {
-  const { lang } = useApp()
-  const [expanded, setExpanded] = useState(false)
-  const isShap = !!explanation?.shap_explanations?.length
-  const rawItems = isShap ? explanation.shap_explanations : explanation?.items || []
-  if (!rawItems.length) return <p className={styles.methodNote}>{t.polish.explanationUnavailable}</p>
-  const totalAbs = rawItems.reduce((sum, item) => sum + Math.abs(item.value || 0), 0)
-  const items = rawItems.map(item => ({
-    name: t.form.technicalLabels[isShap ? item.feature_name : item.feature] || t.form.soft[isShap ? item.feature_name : item.feature] || (isShap ? item.label || item.feature_name : item.skill),
-    feature: isShap ? item.feature_name : item.feature,
-    input: profile?.[isShap ? item.feature_name : item.feature] ?? (!isShap && typeof item.present === 'boolean' ? (item.present ? t.polish.present : t.polish.absent) : '—'),
-    presence: isShap && Object.hasOwn(PROFILE_TECH_LABELS, item.feature_name) && [0, 1].includes(profile?.[item.feature_name])
-      ? (profile[item.feature_name] ? t.polish.present : t.polish.absent) : null,
-    value: isShap ? item.influence_percent : totalAbs > 1e-9 ? (item.value || 0) / totalAbs * 100 : 0,
-  }))
-  const maxAbs = Math.max(...items.map(item => Math.abs(item.value)), .001)
-  const strongest = sign => items.filter(item => sign * item.value > 0).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 3)
-  const leading = [...strongest(1), ...strongest(-1)]
-  const rows = list => <div className={styles.skillImpactChart}>{list.map(item => <div key={item.feature || item.name} className={styles.skillImpactRow}>
-    <span className={styles.skillImpactName}>{item.name}<small>{t.polish.profileValue}: {item.presence || item.input}{Object.hasOwn(t.form.soft, item.feature) && typeof item.input === 'number' && ' / 5'}</small>
-    </span>
-    <span className={styles.skillImpactTrack} aria-hidden="true"><span className={styles.skillImpactBaseline} />
-      <i className={item.value >= 0 ? styles.skillImpactPositive : styles.skillImpactNegative}
-        style={{ [item.value >= 0 ? 'left' : 'right']: '50%', width: `${Math.abs(item.value) / maxAbs * 50}%` }} />
-    </span>
-    <span className={styles.skillImpactValue}>{item.value > 0 ? '+' : ''}{formatNumber(item.value, lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</span>
-  </div>)}</div>
-  return <div className={styles.skillExplainBlock}>
-    <div className={styles.featureSummary} id="career-feature-contributions">
-      {rows(expanded ? items : leading)}
-      {!expanded && !leading.length && <p>{t.polish.noContributions}</p>}
-    </div>
-    <ul className={styles.shapLegend}>{t.review.shapSigns.map(([label, description]) => <li key={label}><strong>{label}</strong><span>{description}</span></li>)}</ul>
-    <p className={styles.methodNote}>{t.review.shapLimit}</p>
-    <button type="button" className={styles.featureDisclosure} aria-controls="career-feature-contributions" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? t.review.collapseFeatures : t.polish.fullFeatures} ({items.length}) <svg className={styles.disclosureChevron} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
-    <details className={styles.featureDetails}><summary>{t.review.shapHelp}</summary>
-      {t.review.shapReading.map(([title, text], index) => <p className={styles.methodNote} key={title}><strong>{title} </strong>{index === 0 ? isShap ? t.polish.shapDenominator : t.review.fallbackDenominator : text}</p>)}
-      {!isShap && <p className={styles.methodNote}>{t.results.shapFallback}</p>}
-    </details>
-  </div>
-}
-
-function ExplainabilityPanel({ profession, t, skillExplanation, profile }) {
-  if (!profession) return null
-
-  return (
-    <details className={styles.explainCard} data-tour-detail="explanation">
-      <summary>{t.polish.classifierExplanation}</summary>
-      <SkillImpactChart explanation={skillExplanation} profile={profile} t={t}/>
-    </details>
   )
 }
 
@@ -720,17 +662,15 @@ function DeepModeBtn({ active, onClick, disabled, lang, t }) {
 }
 
 /* ─── Scoring Formula Header ─────────────────────────────────── */
-function ScoringFormulaHeader({ results, profession, t, profile }) {
+function ScoringFormulaHeader({ results, profession, t }) {
   const { lang } = useApp()
   const components = getScoreBreakdown(results, profession)
   const labels = {
     profile_match: t.results.classification, skill_match: t.results.skillMatch,
     trend_score: t.review.historicalTrend, market_share: t.review.demandShare,
   }
-  const descriptions = [t.results.formulaLegendProfile, t.results.formulaLegendSkill, t.results.formulaLegendTrend, t.results.formulaLegendShare]
+  const descriptions = { profile_match: t.results.formulaLegendProfile, skill_match: t.results.formulaLegendSkill, trend_score: t.results.formulaLegendTrend, market_share: t.results.formulaLegendShare }
   const hasWeights = components.every(item => item.weight != null)
-  const modelInputs = results.skill_explanations?.[profession]?.shap_explanations || []
-  const inputKeys = [...new Set([...Object.keys(profile || {}), ...modelInputs.map(item => item.feature_name)])]
   return (
     <section className={styles.formulaBanner} aria-label={t.review.weightedSignals}>
       <h2 className={styles.formulaTitle}>{t.review.weightedSignals}</h2>
@@ -774,7 +714,7 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
           </section>
           <section className={styles.technicalGroup} aria-label={t.review.dataTitle}>
             <h3>{t.review.dataTitle}</h3>
-            {components.map((item, index) => <p key={item.key}><strong>{labels[item.key]}: </strong>{descriptions[index]}</p>)}
+            {components.map(item => <p key={item.key}><strong>{labels[item.key]}: </strong>{descriptions[item.key]}</p>)}
             {components.find(item => item.key === 'market_share' && item.available) && <p>{t.review.marketShareValue(results.demand_scores[profession].market_share, Object.keys(results.demand_scores).length)}</p>}
             <p>{t.review.marketNote}</p>
             <a href="/#methodology">{t.review.sources}</a>
@@ -782,25 +722,6 @@ function ScoringFormulaHeader({ results, profession, t, profile }) {
 
         </details>
       </details>
-          <details className={styles.technicalGroup}>
-            <summary>{t.review.technicalInspection}</summary>
-            <h3>{t.review.modelInputs}</h3>
-            <p>{t.review.modelInputsNote}</p>
-            <dl className={styles.evaluationInputs}><div><dt>{t.polish.classifierOutput}</dt><dd>{results.classification_scores?.[profession]?.toPrecision(5) ?? '—'}</dd></div></dl>
-            <div className={styles.methodTableWrap} tabIndex={0} role="region" aria-label={t.review.modelInputs}>
-              <table className={`${styles.methodTable} ${styles.inputTable}`}>
-                <thead><tr><th>{t.polish.signal}</th><th>{t.review.enteredValue}</th><th>{t.review.usedByModel}</th></tr></thead>
-                <tbody>{inputKeys.map(key => {
-                  const input = modelInputs.find(item => item.feature_name === key)
-                  const value = profile?.[key]
-                  return <tr key={key}><th scope="row"><code>{key}</code></th>
-                    <td>{value == null ? '—' : Array.isArray(value) ? value.join(', ') || '—' : String(value)}</td>
-                    <td>{typeof input?.raw_value === 'number' ? input.raw_value.toPrecision(5) : '—'}</td>
-                  </tr>
-                })}</tbody>
-              </table>
-            </div>
-          </details>
     </section>
   )
 }
@@ -940,7 +861,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const skillWord = n => t.results.skillWord ? t.results.skillWord(n) : `${n} skills`
 
   const ALL_SCORE_ROWS = [
-    { key: 'profile_match', label: t.results.classification,  sortKey: 'profile', max: 1   },
     { key: 'skill_match',   label: t.results.skillMatch,      sortKey: 'skill',   max: 1   },
     { key: 'trend_score',   label: t.results.trend,           sortKey: 'trend',   max: 1   },
     { key: 'market_share',  label: t.results.marketShare,     sortKey: 'market',  max: 1 },
@@ -949,7 +869,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const SORT_OPTIONS = [
     { key: 'score',   label: t.results.sortOptions.score   },
     { key: 'skill',   label: t.results.sortOptions.skill   },
-    { key: 'profile', label: t.results.sortOptions.profile },
     { key: 'trend',   label: t.results.sortOptions.trend   },
     { key: 'market',  label: t.results.sortOptions.market  },
   ]
@@ -977,7 +896,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const sorted = [...allProfessions].sort((a, b) => {
     if (sortBy === 'score')   return (b.final_score ?? 0)  - (a.final_score ?? 0)
     if (sortBy === 'skill')   return (b.skill_match ?? 0)  - (a.skill_match ?? 0)
-    if (sortBy === 'profile') return (b.profile_match ?? 0)- (a.profile_match ?? 0)
     if (sortBy === 'trend')   return (b.trend_score ?? 0)  - (a.trend_score ?? 0)
     if (sortBy === 'market')  return parseFloat(b.market_share ?? 0) - parseFloat(a.market_share ?? 0)
     return 0
@@ -1027,7 +945,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
     })))
   )
   const courseFilterOptions = getCourseFilterOptions(allRoadmapCourses)
-  const selectedSkillExplanation = results.skill_explanations?.[activeProf?.name] || null
 
   const orderedCategoryKeys = [...categoryOrder, ...Object.keys(roadmapAdapted).filter(cat => !categoryOrder.includes(cat))]
     .filter(cat => roadmapAdapted[cat])
@@ -1686,7 +1603,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="section-title">${t.results.pdfAllScores}</div>
       <div class="all-scores">${allScoreLines}</div>
       <div class="section-title">${t.results.pdfScores}</div>
-      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><p>${esc(t.review.profileText)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
+      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
       <div class="section-title">${t.results.pdfSkillGap}</div>
       <div class="gap-summary">${gapRows}</div><p>${esc(t.review.coverageNote)}</p>
       <div class="section-title">${t.results.pdfProgress}</div>
@@ -1712,7 +1629,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
       : null)
   const missingSkills = gapData ? flattenRoadmapSkills(gapData) : null
   const profile = results._formData || formData || {}
-  const softInputs = Object.entries(t.form.soft).filter(([key]) => typeof profile[key] === 'number')
 
   const animKey = `${activeProfName}${tab}${cardKey}`
 
@@ -1730,8 +1646,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <div className={styles.contextHeading}>
             <button className={styles.backBtn} onClick={onBack}>{t.results.back}</button>
             <h1 ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
-            {(results._formData || formData)?.gpa != null && <span className={styles.profileMeta}>GPA {formatNumber((results._formData || formData).gpa, lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span>}
-            {(results._formData || formData)?.field_of_study && <span className={styles.profileMeta}>{t.form.fields[(results._formData || formData).field_of_study] || (results._formData || formData).field_of_study}</span>}
           </div>
           <ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.results.title} />
           <div className={styles.sessionNotice}>
@@ -1747,8 +1661,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <div className={styles.contextGrid}>
         <section className={styles.profileInputs}>
           {profile.skills?.length ? <><h3>{t.review.enteredSkills}</h3><div className={styles.gapChips}>{profile.skills.map(skill => <span key={skill}>{skill}</span>)}</div></> : <p>{t.review.noSkills}</p>}
-          <p><strong>{t.form.technical.label}: </strong>{Object.entries(PROFILE_TECH_LABELS).filter(([key]) => profile[key] === 1).map(([key, label]) => t.form.technicalLabels[key] || label).join(', ') || t.review.noAreas}</p>
-          <p><strong>{t.polish.ratedSoftSkills}: </strong>{softInputs.map(([key, label]) => `${label} ${profile[key]}/5`).join(', ') || '—'}</p>
         </section>
           </div>
         </details>
@@ -1815,7 +1727,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
                 incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
                 score={<ProgressRing value={activeProf.final_score ?? 0} size={112} stroke={6}
                   color="var(--accent)" animKey={animKey} />}
-                scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} profile={profile} />}
+                scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
                 skillGap={<section className={styles.gapAssessment} aria-label={t.review.skillGaps}>
                   <h2>{t.review.skillGaps}</h2>
                   {activeProf.skillCoverage && <p>{t.review.coverageCount(activeProf.skillCoverage.known.length, activeProf.skillCoverage.total)}</p>}
@@ -1828,13 +1740,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
                   <p className={styles.methodNote}>{t.review.coverageNote}</p>
                   <button type="button" className={styles.advisorLink} onClick={() => setTab('roadmap')}>{t.results.viewFullRoadmap}</button>
                 </section>}
-                explanation={<ExplainabilityPanel
-                profession={activeProf}
-                profLabel={profLabel}
-                t={t}
-                skillExplanation={selectedSkillExplanation}
-                profile={results._formData || formData}
-                />}
               />
             )
           })()}

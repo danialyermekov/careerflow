@@ -13,17 +13,21 @@ jest.mock('framer-motion', () => {
 
 const result = {
   session_id: 'review-test-session', top_profession: 'Data Analyst', alternative_profession: 'Data Scientist',
-  final_scores: { 'Data Analyst': 0.905, 'Data Scientist': 0.3933 },
-  classification_scores: { 'Data Analyst': 0.6, 'Data Scientist': 0.2 },
-  skill_scores: { 'Data Analyst': 0.3, 'Data Scientist': 0.15 },
-  demand_scores: { 'Data Analyst': { trend_score: 0.8, market_share: 0.6, predicted_vacancies: 500 }, 'Data Scientist': { trend_score: 0.4, market_share: 0.2, predicted_vacancies: 200 } },
-  scoring_weights: { classifier: 0.38, skill_matcher: 0.35, demand_trend: 0.2, demand_market_share: 0.07 },
+  final_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.8167 },
+  skill_scores: { 'Data Analyst': 0.3, 'Data Scientist': 0.25 },
+  demand_scores: { 'Data Analyst': { trend_score: 0.4, market_share: 0.6, predicted_vacancies: 500 }, 'Data Scientist': { trend_score: 0.8, market_share: 0.2, predicted_vacancies: 200 } },
+  scoring_weights: { skill_matcher: 0.7, demand_trend: 0.2, demand_market_share: 0.1 },
   roadmap_with_courses: { analyst_tools: { tableau: { courses: [] } } },
   full_roadmap: { analyst_tools: ['tableau', 'excel'] },
   _formData: DEMO_PROFILE,
 }
 let container, root
 const button = text => [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') || el.textContent) === text)
+const skillInput = () => container.querySelector('input[aria-label="Your skills"]')
+const addSkill = async value => {
+  await act(async () => Simulate.change(skillInput(), { target: { value } }))
+  await act(async () => Simulate.keyDown(skillInput(), { key: 'Enter' }))
+}
 const tourButton = text => [...container.querySelectorAll('.guidedTour button')].find(el => el.textContent === text)
 
 beforeEach(() => {
@@ -72,18 +76,17 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(container.textContent).toContain('No AI key required')
   expect(container.textContent).toContain('limited free AI preview')
   expect(container.textContent).not.toContain('generates examples for missing classes')
-  expect([...container.querySelectorAll('a')].map(a => a.href)).toEqual(expect.arrayContaining([
-    'https://huggingface.co/datasets/lukebarousse/data_jobs',
-    'https://www.kaggle.com/datasets/hafsaatm/career-path-recommendation',
-  ]))
+  const links = [...container.querySelectorAll('a')].map(a => a.href)
+  expect(links).toContain('https://huggingface.co/datasets/lukebarousse/data_jobs')
+  expect(links).not.toContain('https://www.kaggle.com/datasets/hafsaatm/career-path-recommendation')
   await act(async () => button('Try the demo').click())
   expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, lang: 'en' }, { demo: true })
-  expect(container.querySelector('#profile-gpa')).toBeNull()
+  expect(skillInput()).toBeNull()
   expect(isDemoSession(result.session_id)).toBe(true)
   expect(window.location.hash).toBe('#results/review-test-session')
-  expect(container.textContent).toContain('90.5 / 100')
-  expect(container.textContent).toContain('+28.50 points')
-  expect(container.textContent).toContain('0.60000')
+  expect(container.textContent).toContain('90.0 / 100')
+  expect(container.textContent).toContain('+70.00 points')
+  expect(container.textContent).not.toContain('Profile match')
   expect(container.querySelectorAll('.aiFab')).toHaveLength(1)
   expect(container.querySelectorAll('main')).toHaveLength(1)
   expect(container.querySelector('.guidedTour').textContent).toContain('Your Recommendation')
@@ -125,11 +128,11 @@ test('pending demo has one status and a later profile submission ignores the old
   expect([...container.querySelectorAll('[role="status"]')].filter(el => el.textContent)).toHaveLength(1)
   expect(container.querySelector('.betaPage')).toBeNull()
   await act(async () => button('Create your profile').click())
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.1' } }))
+  await addSkill('Rust')
   await act(async () => Simulate.submit(container.querySelector('#career-profile')))
   await act(async () => resolveDemo(result))
   expect(window.location.hash).toBe('#profile')
-  expect(container.querySelector('#profile-gpa').value).toBe('3.1')
+  expect(container.querySelector('button[aria-label="Remove skill: Rust"]')).not.toBeNull()
   expect(container.querySelector('button[type="submit"]').disabled).toBe(true)
   expect(container.querySelector('.guidedTour')).toBeNull()
   await act(async () => resolveProfile({ ...result, session_id: 'personal-result' }))
@@ -188,39 +191,28 @@ test.each([500, 429])('failed demo (%s) restores all actions and Retry can succe
   expect(document.activeElement).toBe(container.querySelector('h1'))
 })
 
-test('normal empty and partial profiles keep GPA validation and accept optional defaults', async () => {
+test('an empty profile asks for a skill and a skills-only profile is submitted', async () => {
   window.history.replaceState({}, '', '/#profile')
   await act(async () => root.render(<App />))
-  expect(container.textContent).not.toContain('25%')
+  expect(container.querySelector('#profile-gpa')).toBeNull()
+  expect(container.querySelectorAll('#career-profile input[type="checkbox"]')).toHaveLength(0)
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(api.getRecommendation).not.toHaveBeenCalled()
-  expect(document.activeElement).toBe(container.querySelector('#profile-gpa'))
-  expect(document.activeElement.getAttribute('aria-invalid')).toBe('true')
-  expect(container.querySelector('#gpa-error').textContent).toBe(require('./i18n').translations.en.errors.gpa)
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.1' } }))
+  expect(document.activeElement).toBe(skillInput())
+  expect(skillInput().getAttribute('aria-invalid')).toBe('true')
+  expect(container.querySelector('#skills-error').textContent).toBe(require('./i18n').translations.en.errors.skills)
+  expect(container.querySelector('#skills-error').getAttribute('role')).toBe('alert')
+  await addSkill('Python')
+  expect(container.querySelector('#skills-error').textContent).toBe('')
   await act(async () => Simulate.submit(container.querySelector('form')))
-  expect(api.getRecommendation.mock.calls[0][0]).toMatchObject({ gpa: 3.1, skills: [], python: 0, communication: 3 })
+  expect(api.getRecommendation.mock.calls[0][0]).toEqual({ skills: ['Python'], lang: 'en' })
   expect(container.querySelector('.demoBadge')).toBeNull()
-  await act(async () => button('Add skills').click())
-  expect(container.querySelector('#profile-gpa').value).toBe('3.1')
-  expect(container.querySelector('#profile-field').value).toBe('Computer Science')
-})
-
-test('native GPA validation also exposes the associated inline error and focuses the field', async () => {
-  window.history.replaceState({}, '', '/#profile')
-  await act(async () => root.render(<App />))
-  const input = container.querySelector('#profile-gpa')
-  await act(async () => Simulate.invalid(input))
-  expect(document.activeElement).toBe(input)
-  expect(input.getAttribute('aria-invalid')).toBe('true')
-  expect(container.querySelector('#gpa-error').getAttribute('role')).toBe('alert')
-  expect(api.getRecommendation).not.toHaveBeenCalled()
 })
 
 test('profile help has three steps and links to the existing methodology, with definitions shown once', async () => {
   await act(async () => root.render(<App />))
   expect(container.querySelectorAll('#interactive-preview .previewSignals')).toHaveLength(0)
-  expect(container.querySelectorAll('#scoring-engine article')).toHaveLength(4)
+  expect(container.querySelectorAll('#scoring-engine article')).toHaveLength(3)
   await act(async () => button('Create your profile').click())
   const guide = container.querySelector('.guide')
   expect(guide.querySelectorAll('li')).toHaveLength(3)
@@ -235,7 +227,8 @@ test('editorial landing explains career exploration, four-step flow, seven track
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
   expect(container.querySelectorAll('#career-tracks article')).toHaveLength(7)
-  expect(container.querySelector('#interactive-preview').textContent).toContain('3.2')
+  expect(container.querySelector('#interactive-preview').textContent).toContain('Pandas')
+  expect(container.querySelector('#interactive-preview').textContent).not.toContain('GPA')
   expect(container.querySelector('#interactive-preview').textContent).not.toMatch(/94\.3|High Confidence|100k/)
   const methodology = container.querySelector('a[href="#methodology"]')
   await act(async () => methodology.click())
@@ -245,7 +238,7 @@ test('editorial landing explains career exploration, four-step flow, seven track
   expect(api.getRecommendation).not.toHaveBeenCalled()
   await act(async () => button('Create your profile').click())
   expect(window.location.hash).toBe('#profile')
-  expect(container.querySelector('#profile-gpa')).not.toBeNull()
+  expect(skillInput()).not.toBeNull()
 })
 
 test('profile keyboard skill entry can leave an empty combobox and reset a normal edited profile', async () => {
@@ -259,29 +252,22 @@ test('profile keyboard skill entry can leave an empty combobox and reset a norma
   await act(async () => Simulate.keyDown(input, { key: 'ArrowDown' }))
   await act(async () => Simulate.keyDown(input, { key: 'Enter' }))
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).not.toBeNull()
-  expect(container.textContent).toContain('Adding a tool above does not select an area here.')
-  expect(container.querySelector('input[name="python"]').checked).toBe(false)
-  expect(container.querySelectorAll('#career-profile input[type="checkbox"]')).toHaveLength(11)
-  expect(container.querySelectorAll('#career-profile button[aria-pressed]')).toHaveLength(25)
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.5' } }))
   await act(async () => button('Reset form').click())
-  expect(container.querySelector('#profile-gpa').value).toBe('')
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).toBeNull()
   expect(input.value).toBe('')
   expect(container.querySelector('details').firstElementChild.tagName).toBe('SUMMARY')
 })
 
-test.each(['ru', 'kk'])('profile translates study fields and knowledge areas in %s without changing submitted keys', async lang => {
-  const t = require('./i18n').translations[lang]
+test.each(['ru', 'kk'])('profile in %s submits only skills and the interface language', async lang => {
   localStorage.setItem('lang', lang)
   window.history.replaceState({}, '', '/#profile')
   await act(async () => root.render(<App />))
-  expect(container.querySelector('#profile-field option[value="Computer Science"]').textContent).toBe(t.form.fields['Computer Science'])
-  expect(container.querySelector('input[name="machine_learning"]').parentElement.textContent).toContain(t.form.technicalLabels.machine_learning)
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.2' } }))
-  await act(async () => Simulate.change(container.querySelector('input[name="machine_learning"]'), { target: { checked: true } }))
+  expect(container.querySelector('#profile-field')).toBeNull()
+  const input = container.querySelector('input[role="combobox"]')
+  await act(async () => Simulate.change(input, { target: { value: 'Python' } }))
+  await act(async () => Simulate.keyDown(input, { key: 'Enter' }))
   await act(async () => Simulate.submit(container.querySelector('#career-profile')))
-  expect(api.getRecommendation.mock.calls[0][0]).toMatchObject({ field_of_study: 'Computer Science', machine_learning: 1, lang })
+  expect(api.getRecommendation.mock.calls[0][0]).toEqual({ skills: ['Python'], lang })
 })
 
 test('resume service failure keeps the existing text fallback and reports unrecognized files', async () => {
@@ -293,10 +279,9 @@ test('resume service failure keeps the existing text fallback and reports unreco
     await new Promise(resolve => setTimeout(resolve, 50))
   })
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).not.toBeNull()
-  expect(container.textContent).toContain('Review those chips and select any matching Technical Knowledge Areas yourself.')
+  expect(container.textContent).toContain('Review those chips before you submit.')
   await act(async () => button('Dismiss import summary').click())
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).not.toBeNull()
-  expect(container.querySelector('input[name="python"]').checked).toBe(false)
   await act(async () => {
     Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['nothing recognized'], 'unknown.txt', { type: 'text/plain' })] } })
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -312,20 +297,20 @@ test('edited demo profile keeps demo ownership and a failed submission leaves in
   api.getRecommendation.mockImplementation(() => new Promise((resolve, reject) => { rejectRecommendation = reject }))
   await act(async () => root.render(<App />))
   await act(async () => button('Use demo profile').click())
-  expect(container.querySelector('#profile-gpa').value).toBe('3.2')
+  expect(container.querySelector('button[aria-label="Remove skill: Pandas"]')).not.toBeNull()
   await act(async () => Simulate.submit(container.querySelector('#career-profile')))
   expect(container.querySelector('button[type="submit"][aria-busy="true"]').disabled).toBe(true)
-  expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, gpa: 3.2, lang: 'en' }, { demo: true })
+  expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, lang: 'en' }, { demo: true })
   await act(async () => rejectRecommendation(new Error('Service unavailable')))
   expect(container.querySelector('.appError').textContent).toBeTruthy()
-  expect(container.querySelector('#profile-gpa').value).toBe('3.2')
+  expect(container.querySelector('button[aria-label="Remove skill: Pandas"]')).not.toBeNull()
   expect(container.querySelector('button[type="submit"][aria-busy="false"]').disabled).toBe(false)
   await act(async () => button('Reset form').click())
-  expect(container.querySelector('#profile-gpa').value).toBe('')
+  expect(container.querySelector('button[aria-label="Remove skill: Pandas"]')).toBeNull()
   expect(container.textContent).not.toContain('Demo profile')
 })
 
-test('profile resume import merges reviewed skills and preserves all technical and rating payload fields', async () => {
+test('profile resume import merges reviewed skills into a skills-only payload', async () => {
   window.history.replaceState({}, '', '/#profile')
   let resolveResume
   api.parseResume.mockImplementation(() => new Promise(resolve => { resolveResume = resolve }))
@@ -336,17 +321,8 @@ test('profile resume import merges reviewed skills and preserves all technical a
   await act(async () => resolveResume({ skills: ['Python', 'SQL'], role: 'Data Analyst' }))
   expect(container.textContent).toContain('profile.txt')
   expect(container.querySelector('button[aria-label="Remove skill: SQL"]')).not.toBeNull()
-  const checks = container.querySelectorAll('#career-profile input[type="checkbox"]')
-  for (const check of checks) await act(async () => Simulate.change(check, { target: { checked: true } }))
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.5' } }))
-  await act(async () => container.querySelector('button[aria-label="Communication: 5 / 5"]').click())
   await act(async () => Simulate.submit(container.querySelector('#career-profile')))
-  expect(api.getRecommendation.mock.calls[0][0]).toEqual({
-    ...DEMO_PROFILE, skills: ['Python', 'SQL'], gpa: 3.5, lang: 'en',
-    python: 1, java: 1, c_cpp: 1, sql: 1, machine_learning: 1, data_analysis: 1,
-    cloud_computing: 1, cybersecurity: 1, web_development: 1, devops: 1, networking: 1,
-    communication: 5, leadership: 3, problem_solving: 3, teamwork: 3, adaptability: 3,
-  })
+  expect(api.getRecommendation.mock.calls[0][0]).toEqual({ skills: ['Python', 'SQL'], lang: 'en' })
   expect(api.getRecommendation.mock.calls[0][1]).toEqual({ demo: false })
 })
 
@@ -373,7 +349,7 @@ test('a direct result URL reloads the saved result through the existing state en
   expect(api.getRecommendationState).toHaveBeenCalledWith('review-test-session')
   expect(container.textContent).toContain('Your recommendation')
   expect(document.title).toBe('Your recommendation — CareerFlow')
-  expect(container.textContent).toContain('90.5 / 100')
+  expect(container.textContent).toContain('90.0 / 100')
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
 
@@ -403,7 +379,7 @@ test('PDF uses the selected career, score units and historical market context', 
     await act(async () => button('Download PDF').click())
     const html = write.mock.calls[0][0]
     expect(html).toContain('<title>Learning roadmap: Data Scientist</title>')
-    expect(html).toContain('39.3 / 100')
+    expect(html).toContain('81.7 / 100')
     expect(html).toContain('2023')
     expect(html).toContain('not a probability')
   } finally { open.mockRestore() }
@@ -500,7 +476,7 @@ test('About AI CTA enters the real recommendation and advisor flow without sendi
   await act(async () => button('Explore AI Advisor').click())
   expect(window.location.pathname).toBe('/')
   expect(window.location.hash).toBe('#profile')
-  await act(async () => Simulate.change(container.querySelector('#profile-gpa'), { target: { value: '3.1' } }))
+  await addSkill('Python')
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(container.querySelector('.chatSidebar')).not.toBeNull()
   expect(api.sendChatStream).not.toHaveBeenCalled()
@@ -515,7 +491,7 @@ test.each([404, 500])('unavailable result link (%s) explains recovery and starts
   expect(container.textContent).not.toMatch(/expired|Server error/i)
   await act(async () => button('New analysis').click())
   expect(window.location.hash).toBe('#profile')
-  expect(container.querySelector('input[name="gpa"]')).not.toBeNull()
+  expect(skillInput()).not.toBeNull()
   expect(container.querySelector('[role="alert"]')).toBeNull()
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })

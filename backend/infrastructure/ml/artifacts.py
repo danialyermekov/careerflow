@@ -9,10 +9,6 @@ from core import config
 from infrastructure.ml.features import demand_features
 
 
-def load_classifier():
-    return joblib.load(config.CLASSIFIER_PATH), joblib.load(config.PREPROCESSOR_PATH_CLASSIFIER)
-
-
 def load_skill_matcher():
     return (joblib.load(config.VECTORIZER_PATH), joblib.load(config.PROFESSION_VECTORS_PATH),
             joblib.load(config.PROFESSION_NAMES_PATH))
