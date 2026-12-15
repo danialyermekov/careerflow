@@ -6,7 +6,7 @@
 
 <p align="center">ML-powered career recommendations, skill-gap insights, and personalized learning roadmaps.</p>
 
-> **Hosting:** production is moving from Azure (whose subscription ended) to Render's free plan; see [Production Deployment](#production-deployment). Until the custom domain is switched, run it locally with Docker (see [Quick Start With Docker](#quick-start-with-docker)).
+> **Live:** [careerflow.live](https://careerflow.live) runs on Render's free plan; the first request after about 15 idle minutes waits for the service to wake up. See [Production Deployment](#production-deployment).
 
 CareerFlow helps IT students explore a career direction. The application ranks seven IT careers using the similarity of your skills to job-posting skill profiles and historical market signals, explains the ranking, and builds a rule-based learning roadmap with courses. The app includes a **Guided Demo** for an immediate recommendation and a guided results tour, and a guest mode for entering your own profile. Sign in to save private history and learning progress.
 
@@ -97,7 +97,7 @@ Private application views use URL hashes (`#profile`, `#results/<session_id>`); 
 Backend services:
 
 - `SkillMatcherService`: TF-IDF profession vectors and cosine similarity.
-- `DemandService`: fits LightGBM on bundled historical data when the service is first initialized in a process, then caches weekly demand scores; it does not fetch live vacancies.
+- `DemandService`: reads `models/demand_scores_by_week.json`, demand scores for every 2023 week, and returns the week matching today's date. The table is produced offline by `backend/scripts/precompute_demand.py`, which trains LightGBM on the bundled 2023 data for each week; the server neither imports LightGBM nor fetches live vacancies.
 - `CourseFinderService`: roadmap course lookup from the course catalog.
 - `LLMService`: optional Claude/Gemini chat and streaming; Gemini voice transcription.
 
@@ -792,7 +792,7 @@ See the [demand research methodology](<ml/demand prediction/README.md>) for temp
 - Production Google/GitHub login is maintainer-confirmed; development callback allow-lists, infrastructure retention and provider-log handling need separate configuration/review.
 - Course price values are numeric because the dataset does not include a currency column.
 - Resume parsing does not include OCR for scanned PDFs or dedicated DOCX support.
-- Demand scoring fits LightGBM from packaged 2023 data and saved preprocessing/configuration; there is no live vacancy feed.
+- Demand scores are precomputed per 2023 week from packaged data with LightGBM; there is no live vacancy feed. Weeks before mid-February have too little history to train on and reuse the year-end forecast.
 - Only seven careers are supported, and the ranking weights are chosen by hand; they are not validated on real student outcomes.
 
 ## Future Directions

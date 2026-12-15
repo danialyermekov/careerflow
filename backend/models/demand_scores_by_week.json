@@ -1,0 +1,1963 @@
+{
+ "2023-01-01": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-01-08": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-01-15": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-01-22": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-01-29": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-02-05": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ },
+ "2023-02-12": {
+  "Data Engineer": {
+   "trend_score": 0.822,
+   "market_share": 0.298,
+   "predicted_vacancies": 4983
+  },
+  "Data Analyst": {
+   "trend_score": 0.814,
+   "market_share": 0.305,
+   "predicted_vacancies": 5105
+  },
+  "Data Scientist": {
+   "trend_score": 0.765,
+   "market_share": 0.265,
+   "predicted_vacancies": 4444
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.739,
+   "market_share": 0.016,
+   "predicted_vacancies": 271
+  },
+  "Software Engineer": {
+   "trend_score": 0.689,
+   "market_share": 0.051,
+   "predicted_vacancies": 860
+  },
+  "Business Analyst": {
+   "trend_score": 0.668,
+   "market_share": 0.052,
+   "predicted_vacancies": 876
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.612,
+   "market_share": 0.012,
+   "predicted_vacancies": 200
+  }
+ },
+ "2023-02-19": {
+  "Data Engineer": {
+   "trend_score": 0.8,
+   "market_share": 0.308,
+   "predicted_vacancies": 4847
+  },
+  "Data Analyst": {
+   "trend_score": 0.751,
+   "market_share": 0.3,
+   "predicted_vacancies": 4714
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.709,
+   "market_share": 0.015,
+   "predicted_vacancies": 232
+  },
+  "Data Scientist": {
+   "trend_score": 0.688,
+   "market_share": 0.254,
+   "predicted_vacancies": 3997
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.687,
+   "market_share": 0.016,
+   "predicted_vacancies": 252
+  },
+  "Business Analyst": {
+   "trend_score": 0.662,
+   "market_share": 0.055,
+   "predicted_vacancies": 867
+  },
+  "Software Engineer": {
+   "trend_score": 0.661,
+   "market_share": 0.052,
+   "predicted_vacancies": 824
+  }
+ },
+ "2023-02-26": {
+  "Data Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.308,
+   "predicted_vacancies": 4627
+  },
+  "Data Analyst": {
+   "trend_score": 0.712,
+   "market_share": 0.297,
+   "predicted_vacancies": 4465
+  },
+  "Data Scientist": {
+   "trend_score": 0.695,
+   "market_share": 0.269,
+   "predicted_vacancies": 4041
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.615,
+   "market_share": 0.015,
+   "predicted_vacancies": 226
+  },
+  "Software Engineer": {
+   "trend_score": 0.6,
+   "market_share": 0.05,
+   "predicted_vacancies": 748
+  },
+  "Business Analyst": {
+   "trend_score": 0.584,
+   "market_share": 0.051,
+   "predicted_vacancies": 766
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.496,
+   "market_share": 0.011,
+   "predicted_vacancies": 162
+  }
+ },
+ "2023-03-05": {
+  "Software Engineer": {
+   "trend_score": 0.897,
+   "market_share": 0.072,
+   "predicted_vacancies": 1119
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.863,
+   "market_share": 0.018,
+   "predicted_vacancies": 282
+  },
+  "Data Engineer": {
+   "trend_score": 0.77,
+   "market_share": 0.299,
+   "predicted_vacancies": 4667
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.756,
+   "market_share": 0.018,
+   "predicted_vacancies": 278
+  },
+  "Data Analyst": {
+   "trend_score": 0.712,
+   "market_share": 0.286,
+   "predicted_vacancies": 4466
+  },
+  "Business Analyst": {
+   "trend_score": 0.695,
+   "market_share": 0.058,
+   "predicted_vacancies": 911
+  },
+  "Data Scientist": {
+   "trend_score": 0.671,
+   "market_share": 0.25,
+   "predicted_vacancies": 3901
+  }
+ },
+ "2023-03-12": {
+  "Data Engineer": {
+   "trend_score": 0.751,
+   "market_share": 0.308,
+   "predicted_vacancies": 4550
+  },
+  "Software Engineer": {
+   "trend_score": 0.724,
+   "market_share": 0.061,
+   "predicted_vacancies": 904
+  },
+  "Data Analyst": {
+   "trend_score": 0.674,
+   "market_share": 0.286,
+   "predicted_vacancies": 4226
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.669,
+   "market_share": 0.017,
+   "predicted_vacancies": 246
+  },
+  "Data Scientist": {
+   "trend_score": 0.661,
+   "market_share": 0.26,
+   "predicted_vacancies": 3843
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.644,
+   "market_share": 0.014,
+   "predicted_vacancies": 211
+  },
+  "Business Analyst": {
+   "trend_score": 0.615,
+   "market_share": 0.055,
+   "predicted_vacancies": 806
+  }
+ },
+ "2023-03-19": {
+  "Data Engineer": {
+   "trend_score": 0.735,
+   "market_share": 0.328,
+   "predicted_vacancies": 4452
+  },
+  "Data Analyst": {
+   "trend_score": 0.646,
+   "market_share": 0.298,
+   "predicted_vacancies": 4050
+  },
+  "Data Scientist": {
+   "trend_score": 0.595,
+   "market_share": 0.255,
+   "predicted_vacancies": 3460
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.579,
+   "market_share": 0.016,
+   "predicted_vacancies": 213
+  },
+  "Business Analyst": {
+   "trend_score": 0.52,
+   "market_share": 0.05,
+   "predicted_vacancies": 682
+  },
+  "Software Engineer": {
+   "trend_score": 0.472,
+   "market_share": 0.043,
+   "predicted_vacancies": 589
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.417,
+   "market_share": 0.01,
+   "predicted_vacancies": 136
+  }
+ },
+ "2023-03-26": {
+  "Data Engineer": {
+   "trend_score": 0.671,
+   "market_share": 0.303,
+   "predicted_vacancies": 4068
+  },
+  "Data Analyst": {
+   "trend_score": 0.663,
+   "market_share": 0.31,
+   "predicted_vacancies": 4162
+  },
+  "Data Scientist": {
+   "trend_score": 0.602,
+   "market_share": 0.261,
+   "predicted_vacancies": 3497
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.58,
+   "market_share": 0.016,
+   "predicted_vacancies": 213
+  },
+  "Software Engineer": {
+   "trend_score": 0.526,
+   "market_share": 0.049,
+   "predicted_vacancies": 657
+  },
+  "Business Analyst": {
+   "trend_score": 0.504,
+   "market_share": 0.049,
+   "predicted_vacancies": 661
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.471,
+   "market_share": 0.011,
+   "predicted_vacancies": 154
+  }
+ },
+ "2023-04-02": {
+  "Data Engineer": {
+   "trend_score": 0.72,
+   "market_share": 0.306,
+   "predicted_vacancies": 4363
+  },
+  "Software Engineer": {
+   "trend_score": 0.676,
+   "market_share": 0.059,
+   "predicted_vacancies": 844
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.675,
+   "market_share": 0.017,
+   "predicted_vacancies": 248
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.673,
+   "market_share": 0.015,
+   "predicted_vacancies": 220
+  },
+  "Data Analyst": {
+   "trend_score": 0.651,
+   "market_share": 0.287,
+   "predicted_vacancies": 4085
+  },
+  "Data Scientist": {
+   "trend_score": 0.636,
+   "market_share": 0.259,
+   "predicted_vacancies": 3694
+  },
+  "Business Analyst": {
+   "trend_score": 0.599,
+   "market_share": 0.055,
+   "predicted_vacancies": 785
+  }
+ },
+ "2023-04-09": {
+  "Business Analyst": {
+   "trend_score": 0.731,
+   "market_share": 0.072,
+   "predicted_vacancies": 959
+  },
+  "Software Engineer": {
+   "trend_score": 0.7,
+   "market_share": 0.066,
+   "predicted_vacancies": 874
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.663,
+   "market_share": 0.016,
+   "predicted_vacancies": 217
+  },
+  "Data Engineer": {
+   "trend_score": 0.65,
+   "market_share": 0.296,
+   "predicted_vacancies": 3941
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.595,
+   "market_share": 0.016,
+   "predicted_vacancies": 218
+  },
+  "Data Analyst": {
+   "trend_score": 0.592,
+   "market_share": 0.279,
+   "predicted_vacancies": 3714
+  },
+  "Data Scientist": {
+   "trend_score": 0.587,
+   "market_share": 0.256,
+   "predicted_vacancies": 3411
+  }
+ },
+ "2023-04-16": {
+  "Software Engineer": {
+   "trend_score": 0.878,
+   "market_share": 0.074,
+   "predicted_vacancies": 1096
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.798,
+   "market_share": 0.018,
+   "predicted_vacancies": 261
+  },
+  "Business Analyst": {
+   "trend_score": 0.771,
+   "market_share": 0.068,
+   "predicted_vacancies": 1011
+  },
+  "Data Engineer": {
+   "trend_score": 0.707,
+   "market_share": 0.289,
+   "predicted_vacancies": 4285
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.673,
+   "market_share": 0.017,
+   "predicted_vacancies": 247
+  },
+  "Data Scientist": {
+   "trend_score": 0.661,
+   "market_share": 0.259,
+   "predicted_vacancies": 3839
+  },
+  "Data Analyst": {
+   "trend_score": 0.653,
+   "market_share": 0.276,
+   "predicted_vacancies": 4099
+  }
+ },
+ "2023-04-23": {
+  "Cloud Engineer": {
+   "trend_score": 0.851,
+   "market_share": 0.018,
+   "predicted_vacancies": 278
+  },
+  "Business Analyst": {
+   "trend_score": 0.848,
+   "market_share": 0.073,
+   "predicted_vacancies": 1112
+  },
+  "Software Engineer": {
+   "trend_score": 0.77,
+   "market_share": 0.063,
+   "predicted_vacancies": 961
+  },
+  "Data Engineer": {
+   "trend_score": 0.714,
+   "market_share": 0.284,
+   "predicted_vacancies": 4327
+  },
+  "Data Analyst": {
+   "trend_score": 0.709,
+   "market_share": 0.292,
+   "predicted_vacancies": 4449
+  },
+  "Data Scientist": {
+   "trend_score": 0.67,
+   "market_share": 0.255,
+   "predicted_vacancies": 3896
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.641,
+   "market_share": 0.015,
+   "predicted_vacancies": 235
+  }
+ },
+ "2023-04-30": {
+  "Data Engineer": {
+   "trend_score": 0.833,
+   "market_share": 0.307,
+   "predicted_vacancies": 5050
+  },
+  "Data Scientist": {
+   "trend_score": 0.751,
+   "market_share": 0.266,
+   "predicted_vacancies": 4365
+  },
+  "Business Analyst": {
+   "trend_score": 0.747,
+   "market_share": 0.06,
+   "predicted_vacancies": 979
+  },
+  "Data Analyst": {
+   "trend_score": 0.742,
+   "market_share": 0.284,
+   "predicted_vacancies": 4656
+  },
+  "Software Engineer": {
+   "trend_score": 0.723,
+   "market_share": 0.055,
+   "predicted_vacancies": 903
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.698,
+   "market_share": 0.014,
+   "predicted_vacancies": 228
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.658,
+   "market_share": 0.015,
+   "predicted_vacancies": 242
+  }
+ },
+ "2023-05-07": {
+  "Data Engineer": {
+   "trend_score": 0.785,
+   "market_share": 0.319,
+   "predicted_vacancies": 4759
+  },
+  "Data Analyst": {
+   "trend_score": 0.694,
+   "market_share": 0.292,
+   "predicted_vacancies": 4355
+  },
+  "Data Scientist": {
+   "trend_score": 0.691,
+   "market_share": 0.269,
+   "predicted_vacancies": 4014
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.618,
+   "market_share": 0.015,
+   "predicted_vacancies": 227
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.048,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.523,
+   "market_share": 0.046,
+   "predicted_vacancies": 686
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.523,
+   "market_share": 0.011,
+   "predicted_vacancies": 171
+  }
+ },
+ "2023-05-14": {
+  "Data Engineer": {
+   "trend_score": 0.775,
+   "market_share": 0.33,
+   "predicted_vacancies": 4695
+  },
+  "Data Scientist": {
+   "trend_score": 0.661,
+   "market_share": 0.27,
+   "predicted_vacancies": 3840
+  },
+  "Data Analyst": {
+   "trend_score": 0.66,
+   "market_share": 0.291,
+   "predicted_vacancies": 4139
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.561,
+   "market_share": 0.014,
+   "predicted_vacancies": 206
+  },
+  "Business Analyst": {
+   "trend_score": 0.545,
+   "market_share": 0.05,
+   "predicted_vacancies": 714
+  },
+  "Software Engineer": {
+   "trend_score": 0.413,
+   "market_share": 0.036,
+   "predicted_vacancies": 515
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.391,
+   "market_share": 0.009,
+   "predicted_vacancies": 128
+  }
+ },
+ "2023-05-21": {
+  "Data Engineer": {
+   "trend_score": 0.41,
+   "market_share": 0.346,
+   "predicted_vacancies": 2487
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.337,
+   "market_share": 0.017,
+   "predicted_vacancies": 124
+  },
+  "Data Scientist": {
+   "trend_score": 0.33,
+   "market_share": 0.267,
+   "predicted_vacancies": 1919
+  },
+  "Data Analyst": {
+   "trend_score": 0.318,
+   "market_share": 0.277,
+   "predicted_vacancies": 1992
+  },
+  "Business Analyst": {
+   "trend_score": 0.262,
+   "market_share": 0.048,
+   "predicted_vacancies": 343
+  },
+  "Software Engineer": {
+   "trend_score": 0.215,
+   "market_share": 0.037,
+   "predicted_vacancies": 268
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.16,
+   "market_share": 0.007,
+   "predicted_vacancies": 52
+  }
+ },
+ "2023-05-28": {
+  "Data Analyst": {
+   "trend_score": 0.484,
+   "market_share": 0.316,
+   "predicted_vacancies": 3034
+  },
+  "Data Engineer": {
+   "trend_score": 0.476,
+   "market_share": 0.3,
+   "predicted_vacancies": 2882
+  },
+  "Data Scientist": {
+   "trend_score": 0.473,
+   "market_share": 0.286,
+   "predicted_vacancies": 2747
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.386,
+   "market_share": 0.015,
+   "predicted_vacancies": 142
+  },
+  "Business Analyst": {
+   "trend_score": 0.313,
+   "market_share": 0.043,
+   "predicted_vacancies": 411
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.27,
+   "market_share": 0.009,
+   "predicted_vacancies": 88
+  },
+  "Software Engineer": {
+   "trend_score": 0.242,
+   "market_share": 0.031,
+   "predicted_vacancies": 302
+  }
+ },
+ "2023-06-04": {
+  "Data Engineer": {
+   "trend_score": 0.696,
+   "market_share": 0.328,
+   "predicted_vacancies": 4215
+  },
+  "Data Analyst": {
+   "trend_score": 0.629,
+   "market_share": 0.307,
+   "predicted_vacancies": 3944
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.596,
+   "market_share": 0.017,
+   "predicted_vacancies": 219
+  },
+  "Data Scientist": {
+   "trend_score": 0.58,
+   "market_share": 0.262,
+   "predicted_vacancies": 3369
+  },
+  "Business Analyst": {
+   "trend_score": 0.465,
+   "market_share": 0.047,
+   "predicted_vacancies": 610
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.343,
+   "market_share": 0.009,
+   "predicted_vacancies": 112
+  },
+  "Software Engineer": {
+   "trend_score": 0.303,
+   "market_share": 0.029,
+   "predicted_vacancies": 378
+  }
+ },
+ "2023-06-11": {
+  "Data Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.327,
+   "predicted_vacancies": 4626
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.719,
+   "market_share": 0.019,
+   "predicted_vacancies": 264
+  },
+  "Data Analyst": {
+   "trend_score": 0.662,
+   "market_share": 0.294,
+   "predicted_vacancies": 4154
+  },
+  "Data Scientist": {
+   "trend_score": 0.644,
+   "market_share": 0.265,
+   "predicted_vacancies": 3741
+  },
+  "Business Analyst": {
+   "trend_score": 0.558,
+   "market_share": 0.052,
+   "predicted_vacancies": 731
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.431,
+   "market_share": 0.01,
+   "predicted_vacancies": 141
+  },
+  "Software Engineer": {
+   "trend_score": 0.382,
+   "market_share": 0.034,
+   "predicted_vacancies": 476
+  }
+ },
+ "2023-06-18": {
+  "Data Engineer": {
+   "trend_score": 0.741,
+   "market_share": 0.313,
+   "predicted_vacancies": 4489
+  },
+  "Data Analyst": {
+   "trend_score": 0.675,
+   "market_share": 0.295,
+   "predicted_vacancies": 4234
+  },
+  "Data Scientist": {
+   "trend_score": 0.673,
+   "market_share": 0.273,
+   "predicted_vacancies": 3914
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.619,
+   "market_share": 0.016,
+   "predicted_vacancies": 227
+  },
+  "Business Analyst": {
+   "trend_score": 0.611,
+   "market_share": 0.056,
+   "predicted_vacancies": 801
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.508,
+   "market_share": 0.012,
+   "predicted_vacancies": 166
+  },
+  "Software Engineer": {
+   "trend_score": 0.402,
+   "market_share": 0.035,
+   "predicted_vacancies": 502
+  }
+ },
+ "2023-06-25": {
+  "Data Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.316,
+   "predicted_vacancies": 4628
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.692,
+   "market_share": 0.017,
+   "predicted_vacancies": 254
+  },
+  "Data Analyst": {
+   "trend_score": 0.692,
+   "market_share": 0.297,
+   "predicted_vacancies": 4342
+  },
+  "Data Scientist": {
+   "trend_score": 0.686,
+   "market_share": 0.272,
+   "predicted_vacancies": 3985
+  },
+  "Business Analyst": {
+   "trend_score": 0.615,
+   "market_share": 0.055,
+   "predicted_vacancies": 806
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.493,
+   "market_share": 0.011,
+   "predicted_vacancies": 161
+  },
+  "Software Engineer": {
+   "trend_score": 0.363,
+   "market_share": 0.031,
+   "predicted_vacancies": 453
+  }
+ },
+ "2023-07-02": {
+  "Data Engineer": {
+   "trend_score": 0.723,
+   "market_share": 0.289,
+   "predicted_vacancies": 4378
+  },
+  "Business Analyst": {
+   "trend_score": 0.721,
+   "market_share": 0.062,
+   "predicted_vacancies": 945
+  },
+  "Data Scientist": {
+   "trend_score": 0.713,
+   "market_share": 0.274,
+   "predicted_vacancies": 4146
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.712,
+   "market_share": 0.017,
+   "predicted_vacancies": 261
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.708,
+   "market_share": 0.015,
+   "predicted_vacancies": 231
+  },
+  "Data Analyst": {
+   "trend_score": 0.699,
+   "market_share": 0.289,
+   "predicted_vacancies": 4387
+  },
+  "Software Engineer": {
+   "trend_score": 0.647,
+   "market_share": 0.053,
+   "predicted_vacancies": 808
+  }
+ },
+ "2023-07-09": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.757,
+   "market_share": 0.02,
+   "predicted_vacancies": 278
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.707,
+   "market_share": 0.017,
+   "predicted_vacancies": 231
+  },
+  "Data Engineer": {
+   "trend_score": 0.659,
+   "market_share": 0.287,
+   "predicted_vacancies": 3994
+  },
+  "Data Scientist": {
+   "trend_score": 0.656,
+   "market_share": 0.274,
+   "predicted_vacancies": 3811
+  },
+  "Data Analyst": {
+   "trend_score": 0.64,
+   "market_share": 0.289,
+   "predicted_vacancies": 4012
+  },
+  "Software Engineer": {
+   "trend_score": 0.622,
+   "market_share": 0.056,
+   "predicted_vacancies": 777
+  },
+  "Business Analyst": {
+   "trend_score": 0.613,
+   "market_share": 0.058,
+   "predicted_vacancies": 803
+  }
+ },
+ "2023-07-16": {
+  "Data Engineer": {
+   "trend_score": 0.693,
+   "market_share": 0.287,
+   "predicted_vacancies": 4196
+  },
+  "Data Analyst": {
+   "trend_score": 0.691,
+   "market_share": 0.297,
+   "predicted_vacancies": 4335
+  },
+  "Business Analyst": {
+   "trend_score": 0.69,
+   "market_share": 0.062,
+   "predicted_vacancies": 905
+  },
+  "Software Engineer": {
+   "trend_score": 0.673,
+   "market_share": 0.058,
+   "predicted_vacancies": 840
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.67,
+   "market_share": 0.015,
+   "predicted_vacancies": 219
+  },
+  "Data Scientist": {
+   "trend_score": 0.666,
+   "market_share": 0.265,
+   "predicted_vacancies": 3869
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.64,
+   "market_share": 0.016,
+   "predicted_vacancies": 235
+  }
+ },
+ "2023-07-23": {
+  "Data Engineer": {
+   "trend_score": 0.744,
+   "market_share": 0.302,
+   "predicted_vacancies": 4507
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.738,
+   "market_share": 0.018,
+   "predicted_vacancies": 271
+  },
+  "Data Scientist": {
+   "trend_score": 0.702,
+   "market_share": 0.273,
+   "predicted_vacancies": 4081
+  },
+  "Data Analyst": {
+   "trend_score": 0.685,
+   "market_share": 0.288,
+   "predicted_vacancies": 4300
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.667,
+   "market_share": 0.015,
+   "predicted_vacancies": 218
+  },
+  "Software Engineer": {
+   "trend_score": 0.61,
+   "market_share": 0.051,
+   "predicted_vacancies": 761
+  },
+  "Business Analyst": {
+   "trend_score": 0.606,
+   "market_share": 0.053,
+   "predicted_vacancies": 794
+  }
+ },
+ "2023-07-30": {
+  "Cloud Engineer": {
+   "trend_score": 0.887,
+   "market_share": 0.019,
+   "predicted_vacancies": 290
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.804,
+   "market_share": 0.019,
+   "predicted_vacancies": 295
+  },
+  "Business Analyst": {
+   "trend_score": 0.758,
+   "market_share": 0.066,
+   "predicted_vacancies": 993
+  },
+  "Software Engineer": {
+   "trend_score": 0.732,
+   "market_share": 0.06,
+   "predicted_vacancies": 914
+  },
+  "Data Analyst": {
+   "trend_score": 0.706,
+   "market_share": 0.293,
+   "predicted_vacancies": 4427
+  },
+  "Data Scientist": {
+   "trend_score": 0.697,
+   "market_share": 0.267,
+   "predicted_vacancies": 4048
+  },
+  "Data Engineer": {
+   "trend_score": 0.688,
+   "market_share": 0.275,
+   "predicted_vacancies": 4167
+  }
+ },
+ "2023-08-06": {
+  "Cloud Engineer": {
+   "trend_score": 0.954,
+   "market_share": 0.021,
+   "predicted_vacancies": 312
+  },
+  "Software Engineer": {
+   "trend_score": 0.856,
+   "market_share": 0.07,
+   "predicted_vacancies": 1069
+  },
+  "Business Analyst": {
+   "trend_score": 0.776,
+   "market_share": 0.067,
+   "predicted_vacancies": 1018
+  },
+  "Data Scientist": {
+   "trend_score": 0.746,
+   "market_share": 0.285,
+   "predicted_vacancies": 4334
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.725,
+   "market_share": 0.018,
+   "predicted_vacancies": 266
+  },
+  "Data Analyst": {
+   "trend_score": 0.7,
+   "market_share": 0.289,
+   "predicted_vacancies": 4389
+  },
+  "Data Engineer": {
+   "trend_score": 0.629,
+   "market_share": 0.251,
+   "predicted_vacancies": 3809
+  }
+ },
+ "2023-08-13": {
+  "Cloud Engineer": {
+   "trend_score": 0.866,
+   "market_share": 0.019,
+   "predicted_vacancies": 283
+  },
+  "Business Analyst": {
+   "trend_score": 0.825,
+   "market_share": 0.073,
+   "predicted_vacancies": 1081
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.769,
+   "market_share": 0.019,
+   "predicted_vacancies": 282
+  },
+  "Software Engineer": {
+   "trend_score": 0.753,
+   "market_share": 0.064,
+   "predicted_vacancies": 940
+  },
+  "Data Scientist": {
+   "trend_score": 0.71,
+   "market_share": 0.28,
+   "predicted_vacancies": 4127
+  },
+  "Data Analyst": {
+   "trend_score": 0.661,
+   "market_share": 0.281,
+   "predicted_vacancies": 4146
+  },
+  "Data Engineer": {
+   "trend_score": 0.64,
+   "market_share": 0.263,
+   "predicted_vacancies": 3881
+  }
+ },
+ "2023-08-20": {
+  "Cloud Engineer": {
+   "trend_score": 0.948,
+   "market_share": 0.019,
+   "predicted_vacancies": 310
+  },
+  "Software Engineer": {
+   "trend_score": 0.898,
+   "market_share": 0.067,
+   "predicted_vacancies": 1120
+  },
+  "Business Analyst": {
+   "trend_score": 0.876,
+   "market_share": 0.069,
+   "predicted_vacancies": 1148
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.818,
+   "market_share": 0.018,
+   "predicted_vacancies": 300
+  },
+  "Data Scientist": {
+   "trend_score": 0.788,
+   "market_share": 0.275,
+   "predicted_vacancies": 4577
+  },
+  "Data Analyst": {
+   "trend_score": 0.764,
+   "market_share": 0.288,
+   "predicted_vacancies": 4792
+  },
+  "Data Engineer": {
+   "trend_score": 0.729,
+   "market_share": 0.265,
+   "predicted_vacancies": 4414
+  }
+ },
+ "2023-08-27": {
+  "Business Analyst": {
+   "trend_score": 0.984,
+   "market_share": 0.069,
+   "predicted_vacancies": 1290
+  },
+  "Software Engineer": {
+   "trend_score": 0.947,
+   "market_share": 0.064,
+   "predicted_vacancies": 1182
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.911,
+   "market_share": 0.016,
+   "predicted_vacancies": 298
+  },
+  "Data Scientist": {
+   "trend_score": 0.894,
+   "market_share": 0.279,
+   "predicted_vacancies": 5193
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.891,
+   "market_share": 0.018,
+   "predicted_vacancies": 327
+  },
+  "Data Analyst": {
+   "trend_score": 0.867,
+   "market_share": 0.292,
+   "predicted_vacancies": 5441
+  },
+  "Data Engineer": {
+   "trend_score": 0.804,
+   "market_share": 0.262,
+   "predicted_vacancies": 4873
+  }
+ },
+ "2023-09-03": {
+  "Business Analyst": {
+   "trend_score": 1.0,
+   "market_share": 0.066,
+   "predicted_vacancies": 1311
+  },
+  "Software Engineer": {
+   "trend_score": 1.0,
+   "market_share": 0.063,
+   "predicted_vacancies": 1248
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.999,
+   "market_share": 0.018,
+   "predicted_vacancies": 367
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.998,
+   "market_share": 0.016,
+   "predicted_vacancies": 326
+  },
+  "Data Scientist": {
+   "trend_score": 0.987,
+   "market_share": 0.288,
+   "predicted_vacancies": 5733
+  },
+  "Data Analyst": {
+   "trend_score": 0.888,
+   "market_share": 0.28,
+   "predicted_vacancies": 5569
+  },
+  "Data Engineer": {
+   "trend_score": 0.886,
+   "market_share": 0.269,
+   "predicted_vacancies": 5368
+  }
+ },
+ "2023-09-10": {
+  "Business Analyst": {
+   "trend_score": 0.829,
+   "market_share": 0.071,
+   "predicted_vacancies": 1086
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.799,
+   "market_share": 0.017,
+   "predicted_vacancies": 261
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.018,
+   "predicted_vacancies": 280
+  },
+  "Data Engineer": {
+   "trend_score": 0.756,
+   "market_share": 0.301,
+   "predicted_vacancies": 4580
+  },
+  "Data Scientist": {
+   "trend_score": 0.699,
+   "market_share": 0.267,
+   "predicted_vacancies": 4060
+  },
+  "Software Engineer": {
+   "trend_score": 0.662,
+   "market_share": 0.054,
+   "predicted_vacancies": 826
+  },
+  "Data Analyst": {
+   "trend_score": 0.659,
+   "market_share": 0.271,
+   "predicted_vacancies": 4133
+  }
+ },
+ "2023-09-17": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.678,
+   "market_share": 0.02,
+   "predicted_vacancies": 249
+  },
+  "Business Analyst": {
+   "trend_score": 0.675,
+   "market_share": 0.072,
+   "predicted_vacancies": 885
+  },
+  "Data Engineer": {
+   "trend_score": 0.631,
+   "market_share": 0.309,
+   "predicted_vacancies": 3821
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.582,
+   "market_share": 0.015,
+   "predicted_vacancies": 190
+  },
+  "Software Engineer": {
+   "trend_score": 0.549,
+   "market_share": 0.055,
+   "predicted_vacancies": 685
+  },
+  "Data Analyst": {
+   "trend_score": 0.542,
+   "market_share": 0.275,
+   "predicted_vacancies": 3403
+  },
+  "Data Scientist": {
+   "trend_score": 0.537,
+   "market_share": 0.253,
+   "predicted_vacancies": 3120
+  }
+ },
+ "2023-09-24": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.779,
+   "market_share": 0.021,
+   "predicted_vacancies": 286
+  },
+  "Business Analyst": {
+   "trend_score": 0.712,
+   "market_share": 0.07,
+   "predicted_vacancies": 933
+  },
+  "Data Engineer": {
+   "trend_score": 0.662,
+   "market_share": 0.3,
+   "predicted_vacancies": 4012
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.618,
+   "market_share": 0.015,
+   "predicted_vacancies": 202
+  },
+  "Data Scientist": {
+   "trend_score": 0.606,
+   "market_share": 0.264,
+   "predicted_vacancies": 3521
+  },
+  "Software Engineer": {
+   "trend_score": 0.587,
+   "market_share": 0.055,
+   "predicted_vacancies": 732
+  },
+  "Data Analyst": {
+   "trend_score": 0.585,
+   "market_share": 0.275,
+   "predicted_vacancies": 3668
+  }
+ },
+ "2023-10-01": {
+  "Cloud Engineer": {
+   "trend_score": 0.947,
+   "market_share": 0.021,
+   "predicted_vacancies": 310
+  },
+  "Business Analyst": {
+   "trend_score": 0.891,
+   "market_share": 0.078,
+   "predicted_vacancies": 1168
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.883,
+   "market_share": 0.022,
+   "predicted_vacancies": 324
+  },
+  "Software Engineer": {
+   "trend_score": 0.774,
+   "market_share": 0.065,
+   "predicted_vacancies": 966
+  },
+  "Data Engineer": {
+   "trend_score": 0.7,
+   "market_share": 0.283,
+   "predicted_vacancies": 4239
+  },
+  "Data Scientist": {
+   "trend_score": 0.661,
+   "market_share": 0.256,
+   "predicted_vacancies": 3839
+  },
+  "Data Analyst": {
+   "trend_score": 0.657,
+   "market_share": 0.275,
+   "predicted_vacancies": 4124
+  }
+ },
+ "2023-10-08": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.934,
+   "market_share": 0.022,
+   "predicted_vacancies": 343
+  },
+  "Business Analyst": {
+   "trend_score": 0.929,
+   "market_share": 0.08,
+   "predicted_vacancies": 1218
+  },
+  "Software Engineer": {
+   "trend_score": 0.805,
+   "market_share": 0.066,
+   "predicted_vacancies": 1004
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.762,
+   "market_share": 0.016,
+   "predicted_vacancies": 249
+  },
+  "Data Engineer": {
+   "trend_score": 0.717,
+   "market_share": 0.284,
+   "predicted_vacancies": 4345
+  },
+  "Data Analyst": {
+   "trend_score": 0.694,
+   "market_share": 0.285,
+   "predicted_vacancies": 4355
+  },
+  "Data Scientist": {
+   "trend_score": 0.651,
+   "market_share": 0.247,
+   "predicted_vacancies": 3782
+  }
+ },
+ "2023-10-15": {
+  "Business Analyst": {
+   "trend_score": 0.925,
+   "market_share": 0.077,
+   "predicted_vacancies": 1213
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.924,
+   "market_share": 0.019,
+   "predicted_vacancies": 302
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.878,
+   "market_share": 0.02,
+   "predicted_vacancies": 322
+  },
+  "Software Engineer": {
+   "trend_score": 0.787,
+   "market_share": 0.062,
+   "predicted_vacancies": 982
+  },
+  "Data Engineer": {
+   "trend_score": 0.731,
+   "market_share": 0.281,
+   "predicted_vacancies": 4427
+  },
+  "Data Scientist": {
+   "trend_score": 0.717,
+   "market_share": 0.265,
+   "predicted_vacancies": 4168
+  },
+  "Data Analyst": {
+   "trend_score": 0.692,
+   "market_share": 0.275,
+   "predicted_vacancies": 4338
+  }
+ },
+ "2023-10-22": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.822,
+   "market_share": 0.02,
+   "predicted_vacancies": 302
+  },
+  "Business Analyst": {
+   "trend_score": 0.783,
+   "market_share": 0.068,
+   "predicted_vacancies": 1027
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.783,
+   "market_share": 0.017,
+   "predicted_vacancies": 256
+  },
+  "Software Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.063,
+   "predicted_vacancies": 954
+  },
+  "Data Engineer": {
+   "trend_score": 0.737,
+   "market_share": 0.295,
+   "predicted_vacancies": 4466
+  },
+  "Data Scientist": {
+   "trend_score": 0.675,
+   "market_share": 0.259,
+   "predicted_vacancies": 3923
+  },
+  "Data Analyst": {
+   "trend_score": 0.674,
+   "market_share": 0.279,
+   "predicted_vacancies": 4226
+  }
+ },
+ "2023-10-29": {
+  "Business Analyst": {
+   "trend_score": 0.86,
+   "market_share": 0.076,
+   "predicted_vacancies": 1127
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.853,
+   "market_share": 0.019,
+   "predicted_vacancies": 279
+  },
+  "Software Engineer": {
+   "trend_score": 0.798,
+   "market_share": 0.067,
+   "predicted_vacancies": 996
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.781,
+   "market_share": 0.019,
+   "predicted_vacancies": 287
+  },
+  "Data Engineer": {
+   "trend_score": 0.69,
+   "market_share": 0.283,
+   "predicted_vacancies": 4183
+  },
+  "Data Analyst": {
+   "trend_score": 0.664,
+   "market_share": 0.282,
+   "predicted_vacancies": 4168
+  },
+  "Data Scientist": {
+   "trend_score": 0.643,
+   "market_share": 0.253,
+   "predicted_vacancies": 3734
+  }
+ },
+ "2023-11-05": {
+  "Business Analyst": {
+   "trend_score": 0.831,
+   "market_share": 0.077,
+   "predicted_vacancies": 1089
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.817,
+   "market_share": 0.021,
+   "predicted_vacancies": 300
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.799,
+   "market_share": 0.019,
+   "predicted_vacancies": 261
+  },
+  "Software Engineer": {
+   "trend_score": 0.764,
+   "market_share": 0.068,
+   "predicted_vacancies": 954
+  },
+  "Data Engineer": {
+   "trend_score": 0.678,
+   "market_share": 0.292,
+   "predicted_vacancies": 4109
+  },
+  "Data Scientist": {
+   "trend_score": 0.618,
+   "market_share": 0.255,
+   "predicted_vacancies": 3592
+  },
+  "Data Analyst": {
+   "trend_score": 0.602,
+   "market_share": 0.268,
+   "predicted_vacancies": 3779
+  }
+ },
+ "2023-11-12": {
+  "Cloud Engineer": {
+   "trend_score": 0.902,
+   "market_share": 0.02,
+   "predicted_vacancies": 295
+  },
+  "Business Analyst": {
+   "trend_score": 0.84,
+   "market_share": 0.076,
+   "predicted_vacancies": 1101
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.772,
+   "market_share": 0.019,
+   "predicted_vacancies": 283
+  },
+  "Software Engineer": {
+   "trend_score": 0.77,
+   "market_share": 0.066,
+   "predicted_vacancies": 961
+  },
+  "Data Engineer": {
+   "trend_score": 0.687,
+   "market_share": 0.286,
+   "predicted_vacancies": 4163
+  },
+  "Data Analyst": {
+   "trend_score": 0.646,
+   "market_share": 0.279,
+   "predicted_vacancies": 4053
+  },
+  "Data Scientist": {
+   "trend_score": 0.635,
+   "market_share": 0.254,
+   "predicted_vacancies": 3690
+  }
+ },
+ "2023-11-19": {
+  "Cloud Engineer": {
+   "trend_score": 0.905,
+   "market_share": 0.02,
+   "predicted_vacancies": 296
+  },
+  "Business Analyst": {
+   "trend_score": 0.853,
+   "market_share": 0.074,
+   "predicted_vacancies": 1119
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.85,
+   "market_share": 0.021,
+   "predicted_vacancies": 312
+  },
+  "Software Engineer": {
+   "trend_score": 0.787,
+   "market_share": 0.065,
+   "predicted_vacancies": 982
+  },
+  "Data Engineer": {
+   "trend_score": 0.718,
+   "market_share": 0.287,
+   "predicted_vacancies": 4353
+  },
+  "Data Scientist": {
+   "trend_score": 0.704,
+   "market_share": 0.269,
+   "predicted_vacancies": 4089
+  },
+  "Data Analyst": {
+   "trend_score": 0.642,
+   "market_share": 0.265,
+   "predicted_vacancies": 4025
+  }
+ },
+ "2023-11-26": {
+  "Cloud Engineer": {
+   "trend_score": 0.991,
+   "market_share": 0.02,
+   "predicted_vacancies": 324
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.919,
+   "market_share": 0.021,
+   "predicted_vacancies": 337
+  },
+  "Software Engineer": {
+   "trend_score": 0.887,
+   "market_share": 0.068,
+   "predicted_vacancies": 1106
+  },
+  "Business Analyst": {
+   "trend_score": 0.858,
+   "market_share": 0.069,
+   "predicted_vacancies": 1125
+  },
+  "Data Engineer": {
+   "trend_score": 0.776,
+   "market_share": 0.29,
+   "predicted_vacancies": 4704
+  },
+  "Data Scientist": {
+   "trend_score": 0.754,
+   "market_share": 0.27,
+   "predicted_vacancies": 4382
+  },
+  "Data Analyst": {
+   "trend_score": 0.677,
+   "market_share": 0.262,
+   "predicted_vacancies": 4245
+  }
+ },
+ "2023-12-03": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.809,
+   "market_share": 0.022,
+   "predicted_vacancies": 297
+  },
+  "Business Analyst": {
+   "trend_score": 0.78,
+   "market_share": 0.075,
+   "predicted_vacancies": 1022
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.756,
+   "market_share": 0.018,
+   "predicted_vacancies": 247
+  },
+  "Software Engineer": {
+   "trend_score": 0.674,
+   "market_share": 0.062,
+   "predicted_vacancies": 841
+  },
+  "Data Engineer": {
+   "trend_score": 0.649,
+   "market_share": 0.288,
+   "predicted_vacancies": 3932
+  },
+  "Data Scientist": {
+   "trend_score": 0.633,
+   "market_share": 0.269,
+   "predicted_vacancies": 3678
+  },
+  "Data Analyst": {
+   "trend_score": 0.583,
+   "market_share": 0.267,
+   "predicted_vacancies": 3655
+  }
+ },
+ "2023-12-10": {
+  "Cloud Engineer": {
+   "trend_score": 0.969,
+   "market_share": 0.021,
+   "predicted_vacancies": 317
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.876,
+   "market_share": 0.021,
+   "predicted_vacancies": 322
+  },
+  "Software Engineer": {
+   "trend_score": 0.827,
+   "market_share": 0.069,
+   "predicted_vacancies": 1032
+  },
+  "Business Analyst": {
+   "trend_score": 0.81,
+   "market_share": 0.071,
+   "predicted_vacancies": 1062
+  },
+  "Data Engineer": {
+   "trend_score": 0.698,
+   "market_share": 0.281,
+   "predicted_vacancies": 4227
+  },
+  "Data Scientist": {
+   "trend_score": 0.682,
+   "market_share": 0.264,
+   "predicted_vacancies": 3966
+  },
+  "Data Analyst": {
+   "trend_score": 0.652,
+   "market_share": 0.272,
+   "predicted_vacancies": 4091
+  }
+ },
+ "2023-12-17": {
+  "Machine Learning Engineer": {
+   "trend_score": 0.82,
+   "market_share": 0.021,
+   "predicted_vacancies": 301
+  },
+  "Cloud Engineer": {
+   "trend_score": 0.776,
+   "market_share": 0.018,
+   "predicted_vacancies": 254
+  },
+  "Business Analyst": {
+   "trend_score": 0.739,
+   "market_share": 0.068,
+   "predicted_vacancies": 969
+  },
+  "Software Engineer": {
+   "trend_score": 0.72,
+   "market_share": 0.063,
+   "predicted_vacancies": 899
+  },
+  "Data Engineer": {
+   "trend_score": 0.677,
+   "market_share": 0.286,
+   "predicted_vacancies": 4103
+  },
+  "Data Analyst": {
+   "trend_score": 0.661,
+   "market_share": 0.289,
+   "predicted_vacancies": 4146
+  },
+  "Data Scientist": {
+   "trend_score": 0.633,
+   "market_share": 0.256,
+   "predicted_vacancies": 3680
+  }
+ },
+ "2023-12-24": {
+  "Cloud Engineer": {
+   "trend_score": 0.713,
+   "market_share": 0.018,
+   "predicted_vacancies": 233
+  },
+  "Business Analyst": {
+   "trend_score": 0.7,
+   "market_share": 0.072,
+   "predicted_vacancies": 918
+  },
+  "Software Engineer": {
+   "trend_score": 0.655,
+   "market_share": 0.064,
+   "predicted_vacancies": 817
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.646,
+   "market_share": 0.019,
+   "predicted_vacancies": 237
+  },
+  "Data Engineer": {
+   "trend_score": 0.611,
+   "market_share": 0.291,
+   "predicted_vacancies": 3702
+  },
+  "Data Analyst": {
+   "trend_score": 0.567,
+   "market_share": 0.28,
+   "predicted_vacancies": 3558
+  },
+  "Data Scientist": {
+   "trend_score": 0.561,
+   "market_share": 0.256,
+   "predicted_vacancies": 3261
+  }
+ },
+ "2023-12-31": {
+  "Cloud Engineer": {
+   "trend_score": 0.749,
+   "market_share": 0.027,
+   "predicted_vacancies": 245
+  },
+  "Machine Learning Engineer": {
+   "trend_score": 0.73,
+   "market_share": 0.03,
+   "predicted_vacancies": 268
+  },
+  "Software Engineer": {
+   "trend_score": 0.575,
+   "market_share": 0.081,
+   "predicted_vacancies": 718
+  },
+  "Business Analyst": {
+   "trend_score": 0.49,
+   "market_share": 0.072,
+   "predicted_vacancies": 643
+  },
+  "Data Engineer": {
+   "trend_score": 0.445,
+   "market_share": 0.302,
+   "predicted_vacancies": 2694
+  },
+  "Data Scientist": {
+   "trend_score": 0.366,
+   "market_share": 0.239,
+   "predicted_vacancies": 2126
+  },
+  "Data Analyst": {
+   "trend_score": 0.354,
+   "market_share": 0.249,
+   "predicted_vacancies": 2218
+  }
+ }
+}

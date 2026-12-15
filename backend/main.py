@@ -1,4 +1,6 @@
 """Stable Uvicorn entrypoint and composition root."""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -7,11 +9,19 @@ from api.schemas.responses import ErrorResponse
 from api.routes import ai, community, recommendations, site
 from application.runtime import Runtime
 from core.config import CORS_ORIGINS
+from core.settings import get_settings
 from core.security import PublicRequestLimits
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if get_settings().warm_up_on_start:
+        app.state.runtime.warm_up_in_background()
+    yield
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title='CareerFlow API', responses={
+    app = FastAPI(title='CareerFlow API', lifespan=lifespan, responses={
         status: {'model': ErrorResponse} for status in (400, 401, 403, 404, 413, 422, 429, 500, 503)
     })
     app.state.runtime = Runtime()

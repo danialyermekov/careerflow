@@ -61,6 +61,8 @@ class Settings(EnvironmentSettings):
     canonical_origin: str = 'https://careerflow.live'
     gemini_base_url: str = 'https://generativelanguage.googleapis.com'
     anthropic_base_url: str = 'https://api.anthropic.com'
+    # Load the models in a background thread at startup, so a visitor's first request does not wait.
+    warm_up_on_start: bool = False
 
     @field_validator('supabase_url', 'canonical_origin', mode='before')
     @classmethod

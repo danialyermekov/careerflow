@@ -1,6 +1,6 @@
 """Per-application lazy runtime dependencies, with serialized first loading."""
 from importlib import import_module
-from threading import Lock
+from threading import Lock, Thread
 from typing import Any
 
 
@@ -21,3 +21,13 @@ class Runtime:
                 module, class_name = factories[name]
                 self.instances[name] = getattr(import_module(module), class_name)()
             return self.instances[name]
+
+    def warm_up_in_background(self) -> Thread:
+        """Load the recommendation services off the request path; requests that arrive first just wait."""
+        def load() -> None:
+            for name in ('skill_matcher', 'demand', 'course_finder'):
+                self.get(name)
+
+        thread = Thread(target=load, name='runtime-warm-up', daemon=True)
+        thread.start()
+        return thread

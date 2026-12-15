@@ -145,7 +145,7 @@ See the root [API endpoint table](../README.md#api-endpoints) for streaming, res
 
 ##  Under the Hood (Machine Learning)
 
-*   **Demand Service**: Fits LightGBM at service initialization using bundled 2023 vacancy observations, saved preprocessing and selected features. Calendar dates are mapped to 2023 weeks and scores are cached; this is not a live market feed.
+*   **Demand Service**: Reads `models/demand_scores_by_week.json`, precomputed for every 2023 week by `scripts/precompute_demand.py` (LightGBM trained on bundled 2023 vacancy observations, saved preprocessing and selected features). Calendar dates are mapped to 2023 weeks; this is not a live market feed. After changing the vacancy data or demand model, regenerate the table with `uv run --extra train python scripts/precompute_demand.py`; `tests/test_demand_table.py` fails until you do.
 *   **Skill Matcher & Course Finder**: Uses TF-IDF/cosine skill similarity and deterministic gap/roadmap rules, then looks up courses in `data/all_courses.csv`. Language and some price handling are heuristic; price, availability and rating freshness are unverified.
 
 The exact weighting formula, dataset provenance, saved experiment metrics and limitations are documented in the root [README](../README.md#recommendation-pipeline).

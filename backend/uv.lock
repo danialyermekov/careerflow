@@ -265,7 +265,6 @@ dependencies = [
     { name = "google-genai" },
     { name = "httpx" },
     { name = "joblib" },
-    { name = "lightgbm" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "psycopg", extra = ["binary"] },
@@ -284,6 +283,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+train = [
+    { name = "lightgbm" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -294,7 +296,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27.0" },
     { name = "joblib", specifier = ">=1.5.3" },
-    { name = "lightgbm", specifier = ">=4.6.0" },
+    { name = "lightgbm", marker = "extra == 'train'", specifier = ">=4.6.0" },
     { name = "numpy", specifier = ">=2.4.4" },
     { name = "pandas", specifier = ">=3.0.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
@@ -308,7 +310,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
     { name = "uvicorn", specifier = ">=0.46.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "train"]
 
 [[package]]
 name = "distro"
