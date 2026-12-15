@@ -102,6 +102,29 @@ ai_trial_ip = sa.Table('ai_trial_ip', metadata,
     sa.Column('window', sa.DateTime(timezone=True), nullable=False),
     sa.Column('attempts', sa.Integer, nullable=False))
 
+# Vacancies from every source in one shape; written by the ingestion job (ingestion/), read for demand.
+vacancies = sa.Table('vacancies', metadata,
+    sa.Column('source', sa.String(30), primary_key=True),
+    sa.Column('source_id', sa.String(200), primary_key=True),
+    sa.Column('title', sa.Text, nullable=False),
+    sa.Column('company', sa.Text),
+    sa.Column('url', sa.Text, nullable=False),
+    sa.Column('profession', sa.String(100), nullable=False),
+    sa.Column('skills', sa.JSON, nullable=False),
+    sa.Column('location_country', sa.String(2)),
+    sa.Column('is_remote', sa.Boolean, nullable=False),
+    sa.Column('worldwide', sa.Boolean, nullable=False),
+    sa.Column('eligible_countries', sa.JSON, nullable=False),
+    sa.Column('seniority', sa.String(30)),
+    sa.Column('salary_min', sa.Integer),
+    sa.Column('salary_max', sa.Integer),
+    sa.Column('salary_currency', sa.String(3)),
+    sa.Column('salary_period', sa.String(10)),
+    sa.Column('published_at', sa.DateTime(timezone=True)),
+    sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
+sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
+
 def now():
     return datetime.now(timezone.utc)
 
