@@ -6,7 +6,7 @@ import pytest
 from ingestion import run
 from ingestion.classify import extract_skills, profession_for_title
 from ingestion.record import Vacancy
-from ingestion.sources import himalayas, remoteok
+from ingestion.sources import freehire, himalayas, remoteok
 from ingestion.store import merge_duplicates
 
 
@@ -30,6 +30,14 @@ from ingestion.store import merge_duplicates
     ('Account Executive', None),
     ('AI Trainer (Life Sciences), Remote', None),
     ('Mechanical Design Engineer', None),
+    ('Системный администратор', 'Cloud Engineer'),
+    ('Junior Database Administrator (PostgreSQL)', 'Cloud Engineer'),
+    ('Senior JavaScript Test Automation Engineer', 'Software Engineer'),
+    ('QA-инженер (Middle)', 'Software Engineer'),
+    ('Desarrollador/a Java Senior', 'Software Engineer'),
+    ('Business Process Analyst', 'Business Analyst'),
+    ('Records Processing Specialist (Medical Records QA)', None),
+    ('Project Manager (веб- и мобильная разработка)', None),
 ])
 def test_profession_comes_from_the_title(title, expected):
     assert profession_for_title(title) == expected
@@ -169,3 +177,60 @@ def test_a_plus_without_verb_and_sales_titles():
     required, nice = extract_skill_sections('ML Engineer', '<ul><li>PyTorch (JAX or TensorFlow a plus)</li></ul>')
     assert set(required) == {'pytorch', 'machine learning'} and nice == ('tensorflow',)
     assert profession_for_title('Inside Business Developer') is None
+
+
+FREEHIRE_JOB = {
+    'public_slug': 'data-engineer-acme-ab12', 'source': 'hh', 'title': 'Data Engineer (Middle)', 'company': 'Acme KZ',
+    'description': '<p>Требования:</p><ul><li>Python, SQL, Airflow</li></ul><p>Будет плюсом:</p><ul><li>Kafka</li></ul>',
+    'countries': ['kz'], 'work_mode': 'onsite', 'skills': ['python'], 'closed_at': None,
+    'posted_at': '2026-12-15T15:00:38Z', 'experience_level': 'middle',
+    'enrichment': {'salary_min': 900000, 'salary_max': 1200000, 'salary_currency': 'kzt', 'salary_period': 'month'},
+    '_searched_country': 'KZ',
+}
+
+
+def test_freehire_job_maps_to_vacancy():
+    item = freehire.parse(FREEHIRE_JOB)
+    assert item == Vacancy(
+        source='freehire', source_id='data-engineer-acme-ab12', title='Data Engineer (Middle)', company='Acme KZ',
+        url='https://freehire.me/jobs/data-engineer-acme-ab12', profession='Data Engineer',
+        skills=('python', 'sql', 'airflow'), nice_skills=('kafka',), is_remote=False, worldwide=False,
+        location_country='KZ', eligible_countries=('KZ',), seniority='Mid-level', salary_min=900000,
+        salary_max=1200000, salary_currency='KZT', salary_period='month',
+        published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc))
+
+
+def test_freehire_skips_closed_directly_collected_and_fills_short_postings():
+    assert freehire.parse({**FREEHIRE_JOB, 'closed_at': '2026-12-16T00:00:00Z'}) is None
+    assert freehire.parse({**FREEHIRE_JOB, 'source': 'himalayas'}) is None
+    short = freehire.parse({**FREEHIRE_JOB, 'description': '<p>Data Engineer в Алматы</p>', 'skills': ['python', 'go', 'Apache Spark'],
+                            'work_mode': 'remote', 'countries': ['kz', 'uz']})
+    assert short.skills == ('python', 'go', 'spark') and short.is_remote and short.location_country is None
+
+
+class FreehireClient:
+    """Two categories; the first spans two pages. Records every request."""
+
+    def __init__(self):
+        self.requests = []
+
+    def get(self, url, params=None):
+        import httpx
+        self.requests.append((url, dict(params or {})))
+        if url == freehire.FACETS_URL:
+            body = {'data': {'facets': {'category': {'backend': 101, 'qa': 1}}}}
+        elif params['category'] == 'backend':
+            count = 100 if params['offset'] == 0 else 1
+            body = {'data': [{'public_slug': f"b{params['offset'] + i}"} for i in range(count)]}
+        else:
+            body = {'data': [{'public_slug': 'b0'}, {'public_slug': 'q1'}]}  # b0 also listed under backend
+        return httpx.Response(200, json=body, request=httpx.Request('GET', url))
+
+
+def test_freehire_reads_each_category_once_without_repeats():
+    client = FreehireClient()
+    jobs = list(freehire.fetch(client, 'KZ', pause=0))
+    assert len(jobs) == 102 and len({job['public_slug'] for job in jobs}) == 102
+    searches = [params for url, params in client.requests if url == freehire.SEARCH_URL]
+    assert [(p['category'], p['offset']) for p in searches] == [('backend', 0), ('backend', 100), ('qa', 0)]
+    assert all(p['countries'] == 'KZ' and p['is_tech'] == 'tech' and p['limit'] == 100 for p in searches)

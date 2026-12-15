@@ -17,7 +17,7 @@ def test_context_lists_shares_coverage_and_closest_jobs(monkeypatch):
     monkeypatch.setattr(database, 'list_recent_vacancies', lambda *args: calls.append(args) or rows)
     text = market_context(RESULT)
     assert calls[0][:2] == ('Data Engineer', 'KZ')
-    assert '4 remote vacancies' in text and 'too small' not in text and 'early signal' in text
+    assert '4 vacancies open' in text and 'too small' not in text and 'early signal' in text
     assert 'python 75% (has)' in text and 'airflow 75% (missing)' in text
     assert '- ETL Engineer at Acme: missing airflow; nice to have kafka' in text
     assert 'Spark Dev' not in text  # shares no skill with the user

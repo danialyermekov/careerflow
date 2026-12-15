@@ -35,8 +35,8 @@ def market_context(result: dict) -> str:
     market = data['market']
     lines = [
         f'## Live job market for {profession}',
-        f'{data["total"]} remote vacancies open to candidates in Kazakhstan, collected over the last {WINDOW_DAYS} days '
-        '(Himalayas and Remote OK). Unlike the ranking above, which uses 2023 data, these are current postings.',
+        f'{data["total"]} vacancies open to candidates in Kazakhstan, remote or on-site, collected over the last {WINDOW_DAYS} days '
+        '(freehire.me, Himalayas and Remote OK). Unlike the ranking above, which uses 2023 data, these are current postings.',
     ]
     if not market['reliable']:
         lines.append('The sample is small, so treat the shares as an early signal and say so.')

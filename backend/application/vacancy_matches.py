@@ -25,7 +25,7 @@ MARKET_TOP = 12
 # Entry and mid-level first: most CareerFlow users are students and career changers.
 SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'senior': 3}
 PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'seniority', 'salary_min', 'salary_max',
-                 'salary_currency', 'salary_period', 'worldwide', 'published_at')
+                 'salary_currency', 'salary_period', 'worldwide', 'is_remote', 'location_country', 'published_at')
 
 
 def canonical_skills(user_skills: Iterable[str]) -> set[str]:

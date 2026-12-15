@@ -22,7 +22,8 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bdwh\b', r'инженер\s+данных', r'дата[\s-]инженер',
     )),
     ('Business Analyst', (
-        r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик',
+        r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'\bbusiness\s+process\s+analy', r'\bfunctional\s+analy',
+        r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик',
     )),
     ('Data Analyst', (
         r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|financial|business\s+intelligence)\s+analy',
@@ -31,11 +32,16 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Cloud Engineer', (
         r'\bcloud\s+(?:\w+\s+)?(?:engineer|architect|developer|administrator|specialist)', r'\bdevops?\b', r"\bdevop'?s\b", r'\bdevsecops\b', r'\breliability\s+engineer', r'\bsre\b', r'\bplatform\s+engineer',
         r'\binfrastructure\s+engineer', r'\bsystems?\s+engineer', r'\bkubernetes\b', r'облачн', r'инженер\s+инфраструктур',
+        r'\bsys\s*admin', r'\bsystems?\s+administrator', r'\bdatabase\s+(?:administrator|engineer)', r'\bdba\b',
+        r'системн\w+\s+администратор', r'администратор\s+баз',
     )),
     ('Software Engineer', (
         r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\b(?:back|front)[\s-]?end\b', r'\bfull[\s-]?stack\b',
         r'\bmobile\s+engineer', r'\b(?:ios|android|web|java|python|golang|go|\.net|php|ruby|node(?:\.js)?|react|rust|c\+\+)\s+engineer',
-        r'\bqa\s+(?:automation|engineer)\b', r'\bquality\s+assurance\s+engineer', r'\bsdk\s+engineer', r'разработчик', r'программист',
+        r'\bqa\s+(?:automation|engineer|team\s+lead|lead)\b', r'\bquality\s+assurance\s+engineer', r'\bsdk\s+engineer',
+        r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\b(?:software\s+)?test(?:er|ing)?\s+engineer', r'\bintegration\s+engineer',
+        r'\b(?:android|ios|mobile)\s+(?:developer|engineer|architect)', r'\bdesarrollador', r'разработчик', r'программист',
+        r'тестировщик', r'qa[\s-]инженер',
     )),
 )
 
