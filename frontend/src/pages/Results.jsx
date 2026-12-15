@@ -38,6 +38,12 @@ const CATEGORY_ICONS = {
   webframeworks: '◻',
   other: '◎',
   os: '⊞',
+  devops: '⚙',
+  infrastructure: '⌘',
+  design: '✎',
+  testing: '✓',
+  security: '⛨',
+  management: '☷',
 }
 const BAR_COLORS = {
   skill_match: 'var(--text)',
@@ -861,18 +867,20 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const catLabel = cat => t.categories?.[cat] || cat.replace(/_/g, ' ')
   const skillWord = n => t.results.skillWord ? t.results.skillWord(n) : `${n} skills`
 
+  // Live-vacancy rankings have no trend signal; results saved before them still do.
+  const hasTrend = results.scoring_weights?.demand_trend != null
   const ALL_SCORE_ROWS = [
     { key: 'skill_match',   label: t.results.skillMatch,      sortKey: 'skill',   max: 1   },
     { key: 'trend_score',   label: t.results.trend,           sortKey: 'trend',   max: 1   },
     { key: 'market_share',  label: t.results.marketShare,     sortKey: 'market',  max: 1 },
-  ]
+  ].filter(row => hasTrend || row.key !== 'trend_score')
 
   const SORT_OPTIONS = [
     { key: 'score',   label: t.results.sortOptions.score   },
     { key: 'skill',   label: t.results.sortOptions.skill   },
     { key: 'trend',   label: t.results.sortOptions.trend   },
     { key: 'market',  label: t.results.sortOptions.market  },
-  ]
+  ].filter(option => hasTrend || option.key !== 'trend')
 
   const tabs = [
     { key: 'best',    label: t.results.tabs.best    },
@@ -888,6 +896,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       ...Object.fromEntries(breakdown.map(item => [item.key, item.value])),
       contributions: Object.fromEntries(breakdown.map(item => [item.key, item.contribution])),
       vacancies_per_week: results.demand_scores?.[name]?.predicted_vacancies ?? null,
+      vacancy_count: results.demand_scores?.[name]?.vacancies ?? null,
     }
   })
 

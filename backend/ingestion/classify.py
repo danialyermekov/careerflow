@@ -1,7 +1,9 @@
-"""Map a posting to one of the seven CareerFlow professions and to canonical skills.
+"""Map a posting to a CareerFlow profession and to canonical skills.
 
 Professions come from the job title only: descriptions mention neighbouring roles too often.
-Rules are checked in order, so the more specific roles come first.
+Rules are checked in order, so the more specific roles come first; "Software Engineer" takes the
+developer titles no narrower rule claims. A profession is offered to users only when enough current
+vacancies carry it (see application/market_profiles.py).
 
 Skills come from the description, split into required and nice-to-have: a line under a heading
 such as "Nice to have" or "Будет плюсом", or a line that says "is a plus", only adds nice-to-have
@@ -14,12 +16,14 @@ import re
 PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Machine Learning Engineer', (
         r'\bmachine[\s-]+learning\b', r'\bml\b', r'\bmlops\b', r'\bai\s+(?:\w+\s+)?engineer', r'\bdeep\s+learning\b',
-        r'\bcomputer\s+vision\b', r'\bnlp\b', r'\bllm\b', r'машинн\w+\s+обучени', r'\bml[\s-]инженер',
+        r'\bcomputer\s+vision\b', r'\bnlp\b', r'\bllm\b', r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bprompt\s+engineer',
+        r'\bai\s+(?:\w+\s+)?(?:developer|specialist|architect)', r'машинн\w+\s+обучени', r'\bml[\s-]инженер',
+        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени',
     )),
     ('Data Scientist', (r'\bdata\s+scien', r'\bdata\s+science\b', r'дата[\s-]сайент', r'специалист\s+по\s+данным')),
     ('Data Engineer', (
         r'\bdata\s+engineer', r'\banalytics\s+engineer', r'\betl\b', r'\bbig\s+data\b', r'\bdata\s+platform\b',
-        r'\bdwh\b', r'инженер\s+данных', r'дата[\s-]инженер',
+        r'\bdwh\b', r'\bdata\s+architect', r'\bdata\s+governance', r'\bdata\s+steward', r'инженер\s+данных', r'дата[\s-]инженер',
     )),
     ('Business Analyst', (
         r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'\bbusiness\s+process\s+analy', r'\bfunctional\s+analy',
@@ -29,25 +33,68 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|financial|business\s+intelligence)\s+analy',
         r'\banalytics\s+(?:specialist|manager|lead)', r'аналитик\s+данных', r'\bbi[\s-]аналитик', r'продуктов\w+\s+аналитик',
     )),
+    ('Product Manager', (
+        r'\bproduct\s+(?:manager|owner|lead|director|management)\b', r'\bhead\s+of\s+product', r'продакт[\s-]менеджер',
+        r'продуктов\w+\s+менеджер', r'менеджер\s+продукт', r'владел\w+\s+продукт',
+    )),
+    ('Project Manager', (
+        r'\bproject\s+(?:manager|lead|coordinator)', r'\bprogram(?:me)?\s+manager', r'\bdelivery\s+(?:manager|lead)',
+        r'\bscrum\s+master', r'\bagile\s+coach', r'\bpmo\b', r'проджект', r'менеджер\s+проект', r'руководител\w+\s+проект', r'скрам',
+    )),
+    ('UI/UX Designer', (
+        r'\bui\s*/\s*ux\b', r'\bux\b', r'\bux\s*/\s*ui\b',
+        r'\b(?:product|web|interaction|visual|graphic|motion|ui|brand|digital|creative|marketing|multimedia)\s+designer',
+        r'(?:ui|ux|веб|web|графическ\w+|продуктов\w+|моушн)[\s-]дизайнер',
+    )),
+    ('QA Engineer', (
+        r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect)',
+        r'\bquality\s+assurance\s+(?:engineer|analyst|specialist|lead)', r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\btest(?:er|ing)?\s+engineer',
+        r'\btester\b', r'\bsdet\b', r'тестировщик', r'qa[\s-]инженер', r'инженер\s+по\s+тестированию',
+    )),
+    ('Mobile Developer', (
+        r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead)\b',
+        r'\b(?:developer|engineer)\b.*\b(?:android|ios|flutter)\b', r'\b(?:android|ios)\b', r'мобильн\w+\s+разработ', r'\b(?:android|ios|flutter)[\s-]разработчик',
+    )),
+    ('Frontend Developer', (
+        r'\bfront[\s-]?end\b', r'\b(?:react|vue|angular|javascript|typescript|ui)\s+(?:developer|engineer)', r'фронтенд', r'верстальщик',
+    )),
+    ('Full-stack Developer', (r'\bfull[\s-]?stack\b', r'фул+стек')),
+    ('Backend Developer', (
+        r'\bback[\s-]?end\b', r'\b(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:developer|engineer|разработчик|программист)\b',
+        r'б[эе]кенд', r'\b(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-]разработчик',
+    )),
+    ('1C Developer', (r'(?<![\w-])1[сc](?![\w])',)),
     ('Cloud Engineer', (
-        r'\bcloud\s+(?:\w+\s+)?(?:engineer|architect|developer|administrator|specialist)', r'\bdevops?\b', r"\bdevop'?s\b", r'\bdevsecops\b', r'\breliability\s+engineer', r'\bsre\b', r'\bplatform\s+engineer',
-        r'\binfrastructure\s+engineer', r'\bsystems?\s+engineer', r'\bkubernetes\b', r'облачн', r'инженер\s+инфраструктур',
+        r'\bcloud\s+(?:\w+\s+)?(?:engineer|architect|developer|administrator|specialist)', r'\bdevops?\b', r"\bdevop'?s\b", r'\bdevsecops\b',
+        r'\breliability\s+engineer', r'\bsre\b', r'\bplatform\s+engineer', r'\binfrastructure\s+engineer', r'\bkubernetes\b',
+        r'облачн', r'инженер\s+инфраструктур',
+    )),
+    ('Security Engineer', (
+        r'\bsecurity\b', r'\bcyber', r'\binfosec\b', r'\bsoc\b', r'\bpentest', r'\bpenetration', r'\bappsec\b', r'\biam\b',
+        r'безопасност', r'\bиб\b', r'пентест',
+    )),
+    ('System Administrator', (
         r'\bsys\s*admin', r'\bsystems?\s+administrator', r'\bdatabase\s+(?:administrator|engineer)', r'\bdba\b',
-        r'системн\w+\s+администратор', r'администратор\s+баз',
+        r'\bnetwork\s+(?:engineer|administrator)', r'\bsystems?\s+engineer', r'\badministrator\b',
+        r'системн\w+\s+администратор', r'администратор', r'сетев\w+\s+инженер',
+    )),
+    ('IT Support Specialist', (
+        r'\b(?:it|technical|desktop|application|service\s*desk|help\s*desk|cloud|software|l[123])\s+support\b', r'\bhelp\s*desk\b',
+        r'\bservice\s+desk\b', r'\bsupport\s+engineer\b', r'\bit\s+specialist\b', r'техническ\w+\s+поддержк', r'специалист\s+поддержк',
+    )),
+    ('Solutions Architect', (
+        r'\bsolutions?\s+(?:architect|engineer|consultant)', r'\b(?:software|enterprise|technical|system|integration|it|principal)\s+architect',
+        r'\barchitect\b', r'\bpre[\s-]?sales\s+engineer', r'архитектор',
     )),
     ('Software Engineer', (
-        r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\b(?:back|front)[\s-]?end\b', r'\bfull[\s-]?stack\b',
-        r'\bmobile\s+engineer', r'\b(?:ios|android|web|java|python|golang|go|\.net|php|ruby|node(?:\.js)?|react|rust|c\+\+)\s+engineer',
-        r'\bqa\s+(?:automation|engineer|team\s+lead|lead)\b', r'\bquality\s+assurance\s+engineer', r'\bsdk\s+engineer',
-        r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\b(?:software\s+)?test(?:er|ing)?\s+engineer', r'\bintegration\s+engineer',
-        r'\b(?:android|ios|mobile)\s+(?:developer|engineer|architect)', r'\bdesarrollador', r'разработчик', r'программист',
-        r'тестировщик', r'qa[\s-]инженер',
+        r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\bmobile\s+engineer', r'\bsdk\s+engineer', r'\bintegration\s+engineer',
+        r'\bdesarrollador', r'разработчик', r'программист',
     )),
 )
 
 # Titles with these words are not the IT roles CareerFlow covers, even if a rule matches.
 EXCLUDED_TITLE = re.compile(
-    r'\b(?:sales|account\s+executive|recruit\w*|marketing\s+manager|support\s+(?:agent|specialist)|'
+    r'\b(?:sales|account\s+executive|recruit\w*|marketing\s+manager|customer\s+support|support\s+agent|'
     r'customer\s+success|business\s+developer|developer\s+relations|devrel|vp|vice\s+president|director|teacher|tutor|trainer|instructor|writer|annotat\w*|ai\s+training|'
     r'продаж|менеджер\s+по\s+продажам|рекрутер)\b',
     re.IGNORECASE,
@@ -145,12 +192,63 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'spring': (r'\bspring\s+(?:boot|framework)\b',),
     'jira': (r'\bjira\b',),
     'agile': (r'\bagile\b', r'\bscrum\b', r'\bkanban\b'),
+    # Business analysis and management
+    'bpmn': (r'\bbpmn\b', r'\bprocess\s+(?:modell?ing|mapping)\b', r'моделировани\w+\s+процесс'),
+    'uml': (r'\buml\b',),
+    'requirements': (r'\brequirements?\s+(?:gathering|elicitation|analysis|management|engineering)\b', r'\buser\s+stor(?:y|ies)\b',
+                     r'\bbrd\b', r'сбор\w*\s+(?:и\s+\w+\s+)?требовани', r'техническ\w+\s+задани', r'(?<!\w)тз(?!\w)'),
+    'stakeholder management': (r'\bstakeholder\s+management\b', r'\bmanag\w+\s+stakeholders?\b'),
+    'product management': (r'\bproduct\s+management\b', r'\bproduct\s+roadmaps?\b', r'\broadmap\s+planning\b', r'\bproduct\s+strategy\b', r'\bproduct\s+discovery\b'),
+    'product analytics': (r'\bproduct\s+analytics\b', r'\bamplitude\b', r'\bmixpanel\b', r'\bgoogle\s+analytics\b', r'\bga4\b'),
+    'risk management': (r'\brisk\s+management\b', r'управлени\w+\s+риск'),
+    'pmp': (r'\bpmp\b', r'\bprince2\b', r'\bpmbok\b'),
+    'ms project': (r'\bms\s+project\b', r'\bmicrosoft\s+project\b', r'\bsmartsheet\b', r'\basana\b', r'\bmonday\.com\b'),
     'salesforce': (r'\bsalesforce\b(?!\s+tower)',),
     'confluence': (r'\bconfluence\b',),
     'machine learning': (r'\bmachine\s+learning\b', r'\bml\b'),
     'deep learning': (r'\bdeep\s+learning\b',),
     'llm': (r'\bllms?\b', r'\blarge\s+language\s+models?\b'),
     'statistics': (r'\bstatistics\b', r'\bstatistical\b'),
+    # Design
+    'figma': (r'\bfigma\b',),
+    'adobe photoshop': (r'\bphotoshop\b',),
+    'adobe illustrator': (r'(?-i:\bIllustrator\b)',),
+    'adobe after effects': (r'\bafter\s+effects\b',),
+    'adobe indesign': (r'\bindesign\b',),
+    'ux research': (r'\bux\s+research', r'\buser\s+research\b', r'\busability\s+test', r'\buser\s+interviews?\b'),
+    'prototyping': (r'\bprototyp(?:e|es|ing)\b', r'\bwireframe', r'\bуровн\w+\s+прототип', r'прототип'),
+    'design systems': (r'\bdesign\s+systems?\b',),
+    # Testing
+    'test automation': (r'\btest\s+automation\b', r'\bautomated\s+tests?\b', r'\bавтотест'),
+    'manual testing': (r'\bmanual\s+test', r'\bручн\w+\s+тестирован'),
+    'selenium': (r'\bselenium\b',),
+    'playwright': (r'\bplaywright\b',),
+    'cypress': (r'\bcypress\b',),
+    'postman': (r'\bpostman\b',),
+    'jmeter': (r'\bjmeter\b', r'\bload\s+testing\b', r'\bperformance\s+testing\b'),
+    # Security
+    'siem': (r'\bsiem\b', r'\bsplunk\b', r'\bqradar\b'),
+    'soc': (r'(?-i:\bSOC\b)(?!\s*2)', r'\bsecurity\s+operations\s+cent'),
+    'iam': (r'(?-i:\bIAM\b)', r'\bidentity\s+and\s+access\s+management\b'),
+    'owasp': (r'\bowasp\b',),
+    'iso 27001': (r'\biso\s*/?\s*(?:iec\s*)?27001\b', r'\bnist\b', r'\bsoc\s*2\b'),
+    'penetration testing': (r'\bpenetration\s+test', r'\bpentest', r'\bred\s+team', r'пентест'),
+    'vulnerability management': (r'\bvulnerabilit\w+\s+(?:management|assessment|scanning)', r'уязвимост'),
+    'firewalls': (r'\bfirewalls?\b', r'\bfortinet\b', r'\bfortigate\b', r'\bpalo\s+alto\b'),
+    # IT operations
+    'windows server': (r'\bwindows\s+server\b', r'\bwindows\s+administration\b'),
+    'active directory': (r'\bactive\s+directory\b', r'\bentra\s+id\b', r'\bazure\s+ad\b'),
+    'vmware': (r'\bvmware\b', r'\bvsphere\b', r'\besxi\b', r'\bhyper-v\b', r'\bproxmox\b'),
+    'cisco': (r'\bcisco\b', r'\bccna\b', r'\bccnp\b', r'\bmikrotik\b', r'\bjuniper\b'),
+    'vpn': (r'\bvpn\b', r'\bvlan\b', r'\bdhcp\b'),
+    'zabbix': (r'\bzabbix\b', r'\bnagios\b'),
+    'microsoft 365': (r'\b(?:microsoft|office)\s*365\b', r'\bm365\b', r'\bo365\b', r'\bintune\b', r'\bexchange\s+(?:server|online)\b'),
+    'itil': (r'\bitil\b', r'\bitsm\b', r'\bservicenow\b'),
+    # Business software
+    '1c': (r'(?<![\w-])1[сc](?![\w])(?:\s*:\s*\w+)?', r'\b1[сc]\s*:\s*предприятие'),
+    'sap': (r'(?-i:\bSAP\b)',),
+    'soap': (r'\bsoap\b',),
+    'xml': (r'\bxml\b',),
 }
 _COMPILED_SKILLS = {skill: re.compile('|'.join(patterns), re.IGNORECASE) for skill, patterns in SKILL_PATTERNS.items()}
 _COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in PROFESSION_RULES)

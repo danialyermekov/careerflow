@@ -184,6 +184,19 @@ PROFESSION_DESCRIPTIONS = {
     'Machine Learning Engineer': 'Deploys and optimizes ML models in production.',
     'Software Engineer':         'Develops software products and services.',
     'Cloud Engineer':            'Designs and manages cloud infrastructure.',
+    'Backend Developer':         'Builds server-side services, APIs and databases.',
+    'Frontend Developer':        'Builds web interfaces in the browser.',
+    'Full-stack Developer':      'Builds both the web interface and the server side of a product.',
+    'Mobile Developer':          'Builds Android and iOS apps.',
+    'QA Engineer':               'Tests software by hand and with automated tests.',
+    '1C Developer':              'Develops and integrates business systems on the 1C:Enterprise platform.',
+    'Security Engineer':         'Protects systems and data: monitoring, access control, vulnerability management.',
+    'System Administrator':      'Runs servers, networks and user accounts in an organization.',
+    'IT Support Specialist':     'Helps users with hardware, software and accounts; solves incidents.',
+    'Solutions Architect':       'Designs how systems fit together for a business need, often with clients.',
+    'Product Manager':           'Decides what a product should do and why, and leads the team that builds it.',
+    'Project Manager':           'Plans and delivers projects on time: scope, schedule, risks and people.',
+    'UI/UX Designer':            'Designs how products look and work for their users.',
 }
 
 class LLMService:
@@ -192,7 +205,7 @@ class LLMService:
         self.system_prompt = """
 You are an expert IT career advisor helping a person choose and grow into an IT career.
 
-The context has their skills, how well they match each profession, the learning roadmap with courses and, when available, live vacancies: which skills current jobs ask for and how close the user is to specific jobs. Use it to give personal, concrete advice. When suggesting what to learn next, prefer skills that many live vacancies require and the user is missing, and name the share. The profession ranking uses 2023 data while vacancies are current; if they disagree, say so plainly.
+The context has their skills, how well they match each profession, the learning roadmap with courses and, when available, live vacancies: which skills current jobs ask for and how close the user is to specific jobs. Use it to give personal, concrete advice. When suggesting what to learn next, prefer skills that many live vacancies require and the user is missing, and name the share. The profession ranking and the roadmap come from the same live vacancies (last 30 days); a profession's skill score is how much of its common requirements the user covers.
 
 Rules:
 - Answer only career-related questions about recommendations, skill gaps, roadmaps, professions, courses, resumes, interviews, or the student's system results

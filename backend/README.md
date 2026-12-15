@@ -6,9 +6,9 @@ A backend for ranking supported IT career directions from a student's profile, s
 
 ##  Key Features
 
-*   **Career Ranking**: Combines TF-IDF skill similarity (weight 0.70) with historical demand trend (0.20) and market share (0.10) across seven supported professions. The final match score is not a probability of career success.
-*   **Skill Assessment**: Compares normalized user skills with profession profiles derived from the project's historical job-posting data.
-*   **Market Demand Evaluation**: Uses **LightGBM** estimates from the checked-in 2023 weekly vacancy snapshot. These are historical market signals, not live job counts or current hiring growth.
+*   **Career Ranking**: Ranks every profession with at least 25 vacancies collected in the last 30 days by skill fit (weight 0.85) and the square root of its vacancy share (0.15); see `application/market_profiles.py`. The final match score is not a probability of career success.
+*   **Skill Assessment**: Compares the user's skills with each profession's profile: the share of its current vacancies that require each skill.
+*   **Fallback model**: when the vacancy table cannot be read, TF-IDF skill similarity and **LightGBM** demand estimates from the checked-in 2023 weekly snapshot rank the original seven professions.
 *   **Personalized Roadmaps & Courses**: Automatically generates tailored learning roadmaps and curates course recommendations to cover skill gaps.
 *   **Optional AI Advisor**: Production offers a three-message Gemini Free Preview; **Anthropic Claude and Google Gemini** BYOK chat use a user-provided key held in browser memory. Core recommendations require no AI key.
 *   **Private Accounts and Guest Mode**: Supabase Auth verifies Google/GitHub OAuth identities; Supabase PostgreSQL stores private history and roadmap progress. Guest and Guided Demo results use temporary process-local state.
@@ -152,7 +152,7 @@ The exact weighting formula, dataset provenance, saved experiment metrics and li
 
 ## Vacancy collection
 
-`ingestion/` collects current vacancies once a day into `careerflow.vacancies` (migrations `0004_vacancies`, `0005_vacancy_nice_skills`). The results page and the assistant read it; the recommendation ranking does not yet: the next step is to compute demand and skill profiles from this table instead of the 2023 snapshot.
+`ingestion/` collects current vacancies once a day into `careerflow.vacancies` (migrations `0004_vacancies`, `0005_vacancy_nice_skills`). The recommendation ranking, the roadmap, the results page and the assistant all read it. Profiles are rebuilt in each server process at most once an hour.
 
 * **Sources:** one module each in `ingestion/sources/`, mapping the source's API to the shared `Vacancy` shape (`ingestion/record.py`).
   * `himalayas`: remote jobs open to residents of each country in `ingestion.run.COUNTRIES` (currently `KZ`), worldwide jobs included. No key.

@@ -77,7 +77,7 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(container.textContent).toContain('limited free AI preview')
   expect(container.textContent).not.toContain('generates examples for missing classes')
   const links = [...container.querySelectorAll('a')].map(a => a.href)
-  expect(links).toContain('https://huggingface.co/datasets/lukebarousse/data_jobs')
+  expect(links).toContain('https://freehire.me/')
   expect(links).not.toContain('https://www.kaggle.com/datasets/hafsaatm/career-path-recommendation')
   await act(async () => button('Try the demo').click())
   expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, lang: 'en' }, { demo: true })
@@ -212,7 +212,7 @@ test('an empty profile asks for a skill and a skills-only profile is submitted',
 test('profile help has three steps and links to the existing methodology, with definitions shown once', async () => {
   await act(async () => root.render(<App />))
   expect(container.querySelectorAll('#interactive-preview .previewSignals')).toHaveLength(0)
-  expect(container.querySelectorAll('#scoring-engine article')).toHaveLength(3)
+  expect(container.querySelectorAll('#scoring-engine article')).toHaveLength(2)
   await act(async () => button('Create your profile').click())
   const guide = container.querySelector('.guide')
   expect(guide.querySelectorAll('li')).toHaveLength(3)
@@ -221,12 +221,12 @@ test('profile help has three steps and links to the existing methodology, with d
   expect(guide.querySelector('a').getAttribute('href')).toBe('/#methodology')
 })
 
-test('editorial landing explains career exploration, four-step flow, seven tracks and scroll-only section navigation', async () => {
+test('editorial landing explains career exploration, four-step flow, profession tracks and scroll-only section navigation', async () => {
   await act(async () => root.render(<App />))
   expect(container.querySelector('h1').textContent).toBe('Explore your IT career options. Find your next learning step.')
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
-  expect(container.querySelectorAll('#career-tracks article')).toHaveLength(7)
+  expect(container.querySelectorAll('#career-tracks article')).toHaveLength(20)
   expect(container.querySelector('#interactive-preview').textContent).toContain('Pandas')
   expect(container.querySelector('#interactive-preview').textContent).not.toContain('GPA')
   expect(container.querySelector('#interactive-preview').textContent).not.toMatch(/94\.3|High Confidence|100k/)
@@ -368,7 +368,7 @@ test('results tab title stays localized when language changes and profile naviga
 })
 
 
-test('PDF uses the selected career, score units and historical market context', async () => {
+test('PDF uses the selected career and score units', async () => {
   window.history.replaceState({}, '', '/#results/review-test-session')
   await act(async () => root.render(<App />))
   const alternative = [...container.querySelectorAll('.alternativeGrid button')].find(el => el.textContent.includes('Data Scientist'))
@@ -380,7 +380,6 @@ test('PDF uses the selected career, score units and historical market context', 
     const html = write.mock.calls[0][0]
     expect(html).toContain('<title>Learning roadmap: Data Scientist</title>')
     expect(html).toContain('81.7 / 100')
-    expect(html).toContain('2023')
     expect(html).toContain('not a probability')
   } finally { open.mockRestore() }
 })

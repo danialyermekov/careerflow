@@ -18,6 +18,19 @@ test('current results show three max-normalized signals that sum to the backend 
   expect(getScoreBreakdown(results, 'B').reduce((sum, item) => sum + item.contribution, 0)).toBeCloseTo(100)
 })
 
+test('live-vacancy results rank by skill fit and the smoothed market signal, without trend', () => {
+  const results = {
+    skill_scores: { A: 0.2, B: 0.4 },
+    demand_scores: { A: { market_share: 0.25, market_signal: 0.5, vacancies: 25 }, B: { market_share: 0.75, market_signal: 0.866, vacancies: 75 } },
+    scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 },
+  }
+  const breakdown = getScoreBreakdown(results, 'A')
+  expect(breakdown.map(item => item.key)).toEqual(['skill_match', 'market_share'])
+  expect(breakdown[1].raw).toBe(0.5)
+  expect(breakdown.reduce((sum, item) => sum + item.contribution, 0)).toBeCloseTo(42.5 + 15 * 0.5 / 0.866)
+  expect(getScoreBreakdown(results, 'B').reduce((sum, item) => sum + item.contribution, 0)).toBeCloseTo(100)
+})
+
 test('saved results with the removed profile classifier keep its signal so they match their stored score', () => {
   const results = {
     classification_scores: { A: 0.2, B: 0.6 }, skill_scores: { A: 0.15, B: 0.3 },

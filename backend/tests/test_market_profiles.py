@@ -1,0 +1,101 @@
+"""Professions, skill fit and roadmaps built from collected vacancies."""
+from application import market_profiles
+from application.market_profiles import MarketProfiles, build_profiles, demand, fit, roadmap
+
+ROWS = (
+    [{'profession': 'Frontend Developer', 'skills': ['react.js', 'javascript', 'css', 'git']}] * 20
+    + [{'profession': 'Frontend Developer', 'skills': ['vue.js', 'javascript']}] * 10
+    + [{'profession': 'Project Manager', 'skills': ['agile']}] * 10
+    + [{'profession': 'Project Manager', 'skills': []}] * 30
+    + [{'profession': 'Data Scientist', 'skills': ['python']}] * 5
+)
+
+
+def test_only_professions_with_enough_vacancies_are_offered():
+    profiles = build_profiles(ROWS, min_jobs=25)
+    assert list(profiles) == ['Project Manager', 'Frontend Developer']
+    frontend = profiles['Frontend Developer']
+    assert frontend.jobs == 30
+    assert frontend.shares == {'javascript': 1.0, 'css': 0.667, 'git': 0.667, 'react.js': 0.667, 'vue.js': 0.333}
+
+
+def test_fit_rewards_covering_the_profile_with_relevant_skills():
+    profiles = build_profiles(ROWS, min_jobs=25)
+    frontend, manager = profiles['Frontend Developer'], profiles['Project Manager']
+    developer = {'react.js', 'javascript', 'css', 'git', 'agile'}
+    assert fit(frontend, developer) > fit(manager, developer)
+    # A thin profile cannot be covered by one generic skill: coverage divides by at least 1.5.
+    assert fit(manager, {'agile'}) == round((0.25 / 1.5) ** 0.5, 4)
+    assert fit(frontend, set()) == 0.0
+
+
+def test_demand_smooths_the_market_share():
+    scores = demand(build_profiles(ROWS, min_jobs=25))
+    assert scores['Project Manager'] == {'market_share': 0.5714, 'market_signal': 0.7559, 'vacancies': 40}
+    assert scores['Frontend Developer']['vacancies'] == 30
+
+
+def test_roadmap_groups_the_top_skills_and_lists_the_missing_ones():
+    frontend = build_profiles(ROWS, min_jobs=25)['Frontend Developer']
+    plan = roadmap(frontend, {'javascript', 'git'})
+    assert plan['full'] == {'programming': ['javascript'], 'webframeworks': ['css', 'react.js', 'vue.js'], 'other': ['git']}
+    assert plan['gap'] == {'webframeworks': ['css', 'react.js', 'vue.js']}
+
+
+def test_profiles_are_cached_and_survive_a_failed_reload():
+    now = [0.0]
+    calls = []
+
+    def load():
+        calls.append(now[0])
+        if len(calls) > 1:
+            raise RuntimeError('database down')
+        return ROWS
+
+    market = MarketProfiles(load=load, clock=lambda: now[0])
+    first = market.get()
+    assert first is not None and 'Frontend Developer' in first
+    assert market.get() is first and len(calls) == 1
+    now[0] = market_profiles.CACHE_SECONDS + 1
+    assert market.get() is first  # stale profiles beat none
+    assert market.get() is first and len(calls) == 2  # and the database is not retried at once
+
+
+def test_no_vacancies_means_no_profiles():
+    assert MarketProfiles(load=lambda: []).get() is None
+
+
+class FixedMarket:
+    def get(self):
+        return build_profiles(ROWS, min_jobs=25)
+
+
+class CourseStub:
+    def __init__(self):
+        self.looked_up = []
+
+    def find_courses(self, skill, lang='en'):
+        self.looked_up.append(skill)
+        return [{'title': f'{skill} course', 'platform': 'Test', 'rating': 4.5, 'reviews': 10, 'course_url': 'https://example.com'}]
+
+
+def test_recommendation_ranks_live_professions_without_trend(client, monkeypatch):
+    import main
+    courses = CourseStub()
+    instances = main.app.state.runtime.instances
+    monkeypatch.setitem(instances, 'market', FixedMarket())
+    monkeypatch.setitem(instances, 'course_finder', courses)
+    response = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Git'], 'lang': 'en'})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body['top_profession'] == 'Frontend Developer'
+    assert body['alternative_profession'] == 'Project Manager'
+    assert set(body['final_scores']) == {'Frontend Developer', 'Project Manager'}
+    assert body['scoring_weights'] == {'skill_matcher': 0.85, 'demand_market_share': 0.15}
+    assert body['demand_scores']['Frontend Developer']['vacancies'] == 30
+    assert 'trend_score' not in body['demand_scores']['Frontend Developer']
+    assert list(body['roadmap_with_courses']) == ['webframeworks']
+    assert list(body['roadmap_with_courses']['webframeworks']) == ['css', 'vue.js']
+    assert body['roadmap_with_courses']['webframeworks']['css']['courses'][0]['title'] == 'css course'
+    assert body['full_roadmap']['webframeworks'] == ['css', 'react.js', 'vue.js']
+    assert sorted(courses.looked_up) == ['agile', 'css', 'vue.js']  # each missing skill looked up once

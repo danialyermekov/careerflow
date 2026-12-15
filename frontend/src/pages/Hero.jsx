@@ -3,7 +3,11 @@ import { useApp } from '../context/AppContext'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import styles from './Hero.module.css'
 
-const tracks = ['Data Analyst', 'Software Engineer', 'Machine Learning Engineer', 'Cloud Engineer', 'Data Scientist', 'Data Engineer', 'Business Analyst']
+// Professions with enough current vacancies when this list was written; the ranking itself uses whatever the data holds.
+const tracks = ['Software Engineer', 'Backend Developer', 'Frontend Developer', 'Full-stack Developer', 'Mobile Developer',
+  'QA Engineer', '1C Developer', 'Machine Learning Engineer', 'Data Scientist', 'Data Engineer', 'Data Analyst', 'Business Analyst',
+  'Cloud Engineer', 'System Administrator', 'IT Support Specialist', 'Security Engineer', 'Solutions Architect',
+  'Product Manager', 'Project Manager', 'UI/UX Designer']
 
 export default function Hero({ onStart, onDemo, demoLoading = false, error = '' }) {
   const { t } = useApp()
@@ -45,7 +49,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <p className={styles.accessNote}>{t.hero.recommendationAccess}</p>
       <p className={styles.guestNote}>{t.hero.guestNote}</p>
       <div className={styles.metrics}>
-        {[t.hero.trackCount, '2023', t.hero.signalCount, t.hero.guestAccess].map((value, index) => <div key={value}>
+        {[t.hero.trackCount, '30', t.hero.signalCount, t.hero.guestAccess].map((value, index) => <div key={value}>
           <strong>{value}</strong><span>{t.hero.metricDescriptions[index]}</span>
         </div>)}
       </div>
@@ -101,7 +105,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <div className={styles.container}>
         <header className={styles.sectionHeader}><h2>{t.hero.tracksTitle}</h2><p>{t.review.tracksNote}</p></header>
         <div className={styles.trackGrid}>{tracks.map((track, index) => <article className={styles.infoCard} key={track}>
-          <span className={styles.trackIndex}>0{index + 1}</span><h3>{t.professions[track]}</h3><p>{t.hero.trackDescriptions[index]}</p>
+          <span className={styles.trackIndex}>{String(index + 1).padStart(2, '0')}</span><h3>{t.professions[track]}</h3><p>{t.hero.professionDescriptions[track]}</p>
         </article>)}</div>
       </div>
     </section>
@@ -110,7 +114,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <div className={styles.container}>
         <header className={styles.sectionHeader}><h2>{t.review.dataTitle}</h2><p>{t.review.sourceNote}</p></header>
         <div className={styles.dataGrid}>
-          <article className={styles.infoCard}><h3>{t.review.jobsTitle}</h3><p>{t.review.jobsText}</p><a href="https://huggingface.co/datasets/lukebarousse/data_jobs" target="_blank" rel="noopener noreferrer">Data Jobs · Hugging Face ↗</a></article>
+          <article className={styles.infoCard}><h3>{t.review.jobsTitle}</h3><p>{t.review.jobsText}</p><a href="https://freehire.me" target="_blank" rel="noopener noreferrer">freehire.me ↗</a></article>
           <article className={styles.infoCard}><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a href="/privacy">{t.beta.fullPrivacy}</a></article>
         </div>
       </div>

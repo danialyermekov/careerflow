@@ -5,8 +5,8 @@ export const experienceTranslations = {
     liveDemo: 'Try the demo', next: 'Next', back: 'Back', skip: 'Skip Tour', finish: 'Finish Tour',
     tour: 'Demo walkthrough', temporary: 'This demo is temporary and will not be added to your account.',
     steps: [
-      ['Your Recommendation', 'This is a real recommendation, calculated from the demo profile, skills and historical market signals.'],
-      ['Why This Career?', 'Explore the score breakdown and explanation below. Profile, skill matching and historical demand contribute to the ranking. Match scores are not career-success probabilities.'],
+      ['Your Recommendation', 'This is a real recommendation, calculated from the demo profile’s skills and current vacancies.'],
+      ['Why This Career?', 'Explore the score breakdown and explanation below. Skill fit and each profession’s share of current vacancies make up the ranking. Match scores are not career-success probabilities.'],
       ['Compare Career Paths', 'Choose another supported profession in the comparison below to inspect its score and skill gaps. You can return to your top match at any time.'],
       ['Your Learning Roadmap', 'Explore missing skills and learning steps. Mark one item as completed using its checkbox, then open an associated course to learn more. Demo progress is temporary.'],
       ['Continue Your Journey', 'Demo complete. Create your profile, or sign in to save future results.'],
@@ -34,8 +34,8 @@ export const experienceTranslations = {
     liveDemo: 'Посмотреть демо', next: 'Далее', back: 'Назад', skip: 'Пропустить тур', finish: 'Завершить тур',
     tour: 'Знакомство с демо', temporary: 'Демо временное и не переносится в аккаунт.',
     steps: [
-      ['Ваша рекомендация', 'Это настоящая рекомендация, рассчитанная по демо-профилю, навыкам и историческим сигналам рынка.'],
-      ['Почему эта профессия?', 'Посмотрите состав оценки и объяснение ниже. На ранжирование влияют профиль, соответствие навыков и исторический спрос. Match score не является вероятностью карьерного успеха.'],
+      ['Ваша рекомендация', 'Это настоящая рекомендация, рассчитанная по навыкам демо-профиля и текущим вакансиям.'],
+      ['Почему эта профессия?', 'Посмотрите состав оценки и объяснение ниже. Рейтинг складывается из соответствия навыков и доли профессии среди текущих вакансий. Match score не является вероятностью карьерного успеха.'],
       ['Сравните карьерные пути', 'Выберите другую поддерживаемую профессию в сравнении ниже, чтобы изучить её оценку и недостающие навыки. К лучшей рекомендации можно вернуться.'],
       ['Ваш учебный план', 'Изучите недостающие навыки и шаги обучения. Отметьте один пункт выполненным с помощью флажка и откройте связанный курс. Прогресс демо временный.'],
       ['Продолжите свой путь', 'Демо готово. Теперь можно создать свой профиль или сохранять будущие результаты после входа.'],
@@ -63,8 +63,8 @@ export const experienceTranslations = {
     liveDemo: 'Тікелей демоны көру', next: 'Келесі', back: 'Артқа', skip: 'Турды өткізу', finish: 'Турды аяқтау',
     tour: 'Демомен танысу', temporary: 'Демо уақытша және аккаунтқа қосылмайды.',
     steps: [
-      ['Сіздің ұсынысыңыз', 'Бұл демо-профиль, дағдылар және нарықтың тарихи сигналдары бойынша есептелген нақты ұсыныс.'],
-      ['Неліктен осы мамандық?', 'Төмендегі баға құрамын және түсіндірмені қараңыз. Рейтингке профиль, дағдылар сәйкестігі және тарихи сұраныс әсер етеді. Match score мансаптық табыс ықтималдығы емес.'],
+      ['Сіздің ұсынысыңыз', 'Бұл демо-профиль дағдылары мен ағымдағы вакансиялар бойынша есептелген нақты ұсыныс.'],
+      ['Неліктен осы мамандық?', 'Төмендегі баға құрамын және түсіндірмені қараңыз. Рейтинг дағды сәйкестігі мен мамандықтың ағымдағы вакансиялардағы үлесінен құралады. Match score мансаптық табыс ықтималдығы емес.'],
       ['Мансап жолдарын салыстыру', 'Бағасы мен жетіспейтін дағдыларын көру үшін төмендегі салыстырудан басқа қолдау көрсетілетін мамандықты таңдаңыз. Үздік ұсынысқа қайта оралуға болады.'],
       ['Сіздің оқу жоспарыңыз', 'Жетіспейтін дағдылар мен оқу қадамдарын зерттеңіз. Бір тармақты құсбелгімен орындалды деп белгілеп, байланысты курсты ашыңыз. Демо прогресі уақытша.',],
       ['Жолыңызды жалғастырыңыз', 'Демо дайын. Өз профиліңізді жасаңыз немесе болашақ нәтижелерді сақтау үшін кіріңіз.'],

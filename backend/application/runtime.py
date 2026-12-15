@@ -3,6 +3,8 @@ from importlib import import_module
 from threading import Lock, Thread
 from typing import Any
 
+from application.market_profiles import ROADMAP_TOP
+
 
 class Runtime:
     def __init__(self) -> None:
@@ -15,6 +17,7 @@ class Runtime:
             'skill_matcher': ('infrastructure.ml.skill_matcher', 'SkillMatcherService'),
             'course_finder': ('infrastructure.ml.course_finder', 'CourseFinderService'),
             'llm': ('infrastructure.llm', 'LLMService'),
+            'market': ('application.market_profiles', 'MarketProfiles'),
         }
         with self._lock:
             if name not in self.instances:
@@ -27,6 +30,12 @@ class Runtime:
         def load() -> None:
             for name in ('skill_matcher', 'demand', 'course_finder'):
                 self.get(name)
+            market = self.get('market')
+            profiles = market.get() if market is not None else None  # the first vacancy read, off the request path too
+            # Course lookups take a fraction of a second each and a ranking needs one per missing roadmap skill.
+            for skill in sorted({skill for item in (profiles or {}).values() for skill in list(item.shares)[:ROADMAP_TOP]}):
+                for lang in ('en', 'ru', 'kk'):
+                    self.get('course_finder').find_courses(skill, lang)
 
         thread = Thread(target=load, name='runtime-warm-up', daemon=True)
         thread.start()
