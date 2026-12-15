@@ -158,7 +158,7 @@ The exact weighting formula, dataset provenance, saved experiment metrics and li
   * `himalayas`: remote jobs open to residents of each country in `ingestion.run.COUNTRIES` (currently `KZ`), worldwide jobs included. No key.
   * `remoteok`: the latest ~100 remote jobs. No key.
   * Both require a visible credit and a link to the job on their site wherever a job is shown; Himalayas also forbids passing jobs to other boards or Google Jobs. See the module docstrings.
-* **Classification** (`ingestion/classify.py`): the job title decides which of the seven professions a posting belongs to, or drops it; skills are matched in the title, tags and description against canonical names.
+* **Classification** (`ingestion/classify.py`): the job title decides which of the seven professions a posting belongs to, or drops it; skills are matched in the title, tags and description against canonical names. Description lines under a heading such as "Nice to have" or "Будет плюсом", or saying "is a plus", go to `nice_skills`; company sections ("About us", "What we offer") are skipped. Nice-to-have skills never count as missing in matches or in the market shares.
 * **Storage:** upsert by `(source, source_id)`, keeping `first_seen_at`; rows not seen for 90 days are deleted.
 * **Schedule:** `.github/workflows/collect-vacancies.yml` runs daily at 02:30 UTC and on demand, with the `DATABASE_URL` repository secret.
 * **Try it locally without a database:** `uv run python -m ingestion.run --dry-run` prints how many postings each source returned and how they were classified.

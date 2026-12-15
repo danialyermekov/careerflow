@@ -122,6 +122,7 @@ class VacancyMatch(BaseModel):
     published_at: datetime | None = None
     matched_skills: list[str]
     missing_skills: list[str]
+    nice_skills: list[str] = []
 
 
 class MarketSkill(BaseModel):

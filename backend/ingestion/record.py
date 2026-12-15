@@ -11,7 +11,7 @@ class Vacancy:
     company: str | None
     url: str  # always the posting on the source site, as the sources' terms require
     profession: str  # one of the seven CareerFlow professions
-    skills: tuple[str, ...]  # canonical skill names, see ingestion.classify
+    skills: tuple[str, ...]  # canonical skill names the posting requires, see ingestion.classify
     is_remote: bool
     worldwide: bool  # remote with no restriction on where the candidate lives
     location_country: str | None = None  # ISO 3166-1 alpha-2 of the office, for on-site/hybrid jobs
@@ -22,3 +22,4 @@ class Vacancy:
     salary_currency: str | None = None
     salary_period: str | None = None
     published_at: datetime | None = None
+    nice_skills: tuple[str, ...] = field(default=())  # listed only as nice to have

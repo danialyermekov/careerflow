@@ -28,3 +28,4 @@
 .marketStatus { color: var(--text-2); font-size: .8125rem; }
 .marketList li[data-known="true"] .marketStatus { color: var(--text); font-weight: 500; }
 @media (max-width: 640px) { .marketList li { grid-template-columns: 1fr auto; } .marketBar { grid-column: 1 / -1; grid-row: 2; } .marketStatus { display: none; } }
+.nice { margin-top: 6px; color: var(--text-2); font-size: .8125rem; line-height: 1.5; }

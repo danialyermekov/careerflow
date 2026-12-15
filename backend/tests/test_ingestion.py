@@ -116,3 +116,56 @@ def test_upsert_keeps_first_seen_and_refreshes_the_rest():
     assert 'ON CONFLICT (source, source_id) DO UPDATE' in sql
     assert 'first_seen_at = excluded.first_seen_at' not in sql and 'last_seen_at = excluded.last_seen_at' in sql
     assert rows[0]['skills'] == ['airflow', 'snowflake', 'dbt'] and rows[0]['first_seen_at'] == seen
+
+
+def test_skill_sections_split_required_and_nice_to_have():
+    from ingestion.classify import extract_skill_sections
+    description = (
+        '<h3>About us</h3><p>Backed by Spark Capital. We love Python courses for staff.</p>'
+        '<h3>Requirements</h3><ul><li>3+ years with Go and PostgreSQL</li><li>REST APIs, CI/CD</li>'
+        '<li>Experience with Kafka is a plus</li></ul>'
+        '<p><strong>Nice to have:</strong></p><ul><li>Kubernetes, Terraform</li><li>PostgreSQL tuning</li></ul>'
+        '<h3>What we offer</h3><ul><li>Docker swag and Linux laptops</li></ul>')
+    required, nice = extract_skill_sections('Backend Engineer', description)
+    assert set(required) == {'go', 'postgresql', 'rest api', 'ci/cd'}
+    assert set(nice) == {'kafka', 'kubernetes', 'terraform'}
+
+
+def test_skill_sections_handle_russian_headings_and_plain_text():
+    from ingestion.classify import extract_skill_sections
+    required, nice = extract_skill_sections(
+        'Аналитик данных', '<p>Требования:</p><ul><li>SQL, Excel</li></ul><p>Будет плюсом:</p><ul><li>Python, Airflow</li></ul>')
+    assert set(required) == {'sql', 'excel'} and set(nice) == {'python', 'airflow'}
+    assert extract_skill_sections('Data Engineer', 'Spark, dbt and Snowflake every day.') == (('spark', 'snowflake', 'dbt'), ())
+
+
+def test_ambiguous_skill_words_need_context():
+    from ingestion.classify import extract_skills
+    assert extract_skills('Go beyond the obvious. Meet C-level clients. Objective-C apps. Spark Capital.') == ()
+    assert extract_skills('Payments over local rails, SWIFT or stablecoins with swift action.') == ()
+    assert set(extract_skills('Python, Go, C or Rust; Swift and Rails; React Native.')) == {
+        'python', 'go', 'c', 'rust', 'swift', 'ruby on rails', 'react native'}
+    assert set(extract_skills('Ubuntu, TCP/IP, GitHub Actions, HTML/CSS, RESTful services')) == {
+        'linux', 'networking', 'ci/cd', 'html', 'css', 'rest api', 'git'}
+
+
+def test_nice_marker_in_parentheses_only_covers_the_aside():
+    from ingestion.classify import extract_skill_sections
+    required, nice = extract_skill_sections('Backend Engineer', (
+        '<ul><li>Building RESTful APIs (bonus if you have used Redis)</li><li>Azure DevOps (preferred) or Jira</li>'
+        '<li>AWS is desired but not required</li></ul>'))
+    assert set(required) == {'rest api', 'azure', 'jira'} and set(nice) == {'redis', 'aws'}
+
+
+def test_r_ml_and_github_need_the_right_context():
+    from ingestion.classify import extract_skills
+    assert set(extract_skills('Proficient in R for statistics; Shiny apps in R/Shiny; ML engineering')) == {
+        'r', 'statistics', 'machine learning'}
+    assert extract_skills('R&D budget. Send your GitHub username.') == ()
+
+
+def test_a_plus_without_verb_and_sales_titles():
+    from ingestion.classify import extract_skill_sections, profession_for_title
+    required, nice = extract_skill_sections('ML Engineer', '<ul><li>PyTorch (JAX or TensorFlow a plus)</li></ul>')
+    assert set(required) == {'pytorch', 'machine learning'} and nice == ('tensorflow',)
+    assert profession_for_title('Inside Business Developer') is None

@@ -85,3 +85,10 @@ test('marks a small sample as an early signal', async () => {
   await render()
   expect(container.textContent).toContain(translations.en.vacancies.unreliable(7))
 })
+
+test('lists nice-to-have skills apart from the ones to learn', async () => {
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 3, days: 30, almost: [],
+    ready: [job('etl', { nice_skills: ['kafka', 'ci/cd'] })], market: { sample: 3, reliable: false, coverage: null, skills: [] } })
+  await render('ru')
+  expect(container.textContent).toContain(`${translations.ru.vacancies.nice}: Kafka, CI/CD`)
+})

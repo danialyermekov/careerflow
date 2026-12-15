@@ -9,7 +9,10 @@ const SKILL_LABELS = {
   powerbi: 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'angular.js': 'Angular', 'next.js': 'Next.js', 'node.js': 'Node.js',
   postgresql: 'PostgreSQL', mongodb: 'MongoDB', 'no-sql': 'NoSQL', numpy: 'NumPy', 'scikit-learn': 'scikit-learn',
   pytorch: 'PyTorch', tensorflow: 'TensorFlow', fastapi: 'FastAPI', javascript: 'JavaScript', typescript: 'TypeScript',
-  elasticsearch: 'Elasticsearch', github: 'GitHub', r: 'R', go: 'Go',
+  elasticsearch: 'Elasticsearch', github: 'GitHub', r: 'R', go: 'Go', c: 'C', html: 'HTML', css: 'CSS',
+  'rest api': 'REST API', graphql: 'GraphQL', grpc: 'gRPC', 'ci/cd': 'CI/CD', ios: 'iOS', mlops: 'MLOps', nlp: 'NLP',
+  rag: 'RAG', etl: 'ETL', 'a/b testing': 'A/B testing', bigquery: 'BigQuery', clickhouse: 'ClickHouse', rabbitmq: 'RabbitMQ',
+  'ruby on rails': 'Ruby on Rails', 'react native': 'React Native',
 }
 export const skillLabel = skill => SKILL_LABELS[skill] || skill.charAt(0).toUpperCase() + skill.slice(1)
 
@@ -52,6 +55,7 @@ function VacancyCard({ job, lang, t }) {
       {job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</div>}
     {!!job.matched_skills.length && <div className={styles.skillRow}><span>{t.have}:</span>
       {job.matched_skills.map(skill => <span key={skill} className={styles.matched}>{skillLabel(skill)}</span>)}</div>}
+    {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
     <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer">{t.openOn(source)} ↗</a>
   </li>
