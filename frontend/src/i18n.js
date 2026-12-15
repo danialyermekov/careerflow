@@ -1,6 +1,7 @@
 import { betaTranslations } from './betaI18n'
 import { productTranslations } from './productI18n'
 import { experienceTranslations } from './experienceI18n'
+import { vacanciesTranslations } from './vacanciesI18n'
 const professionsEn = {
   'Data Scientist': 'Data Scientist',
   'Data Analyst': 'Data Analyst',
@@ -36,6 +37,7 @@ export const translations = {
     beta: betaTranslations.en,
     product: productTranslations.en,
     experience: experienceTranslations.en,
+    vacancies: vacanciesTranslations.en,
     footer: {
       "links": "Footer links",
       "contact": "Contact",
@@ -484,6 +486,7 @@ export const translations = {
     beta: betaTranslations.ru,
     product: productTranslations.ru,
     experience: experienceTranslations.ru,
+    vacancies: vacanciesTranslations.ru,
     footer: {
       "links": "Ссылки в подвале",
       "contact": "Контакт",
@@ -932,6 +935,7 @@ export const translations = {
     beta: betaTranslations.kk,
     product: productTranslations.kk,
     experience: experienceTranslations.kk,
+    vacancies: vacanciesTranslations.kk,
     footer: {
       "links": "Төменгі сілтемелер",
       "contact": "Байланыс",

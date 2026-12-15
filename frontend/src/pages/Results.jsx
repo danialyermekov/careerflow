@@ -16,6 +16,7 @@ import AllProfessionsPanel from './results/AllProfessionsPanel'
 import LearningRoadmapPanel from './results/LearningRoadmapPanel'
 import HistoryFeedbackPanel from './results/HistoryFeedbackPanel'
 import AdvisorDrawer from './results/AdvisorDrawer'
+import VacancyMatches from '../components/VacancyMatches'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 import {
   clearRecommendationHistory,
@@ -1740,6 +1741,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
                   <p className={styles.methodNote}>{t.review.coverageNote}</p>
                   <button type="button" className={styles.advisorLink} onClick={() => setTab('roadmap')}>{t.results.viewFullRoadmap}</button>
                 </section>}
+                vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} />}
               />
             )
           })()}

@@ -142,6 +142,15 @@ def get_engine():
     return sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=5, max_overflow=5,
         pool_pre_ping=True, pool_recycle=300, hide_parameters=True, connect_args={'connect_timeout': 10})
 
+def list_recent_vacancies(profession: str, country: str, since: datetime) -> list[dict]:
+    """Vacancies of a profession seen since `since` that a resident of `country` can apply to."""
+    eligible = sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
+                      sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
+    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since, eligible)
+             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000))
+    with get_engine().connect() as conn:
+        return [dict(row._mapping) for row in conn.execute(query)]
+
 @contextmanager
 def get_connection():
     with get_engine().begin() as conn:

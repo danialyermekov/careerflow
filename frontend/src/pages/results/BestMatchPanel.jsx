@@ -3,7 +3,7 @@ import styles from '../Results.module.css'
 import { formatMatchScore } from '../../utils/scoring'
 
 export default function BestMatchPanel({ profession, rank, isTop, name, t, score, scoring,
-  skillGap, explanation, alternatives, profLabel, onSelect, onRoadmap, onCompare,
+  skillGap, vacancies, explanation, alternatives, profLabel, onSelect, onRoadmap, onCompare,
   aiCtaInfo, onAdvisor, ranks, incompleteProfile, headingRef }) {
   const { lang } = useApp()
   const description = t.hero.trackDescriptions[['Data Analyst', 'Software Engineer', 'Machine Learning Engineer', 'Cloud Engineer', 'Data Scientist', 'Data Engineer', 'Business Analyst'].indexOf(profession.name)]
@@ -30,6 +30,7 @@ export default function BestMatchPanel({ profession, rank, isTop, name, t, score
 
     <div data-tour-slot="explanation">{scoring}</div>
     {skillGap}
+    {vacancies}
     {explanation}
 
     <section className={styles.alternatives} aria-label={t.review.alternatives}>
