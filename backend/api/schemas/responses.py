@@ -119,6 +119,8 @@ class VacancyMatch(BaseModel):
     salary_currency: str | None = None
     salary_period: str | None = None
     worldwide: bool
+    is_remote: bool = True
+    location_country: str | None = None
     published_at: datetime | None = None
     matched_skills: list[str]
     missing_skills: list[str]

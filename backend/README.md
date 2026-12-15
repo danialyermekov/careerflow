@@ -152,17 +152,18 @@ The exact weighting formula, dataset provenance, saved experiment metrics and li
 
 ## Vacancy collection
 
-`ingestion/` collects current vacancies once a day into `careerflow.vacancies` (migration `0004_vacancies`). It is not used by the recommendation yet: the next step is to compute demand from this table instead of the 2023 snapshot.
+`ingestion/` collects current vacancies once a day into `careerflow.vacancies` (migrations `0004_vacancies`, `0005_vacancy_nice_skills`). The results page and the assistant read it; the recommendation ranking does not yet: the next step is to compute demand and skill profiles from this table instead of the 2023 snapshot.
 
 * **Sources:** one module each in `ingestion/sources/`, mapping the source's API to the shared `Vacancy` shape (`ingestion/record.py`).
   * `himalayas`: remote jobs open to residents of each country in `ingestion.run.COUNTRIES` (currently `KZ`), worldwide jobs included. No key.
   * `remoteok`: the latest ~100 remote jobs. No key.
-  * Both require a visible credit and a link to the job on their site wherever a job is shown; Himalayas also forbids passing jobs to other boards or Google Jobs. See the module docstrings.
+  * `freehire`: tech postings freehire.me lists for each country, remote and on-site (Kazakhstan: ~3,800, about 2,000 in our professions), read one category at a time because paging one long list repeats postings. Public API, no key; the maintainer allowed CareerFlow to show its postings. Jobs freehire took from Himalayas or Remote OK are skipped.
+  * Himalayas and Remote OK require a visible credit and a link to the job on their site wherever a job is shown; Himalayas also forbids passing jobs to other boards or Google Jobs. See the module docstrings.
 * **Classification** (`ingestion/classify.py`): the job title decides which of the seven professions a posting belongs to, or drops it; skills are matched in the title, tags and description against canonical names. Description lines under a heading such as "Nice to have" or "Будет плюсом", or saying "is a plus", go to `nice_skills`; company sections ("About us", "What we offer") are skipped. Nice-to-have skills never count as missing in matches or in the market shares.
 * **Storage:** upsert by `(source, source_id)`, keeping `first_seen_at`; rows not seen for 90 days are deleted.
 * **Schedule:** `.github/workflows/collect-vacancies.yml` runs daily at 02:30 UTC and on demand, with the `DATABASE_URL` repository secret.
 * **Try it locally without a database:** `uv run python -m ingestion.run --dry-run` prints how many postings each source returned and how they were classified.
-* **Adding a source** (hh.ru, freehire): add a module with `NAME`, `fetch()` and `parse()`, and register it in `ingestion/run.py`.
+* **Adding a source** (e.g. hh.ru): add a module with `NAME`, `fetch()` and `parse()`, and register it in `ingestion/run.py`.
 
 ## Evaluation tools
 

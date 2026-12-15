@@ -92,3 +92,15 @@ test('lists nice-to-have skills apart from the ones to learn', async () => {
   await render('ru')
   expect(container.textContent).toContain(`${translations.ru.vacancies.nice}: Kafka, CI/CD`)
 })
+
+test('names freehire and tells remote jobs from office jobs in Kazakhstan', async () => {
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 2, days: 30, almost: [],
+    ready: [job('office', { source: 'freehire', url: 'https://freehire.me/jobs/office', is_remote: false, location_country: 'KZ' }),
+      job('remote', { url: 'https://himalayas.app/remote', is_remote: true })],
+    market: { sample: 2, reliable: false, coverage: null, skills: [] } })
+  await render('ru')
+  const text = translations.ru.vacancies
+  expect(container.textContent).toContain(text.onsiteKz)
+  expect(container.textContent).toContain(text.remote)
+  expect(container.textContent).toContain(text.openOn('freehire.me'))
+})

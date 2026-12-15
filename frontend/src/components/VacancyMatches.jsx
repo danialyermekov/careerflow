@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { getVacancyMatches } from '../utils/api'
 import styles from './VacancyMatches.module.css'
 
-const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK' }
+const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const SKILL_LABELS = {
   sql: 'SQL', aws: 'AWS', gcp: 'GCP', llm: 'LLM', dbt: 'dbt', vba: 'VBA', sas: 'SAS', php: 'PHP', 'c#': 'C#', 'c++': 'C++',
   powerbi: 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'angular.js': 'Angular', 'next.js': 'Next.js', 'node.js': 'Node.js',
@@ -45,9 +45,15 @@ function MarketProfile({ market, t }) {
   </div>
 }
 
+function workplace(job, t) {
+  if (job.worldwide) return t.worldwide
+  if (job.is_remote === false) return job.location_country === 'KZ' ? t.onsiteKz : null
+  return t.remote
+}
+
 function VacancyCard({ job, lang, t }) {
   const source = SOURCE_NAMES[job.source] || job.source
-  const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t), job.worldwide ? t.worldwide : null].filter(Boolean)
+  const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t), workplace(job, t)].filter(Boolean)
   return <li className={styles.card}>
     <h4 className={styles.jobTitle}>{job.title}</h4>
     {!!meta.length && <p className={styles.meta}>{meta.join(' · ')}</p>}

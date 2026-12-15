@@ -13,10 +13,10 @@ from datetime import datetime, timezone
 import httpx
 
 from ingestion.record import Vacancy
-from ingestion.sources import himalayas, remoteok
+from ingestion.sources import freehire, himalayas, remoteok
 from ingestion.store import merge_duplicates, purge, upsert
 
-COUNTRIES = ('KZ',)  # candidate countries to collect remote jobs for; extend to add a country
+COUNTRIES = ('KZ',)  # candidate countries to collect jobs for; extend to add a country
 USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
 
@@ -27,6 +27,8 @@ def collect(client: httpx.Client, sources: set[str]) -> tuple[list[Vacancy], dic
     feeds = []
     if 'himalayas' in sources:
         feeds += [(himalayas, lambda country=country: himalayas.fetch(client, country)) for country in COUNTRIES]
+    if 'freehire' in sources:
+        feeds += [(freehire, lambda country=country: freehire.fetch(client, country)) for country in COUNTRIES]
     if 'remoteok' in sources:
         feeds.append((remoteok, lambda: remoteok.fetch(client)))
     for module, fetch in feeds:
@@ -46,7 +48,7 @@ def collect(client: httpx.Client, sources: set[str]) -> tuple[list[Vacancy], dic
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--dry-run', action='store_true', help='do not write to the database')
-    parser.add_argument('--sources', default='himalayas,remoteok', help='comma-separated source names')
+    parser.add_argument('--sources', default='himalayas,remoteok,freehire', help='comma-separated source names')
     args = parser.parse_args(argv)
 
     with httpx.Client(timeout=30, headers={'User-Agent': USER_AGENT}, follow_redirects=True) as client:
