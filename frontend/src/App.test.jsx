@@ -8,7 +8,7 @@ import * as api from './utils/api'
 jest.mock('./utils/api')
 jest.mock('framer-motion', () => {
   const React = require('react')
-  return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main> }, useReducedMotion: () => false }
+  return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main>, div: ({ children }) => <div>{children}</div> }, useReducedMotion: () => false }
 })
 
 const result = {

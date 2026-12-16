@@ -158,10 +158,15 @@ function AppInner() {
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
 
-      {page === 'resultUnavailable' && <main className="betaPage productPage"><section className="betaCard" role="alert">
-        <h1>{t.review.resultUnavailableTitle}</h1><p>{t.review.resultUnavailableNote}</p>
-        <button type="button" className="v3PrimaryBtn" onClick={handleStart}>{t.results.newAnalysis}</button>
-      </section></main>}
+      {page === 'resultUnavailable' && <main className="betaPage productPage">
+        <div className="betaPageStack" role="alert">
+          <header className="publicHeading"><h1>{t.review.resultUnavailableTitle}</h1></header>
+          <section className="betaCard">
+            <p>{t.review.resultUnavailableNote}</p>
+            <button type="button" className="v3PrimaryBtn" onClick={handleStart}>{t.results.newAnalysis}</button>
+          </section>
+        </div>
+      </main>}
       <AnimatePresence mode="wait">
         {page === 'hero' && (
           <motion.main
@@ -196,7 +201,7 @@ function AppInner() {
         )}
 
         {page === 'results' && results && (
-          <motion.main
+          <motion.div
             key="results"
             variants={{ initial: { opacity: reducedMotion ? 1 : 0 }, animate: { opacity: 1 }, exit: { opacity: 1 } }}
             initial="initial"
@@ -207,7 +212,7 @@ function AppInner() {
             <Suspense fallback={<PageSkeleton label={t.beta.loading} />}>
               <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onHistorySelect={showResult} openAdvisor={advisorRequested} />
             </Suspense>
-          </motion.main>
+          </motion.div>
         )}
       </AnimatePresence>
       {page !== 'results' && <Footer />}

@@ -106,7 +106,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <SkillDemand matches={matches} />
         {vacancies}
       </div>
-      <aside className={styles.sideColumn}>
+      <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
           <h2 id="next-step-title">{text.nextStep}</h2>
           <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>
