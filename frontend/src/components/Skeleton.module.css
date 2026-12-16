@@ -18,7 +18,7 @@
 .page {
   width: min(var(--content-width), 100%);
   margin: 0 auto;
-  padding: 120px clamp(20px, 3vw, 48px) 64px;
+  padding: 120px var(--gutter) 64px;
   display: grid;
   gap: 20px;
 }

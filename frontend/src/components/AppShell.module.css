@@ -36,7 +36,7 @@
   border-top: 1px solid var(--border);
 }
 .profile { padding: 4px 8px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
-.profile h2 { margin-bottom: 6px; font: 500 .75rem/1.4 var(--font-sans); letter-spacing: 0; color: var(--text-3); }
+.profile h2 { margin-bottom: 6px; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); letter-spacing: 0; color: var(--text-3); }
 .footLink {
   display: flex;
   align-items: center;
@@ -44,7 +44,7 @@
   padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text-2);
-  font-size: .8125rem;
+  font-size: var(--text-ui);
 }
 .footLink:hover { background: var(--bg-tertiary); color: var(--text); }
 .settings { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 0; }
@@ -66,7 +66,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--text-3);
-  font-size: .6875rem;
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 .languages button[aria-pressed="true"] { background: var(--bg-tertiary); color: var(--text); }
@@ -89,11 +89,11 @@
   backdrop-filter: blur(12px);
 }
 .crumbs { min-width: 0; }
-.crumbs ol { display: flex; align-items: center; gap: 8px; list-style: none; font-size: .875rem; color: var(--text-3); white-space: nowrap; }
+.crumbs ol { display: flex; align-items: center; gap: 8px; list-style: none; font-size: var(--text-ui); color: var(--text-3); white-space: nowrap; }
 .crumbs li { overflow: hidden; text-overflow: ellipsis; }
 .crumbs li + li::before { content: '/'; margin-right: 8px; color: var(--border-hover); }
 .crumbs li[aria-current="page"] { color: var(--text); font-weight: 500; }
-.crumbs a, .crumbs button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.crumbs a, .crumbs button { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; cursor: pointer; }
 .crumbs a:hover, .crumbs button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .content { flex: 1; min-width: 0; }
@@ -111,7 +111,7 @@
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text);
-    font-size: .8125rem;
+    font-size: var(--text-ui);
   }
   .nav { padding: 0 12px 8px; overflow-x: auto; }
   .foot { display: none; }

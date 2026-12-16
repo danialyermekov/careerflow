@@ -258,7 +258,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
             </div>
             {isDemo && <div className={styles.demoNotice} role="status">
               <strong>{t.review.demoLabel}</strong><p>{t.review.demoHint}</p>
-              {t.review.demoSharedWarning && <p className={styles.requirementNote} style={{ marginTop: 6, color: 'var(--warning)' }}>{t.review.demoSharedWarning}</p>}
+              {t.review.demoSharedWarning && <p className={styles.requirementNote}>{t.review.demoSharedWarning}</p>}
             </div>}
           </div>
 
