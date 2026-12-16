@@ -22,8 +22,8 @@ def test_public_feedback_migration_preserves_private_rows_and_secures_votes():
     assert 'CREATE TABLE careerflow.feedback_votes' in sql
     assert 'CONSTRAINT uq_feedback_vote_user UNIQUE (feedback_id, user_id)' in sql
     assert 'ADD COLUMN public_consent BOOLEAN DEFAULT false NOT NULL' in sql
-    assert sql.count('ENABLE ROW LEVEL SECURITY') == 13
-    for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies'):
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 14
+    for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily'):
         assert f'CREATE TABLE careerflow.{name}' in sql
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP TABLE' not in sql

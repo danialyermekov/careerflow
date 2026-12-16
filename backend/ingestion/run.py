@@ -67,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
             written = upsert(connection, jobs, now)
             removed = purge(connection, now)
         print(f'stored {written}, removed {removed} not seen for 90 days')
+        from ingestion import history
+
+        with get_connection() as connection:  # its own transaction: a failure here keeps the vacancies stored
+            print(f'market history: {history.record(connection, COUNTRIES, now)} daily rows written')
     for failure in failures:
         print(f'FAILED {failure}', file=sys.stderr)
     # Fail the run only when nothing at all could be collected.

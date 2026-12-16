@@ -126,6 +126,18 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
 
+# Market history: vacancies open on each day and first seen that day, per profession and required skill.
+# Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
+vacancy_daily = sa.Table('vacancy_daily', metadata,
+    sa.Column('day', sa.Date, primary_key=True),
+    sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('profession', sa.String(100), primary_key=True),
+    sa.Column('skill', sa.String(100), primary_key=True),  # '' for the profession as a whole
+    sa.Column('open_vacancies', sa.Integer, nullable=False),
+    sa.Column('new_vacancies', sa.Integer, nullable=False),
+    # True for days filled in from vacancies still stored when history began, not counted on the day itself
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+
 def now():
     return datetime.now(timezone.utc)
 
