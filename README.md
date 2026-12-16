@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" alt="Demo: open the demo result, mark a skill in the learning plan, see how much closer it brings you, solve a Python task in the browser" width="960">
+  <img src="docs/screenshots/demo.gif" alt="Demo: the job market with open vacancies, vacancies that match your skills and those one to three skills away, marking a skill in the learning plan, solving a Python task in the browser" width="960">
 </p>
 
 <p align="center">
