@@ -161,6 +161,13 @@ usage_events = sa.Table('usage_events', metadata,
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_usage_events_created', usage_events.c.created_at)
 
+telegram_subscriptions = sa.Table('telegram_subscriptions', metadata,
+    sa.Column('chat_id', sa.BigInteger, primary_key=True),
+    sa.Column('profession', sa.String(100), nullable=False),
+    sa.Column('lang', sa.String(2), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('last_sent_at', sa.DateTime(timezone=True)))
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -525,3 +532,33 @@ def begin_account_deletion(user_id):
 def delete_application_user(user_id):
     with get_connection() as conn:
         conn.execute(users.delete().where(users.c.id == user_id))
+
+
+def save_telegram_subscription(chat_id: int, profession: str, lang: str) -> None:
+    """Follow one profession from a Telegram chat; following another replaces it."""
+    values = {'chat_id': chat_id, 'profession': profession, 'lang': lang, 'created_at': now()}
+    with get_engine().begin() as conn:
+        if conn.execute(sa.update(telegram_subscriptions).where(telegram_subscriptions.c.chat_id == chat_id)
+                        .values(profession=profession, lang=lang)).rowcount == 0:
+            conn.execute(sa.insert(telegram_subscriptions).values(**values))
+
+
+def delete_telegram_subscription(chat_id: int) -> bool:
+    with get_engine().begin() as conn:
+        return conn.execute(sa.delete(telegram_subscriptions).where(telegram_subscriptions.c.chat_id == chat_id)).rowcount > 0
+
+
+def get_telegram_subscription(chat_id: int) -> dict | None:
+    with get_engine().connect() as conn:
+        row = conn.execute(sa.select(telegram_subscriptions).where(telegram_subscriptions.c.chat_id == chat_id)).first()
+    return dict(row._mapping) if row else None
+
+
+def list_telegram_subscriptions() -> list[dict]:
+    with get_engine().connect() as conn:
+        return [dict(row._mapping) for row in conn.execute(sa.select(telegram_subscriptions).order_by(telegram_subscriptions.c.chat_id))]
+
+
+def mark_telegram_sent(chat_id: int, at: datetime) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(sa.update(telegram_subscriptions).where(telegram_subscriptions.c.chat_id == chat_id).values(last_sent_at=at))

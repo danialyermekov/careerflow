@@ -407,7 +407,13 @@ const marketPage = {
   },
 }
 
+const telegram = {
+  en: { title: 'Follow this profession in Telegram', text: 'Once a week: new vacancies open to Kazakhstan and how demand and skills changed. /stop in the bot unsubscribes.', button: 'Follow in Telegram' },
+  ru: { title: 'Следить за профессией в Telegram', text: 'Раз в неделю: новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Отписаться можно командой /stop в боте.', button: 'Следить в Telegram' },
+  kk: { title: 'Мамандықты Telegram-да бақылау', text: 'Аптасына бір рет: Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі. Боттағы /stop жазылымды тоқтатады.', button: 'Telegram-да бақылау' },
+}
+
 for (const lang of Object.keys(shellTranslations)) {
-  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang] })
+  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang], telegram: telegram[lang] })
   shellTranslations[lang].nav.market = { en: 'Market', ru: 'Рынок', kk: 'Нарық' }[lang]
 }

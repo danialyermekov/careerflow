@@ -37,6 +37,12 @@ services:
         sync: false
       - key: GEMINI_DEMO_ENABLED
         sync: false
+      # Weekly Telegram digest: the bot token from @BotFather and the bot's username without @.
+      # Both empty: the webhook answers 404 and the site hides the "Follow in Telegram" button.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
       # Free messages a day across the whole site; keeps a small prepaid key lasting.
       - key: GEMINI_DEMO_GLOBAL_DAILY_LIMIT
         value: "30"

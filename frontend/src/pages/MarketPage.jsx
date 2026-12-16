@@ -7,6 +7,7 @@ import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import MarketVacancyList from '../components/MarketVacancyList'
+import TelegramFollow from '../components/TelegramFollow'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -135,6 +136,7 @@ export default function MarketPage() {
         </section>
       </div>
       <MarketVacancyList profession={profession || null} place={place || null} level={level || null} />
+      {profession && <TelegramFollow profession={profession} />}
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
         <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
         <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>

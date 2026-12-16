@@ -60,6 +60,8 @@ def ready():
         if ai_trial.settings()[0]:
             for table in (database.ai_trial_usage, database.ai_trial_budget, database.ai_trial_ip):
                 conn.execute(table.select().limit(0))
+        if get_settings().telegram_bot_token.get_secret_value():
+            conn.execute(database.telegram_subscriptions.select().limit(0))
     if not auth.SUPABASE_URL or not auth.SUPABASE_PUBLISHABLE_KEY:
         raise HTTPException(503, 'Authentication is not configured.')
     return {'status': 'ready'}

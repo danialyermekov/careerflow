@@ -15,7 +15,8 @@ class PublicRequestLimits:
         if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "DELETE"}:
             return await self.app(scope, receive, send)
         path = scope["path"]
-        limit = 5 if path == "/feedback" else 30
+        # Telegram delivers every chat's updates from a few addresses; the webhook checks its own secret.
+        limit = 5 if path == "/feedback" else 600 if path == "/telegram/webhook" else 30
         key = (scope.get("client", ("unknown",))[0], path.split('/')[1])
         current = monotonic()
         with lock:

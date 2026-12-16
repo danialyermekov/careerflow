@@ -27,6 +27,8 @@ export const betaTranslations = {
     issues: 'GitHub issue tracker',
     privacyHeadings: ["Sign-in and identity", "Profiles and results", "Feedback", "Uploads and browser storage", "AI providers", "Retention and deletion"],
     privacyPreviewHeading: 'Free AI preview',
+    privacyTelegramHeading: 'Telegram digest',
+    privacyTelegram: 'If you follow a profession in the CareerFlow Telegram bot, the database stores your Telegram chat ID, the profession, the language of your Telegram app and when the last digest was sent. Nothing else from Telegram is kept, and the chat is not linked to a CareerFlow account. /stop in the bot deletes the record; it is also deleted when Telegram reports that you blocked the bot.',
     termsHeadings: ["Purpose and responsibility", "Acceptable use"],
     disclaimerHeadings: ["Scores and model limits", "Market data, courses and AI"],
     privacyText: [
@@ -74,6 +76,8 @@ export const betaTranslations = {
     contactText: 'Напишите разработчику по email, сообщите о воспроизводимой проблеме в GitHub или отправьте отзыв в приложении.', issues: 'Сообщить о проблеме в GitHub',
     privacyHeadings: ["Вход и идентификация", "Профили и результаты", "Отзывы", "Загрузки и хранение в браузере", "AI-провайдеры", "Хранение и удаление"],
     privacyPreviewHeading: 'Бесплатный предпросмотр ИИ',
+    privacyTelegramHeading: 'Telegram-дайджест',
+    privacyTelegram: 'Если вы подписались на профессию в Telegram-боте CareerFlow, в базе хранятся ID чата в Telegram, профессия, язык вашего приложения Telegram и время последнего дайджеста. Больше ничего из Telegram не сохраняется, и чат не связан с аккаунтом CareerFlow. Команда /stop в боте удаляет запись; она удаляется и тогда, когда Telegram сообщает, что бот заблокирован.',
     termsHeadings: ["Назначение и ответственность", "Правила использования"],
     disclaimerHeadings: ["Баллы и ограничения модели", "Рыночные данные, курсы и AI"],
     privacyText: [
@@ -121,6 +125,8 @@ export const betaTranslations = {
     contactText: 'Әзірлеушіге email жазыңыз, қайталанатын мәселені GitHub-та хабарлаңыз немесе қолданбада пікір жіберіңіз.', issues: 'GitHub-та мәселе хабарлау',
     privacyHeadings: ["Кіру және сәйкестендіру", "Профильдер мен нәтижелер", "Пікірлер", "Жүктеу және браузерде сақтау", "AI провайдерлері", "Сақтау және жою"],
     privacyPreviewHeading: 'Тегін AI алдын ала қарау',
+    privacyTelegramHeading: 'Telegram дайджесті',
+    privacyTelegram: 'CareerFlow Telegram ботында мамандыққа жазылсаңыз, дерекқорда Telegram чатының ID-і, мамандық, Telegram қолданбаңыздың тілі және соңғы дайджест жіберілген уақыт сақталады. Telegram-нан басқа ештеңе сақталмайды, чат CareerFlow аккаунтымен байланыстырылмайды. Боттағы /stop командасы жазбаны жояды; Telegram бот бұғатталғанын хабарлағанда да жазба жойылады.',
     termsHeadings: ["Мақсаты және жауапкершілік", "Пайдалану ережелері"],
     disclaimerHeadings: ["Балдар және модель шектеулері", "Нарық деректері, курстар және AI"],
     privacyText: [

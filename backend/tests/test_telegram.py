@@ -1,0 +1,166 @@
+from datetime import date, datetime, timezone
+from types import SimpleNamespace
+
+import httpx
+from pydantic import SecretStr
+
+from api.routes import telegram as route
+from application.market_history import build
+from application.telegram_bot import (LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
+                                      keyboard, webhook_secret)
+from infrastructure import database
+from ingestion import telegram_digest
+from ingestion.classify import PROFESSION_RULES
+
+TOKEN = '123:test-token'
+NOW = datetime(2026, 12, 21, 5, tzinfo=timezone.utc)
+
+
+def memory_store():
+    chats: dict[int, tuple[str, str]] = {}
+    return chats, Store(save=lambda chat, profession, lang: chats.__setitem__(chat, (profession, lang)),
+                        delete=lambda chat: chats.pop(chat, None) is not None)
+
+
+def message(text, chat_type='private', lang='ru'):
+    return {'message': {'chat': {'id': 42, 'type': chat_type}, 'from': {'language_code': lang}, 'text': text}}
+
+
+def test_every_profession_has_a_slug_and_local_names():
+    assert set(PROFESSIONS_BY_SLUG.values()) == {name for name, _ in PROFESSION_RULES}
+    assert PROFESSIONS_BY_SLUG['ui-ux-designer'] == 'UI/UX Designer'
+    for names in LOCAL_NAMES.values():
+        assert set(names) == set(PROFESSIONS_BY_SLUG.values())
+    buttons = [button for row in keyboard('ru')['inline_keyboard'] for button in row]
+    assert len(buttons) == len(PROFESSION_RULES) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
+
+
+def test_start_with_a_profession_follows_it_and_stop_unfollows():
+    chats, store = memory_store()
+    reply = handle_update(message('/start data-analyst'), store)
+    assert chats == {42: ('Data Analyst', 'ru')}
+    assert reply is not None and reply['method'] == 'sendMessage' and reply['text'].startswith('Аналитик данных')
+    handle_update(message('/start qa-engineer', lang='kk'), store)
+    assert chats == {42: ('QA Engineer', 'kk')}  # another profession replaces the first
+    stop = handle_update(message('/stop', lang='en'), store)
+    assert chats == {} and stop is not None and stop['text'].startswith('Unfollowed')
+    again = handle_update(message('/stop', lang='en'), store)
+    assert again is not None and 'do not follow' in again['text']
+
+
+def test_start_without_a_profession_offers_the_keyboard_and_a_button_follows():
+    chats, store = memory_store()
+    reply = handle_update(message('/start'), store)
+    assert reply is not None and 'reply_markup' in reply and chats == {}
+    unknown = handle_update(message('/start no-such-role'), store)
+    assert unknown is not None and 'reply_markup' in unknown
+    callback = {'callback_query': {'data': 'follow:cloud-engineer', 'from': {'language_code': 'en'},
+                                   'message': {'message_id': 7, 'chat': {'id': 42, 'type': 'private'}}}}
+    edited = handle_update(callback, store)
+    assert chats == {42: ('Cloud Engineer', 'en')}
+    assert edited is not None and edited['method'] == 'editMessageText' and edited['message_id'] == 7
+
+
+def test_groups_and_plain_text_are_ignored():
+    chats, store = memory_store()
+    assert handle_update(message('/start data-analyst', chat_type='group'), store) is None
+    assert handle_update(message('hello'), store) is None
+    assert handle_update({'edited_message': {}}, store) is None
+    assert chats == {}
+    help_reply = handle_update(message('/help@careerflow_bot'), store)
+    assert help_reply is not None and '/stop' in help_reply['text']
+
+
+def week():
+    totals = [{'day': date(2026, 12, 15), 'profession': 'Data Analyst', 'open_vacancies': 100, 'new_vacancies': 5, 'reconstructed': False},
+              {'day': date(2026, 12, 21), 'profession': 'Data Analyst', 'open_vacancies': 112, 'new_vacancies': 4, 'reconstructed': False}]
+    skills = [{'day': date(2026, 12, 15), 'skill': 'sql', 'open_vacancies': 70}, {'day': date(2026, 12, 21), 'skill': 'sql', 'open_vacancies': 84},
+              {'day': date(2026, 12, 21), 'skill': 'power bi', 'open_vacancies': 30}]
+    market = build(totals, skills, {'open': 112, 'country': 20, 'remote': 92, 'sources': {}}, 7)
+    postings = [{'title': 'BI <Analyst>', 'company': 'Kaspi & Co', 'url': 'https://example.org/1?a=1&b=2'},
+                {'title': 'Junior Analyst', 'company': '', 'url': 'javascript:alert(1)'}]
+    return market, postings
+
+
+def test_digest_text_is_escaped_and_complete():
+    market, postings = week()
+    text = digest_text('Data Analyst', 'ru', market, postings, 'https://careerflow.live')
+    assert text.startswith('<b>Аналитик данных</b>')
+    assert 'Открыто сейчас: 112 (+12 за 7 дней)' in text
+    assert 'Новых вакансий за 7 дней: 2' in text
+    assert 'SQL 75%, Power BI 27%' in text
+    assert '<a href="https://example.org/1?a=1&amp;b=2">BI &lt;Analyst&gt;</a>, Kaspi &amp; Co' in text
+    assert '• Junior Analyst' in text and 'javascript:' not in text
+    assert 'https://careerflow.live/market?profession=Data%20Analyst' in text and text.endswith('/stop')
+    empty = digest_text('Data Analyst', 'en', build([], [], {'open': 0}, 7), [], 'https://careerflow.live')
+    assert 'No open vacancies' in empty
+
+
+def test_send_digests_computes_each_profession_once_and_drops_blocked_chats():
+    sent, removed, marked, weeks = [], [], [], []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = __import__('json').loads(request.content)
+        sent.append(body['chat_id'])
+        return httpx.Response(403 if body['chat_id'] == 2 else 200, json={'ok': True})
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    subscriptions = [{'chat_id': 1, 'profession': 'Data Analyst', 'lang': 'ru'},
+                     {'chat_id': 2, 'profession': 'Data Analyst', 'lang': 'en'},
+                     {'chat_id': 3, 'profession': 'QA Engineer', 'lang': 'kk'}]
+    counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: weeks.append(profession) or week(),
+                                          'https://careerflow.live', removed.append, marked.append, sleep=lambda _: None)
+    assert counts == {'sent': 2, 'unsubscribed': 1, 'failed': 0}
+    assert sent == [1, 2, 3] and removed == [2] and marked == [1, 3] and weeks == ['Data Analyst', 'QA Engineer']
+
+
+def test_rate_limit_is_waited_out_once():
+    calls, waits = [], []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(429, json={'parameters': {'retry_after': 3}}) if len(calls) == 1 else httpx.Response(200, json={})
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=waits.append)
+    assert telegram.call('sendMessage', {}).status_code == 200 and waits == [3.0]
+
+
+def test_job_does_nothing_without_a_token(monkeypatch, capsys):
+    import core.settings
+    monkeypatch.setattr(core.settings, 'get_settings', lambda: SimpleNamespace(telegram_bot_token=SecretStr('')))
+    assert telegram_digest.main([]) == 0
+    assert 'nothing to do' in capsys.readouterr().out
+
+
+def configure(monkeypatch, token='', username=''):
+    monkeypatch.setattr(route, 'get_settings', lambda: SimpleNamespace(telegram_bot_token=SecretStr(token), telegram_bot_username=username))
+
+
+def test_webhook_is_off_without_a_token_and_checks_the_secret(client, monkeypatch):
+    configure(monkeypatch)
+    assert client.post('/telegram/webhook', json=message('/start')).status_code == 404
+    assert client.get('/telegram/bot').json() == {'username': None}
+    configure(monkeypatch, TOKEN, '@careerflow_bot')
+    assert client.get('/telegram/bot').json() == {'username': 'careerflow_bot'}
+    assert client.post('/telegram/webhook', json=message('/start')).status_code == 403
+    assert client.post('/telegram/webhook', json=message('/start'), headers={'X-Telegram-Bot-Api-Secret-Token': 'wrong'}).status_code == 403
+
+
+def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monkeypatch):
+    configure(monkeypatch, TOKEN)
+    headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
+    response = client.post('/telegram/webhook', json=message('/start backend-developer', lang='en'), headers=headers)
+    assert response.status_code == 200 and response.json()['method'] == 'sendMessage'
+    assert database.get_telegram_subscription(42)['profession'] == 'Backend Developer'
+    database.mark_telegram_sent(42, NOW)
+    assert [row['chat_id'] for row in database.list_telegram_subscriptions()] == [42]
+    assert client.post('/telegram/webhook', json=message('hello'), headers=headers).content == b''
+    client.post('/telegram/webhook', json=message('/stop'), headers=headers)
+    assert database.get_telegram_subscription(42) is None
+
+
+def test_webhook_is_not_limited_like_a_public_form(client, monkeypatch):
+    configure(monkeypatch, TOKEN)
+    headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
+    statuses = {client.post('/telegram/webhook', json=message('hello'), headers=headers).status_code for _ in range(40)}
+    assert statuses == {200}

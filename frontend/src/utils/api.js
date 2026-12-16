@@ -243,6 +243,13 @@ export async function getMarket(profession, days = 30, { place, level } = {}) {
   return res.json()
 }
 
+// The Telegram bot for the weekly digest: { username } or { username: null } while it is not configured.
+export async function getTelegramBot() {
+  const res = await fetch(`${BASE}/telegram/bot`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 // Open postings counted on the market page, newest first: { total, offset, items }.
 export async function getMarketVacancies({ profession, place, level, offset = 0, limit = 20 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
