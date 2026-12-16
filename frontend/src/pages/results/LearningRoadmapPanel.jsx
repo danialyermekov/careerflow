@@ -14,9 +14,19 @@ function ReorderControls({ name, previous, next, onMove, t }) {
     onMove(target)
   }
   return <div ref={controls} className={styles.roadmapReorder}>
-    <span className={styles.roadmapDragHandle} data-drag-handle title={t.results.dragHint} aria-hidden="true">⠿</span>
-    <button type="button" disabled={!previous} aria-label={t.review.moveUp(name)} title={t.review.moveUp(name)} onClick={e => move(e, previous)}>↑</button>
-    <button type="button" disabled={!next} aria-label={t.review.moveDown(name)} title={t.review.moveDown(name)} onClick={e => move(e, next)}>↓</button>
+    <span className={styles.roadmapDragHandle} data-drag-handle title={t.results.dragHint} aria-hidden="true">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
+        <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
+        <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
+      </svg>
+    </span>
+    <button type="button" disabled={!previous} aria-label={t.review.moveUp(name)} title={t.review.moveUp(name)} onClick={e => move(e, previous)}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+    <button type="button" disabled={!next} aria-label={t.review.moveDown(name)} title={t.review.moveDown(name)} onClick={e => move(e, next)}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    </button>
   </div>
 }
 

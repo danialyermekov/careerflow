@@ -39,7 +39,9 @@ export default function AdvisorDrawer({ open, onClose, title, closeLabel, provid
     {visited.current && <aside className={styles.chatSidebar} style={{ width }} aria-label={title}>
       <div className={styles.chatHeader}>
         <div><h2 id="advisor-title" className={styles.chatTitle}>{title}</h2><p className={styles.advisorProvider}>{provider}</p></div>
-        <button type="button" className={styles.chatCloseBtn} aria-label={closeLabel} title={closeLabel} onClick={onClose}>×</button>
+        <button type="button" className={styles.chatCloseBtn} aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div className={styles.advisorContext}>{context}</div>
       <span className={styles.chatResizeHandle} role="separator" tabIndex={0} aria-label={widthLabel} aria-orientation="vertical" aria-valuemin={300} aria-valuemax={620} aria-valuenow={width} onMouseDown={onResize}

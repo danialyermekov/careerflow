@@ -315,7 +315,9 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
               <div className={styles.tags}>
                 {form.skills.map(s => <span key={s} className={styles.tag}>{s}
-                  <button type="button" className={styles.tagX} onClick={() => removeSkill(s)} aria-label={`${t.review.removeSkill}: ${s}`}>×</button>
+                  <button type="button" className={styles.tagX} onClick={() => removeSkill(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                  </button>
                 </span>)}
               </div>
 

@@ -13,10 +13,12 @@ export default function FreePreview({ sessionId, careerContext, onByok, onAction
   if (!user) return (
     <section className="freePreview" aria-label={t.experience.free}>
       <p>{t.experience.signInRequired}</p>
-      <a href="/#login" onClick={() => {
-        sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-      }}>{t.beta.login}</a>
-      {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}
+      <div className="betaActions">
+        <a href="/#login" className="v3PrimaryBtn" onClick={() => {
+          sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
+        }}>{t.beta.login}</a>
+        {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}
+      </div>
     </section>
   )
   return <SignedInPreview key={`${user.id}:${sessionId}`} sessionId={sessionId} careerContext={careerContext} onByok={onByok}

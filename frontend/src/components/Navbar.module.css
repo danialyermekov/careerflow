@@ -77,7 +77,7 @@
 }
 
 .langBtn {
-  min-height: calc(var(--control-sm) - 6px);
+  min-height: var(--control-sm);
   min-width: 32px;
   padding: 0 6px;
   border: none;
@@ -102,6 +102,10 @@
 .langBtnActive {
   background: var(--panel-strong);
   color: var(--text);
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .langBtn { min-width: 44px; }
 }
 
 @media (max-width: 900px) {
