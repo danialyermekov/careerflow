@@ -37,8 +37,8 @@
 .previewSide { display: grid; align-content: start; gap: 14px; padding: 20px; border-right: 1px solid var(--border); }
 .previewSide .demoCta { justify-self: start; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.chips li { padding: 3px 9px; border: 1px solid var(--border); border-radius: var(--radius-full); font-size: var(--text-caption); }
-.previewMain { display: grid; gap: 20px; padding: 20px 24px 8px; min-width: 0; }
+.chips li { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); font-size: var(--text-caption); }
+.previewMain { display: grid; gap: 20px; padding: var(--space-6); min-width: 0; }
 .previewHead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .previewHead strong { font-size: var(--text-h2); font-weight: 600; }
 .previewHead small { color: var(--text-3); font-size: var(--text-caption); font-weight: 400; }
@@ -48,7 +48,7 @@
 .flow, .columns, .trackGrid { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .columns { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.flow li, .columns article { display: grid; align-content: start; gap: 8px; padding: 20px 24px 20px 0; }
+.flow li, .columns article { display: grid; align-content: start; gap: 8px; padding: var(--space-6) var(--space-6) var(--space-6) 0; }
 .flow li + li, .columns article + article { padding-left: 24px; border-left: 1px solid var(--border); }
 .flow h3, .columns h3, .trackGrid h3 { margin: 0; font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); }
 .flow p, .columns p, .trackGrid p { color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
@@ -59,7 +59,7 @@
 .marketStats div { padding: 16px 0; }
 .marketStats dt { color: var(--text-3); font-size: var(--text-caption); }
 .marketStats dd { margin: 4px 0 0; font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.02em; }
-.marketChart { margin-bottom: 16px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.marketChart { margin-bottom: 16px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 
 .trackGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
 .trackGrid article { display: grid; align-content: start; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--border); }

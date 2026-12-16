@@ -1,6 +1,6 @@
 .betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 40px) var(--gutter) 64px; min-height: 50vh; display: grid; gap: 16px; align-content: start; }
 .betaPageStack { display: grid; gap: 16px; }
-.betaCard { padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
+.betaCard { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
 .betaCard h1, .betaCard h2 { margin-bottom: 10px; }
 .betaCard p, .betaCard li { font-size: var(--text-body); line-height: var(--leading-body); color: var(--text-2); margin-bottom: 10px; overflow-wrap: anywhere; }
 .betaCard :is(p, li), .publicSection :is(p, li) { max-width: var(--measure); }
@@ -33,7 +33,7 @@
 .productPage li { margin: 6px 0; line-height: var(--leading-body); }
 .publicHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
 .publicHeading p { max-width: var(--measure); margin: 0; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
-.publicSection, .advisorShowcase { padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.publicSection, .advisorShowcase { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 .advisorShowcase { display: grid; justify-items: start; gap: 10px; margin: 0; }
 .advisorShowcase p, .advisorShowcase ul { margin: 0; }
 .publicNote { color: var(--text-3) !important; font-size: var(--text-caption) !important; line-height: var(--leading-ui); }
@@ -43,10 +43,10 @@
 .publicTabs button { min-height: var(--control-sm); padding: 0 14px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); }
 .publicTabs button:hover:not(:disabled) { background: transparent; color: var(--text); }
 .publicTabs [aria-selected="true"], .publicTabs [aria-selected="true"]:hover { background: var(--panel-strong); color: var(--text); border: 0; }
-.publicEmpty { padding: 24px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; }
-.betaCard .publicEmpty { margin-top: 12px; background: var(--bg); }
+.publicEmpty { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; }
+.betaCard .publicEmpty { margin-top: 16px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
 .feedbackGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
-.feedbackCard { display: flex; flex-direction: column; gap: 10px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow-wrap: anywhere; }
+.feedbackCard { display: flex; flex-direction: column; gap: 12px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow-wrap: anywhere; }
 .feedbackCard h2 { font-size: var(--text-h3); margin: 0; }
 .feedbackMessage { margin: 0 !important; white-space: pre-wrap; color: var(--text) !important; font-size: var(--text-ui) !important; line-height: var(--leading-body); }
 .feedbackMeta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: auto; color: var(--text-3); font-size: var(--text-caption); }
@@ -55,7 +55,7 @@
 .featureActions { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--text-caption); color: var(--text-2); }
 .featureActions button { min-height: var(--control-sm); padding: 0 10px; font-size: var(--text-caption); }
 .featureActions a { display: inline-flex; align-items: center; min-height: var(--control-sm); font-size: var(--text-caption); }
-.feedbackDialog { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); box-shadow: var(--shadow-lg); overflow-y: auto; }
+.feedbackDialog { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); box-shadow: var(--shadow-lg); overflow-y: auto; }
 .feedbackDialog::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); }
 .dialogHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dialogHeading h2 { margin: 0; font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); }
@@ -66,7 +66,7 @@
 .technologyList { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding-left: 0 !important; margin: 10px 0 0 !important; }
 .technologyList li { margin: 0 !important; padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--radius-full); background: var(--bg); color: var(--text-2); font-size: var(--text-caption); }
 .releaseTimeline { list-style: none; padding-left: 0 !important; margin: 4px 0 0 !important; display: grid; gap: 16px; }
-.releaseTimeline > li { margin: 0 !important; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.releaseTimeline > li { margin: 0 !important; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 .releaseTimeline time { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .maintenancePage { font-size: var(--text-body); }
 .maintenancePage :is(p, li) { max-width: var(--measure); }
@@ -128,7 +128,7 @@
 .loginPage { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 220px); }
 .loginCard { width: 100%; max-width: 420px; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); display: flex; flex-direction: column; align-items: stretch; text-align: center; }
 .loginBrand { display: flex; justify-content: center; margin-bottom: 20px; }
-.loginTitle { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); letter-spacing: -.02em; color: var(--text); margin: 0 0 6px; }
+.loginPage .loginTitle { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); letter-spacing: -.02em; color: var(--text); margin: 0 0 8px; }
 .loginSubtitle { font-size: var(--text-ui); line-height: var(--leading-ui); color: var(--text-2); margin: 0 0 22px; }
 .loginOAuthGroup { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .loginBtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: var(--control-lg); padding: 8px 16px; border-radius: var(--radius-sm); font-size: var(--text-ui); font-weight: 500; cursor: pointer; transition: background var(--transition), border-color var(--transition); user-select: none; }
@@ -149,7 +149,7 @@
 @media (max-width: 640px) {
   .publicHeading { align-items: flex-start; flex-direction: column; }
   .feedbackGrid { grid-template-columns: 1fr; }
-  .betaCard, .publicSection, .advisorShowcase, .feedbackCard, .releaseTimeline > li { padding: 16px; }
+  .betaCard, .publicSection, .advisorShowcase, .feedbackCard, .releaseTimeline > li, .feedbackDialog { padding: var(--space-4); }
 }
 @media (max-width: 480px) { .loginCard { padding: 22px 18px; } }
 

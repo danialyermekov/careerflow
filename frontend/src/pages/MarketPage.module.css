@@ -1,4 +1,4 @@
-.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: 120px var(--gutter) 64px; display: grid; gap: 20px; }
+.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: 120px var(--gutter) 64px; display: grid; gap: var(--space-6); }
 .header h1 { margin: 0 0 8px; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
 .header p { max-width: var(--measure); color: var(--text-2); line-height: var(--leading-body); }
 .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
@@ -13,11 +13,11 @@
 .stats div + div { border-left: 1px solid var(--border); }
 .stats dt { color: var(--text-3); font-size: var(--text-caption); }
 .stats dd { margin: 4px 0 0; font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.02em; }
-.card { padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .card h2 { margin: 0 0 12px; font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-6); align-items: start; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-ui); }
-.table th, .table td { padding: 9px 0; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
+.table th, .table td { padding: 12px 0; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
 .table th:first-child { text-align: left; font-weight: 500; }
 .table thead th { border-top: 0; color: var(--text-3); font-size: var(--text-caption); font-weight: 400; }
 .table td[data-change="1"] { color: var(--data-positive); }

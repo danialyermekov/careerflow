@@ -36,7 +36,7 @@
   border-top: 1px solid var(--border);
 }
 .profile { padding: 4px 8px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
-.profile h2 { margin-bottom: 6px; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); letter-spacing: 0; color: var(--text-3); }
+.profileLabel { display: block; margin-bottom: 6px; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); letter-spacing: 0; color: var(--text-3); }
 .footLink {
   display: flex;
   align-items: center;
