@@ -10,6 +10,7 @@ import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import PublicPage from './pages/PublicPage'
+import MarketPage from './pages/MarketPage'
 import Account, { Login } from './pages/Account'
 import Footer from './components/Footer'
 import About from './pages/About'
@@ -18,7 +19,7 @@ import ProductRoadmap from './pages/ProductRoadmap'
 import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap']
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market']
 const Results = lazy(() => import('./pages/Results'))
 
 function AppInner() {
@@ -141,6 +142,7 @@ function AppInner() {
       {page === 'feedback' && <FeedbackPage />}
       {page === 'changelog' && <Changelog />}
       {page === 'roadmap' && <ProductRoadmap />}
+      {page === 'market' && <MarketPage />}
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
 

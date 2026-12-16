@@ -17,7 +17,7 @@ import AllProfessionsPanel from './results/AllProfessionsPanel'
 import LearningRoadmapPanel from './results/LearningRoadmapPanel'
 import HistoryFeedbackPanel from './results/HistoryFeedbackPanel'
 import AdvisorDrawer from './results/AdvisorDrawer'
-import VacancyMatches from '../components/VacancyMatches'
+import VacancyMatches, { skillLabel } from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
@@ -55,7 +55,7 @@ const BAR_COLORS = {
   trend_score: 'var(--text-3)',
   market_share: 'var(--text-2)',
 }
-const cap = s => ({ sql: 'SQL', sql_server: 'SQL Server', 'sql server': 'SQL Server', mongodb: 'MongoDB', aws: 'AWS', tensorflow: 'TensorFlow', numpy: 'NumPy', pytorch: 'PyTorch' }[String(s).toLowerCase()] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : s))
+const cap = s => (s ? skillLabel(String(s)) : s)
 
 const detectCourseLanguage = course => {
   if (course?.language) return course.language
@@ -1744,7 +1744,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               profession={profLabel(activeProfName)} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
               doneSkills={doneSkills} openCats={openCats} dragItem={dragItem} onDragChange={setDragItem}
               onMoveCategory={moveCategory} onMoveSkill={moveSkill} onToggleCategory={toggleCat} onToggleSkill={toggleSkill}
-              catLabel={catLabel} t={t} formatSkill={cap}
+              catLabel={catLabel} t={t} formatSkill={cap} demand={matches.status === 'done' ? matches.data.market?.skills : null}
               fallbackNotice={activeProfName !== top_profession && !results.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses && rawRoadmap ? t.review.roadmapFallback(profLabel(top_profession)) : null}
               dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} />}
               filters={<CourseFilters filters={courseFilters} options={courseFilterOptions} onChange={setCourseFilters} onReset={resetCourseFilters} loading={filterLoading} t={t} />}

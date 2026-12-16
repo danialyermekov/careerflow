@@ -55,6 +55,7 @@ export default function Navbar({ onLogoClick }) {
             </svg>
           </button>
           <div className={styles.preferences} id={settingsId} data-open={settingsOpen}>
+          <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
           <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>
           <button className={styles.iconBtn} onClick={toggleTheme} title={t.nav.themeToggle || t.nav.theme} aria-label={t.nav.themeToggle || t.nav.theme} aria-pressed={theme === 'dark'}>
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}

@@ -21,7 +21,7 @@ function ReorderControls({ name, previous, next, onMove, t }) {
 }
 
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, openCats, dragItem,
-  onDragChange, onMoveCategory, onMoveSkill, onToggleCategory, onToggleSkill, catLabel, t, formatSkill, fallbackNotice, dependencies, filters, renderCourses, advisor }) {
+  onDragChange, onMoveCategory, onMoveSkill, onToggleCategory, onToggleSkill, catLabel, t, formatSkill, demand, fallbackNotice, dependencies, filters, renderCourses, advisor }) {
   const [dropTarget, setDropTarget] = useState(null)
   const percentage = total ? Math.round(completed / total * 100) : 0
   const itemKey = item => `${item.type}::${item.cat}::${item.skill || ''}`
@@ -51,6 +51,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   })
   const dragClass = item => `${dragItem && itemKey(dragItem) === itemKey(item) ? styles.roadmapDragging : ''} ${dropTarget === itemKey(item) ? styles.roadmapDropTarget : ''}`
 
+  const demandOf = skill => (demand || []).find(row => row.skill.toLowerCase() === String(skill).toLowerCase())
   return <section className={styles.learningPanel} aria-labelledby="learning-roadmap-title">
     <div data-tour-slot="roadmap" />
     <header className={styles.roadmapOverview}>
@@ -94,6 +95,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                   <div className={styles.skillTopRow}>
                     <ReorderControls name={formatSkill(item.skill)} previous={sameStatus(skills[index - 1])} next={sameStatus(skills[index + 1])} onMove={target => onMoveSkill(cat, item.skill, target)} t={t} />
                     <label className={styles.skillCompletion}><input type="checkbox" aria-label={formatSkill(item.skill)} checked={isDone} onChange={() => onToggleSkill(cat, item.skill)} /><span className={styles.skillName}>{formatSkill(item.skill)}</span></label>
+                    {!isDone && demandOf(item.skill) && <span className={styles.skillDemandMeta}>{t.shell.planDemand(Math.round(demandOf(item.skill).share * 100))}{demandOf(item.skill).unlocks > 0 && ` · ${t.shell.onlyGap(demandOf(item.skill).unlocks)}`}</span>}
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
                   {!isDone && renderCourses(item, cat)}

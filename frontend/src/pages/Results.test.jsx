@@ -768,7 +768,7 @@ describe('editorial Learning Roadmap', () => {
     await render({ ...result, session_id: 'partial-skill-order', roadmap_with_courses: partialRoadmap, roadmaps_by_profession: { 'Data Analyst': { roadmap_with_courses: partialRoadmap } } })
     const up = skill('r').querySelector('button[aria-label="Move up: R"]')
     await act(async () => { up.focus(); up.click() })
-    expect([...container.querySelectorAll('.skillName')].map(el => el.textContent)).toEqual(['Python', 'R', 'Javascript'])
+    expect([...container.querySelectorAll('.skillName')].map(el => el.textContent)).toEqual(['Python', 'R', 'JavaScript'])
     const completion = checkbox('Python')
     await act(async () => { completion.focus(); Simulate.change(completion, { target: { checked: true } }) })
     expect(up.disabled).toBe(true)

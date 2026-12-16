@@ -6,9 +6,9 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const metadata = seo.pages[path]
   const publicPage = Boolean(metadata)
   const privateTitles = { results: t.results.title, form: t.review.start, login: t.beta.login, account: t.beta.account }
-  const title = viewTitle || privateTitles[page] || t.product[page] || t.beta[page] || t.hero.title
+  const title = viewTitle || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || t.product[page] || t.beta[page] || t.hero.title
   document.title = publicPage && lang === 'en' ? metadata.title : `${title} — CareerFlow`
-  const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }
+  const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro }
   const description = publicPage && lang === 'en' ? metadata.description : descriptions[page] || t.product.whatText
   const meta = (attribute, key, value) => {
     let node = document.head.querySelector(`meta[${attribute}="${key}"]`)

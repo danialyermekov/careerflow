@@ -6,10 +6,11 @@ export default function Footer() {
   const { t } = useApp()
   return <div className="siteFooter">
     <footer className={styles.footer}>
-      <div className={styles.footerBrand}><a href="/" aria-label="CareerFlow"><BrandLogo /></a><p>{t.product.footerDescription}</p><span>© 2026 CareerFlow</span></div>
+      <div className={styles.footerBrand}><a href="/" aria-label="CareerFlow"><BrandLogo /></a><p>{t.product.footerDescription}</p><span>© {new Date().getFullYear()} CareerFlow</span></div>
       <nav aria-label={t.footer.links}>
         <section><h2>{t.product.footerProduct}</h2><ul>
           <li><a href="/about">{t.beta.about}</a></li>
+          <li><a href="/market">{t.shell.nav.market}</a></li>
           <li><a href="/changelog">{t.product.changelog}</a></li>
           <li><a href="/roadmap">{t.product.roadmap}</a></li>
         </ul></section>

@@ -12,6 +12,8 @@ export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }
   try { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang, options).format(date) } catch { return day }
 }
 
+export const formatCount = (value, lang) => Number(value).toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
+
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 export default function MarketChart({ series, title, countedSince }) {
   const { lang, t } = useApp()
