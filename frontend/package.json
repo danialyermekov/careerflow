@@ -7,14 +7,16 @@
     "framer-motion": "^10.16.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-scripts": "5.0.1"
+    "react-scripts": "5.0.1",
+    "sql.js": "^1.13.0"
   },
   "devDependencies": {
     "typescript": "4.9.5"
   },
   "scripts": {
+    "prestart": "node scripts/copy-sqljs.cjs",
     "start": "react-scripts start",
-    "prebuild": "node scripts/check-auth-config.cjs",
+    "prebuild": "node scripts/check-auth-config.cjs && node scripts/copy-sqljs.cjs",
     "build": "react-scripts build && node scripts/check-auth-config.cjs --built && node scripts/prerender.cjs && node scripts/check-seo.cjs",
     "test": "react-scripts test --watchAll=false"
   },

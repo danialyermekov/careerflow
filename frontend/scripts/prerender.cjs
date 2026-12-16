@@ -44,6 +44,7 @@ const components = {
   '/changelog': require('../src/pages/Changelog.jsx').default,
   '/roadmap': require('../src/pages/ProductRoadmap.jsx').default,
   '/market': require('../src/pages/MarketPage.jsx').default,
+  '/learn': require('../src/pages/LearnPage.jsx').default,
 }
 const PublicPage = require('../src/pages/PublicPage.jsx').default
 const templateDOM = new JSDOM(fs.readFileSync(path.join(build, 'index.html'), 'utf8'))

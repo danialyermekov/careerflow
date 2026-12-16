@@ -3,6 +3,7 @@ import { productTranslations } from './productI18n'
 import { experienceTranslations } from './experienceI18n'
 import { vacanciesTranslations } from './vacanciesI18n'
 import { shellTranslations } from './shellI18n'
+import { learnTranslations } from './learnI18n'
 import { formatNumber } from './utils/scoring'
 const professionDescriptionsEn = {
   'Data Analyst': 'Explore and communicate patterns in data.',
@@ -149,6 +150,7 @@ export const translations = {
     experience: experienceTranslations.en,
     vacancies: vacanciesTranslations.en,
     shell: shellTranslations.en,
+    learn: learnTranslations.en,
     footer: {
       "links": "Footer links",
       "contact": "Contact",
@@ -473,6 +475,7 @@ export const translations = {
     experience: experienceTranslations.ru,
     vacancies: vacanciesTranslations.ru,
     shell: shellTranslations.ru,
+    learn: learnTranslations.ru,
     footer: {
       "links": "Ссылки в подвале",
       "contact": "Контакт",
@@ -797,6 +800,7 @@ export const translations = {
     experience: experienceTranslations.kk,
     vacancies: vacanciesTranslations.kk,
     shell: shellTranslations.kk,
+    learn: learnTranslations.kk,
     footer: {
       "links": "Төменгі сілтемелер",
       "contact": "Байланыс",

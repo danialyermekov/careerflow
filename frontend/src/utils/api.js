@@ -221,10 +221,29 @@ export async function getVacancyMatches(profession, skills) {
 }
 
 // Daily open vacancies for the whole market or one profession; days is 7 to 30.
-export async function getMarket(profession, days = 30) {
+// place 'country' or 'remote' and level 'junior' narrow it; leave them out for all vacancies.
+export async function getMarket(profession, days = 30, { place, level } = {}) {
   const query = new URLSearchParams({ days: String(days) })
   if (profession) query.set('profession', profession)
+  if (place) query.set('place', place)
+  if (level) query.set('level', level)
   const res = await fetch(`${BASE}/market/history?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
+}
+
+// A learning plan: topics, free materials and practice tasks with their expected results (never the solutions).
+export async function getLearningPlan(skill, lang) {
+  const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+// One anonymous usage event; see utils/usage.js.
+export async function sendUsageEvent(event) {
+  await fetch(`${BASE}/events`, {
+    method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json', ...await getAuthHeaders() },
+    body: JSON.stringify(event),
+  })
 }

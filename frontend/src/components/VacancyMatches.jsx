@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatNumber } from '../utils/scoring'
+import { track } from '../utils/usage'
 import { useVacancyMatches } from '../utils/useMarketData'
 import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
@@ -56,7 +57,7 @@ function VacancyCard({ job, lang, t }) {
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
       : <span className={styles.none}>—</span>}</div>
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
-    <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer">{t.openOn(source)} ↗</a>
+    <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{t.openOn(source)} ↗</a>
   </li>
 }
 
