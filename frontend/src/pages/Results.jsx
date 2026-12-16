@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
 import styles from './Results.module.css'
-import { getScoreBreakdown, formatMatchScore, formatMatchPoints, formatRawValue, formatNumber, formatDate } from '../utils/scoring'
+import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatNumber, formatDate } from '../utils/scoring'
 import { isDemoSession } from '../utils/demoProfile'
 import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
@@ -47,12 +47,6 @@ const CATEGORY_ICONS = {
   testing: '✓',
   security: '⛨',
   management: '☷',
-}
-const BAR_COLORS = {
-  skill_match: 'var(--text)',
-  profile_match: 'var(--accent)',
-  trend_score: 'var(--text-3)',
-  market_share: 'var(--text-2)',
 }
 const cap = s => (s ? skillLabel(String(s)) : s)
 
@@ -647,65 +641,53 @@ function DeepModeBtn({ active, onClick, disabled, lang, t }) {
 /* ─── Scoring Formula Header ─────────────────────────────────── */
 function ScoringFormulaHeader({ results, profession, t }) {
   const { lang } = useApp()
-  const components = getScoreBreakdown(results, profession)
-  const labels = {
-    profile_match: t.results.classification, skill_match: t.results.skillMatch,
-    trend_score: t.review.historicalTrend, market_share: t.review.demandShare,
+  const text = t.shell.scoring
+  if (!isLiveScoring(results)) {
+    return <p className={styles.scoringLegacy} data-scoring-method="legacy">{text.legacyNote}</p>
   }
-  const descriptions = { profile_match: t.results.formulaLegendProfile, skill_match: t.results.formulaLegendSkill, trend_score: t.results.formulaLegendTrend, market_share: t.results.formulaLegendShare }
-  const hasWeights = components.every(item => item.weight != null)
+  const components = getScoreBreakdown(results, profession)
+  const factorLabels = {
+    skill_match: [text.skillMatch, text.skillMatchNote],
+    market_share: [text.marketShare, text.marketShareNote],
+  }
   return (
-    <section className={styles.formulaBanner} aria-label={t.review.weightedSignals}>
-      <h2 className={styles.formulaTitle}>{t.review.weightedSignals}</h2>
-      <p className={styles.methodNote}>{t.review.calculationShort}</p>
-      {components.some(item => !item.available) && <p className={styles.methodNote}>{t.review.partialSignals}</p>}
-      <div className={styles.formulaLegend}>
-        {components.map(item => (
-          <div key={item.key} data-signal={item.key} className={styles.signalContribution}>
-            <strong><i style={{ background: BAR_COLORS[item.key] }} />{labels[item.key]}</strong>
-            <b>{!item.available || item.contribution == null ? '—' : t.review.addedPoints(t.review.pointsValue(item.contribution))}</b>
-          </div>
-        ))}
+    <div className={styles.scoringBlock} data-scoring-method="live">
+      <p className={styles.scoringIntro}>{text.liveIntro}</p>
+      <div className={styles.scoringTableWrap}>
+        <table className={styles.scoringTable}>
+          <thead>
+            <tr>
+              <th scope="col">{text.columns.factor}</th>
+              <th scope="col">{text.columns.normalized}</th>
+              <th scope="col">{text.columns.weight}</th>
+              <th scope="col">{text.columns.points}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {components.map(item => {
+              const [title, hint] = factorLabels[item.key] || [item.key, '']
+              return (
+                <tr key={item.key}>
+                  <th scope="row">
+                    <span className={styles.scoringFactorName}>{title}</span>
+                    {hint && <span className={styles.scoringFactorHint}>{hint}</span>}
+                  </th>
+                  <td>{item.available ? formatMatchScore(item.value, lang) : '—'}</td>
+                  <td>{item.weight == null ? '—' : `${Number((item.weight * 100).toFixed(1))}%`}</td>
+                  <td>{item.available && item.contribution != null ? `+${formatNumber(item.contribution, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={3}>{text.total}</th>
+              <td>{results.final_scores?.[profession] != null ? formatMatchScore(results.final_scores[profession], lang) : '—'}</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
-          {!!results.user_skills_ranked?.length && <details className={styles.technicalGroup}>
-            <summary>{t.polish.calculatedSkills}</summary><p>{t.results.skillsTooltip}</p>
-            <dl className={styles.evaluationInputs}>{results.user_skills_ranked.map((item, index) => <div key={index}><dt>{item.skill}</dt><dd>{item.tfidf_weight} · {item.status === 'General/Non-IT Token' ? t.polish.generalToken : t.polish.tokenWeight}</dd></div>)}</dl>
-          </details>}
-      <details className={styles.methodDetails}>
-        <summary>{t.review.calculationTitle}</summary>
-        <p>{hasWeights ? t.review.weightExplanation(components.map(item => Number((item.weight * 100).toFixed(2)))) : t.review.missingWeights}</p>
-            <p className={styles.tableScrollHint}>{t.review.scrollTable}</p>
-            <div className={styles.methodTableWrap} tabIndex={0} role="region" aria-label={t.review.scoreCalculation}>
-              <table className={styles.methodTable}>
-                <thead><tr><th>{t.polish.signal}</th><th>{t.review.raw}</th><th>{t.review.index}</th><th>{t.review.weight}</th><th>{t.review.contribution}</th></tr></thead>
-                <tbody>{components.map(item => <tr key={item.key}>
-                  <th scope="row">{labels[item.key]}</th><td>{item.available ? <details className={styles.rawValue}>
-                    <summary aria-label={`${t.review.showExactValue}: ${formatRawValue(item.raw)}`}>{formatRawValue(item.raw)}</summary><code>{String(item.raw)}</code>
-                  </details> : '—'}</td><td>{item.available ? `${item.value !== 0 && Math.abs(item.value * 100) < .005 ? (item.value * 100).toPrecision(5) : (item.value * 100).toFixed(2)} / 100` : '—'}</td>
-                  <td>{item.weight == null ? '—' : `${Number((item.weight * 100).toFixed(2))}%`}</td><td>{!item.available || item.contribution == null ? '—' : t.review.pointsValue(item.contribution)}</td>
-                </tr>)}</tbody>
-              </table>
-            </div>
-        <details className={styles.methodologyDetails}><summary>{t.review.technicalDetails}</summary>
-          <section className={styles.technicalGroup} aria-label={t.review.scoreCalculation}>
-            <h3>{t.review.scoreCalculation}</h3>
-            {hasWeights && components.every(item => item.available) ? <code className={styles.scoreEquation}>
-              {components.map(item => `${(item.value * 100).toFixed(2)} × ${item.weight.toFixed(2)}`).join(' + ')} ≈ {formatMatchScore(results.final_scores[profession], lang)}
-            </code> : <p>{hasWeights ? t.review.partialSignals : t.review.missingWeights}</p>}
-            <p>{t.review.normalization}</p>
-            <p>{t.review.displayPrecision}</p>
-          </section>
-          <section className={styles.technicalGroup} aria-label={t.review.dataTitle}>
-            <h3>{t.review.dataTitle}</h3>
-            {components.map(item => <p key={item.key}><strong>{labels[item.key]}: </strong>{descriptions[item.key]}</p>)}
-            {components.find(item => item.key === 'market_share' && item.available) && <p>{t.review.marketShareValue(results.demand_scores[profession].market_share, Object.keys(results.demand_scores).length)}</p>}
-            <p>{t.review.marketNote}</p>
-            <a href="/#methodology">{t.review.sources}</a>
-          </section>
-
-        </details>
-      </details>
-    </section>
+    </div>
   )
 }
 
@@ -838,7 +820,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const skillWord = n => t.results.skillWord ? t.results.skillWord(n) : `${n} skills`
 
   // Live-vacancy rankings have no trend signal; results saved before them still do.
-  const hasTrend = results.scoring_weights?.demand_trend != null
+  const scoringWeights = results.scoring_weights || results.weights
+  const hasTrend = scoringWeights?.demand_trend != null
   const ALL_SCORE_ROWS = [
     { key: 'skill_match',   label: t.results.skillMatch,      sortKey: 'skill',   max: 1   },
     { key: 'trend_score',   label: t.results.trend,           sortKey: 'trend',   max: 1   },

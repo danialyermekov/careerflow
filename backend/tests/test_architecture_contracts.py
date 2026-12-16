@@ -14,7 +14,7 @@ def test_recommendation_wire_contract(client):
     assert set(result) == {
         'top_profession', 'session_id', 'alternative_profession', 'final_scores',
         'skill_scores', 'demand_scores', 'scoring_weights',
-        'user_skills_ranked', 'roadmap_with_courses', 'full_roadmap',
+        'roadmap_with_courses', 'full_roadmap',
         'roadmaps_by_profession', 'context', '_formData', 'persistent',
     }
     assert result['_formData'] == TEST_PROFILE

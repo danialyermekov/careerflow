@@ -80,13 +80,6 @@ class DemandScore(BaseModel):
     vacancies: int | None = None  # live profiles: vacancies collected in the last 30 days
 
 
-class RankedSkill(BaseModel):
-    skill: str
-    canonical_skill: str
-    tfidf_weight: float
-    status: str
-
-
 class ScoringWeights(BaseModel):
     skill_matcher: float
     demand_trend: float | None = None  # absent when ranking from live vacancies
@@ -101,7 +94,6 @@ class RecommendationResponse(BaseModel):
     skill_scores: dict[str, float]
     demand_scores: dict[str, DemandScore]
     scoring_weights: ScoringWeights
-    user_skills_ranked: list[RankedSkill]
     roadmap_with_courses: RoadmapCourses
     full_roadmap: SkillGroups
     roadmaps_by_profession: dict[str, RoadmapSummary]

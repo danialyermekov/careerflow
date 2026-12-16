@@ -89,3 +89,47 @@ test('names freehire and tells remote jobs from office jobs in Kazakhstan', asyn
   expect(container.textContent).toContain(text.remote)
   expect(container.textContent).toContain(text.openOn('freehire.me'))
 })
+
+test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab counts, keyboard-accessible controls and focus transfer in %s', async lang => {
+  HTMLElement.prototype.scrollIntoView = jest.fn()
+  const ready = Array.from({ length: 47 }, (_, index) => job(`ready-${index + 1}`))
+  const almost = Array.from({ length: 14 }, (_, index) => job(`almost-${index + 1}`, { missing_skills: ['kafka', 'spark'] }))
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 80, days: 30, ready, almost })
+  await render(lang)
+
+  const vacText = translations[lang].vacancies
+  const pagText = translations[lang].shell.vacanciesPagination
+  expect(container.textContent).toContain(vacText.ready(47))
+  expect(container.textContent).toContain(vacText.almost(14))
+  expect(container.querySelectorAll('ul li')).toHaveLength(10)
+  expect(container.textContent).toContain('ready-1')
+  expect(container.textContent).not.toContain('ready-11')
+  expect(container.textContent).toContain(pagText.showing('1', '10', '47'))
+
+  const nav = container.querySelector(`nav[aria-label="${pagText.nav}"]`)
+  expect(nav).not.toBeNull()
+  const prev = nav.querySelector(`button[aria-label="${pagText.prev}"]`)
+  const next = nav.querySelector(`button[aria-label="${pagText.next}"]`)
+  expect(prev.disabled).toBe(true)
+  expect(next.disabled).toBe(false)
+  expect(nav.querySelector('button[aria-current="page"]').textContent).toBe('1')
+
+  const page2 = nav.querySelector(`button[aria-label="${pagText.page(2)}"]`)
+  await act(async () => page2.click())
+  expect(container.textContent).toContain(pagText.showing('11', '20', '47'))
+  expect(container.textContent).toContain('ready-11')
+  expect(container.textContent).not.toContain('ready-10')
+  expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled()
+  expect(document.activeElement).toBe(container.querySelector('ul'))
+
+  const page5 = nav.querySelector(`button[aria-label="${pagText.page(5)}"]`)
+  await act(async () => page5.click())
+  expect(container.querySelectorAll('ul li')).toHaveLength(7)
+  expect(container.textContent).toContain(pagText.showing('41', '47', '47'))
+  expect(nav.querySelector(`button[aria-label="${pagText.next}"]`).disabled).toBe(true)
+
+  const almostTab = [...container.querySelectorAll('header button')].find(button => button.textContent === vacText.almost(14))
+  await act(async () => almostTab.click())
+  expect(container.textContent).toContain(pagText.showing('1', '10', '14'))
+  expect(container.textContent).toContain('almost-1')
+})

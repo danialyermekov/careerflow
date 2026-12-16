@@ -3004,3 +3004,17 @@ aside .gapChips span { padding: 2px 8px; font-size: .75rem; }
   .learningPanel .skillItem { padding: 14px 16px; }
   .skillDemandMeta { flex-basis: 100%; margin-left: 0; }
 }
+
+/* v3 scoring breakdown inside "How it is calculated" */
+.scoringBlock { display: grid; gap: 12px; margin-top: 10px; }
+.scoringIntro, .scoringLegacy { margin: 8px 0 0; font-size: .8125rem; line-height: 1.6; color: var(--text-3); }
+.scoringBlock .scoringIntro { margin: 0; }
+.scoringTableWrap { overflow-x: auto; }
+.scoringTable { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.scoringTable th, .scoringTable td { padding: 10px 8px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; vertical-align: top; }
+.scoringTable th:first-child, .scoringTable td:first-child { padding-left: 0; text-align: left; }
+.scoringTable th:last-child, .scoringTable td:last-child { padding-right: 0; }
+.scoringTable thead th { border-top: 0; color: var(--text-3); font-size: .75rem; font-weight: 400; }
+.scoringFactorName { display: block; color: var(--text); font-weight: 500; }
+.scoringFactorHint { display: block; margin-top: 2px; color: var(--text-3); font-size: .75rem; line-height: 1.45; }
+.scoringTable tfoot th, .scoringTable tfoot td { color: var(--text); font-weight: 600; }

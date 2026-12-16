@@ -15,8 +15,8 @@ const result = {
   session_id: 'review-test-session', top_profession: 'Data Analyst', alternative_profession: 'Data Scientist',
   final_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.8167 },
   skill_scores: { 'Data Analyst': 0.3, 'Data Scientist': 0.25 },
-  demand_scores: { 'Data Analyst': { trend_score: 0.4, market_share: 0.6, predicted_vacancies: 500 }, 'Data Scientist': { trend_score: 0.8, market_share: 0.2, predicted_vacancies: 200 } },
-  scoring_weights: { skill_matcher: 0.7, demand_trend: 0.2, demand_market_share: 0.1 },
+  demand_scores: { 'Data Analyst': { market_share: 0.04, market_signal: 0.2, vacancies: 40 }, 'Data Scientist': { market_share: 0.36, market_signal: 0.6, vacancies: 360 } },
+  scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 },
   roadmap_with_courses: { analyst_tools: { tableau: { courses: [] } } },
   full_roadmap: { analyst_tools: ['tableau', 'excel'] },
   _formData: DEMO_PROFILE,
@@ -84,8 +84,9 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(isDemoSession(result.session_id)).toBe(true)
   expect(window.location.hash).toBe('#results/review-test-session')
   expect(container.textContent).toContain('90.0 / 100')
-  expect(container.textContent).toContain('+70.00 points')
+  expect(container.textContent).toContain('+85.0')
   expect(container.textContent).not.toContain('Profile match')
+  expect(container.textContent).not.toContain('Historical trend')
   expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
   expect(container.querySelectorAll('main')).toHaveLength(1)
   // The demo opens straight on the result: no walkthrough overlay.

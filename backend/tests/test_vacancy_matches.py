@@ -37,6 +37,16 @@ def test_fewer_missing_then_junior_first():
     assert [item['title'] for item in match_vacancies(rows, ['python', 'sql'])['ready']] == ['entry', 'senior', 'gap']
 
 
+def test_returns_all_matching_vacancies_without_truncating_at_six():
+    rows = ([job(f'ready-{i}', ['python', 'sql']) for i in range(14)]
+            + [job(f'almost-{i}', ['python', 'airflow', 'spark']) for i in range(11)])
+    result = match_vacancies(rows, ['python', 'sql'])
+    assert result['total'] == 25
+    assert len(result['ready']) == 14
+    assert len(result['almost']) == 11
+    assert result['market']['sample'] == 25
+
+
 def add_vacancy(engine, source_id, profession='Data Engineer', seen_days_ago=1, **extra):
     now = database.now()
     row = {'source': 'himalayas', 'source_id': source_id, 'title': f'Data Engineer {source_id}', 'company': 'Acme',
