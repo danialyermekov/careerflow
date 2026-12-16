@@ -3,8 +3,9 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { getTrialStatus, sendTrialMessage } from '../utils/api'
 import AdvisorComposer from './AdvisorComposer'
+import AssistantActions from './AssistantActions'
 
-export default function FreePreview({ sessionId, careerContext, onByok }) {
+export default function FreePreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
   const { user, loading } = useAuth()
   const { t } = useApp()
   if (loading) return <section className="freePreview"><p role="status">{t.beta.loading}</p></section>
@@ -17,10 +18,11 @@ export default function FreePreview({ sessionId, careerContext, onByok }) {
       {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}
     </section>
   )
-  return <SignedInPreview key={`${user.id}:${sessionId}`} sessionId={sessionId} careerContext={careerContext} onByok={onByok} />
+  return <SignedInPreview key={`${user.id}:${sessionId}`} sessionId={sessionId} careerContext={careerContext} onByok={onByok}
+    onAction={onAction} profLabel={profLabel} formatSkill={formatSkill} />
 }
 
-function SignedInPreview({ sessionId, careerContext, onByok }) {
+function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
   const { t, lang } = useApp()
   const text = t.experience
   const [quota, setQuota] = useState(null)
@@ -62,10 +64,11 @@ function SignedInPreview({ sessionId, careerContext, onByok }) {
     if (!consent || busy || !quota?.available || !quota.remaining || !message || message.length > 1000) return
     setBusy(true); setError('')
     try {
-      const history = careerContext ? [...messages.slice(-3), { role: 'user', content: careerContext }] : messages
+      const turns = messages.map(({ role, content }) => ({ role, content }))
+      const history = careerContext ? [...turns.slice(-3), { role: 'user', content: careerContext }] : turns
       const reply = await sendTrialMessage(sessionId, history, message, lang)
       if (!active.current) return
-      setMessages(previous => [...previous, { role: 'user', content: message }, { role: 'assistant', content: reply.response }])
+      setMessages(previous => [...previous, { role: 'user', content: message }, { role: 'assistant', content: reply.response, actions: reply.actions || [] }])
       setQuota(previous => ({ ...previous, remaining: reply.remaining }))
       setInput('')
     } catch (failure) {
@@ -105,6 +108,7 @@ function SignedInPreview({ sessionId, careerContext, onByok }) {
               {message.role === 'assistant' && <strong>Gemini: </strong>}
               {message.content}
             </p>
+            {message.actions?.length > 0 && <AssistantActions actions={message.actions} onRun={onAction} profLabel={profLabel} formatSkill={formatSkill} />}
           </div>
         ))}
       </div>

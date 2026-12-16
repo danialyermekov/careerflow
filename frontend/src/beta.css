@@ -145,3 +145,14 @@
 .legalContent .legalSection h2 { margin-bottom: 10px; font-size: 1.375rem; }
 .legalContent p { line-height: 1.8; }
 .legalContent h1, .legalContent h2 { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Actions proposed by the assistant: a card per action, run only by the user's button. */
+.assistantActions { display: grid; gap: 8px; margin-top: 8px; }
+.assistantAction { display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--accent); border-radius: var(--radius-sm); background: var(--panel); }
+.assistantAction p { margin: 0; font-size: .85rem; line-height: 1.5; color: var(--text-1); }
+.assistantAction p span { display: block; font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.assistantActionButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistantActionButtons button { min-height: 36px; padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--accent); color: var(--primary-contrast, #fff); font-size: .8rem; cursor: pointer; }
+.assistantActionButtons .assistantActionDismiss { background: transparent; color: var(--text-2); border-color: var(--border); }
+.assistantActionStatus { color: var(--text-2) !important; }
+.assistantTool { margin: 0 0 4px; font-size: .78rem; color: var(--text-2); }

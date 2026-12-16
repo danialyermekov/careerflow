@@ -89,3 +89,33 @@ test('preview waits for authentication before requesting a quota', async () => {
   expect(container.textContent).toContain(translations.en.beta.loading)
   expect(api.getTrialStatus).not.toHaveBeenCalled()
 })
+
+test.each(['en', 'ru', 'kk'])('a proposed action runs only after the user confirms it (%s)', async lang => {
+  const text = translations[lang].experience
+  api.sendTrialMessage.mockResolvedValue({ response: 'Opening it is up to you.', remaining: 2, provider: 'gemini',
+    actions: [{ action: 'open_profession', profession: 'Data Engineer' }, { action: 'mark_skills_done', skills: ['docker'] }] })
+  const onAction = jest.fn(action => action.action !== 'mark_skills_done')
+  await act(async () => root.render(<AppProvider initialLanguage={lang}><FreePreview sessionId="s" onAction={onAction} profLabel={name => `[${name}]`} /></AppProvider>))
+  await act(async () => Simulate.change(container.querySelector('input[type="checkbox"]'), { target: { checked: true } }))
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === text.suggestions[0]).click())
+  expect(container.textContent).toContain(text.actions.open_profession('[Data Engineer]'))
+  expect(onAction).not.toHaveBeenCalled()
+  const [first, second] = container.querySelectorAll('.assistantAction')
+  await act(async () => first.querySelector('button').click())
+  expect(onAction).toHaveBeenCalledWith({ action: 'open_profession', profession: 'Data Engineer' })
+  expect(first.textContent).toContain(text.actions.done)
+  await act(async () => second.querySelector('button').click())
+  expect(second.textContent).toContain(text.actions.notInRoadmap)
+})
+
+test('a dismissed action never runs', async () => {
+  const text = translations.en.experience
+  api.sendTrialMessage.mockResolvedValue({ response: 'ok', remaining: 2, provider: 'gemini', actions: [{ action: 'compare_professions' }] })
+  const onAction = jest.fn()
+  await act(async () => root.render(<AppProvider initialLanguage="en"><FreePreview sessionId="s" onAction={onAction} /></AppProvider>))
+  await act(async () => Simulate.change(container.querySelector('input[type="checkbox"]'), { target: { checked: true } }))
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === text.suggestions[0]).click())
+  await act(async () => container.querySelector('.assistantActionDismiss').click())
+  expect(onAction).not.toHaveBeenCalled()
+  expect(container.textContent).toContain(text.actions.dismissed)
+})

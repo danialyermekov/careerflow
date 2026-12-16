@@ -232,6 +232,14 @@ class PreviewStatusResponse(BaseModel):
     model: str | None = None
 
 
+class AssistantAction(BaseModel):
+    """An action the assistant proposed; the page runs it only after the user confirms."""
+    action: Literal['open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done']
+    profession: str | None = None
+    skills: list[str] | None = None
+
+
 class PreviewChatResponse(ChatResponse):
     remaining: int
     provider: Literal['gemini']
+    actions: list[AssistantAction] = []

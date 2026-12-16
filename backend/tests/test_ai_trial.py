@@ -33,7 +33,7 @@ def configured(monkeypatch):
 
 @pytest.fixture
 def provider(monkeypatch):
-    provider = Mock(return_value='Learn SQL first.')
+    provider = Mock(return_value=('Learn SQL first.', []))
     monkeypatch.setattr(GeminiProvider, 'chat_preview', provider)
     return provider
 
@@ -104,7 +104,7 @@ def test_verified_account_quota_and_context_isolation(client, monkeypatch, provi
     client.cookies.clear()
     assert client.get('/ai/preview', headers=ha).json()['remaining'] == 2
     assert client.get('/ai/preview', headers=hb).json()['remaining'] == 3
-    context = provider.call_args.args[-1]
+    context = provider.call_args.args[4]
     assert 'Private user' not in context and 'gpa' not in context and 'field_of_study' not in context
     assert 'existing_skills' in context and 'roadmap_with_courses' in context
 
@@ -198,20 +198,46 @@ def test_storage_unavailable_never_calls_provider(client, recommendation_respons
     assert response.status_code == 503 and not provider.called
 
 
-def test_provider_options_cap_cost_without_tools_or_retries(monkeypatch):
+def _gemini_stream(monkeypatch, responses):
+    """Fake google-genai client whose stream returns the given parts lists, one per round."""
     from google import genai
-    generate = Mock(return_value=SimpleNamespace(text='Advice'))
+    from google.genai import types
+    rounds = iter(responses)
+
+    def stream(**kwargs):
+        return [types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role='model', parts=next(rounds)))])]
+    generate = Mock(side_effect=stream)
     client = Mock()
-    client.__enter__ = Mock(return_value=SimpleNamespace(models=SimpleNamespace(generate_content=generate)))
+    client.__enter__ = Mock(return_value=SimpleNamespace(models=SimpleNamespace(generate_content_stream=generate)))
     client.__exit__ = Mock(return_value=False)
     factory = Mock(return_value=client)
     monkeypatch.setattr(genai, 'Client', factory)
-    assert GeminiProvider().chat_preview('server-secret', 'gemini-3.5-flash-lite', 'system', [], 'question') == 'Advice'
+    return factory, generate
+
+
+def test_provider_options_cap_cost_without_tools_or_retries(monkeypatch):
+    from google.genai import types
+    factory, generate = _gemini_stream(monkeypatch, [[types.Part(text='Advice')]])
+    assert GeminiProvider().chat_preview('server-secret', 'gemini-3.5-flash-lite', 'system', [], 'question') == ('Advice', [])
     options = factory.call_args.kwargs['http_options']
     assert options.timeout == 20000 and options.retry_options.attempts == 1
     config = generate.call_args.kwargs['config']
-    assert config.max_output_tokens == 600 and config.tools == []
+    assert config.max_output_tokens == 600 and not config.tools
     assert config.thinking_config.thinking_level.value == 'MINIMAL'
+
+
+def test_preview_stops_calling_tools_after_two_rounds(monkeypatch):
+    from google.genai import types
+    call = types.Part(function_call=types.FunctionCall(id='1', name='skill_demand', args={'skill': 'sql'}))
+    factory, generate = _gemini_stream(monkeypatch, [[call], [call], [types.Part(text='SQL is asked everywhere.')]])
+    tools = Mock()
+    tools.declarations.return_value = [{'name': 'skill_demand', 'description': 'd', 'parameters': {'type': 'object', 'properties': {}}}]
+    tools.run.return_value = '{"skill": "sql"}'
+    tools.take_actions.side_effect = [[], [{'action': 'compare_professions'}]]
+    text, actions = GeminiProvider().chat_preview('k', 'gemini-3.5-flash-lite', 'system', [], 'question', tools)
+    assert text == 'SQL is asked everywhere.' and actions == [{'action': 'compare_professions'}]
+    modes = [item.kwargs['config'].tool_config.function_calling_config.mode.value for item in generate.call_args_list]
+    assert modes == ['AUTO', 'AUTO', 'NONE'] and tools.run.call_count == 2
 
 
 @pytest.mark.skipif(os.getenv('CAREERFLOW_TEST_POSTGRES') != '1', reason='Explicit opt-in for isolated PostgreSQL concurrency test')
