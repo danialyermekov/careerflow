@@ -14,6 +14,8 @@ import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import PublicPage from './pages/PublicPage'
 import MarketPage from './pages/MarketPage'
+import LearnPage from './pages/LearnPage'
+import { pageName, track } from './utils/usage'
 import Account, { Login } from './pages/Account'
 import Footer from './components/Footer'
 import About from './pages/About'
@@ -22,7 +24,7 @@ import ProductRoadmap from './pages/ProductRoadmap'
 import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market']
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'learn']
 const resolvePathPage = pathname => {
   const path = String(pathname || '').replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
@@ -99,7 +101,8 @@ function AppInner() {
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
 
-  const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form') }
+  const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
+  useEffect(() => { track('page_view', pageName(page)) }, [page])
   const handleEditProfile = profile => { handleStart(); setProfileDraft(profile) }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
   const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
@@ -169,6 +172,7 @@ function AppInner() {
       {page === 'changelog' && <Changelog />}
       {page === 'roadmap' && <ProductRoadmap />}
       {page === 'market' && <MarketPage />}
+      {page === 'learn' && <LearnPage />}
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
 

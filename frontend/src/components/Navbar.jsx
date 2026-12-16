@@ -98,6 +98,7 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
           <div className={styles.preferences} id={settingsId} data-open={settingsOpen}>
           {targetResultId && <a className={styles.resultsLink} href={`/#results/${targetResultId}`}>{t.shell.myResults}</a>}
           <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
+          <a className={styles.feedbackLink} href="/learn">{t.learn.nav}</a>
           <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>
           <button className={styles.iconBtn} onClick={toggleTheme} title={t.nav.themeToggle || t.nav.theme} aria-label={t.nav.themeToggle || t.nav.theme} aria-pressed={theme === 'dark'}>
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}

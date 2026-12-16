@@ -307,6 +307,10 @@ const marketPage = {
     sourcesNote: 'Sources: freehire.me, Himalayas and Remote OK. A vacancy listed on several of them is counted once.',
     error: 'Market data could not be loaded right now. Try again later.',
     show: 'Show',
+    place: 'Where', places: { all: 'All', country: 'In Kazakhstan', remote: 'Remote' },
+    level: 'Level', levels: { all: 'Any level', junior: 'Entry level' },
+    juniorNote: 'Only about half of the postings state a level. This view counts those marked junior or internship, or with it in the title.',
+    emptyFiltered: 'No open vacancies match these filters right now.',
   },
   ru: {
     title: 'IT-вакансии, доступные из Казахстана',
@@ -321,6 +325,10 @@ const marketPage = {
     sourcesNote: 'Источники: freehire.me, Himalayas и Remote OK. Вакансия, опубликованная на нескольких из них, считается один раз.',
     error: 'Не удалось загрузить данные рынка. Попробуйте позже.',
     show: 'Показать',
+    place: 'Где', places: { all: 'Все', country: 'В Казахстане', remote: 'Удалённо' },
+    level: 'Уровень', levels: { all: 'Любой', junior: 'Для начинающих' },
+    juniorNote: 'Уровень указан примерно в половине вакансий. Здесь — те, где он отмечен как junior или стажировка либо указан в названии.',
+    emptyFiltered: 'Сейчас нет открытых вакансий с такими фильтрами.',
   },
   kk: {
     title: 'Қазақстаннан қолжетімді IT бос орындары',
@@ -335,6 +343,10 @@ const marketPage = {
     sourcesNote: 'Дереккөздер: freehire.me, Himalayas және Remote OK. Бірнеше сайтта жарияланған бос орын бір рет саналады.',
     error: 'Нарық деректерін қазір жүктеу мүмкін болмады. Кейінірек қайталаңыз.',
     show: 'Көрсету',
+    place: 'Қайда', places: { all: 'Барлығы', country: 'Қазақстанда', remote: 'Қашықтан' },
+    level: 'Деңгей', levels: { all: 'Кез келген', junior: 'Бастаушыларға' },
+    juniorNote: 'Деңгей бос орындардың шамамен жартысында ғана көрсетілген. Мұнда junior немесе тағылымдама деп белгіленген не атауында көрсетілген бос орындар.',
+    emptyFiltered: 'Қазір бұл сүзгілерге сай ашық бос орын жоқ.',
   },
 }
 

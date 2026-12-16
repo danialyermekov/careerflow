@@ -10,7 +10,7 @@ from core.settings import get_settings
 from infrastructure import database
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
-PUBLIC_PAGES = {'', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'privacy', 'terms', 'contact', 'disclaimer'}
+PUBLIC_PAGES = {'', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'privacy', 'terms', 'contact', 'disclaimer'}
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
@@ -96,11 +96,13 @@ def serve_frontend_routes(full_path: str, request: Request):
     if page == 'auth/callback':
         return FileResponse(FRONTEND_BUILD_DIR / 'app-shell.html',
                             headers={'X-Robots-Tag': 'noindex, follow', 'Cache-Control': 'no-store'})
-    allowed = full_path.startswith(('static/', 'branding/')) or full_path in PUBLIC_ASSETS
+    # sqljs/ holds the SQLite engine of the practice page (frontend/scripts/copy-sqljs.cjs).
+    allowed = full_path.startswith(('static/', 'branding/', 'sqljs/')) or full_path in PUBLIC_ASSETS
     asset_path = _get_frontend_asset(full_path) if allowed else None
     if asset_path:
         cache = 'public, max-age=31536000, immutable' if full_path.startswith('static/') else 'public, max-age=3600'
-        media_type = 'application/xml' if full_path == 'sitemap.xml' else 'text/plain' if full_path == 'robots.txt' else None
+        media_type = ('application/xml' if full_path == 'sitemap.xml' else 'text/plain' if full_path == 'robots.txt'
+                      else 'application/wasm' if full_path.endswith('.wasm') else None)
         return FileResponse(asset_path, media_type=media_type, headers={'Cache-Control': cache})
     accept = request.headers.get('accept', '').lower()
     if (

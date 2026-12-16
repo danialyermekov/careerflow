@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { track } from '../utils/usage'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import { useMarket } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
@@ -8,6 +9,22 @@ import { skillLabel } from '../components/VacancyMatches'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
+const PLACES = ['', 'country', 'remote']
+const LEVELS = ['', 'junior']
+
+// Filters live in the address so a filtered view can be shared: /market?place=country&level=junior.
+function initialFilter(name, allowed) {
+  if (typeof window === 'undefined') return ''
+  const value = new URLSearchParams(window.location.search).get(name) || ''
+  return allowed.includes(value) ? value : ''
+}
+
+function Segmented({ label, options, value, onChange, labels, className }) {
+  return <div className={className} role="group" aria-label={label}>
+    {options.map(option => <button key={option || 'all'} type="button" aria-pressed={value === option}
+      onClick={() => onChange(option)}>{labels[option || 'all']}</button>)}
+  </div>
+}
 
 // Public view of the vacancies counted every day: the whole market or one profession.
 export default function MarketPage() {
@@ -15,10 +32,23 @@ export default function MarketPage() {
   const text = t.shell.marketPage
   const [days, setDays] = useState(30)
   const [profession, setProfession] = useState('')
+  const [place, setPlace] = useState(() => initialFilter('place', PLACES))
+  const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
+  const filtered = !!(place || level)
   const overall = useMarket('', days)
-  const selected = useMarket(profession || null, days)
-  const current = profession ? selected : overall
+  // The whole unfiltered market is already loaded for the profession list; other views load on their own.
+  const selected = useMarket(profession || filtered ? profession : null, days, { place, level })
+  const current = profession || filtered ? selected : overall
   const data = current.status === 'done' ? current.data : null
+  const setFilter = (name, value) => {
+    const query = new URLSearchParams(window.location.search)
+    if (value) query.set(name, value)
+    else query.delete(name)
+    const search = query.toString()
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+    ;(name === 'place' ? setPlace : setLevel)(value)
+    track('market_filtered', 'market', `${name}:${value || 'all'}`)
+  }
   const professions = overall.status === 'done' ? overall.data.professions : []
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
@@ -46,14 +76,23 @@ export default function MarketPage() {
           {professions.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
         </select>
       </label>
-      <div className={styles.periods} role="group" aria-label={text.period}>
-        {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
-      </div>
+      <div className={styles.filter}><span>{text.place}</span>
+        <Segmented className={styles.periods} label={text.place} options={PLACES} value={place} labels={text.places}
+          onChange={value => setFilter('place', value)} /></div>
+      <div className={styles.filter}><span>{text.level}</span>
+        <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
+          onChange={value => setFilter('level', value)} /></div>
+      <div className={styles.filter}><span>{text.period}</span>
+        <div className={styles.periods} role="group" aria-label={text.period}>
+          {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
+        </div></div>
     </div>
+    {level === 'junior' && <p className={styles.muted}>{text.juniorNote}</p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
 
+    {data && filtered && !data.snapshot.open && <p className={styles.card}>{text.emptyFiltered}</p>}
     {data && <>
       <dl className={styles.stats}>
         <div><dt>{text.open}</dt><dd>{count(data.snapshot.open)}</dd></div>

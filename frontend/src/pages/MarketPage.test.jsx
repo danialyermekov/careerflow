@@ -11,6 +11,7 @@ jest.mock('../utils/api')
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
+  window.history.replaceState({}, '', '/')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
@@ -36,7 +37,30 @@ test('shows today, the daily line and per-skill shares with readable names', asy
   const skills = container.querySelector('[aria-labelledby="market-skills"]')
   expect([...skills.querySelectorAll('tbody th')].map(node => node.textContent)).toEqual(['SQL', 'CI/CD'])
   expect(skills.textContent).toContain('22%')
-  expect(api.getMarket).toHaveBeenCalledWith(null, 30)
+  expect(api.getMarket).toHaveBeenCalledWith(null, 30, { place: '', level: '' })
+})
+
+test('filters by place and entry level, keeps them in the address and explains the level', async () => {
+  window.history.replaceState({}, '', '/market?level=junior')
+  api.getMarket.mockImplementation(async (profession, days, filters = {}) => filters.place === 'remote'
+    ? market([day('2026-12-16', 0)], { snapshot: { open: 0, country: 0, remote: 0, sources: {} } })
+    : market([day('2026-12-16', 33)], { snapshot: { open: 33, country: 33, remote: 0, sources: {} } }))
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  expect(api.getMarket).toHaveBeenCalledWith(null, 30, { place: '', level: 'junior' })
+  expect(container.textContent).toContain(text.juniorNote)
+  expect(container.querySelector('dd').textContent).toBe('33')
+  const button = label => [...container.querySelectorAll('button')].find(node => node.textContent === label)
+  expect(button(text.levels.junior).getAttribute('aria-pressed')).toBe('true')
+  await act(async () => button(text.places.remote).click())
+  expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: 'remote', level: 'junior' })
+  expect(window.location.search).toBe('?level=junior&place=remote')
+  expect(container.textContent).toContain(text.emptyFiltered)
+  await act(async () => button(text.levels.all).click())
+  await act(async () => button(text.places.all).click())
+  expect(window.location.search).toBe('')
+  expect(container.textContent).not.toContain(text.juniorNote)
+  window.history.replaceState({}, '', '/')
 })
 
 test('hides changes until two days were counted, then measures them from the first counted day', async () => {
@@ -58,11 +82,12 @@ test('choosing a profession loads its own history and the period can be changed'
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   await render(<MarketPage />, 'ru')
   await act(async () => container.querySelector('tbody th button').click())
-  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30)
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: '' })
   expect(container.querySelector('select').value).toBe('Data Analyst')
   expect(container.querySelector('[aria-labelledby="market-professions"]')).toBeNull()
-  await act(async () => [...container.querySelectorAll('[role="group"] button')][0].click())
-  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 7)
+  const period = container.querySelector(`[role="group"][aria-label="${translations.ru.shell.marketPage.period}"]`)
+  await act(async () => period.querySelector('button').click())
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 7, { place: '', level: '' })
 })
 
 test('reports a failed load and retries on action', async () => {

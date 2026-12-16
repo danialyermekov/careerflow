@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { track } from '../utils/usage'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
@@ -455,7 +456,7 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
         <span className={styles.courseDetailsLabel}>{t.review.courseDetails}</span>
       </button>
       <div className={styles.roadmapCourseActions}>
-        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.secondaryAction}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)}</a>}
+        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.secondaryAction} onClick={() => track('course_opened', 'results', course.platform)}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)}</a>}
         <button type="button" className={styles.courseCopyBtn} aria-label={`${t.results.copy}: ${course.title || t.review.courseUntitled}`} onClick={onCopy}>
         {copied ? <CheckIcon/> : <CopyIcon/>}
         </button>
@@ -861,6 +862,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const requestedProfName = selectedProf || top_profession
   const activeProf = allProfessions.find(p => p.name === requestedProfName) || rankedProfessions[0]
   const activeProfName = activeProf?.name || requestedProfName
+  // One event per opening of the plan, not per profession change.
+  useEffect(() => { if (tab === 'roadmap') track('plan_opened', 'results', activeProfName) }, [tab])
   const advisorCareerContext = activeProfName !== top_profession ? t.review.advisorCareerContext(profLabel(activeProfName)) : null
 
   const rawRoadmap = results?.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses || results.roadmap_with_courses

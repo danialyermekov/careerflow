@@ -30,7 +30,8 @@ export function useVacancyMatches(profession, skills) {
 }
 
 // Daily history of open vacancies for a profession, or the whole market when profession is ''.
-export function useMarket(profession, days = 30) {
-  return useLoad(() => getMarket(profession || null, days), profession == null ? null : `${profession}\u0001${days}`,
+export function useMarket(profession, days = 30, { place = '', level = '' } = {}) {
+  return useLoad(() => getMarket(profession || null, days, { place, level }),
+    profession == null ? null : `${profession}\u0001${days}\u0001${place}\u0001${level}`,
     data => !!data && Array.isArray(data.series))
 }

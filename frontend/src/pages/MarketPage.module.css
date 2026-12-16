@@ -4,6 +4,7 @@
 .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
 .controls label { display: grid; gap: 6px; color: var(--text-3); font-size: var(--text-caption); }
 .controls select { min-height: var(--control-md); min-width: 240px; padding: 6px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
+.filter { display: grid; gap: 6px; color: var(--text-3); font-size: var(--text-caption); }
 .periods { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .periods button { min-height: var(--control-sm); padding: 0 12px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-2); font-family: inherit; font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); cursor: pointer; }
 .periods button:hover:not(:disabled) { color: var(--text); }
@@ -35,5 +36,6 @@
   .stats div + div { border-left: 0; border-top: 1px solid var(--border); }
   .controls select { min-width: 0; width: 100%; }
   .controls label { flex: 1 1 100%; }
+  .periods { flex-wrap: wrap; }
   .card { padding: 16px; }
 }

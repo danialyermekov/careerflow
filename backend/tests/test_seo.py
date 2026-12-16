@@ -15,6 +15,8 @@ def built_client(tmp_path, monkeypatch):
     (tmp_path / 'sitemap.xml').write_text('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
     (tmp_path / 'static/js').mkdir(parents=True)
     (tmp_path / 'static/js/main.123abc.js').write_text('console.log("public bundle")')
+    (tmp_path / 'sqljs').mkdir()
+    (tmp_path / 'sqljs/sql-wasm.wasm').write_bytes(b'\0asm')
     monkeypatch.setattr(site, 'FRONTEND_BUILD_DIR', tmp_path)
     with TestClient(main.app) as client:
         yield client
@@ -97,3 +99,10 @@ def test_preferred_domain_and_scheme_redirect_once(built_client, origin):
 def test_untrusted_forwarded_scheme_cannot_override_redirect(built_client):
     response = built_client.get('http://careerflow.live/about', headers={'X-Forwarded-Proto': 'https'}, follow_redirects=False)
     assert response.status_code == 308
+
+
+def test_practice_sql_engine_is_served_as_webassembly(built_client):
+    response = built_client.get('/sqljs/sql-wasm.wasm')
+    assert response.status_code == 200
+    assert response.headers['content-type'] == 'application/wasm'
+    assert built_client.get('/sqljs/missing.js').status_code == 404
