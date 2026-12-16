@@ -89,6 +89,7 @@ const formatCoursePrice = (course, t) => {
   const type = coursePriceType(course)
   const labels = t.results.courseFilters || {}
   const numeric = Number(course?.price)
+  if (type === 'free' && course?.access === 'audit') return t.results.freeAudit
   if (type === 'free') return labels.free || 'Free'
   if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${t.review.pointsValue(numeric)} ${course.currency}`
   if (type === 'paid' || numeric > 0) return `${labels.paid || 'Paid'} · ${t.results.verifyPrice}`
@@ -446,7 +447,7 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
         <span className={styles.courseMeta}>
           <span className={styles.coursePlatform}>{course.platform}</span>
           {course.rating > 0 && <span className={styles.courseRating}>★ {t.review.pointsValue(Number(course.rating))}</span>}
-          {course.reviews != null && (
+          {course.reviews > 0 && (
             <span className={styles.courseReviews}>
               {formatNumber(course.reviews, lang)} {t.results.reviews}
             </span>
@@ -454,6 +455,7 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
           {course.hasLanguage !== false && <span className={styles.courseReviews}>{t.results.courseLanguages?.[course.language] || course.language}</span>}
           {course.hasLevel !== false && <span className={styles.courseReviews}>{t.results.courseFilters?.levels?.[course.level] || course.level}</span>}
           {formatCoursePrice(course, t) && <span className={styles.coursePrice}>{formatCoursePrice(course, t)}</span>}
+          {course.checked_at && <span className={styles.courseReviews}>{t.results.courseChecked(formatDay(course.checked_at, lang))}</span>}
         </span>
       </button>
       <div className={styles.roadmapCourseActions}>
@@ -897,6 +899,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
           price_type:  c.price_type || 'unknown',
           price:       c.price ?? null,
           currency:    c.currency || null,
+          access:      c.access || null,
+          checked_at:  c.checked_at || null,
         })),
       })),
     ])

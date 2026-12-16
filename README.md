@@ -44,6 +44,8 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 3. Daily counts per profession and skill go to a history table, so the market page and trends survive the 90-day purge of raw vacancies.
 4. Profession profiles (the share of vacancies requiring each skill) are rebuilt from the last 30 days.
 
+Courses are refreshed weekly by a [separate job](.github/workflows/refresh-courses.yml): for each skill it picks one free course in the reader's language from a hand-picked list, Stepik and Coursera, and drops dead links. Skills with no free course keep a course from the older catalog, marked with its price.
+
 The numbers describe these three sources, not the whole labour market. Roles whose postings name few technical skills, such as product or project managers, have thinner profiles.
 
 ## Tech stack
@@ -156,6 +158,7 @@ Production runs as one Docker web service on Render's free plan, described by [`
 - Ranking weights are set by hand and checked on labelled profiles ([docs/ranking-evaluation.md](docs/ranking-evaluation.md)); they are not validated against real hiring outcomes.
 - Only about half of postings state a level, so the entry-level filter is an approximation.
 - Résumé parsing has no OCR for scanned PDFs.
+- Coursera courses are shown as free to audit; Coursera's catalog API does not say whether a particular course still offers audit.
 
 ## History
 

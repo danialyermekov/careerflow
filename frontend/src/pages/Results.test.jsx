@@ -613,7 +613,7 @@ describe('editorial All Professions master-detail', () => {
 describe('editorial Learning Roadmap', () => {
   const pythonCourses = [
     { title: 'Python practice', platform: 'Udemy', rating: 4.5, num_reviews: 32, course_url: 'https://example.com/python', description: 'Practice Python.', certificate: true, price_type: 'paid', price: 19, language: 'en', level: 'Beginner' },
-    { title: 'Python на русском', platform: 'Coursera', rating: 4.2, num_reviews: 9, certificate: false, price_type: 'free', price: 0, language: 'ru', difficulty: 'Intermediate' },
+    { title: 'Python на русском', platform: 'Coursera', rating: 4.2, num_reviews: 9, certificate: false, price_type: 'free', price: 0, language: 'ru', difficulty: 'Intermediate', access: 'audit', checked_at: '2026-12-14' },
   ]
   const roadmap = { programming: { python: { courses: pythonCourses }, r: { courses: [{ title: null, platform: null, rating: null, num_reviews: null, course_url: null }] } }, libraries: { pandas: { courses: [] }, numpy: { courses: [] } }, analyst_tools: { tableau: { courses: [] } } }
   const result = {
@@ -953,6 +953,9 @@ describe('editorial Learning Roadmap', () => {
     expect(course.textContent).toContain('4.5'); expect(course.textContent).toContain('32'); expect(course.textContent).toContain('English'); expect(course.textContent).toContain('Beginner'); expect(course.textContent).toContain('Paid · Check current price')
     const link = course.querySelector('a')
     expect(link.href).toBe('https://example.com/python'); expect(link.target).toBe('_blank'); expect(link.rel).toBe('noopener noreferrer')
+    const audited = container.querySelectorAll('.courseWrap')[1]
+    expect(audited.textContent).toContain(translations.en.results.freeAudit); expect(audited.textContent).toMatch(/Link checked 14 December|Link checked December 14/)
+    expect(course.textContent).not.toContain('Link checked')
     expect(container.querySelectorAll('.courseWrap')[1].querySelector('a').href).toBe('https://www.coursera.org/search?query=Python%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC')
     const details = course.querySelector('button.course')
     await act(async () => { details.focus(); details.click() })
