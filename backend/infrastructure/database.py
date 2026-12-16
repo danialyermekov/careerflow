@@ -147,8 +147,32 @@ skill_courses = sa.Table('skill_courses', metadata,
     sa.Column('courses_json', sa.JSON, nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
 
+# Anonymous product usage: which steps visitors reach. No IP, no user agent, no free text from the visitor;
+# `visitor` is a truncated hash of the guest token or account id. Rows older than USAGE_RETENTION are purged.
+usage_events = sa.Table('usage_events', metadata,
+    sa.Column('id', uuid_type, primary_key=True),
+    sa.Column('name', sa.String(40), nullable=False),
+    sa.Column('visitor', sa.String(16), nullable=False),
+    sa.Column('page', sa.String(40)),
+    sa.Column('detail', sa.String(100)),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False))
+sa.Index('ix_usage_events_created', usage_events.c.created_at)
+
 def now():
     return datetime.now(timezone.utc)
+
+def insert_usage_events(rows: list[dict]) -> None:
+    with get_engine().begin() as conn:
+        conn.execute(sa.insert(usage_events), [{'id': str(uuid4()), **row} for row in rows])
+
+def list_usage_events(since: datetime) -> list[dict]:
+    query = sa.select(usage_events.c.name, usage_events.c.visitor, usage_events.c.page, usage_events.c.detail,
+                      usage_events.c.created_at).where(usage_events.c.created_at >= since)
+    with get_engine().connect() as conn:
+        return [dict(row._mapping) for row in conn.execute(query)]
+
+def purge_usage_events(before: datetime, connection: sa.Connection) -> int:
+    return connection.execute(sa.delete(usage_events).where(usage_events.c.created_at < before)).rowcount or 0
 
 @lru_cache(maxsize=1)
 def get_engine():

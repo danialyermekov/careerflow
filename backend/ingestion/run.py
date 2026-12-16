@@ -79,6 +79,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(f'skill courses: {ingestion_courses.refresh(connection, COUNTRIES, now)} rows written')
         except SQLAlchemyError as error:
             print(f'skill courses skipped ({type(error).__name__})', file=sys.stderr)
+        try:
+            from application.usage import RETENTION
+            from infrastructure.database import purge_usage_events
+            with get_connection() as connection:  # skips cleanly if 0008_usage_events is not migrated yet
+                print(f'usage events: {purge_usage_events(now - RETENTION, connection)} older than '
+                      f'{RETENTION.days} days removed')
+        except SQLAlchemyError as error:
+            print(f'usage events purge skipped ({type(error).__name__})', file=sys.stderr)
     for failure in failures:
         print(f'FAILED {failure}', file=sys.stderr)
     # Fail the run only when nothing at all could be collected.

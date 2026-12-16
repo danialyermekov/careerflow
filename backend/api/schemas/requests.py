@@ -8,6 +8,11 @@ class StudentProfile(BaseModel):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
 
+class UsageEventRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    page: Optional[str] = Field(None, max_length=40)
+    detail: Optional[str] = Field(None, max_length=100)
+
 class VacancyMatchRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
