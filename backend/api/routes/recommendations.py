@@ -1,6 +1,7 @@
+from time import perf_counter
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import optional_user, require_user
@@ -12,7 +13,7 @@ from api.schemas.responses import (
 )
 from application.recommendations import RecommendationService
 from core.errors import ServiceError
-from core.logging import log_failure
+from core.logging import format_server_timing, log_failure, log_recommend_timing
 from infrastructure import database, guest_sessions
 
 router = APIRouter()
@@ -35,21 +36,33 @@ async def parse_resume(request: Request):
 
 
 @router.post('/recommend', response_model=RecommendationResponse, response_model_exclude_unset=True)
-def recommend(profile: StudentProfile, request: Request, user=Depends(optional_user),
+def recommend(profile: StudentProfile, request: Request, response: Response, user=Depends(optional_user),
               service: RecommendationService = Depends(get_recommendation_service)):
+    t_total = perf_counter()
     guest = guest_sessions.guest_owner(request) if user is None else None
     try:
-        result = service.recommend(profile.model_dump())
+        profile_data = profile.model_dump()
+        if hasattr(service, 'recommend_timed'):
+            result, timings = service.recommend_timed(profile_data)
+        else:
+            t_recommend = perf_counter()
+            result = service.recommend(profile_data)
+            timings = {'warmup': 0.0, 'market': 0.0, 'ranking': (perf_counter() - t_recommend) * 1000.0, 'courses': 0.0}
         result['persistent'] = user is not None
+        t_save = perf_counter()
         if user is None:
             guest_sessions.save(result['session_id'], guest, result)
         else:
             database.save_recommendation_session(
-                session_id=result['session_id'], user_id=user['id'], profile=profile.model_dump(),
+                session_id=result['session_id'], user_id=user['id'], profile=profile_data,
                 result_payload=result, context=result['context'],
                 roadmaps_by_profession=result['roadmaps_by_profession'],
                 roadmap_with_courses=result['roadmap_with_courses'],
             )
+        timings['save'] = (perf_counter() - t_save) * 1000.0
+        timings['total'] = (perf_counter() - t_total) * 1000.0
+        response.headers['Server-Timing'] = format_server_timing(timings)
+        log_recommend_timing(timings, persistent=result['persistent'])
         return result
     except (HTTPException, SQLAlchemyError, ServiceError):
         raise
