@@ -698,14 +698,20 @@ describe('editorial Learning Roadmap', () => {
 
     await openRoadmap()
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
+    await act(async () => Simulate.change(checkbox('R'), { target: { checked: true } }))
+    await act(async () => Simulate.change(checkbox('R'), { target: { checked: false } }))
+    await settleWrites()
+    expect(api.getProgressImpact).not.toHaveBeenCalled()
+
+    await click(container.querySelector('#results-tab-best'))
+    await settleWrites()
+    expect(api.getProgressImpact).toHaveBeenCalledTimes(1)
     expect(api.getProgressImpact).toHaveBeenCalledWith(
       'Data Analyst',
       ['SQL'],
       ['programming::python'],
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-
-    await click(container.querySelector('#results-tab-best'))
     const closer = container.querySelector('[data-closer-card]')
     expect(closer).not.toBeNull()
     expect(closer.textContent).toContain('Closer to this role')

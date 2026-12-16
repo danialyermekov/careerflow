@@ -13,13 +13,15 @@ FastAPI service behind [careerflow.live](https://careerflow.live): ranking, mark
 | `ingestion/` | daily vacancy collection, classification and history |
 | `core/` | typed settings, logging, request limits |
 | `migrations/` | Alembic schema versions for the `careerflow` schema |
-| `data/` | course catalog (`all_courses.csv`, ~41,700 courses), learning plans (`learning/sql.json`), 2023 fallback demand data |
+| `data/` | course catalog (`all_courses.csv`, ~41,700 courses), learning plans (`learning/sql.json`, `learning/python.json`), 2023 fallback demand data |
 | `models/` | precomputed artifacts for the fallback ranking |
 | `scripts/` | ranking evaluation, learning-source checks, demand precomputation, benchmark |
 
 ## Ranking
 
 Profiles are rebuilt at most once an hour from vacancies of the last 30 days. Every profession with at least 25 vacancies is ranked by skill fit (0.85) and the square root of its vacancy share (0.15). Skill fit weights each skill by the share of vacancies that require it, so missing SQL costs more than missing Kafka. If the vacancy table cannot be read, a fallback ranks the original seven professions with TF-IDF skill similarity and demand precomputed from 2023 data (`scripts/precompute_demand.py`).
+
+`POST /recommendation/progress-impact` reuses the same ranking (`rank_live_profiles`) to show how skills marked in the learning plan change coverage, ready vacancies and rank; the saved result is not changed.
 
 `scripts/evaluate_ranking.py --db` checks the ranking on labelled profiles; the daily job publishes its report as a workflow artifact. See [docs/ranking-evaluation.md](../docs/ranking-evaluation.md).
 
@@ -38,7 +40,7 @@ Profiles are rebuilt at most once an hour from vacancies of the last 30 days. Ev
 
 Courses come from `data/all_courses.csv`. A course matches when its title or topic names the skill as a whole word; ambiguous names (C, R, Go, 1C) need context listed in `SEARCH_TERMS` in `infrastructure/ml/course_finder.py`. Loading the catalog takes about a minute on the free host, so results are stored per skill and language in `careerflow.skill_courses` and filled in the background (`ingestion/courses.py` backfills them). Prices, availability and ratings are not verified.
 
-Learning plans with free materials and practice tasks live in `data/learning/<skill>.json` (SQL so far). `scripts/learning_sources.py` checks that every link still answers.
+Learning plans with free materials and practice tasks live in `data/learning/<skill>.json` (SQL and Python). `scripts/learning_sources.py` checks that every link still answers.
 
 ## Maintainer scripts
 
