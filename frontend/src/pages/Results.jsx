@@ -1638,18 +1638,23 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const profileSkillsKey = JSON.stringify(profile.skills || [])
   const doneSkillsKey = JSON.stringify(Array.from(doneSkills).sort())
 
+  // The card lives on the overview, so recalculate only there and after the marks settle: ticking several
+  // skills in the plan would otherwise spend the per-minute request limit shared with saving progress.
   useEffect(() => {
     if (!activeProfName || doneSkills.size === 0) {
       setProgressImpact({ loading: false, data: null })
       return undefined
     }
+    if (tab !== 'best') return undefined
     const controller = new AbortController()
     setProgressImpact(prev => ({ loading: true, data: prev.data?.profession === activeProfName ? prev.data : null }))
-    Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { signal: controller.signal }))
-      .then(data => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: data || null }) })
-      .catch(() => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: null }) })
-    return () => controller.abort()
-  }, [activeProfName, profileSkillsKey, doneSkillsKey])
+    const timer = setTimeout(() => {
+      Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { signal: controller.signal }))
+        .then(data => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: data || null }) })
+        .catch(() => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: null }) })
+    }, 400)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [activeProfName, profileSkillsKey, doneSkillsKey, tab])
 
   const matches = useVacancyMatches(activeProfName, profile.skills || [])
   const market = useMarket(activeProfName)

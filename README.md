@@ -3,10 +3,15 @@
 </p>
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Demo: open the demo result, mark a skill in the learning plan, see how much closer it brings you, solve a Python task in the browser" width="960">
+</p>
+
+<p align="center">
   <b>Which IT profession fits your skills — measured against vacancies open to Kazakhstan today.</b><br>
   <a href="https://careerflow.live">careerflow.live</a> ·
   <a href="https://careerflow.live/market">Job market</a> ·
   <a href="https://careerflow.live/learn">SQL practice</a> ·
+  <a href="https://careerflow.live/learn/python">Python practice</a> ·
   <a href="https://careerflow.live/roadmap">Roadmap</a>
 </p>
 
@@ -14,8 +19,6 @@
   <a href="https://github.com/danialyermekov/careerflow/actions/workflows/ci.yml"><img alt="Release checks" src="https://github.com/danialyermekov/careerflow/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
-
-![Results overview](docs/screenshots/results-overview-desktop.png)
 
 CareerFlow compares the skills you list with the IT vacancies a resident of Kazakhstan can apply to, in an office in Kazakhstan or remotely. It ranks 20 professions by how well you fit them and how many vacancies they have, shows which skills are missing and which vacancies you can apply to now, and builds a learning plan with courses and practice. The site works in Russian, Kazakh and English and needs no sign-up.
 
@@ -25,13 +28,14 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 - **Skill gaps and vacancies.** For each profession: the skills its vacancies require, which of them you have, the skill that would unlock the most vacancies, and vacancies you can apply to now or with one to three more skills.
 - **Job market.** [`/market`](https://careerflow.live/market) counts open vacancies every day by profession and skill, with filters for place (Kazakhstan or remote) and level (entry level), and lists the vacancies with links to the originals.
 - **Learning plan.** Missing skills grouped by topic, in a suggested order, with courses filtered by language, price, platform, certificate and level. Progress is saved for signed-in users.
-- **SQL practice.** [`/learn`](https://careerflow.live/learn) has 12 topics, free lessons and 20 tasks checked in the browser with [sql.js](https://sql.js.org); queries never leave the page.
+- **Closer to this role.** Skills you mark as learned are counted again with the same formula: key skills, covered demand, vacancies you could apply to and the profession's rank, before and after. Signed-in users also see what changed since their previous result.
+- **SQL and Python practice.** [`/learn`](https://careerflow.live/learn) and [`/learn/python`](https://careerflow.live/learn/python): 12 topics each, free lessons and 20 tasks checked right in the browser. SQL runs on [sql.js](https://sql.js.org), Python on [Pyodide](https://pyodide.org) in a web worker with a time limit; code never leaves the page.
 - **AI assistant (optional).** Three free Gemini questions after sign-in, or your own Claude or Gemini key kept in the browser. The assistant answers from your results and can look up vacancies and courses. Nothing else needs an AI key.
 - **Accounts.** Google or GitHub sign-in through Supabase saves history and progress. Guests get the same results without saving.
 
-| Market | Learning plan |
-| --- | --- |
-| ![Market](docs/screenshots/market-desktop.png) | ![Learning plan](docs/screenshots/plan-desktop.png) |
+| Results | Market | Learning plan |
+| --- | --- | --- |
+| ![Results](docs/screenshots/results-overview-desktop.png) | ![Market](docs/screenshots/market-desktop.png) | ![Learning plan](docs/screenshots/plan-desktop.png) |
 
 ## How the data is collected
 
@@ -48,7 +52,7 @@ The numbers describe these three sources, not the whole labour market. Roles who
 | --- | --- |
 | Backend | Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Pydantic |
 | Data | Supabase PostgreSQL, daily ingestion in GitHub Actions |
-| Frontend | React 18 (Create React App), CSS Modules, sql.js |
+| Frontend | React 18 (Create React App), CSS Modules, sql.js, Pyodide |
 | Auth | Supabase Auth (Google, GitHub) |
 | AI | Gemini (free preview), Claude or Gemini with the user's key |
 | Quality | pytest, Ruff, Pyright, Jest; [Release checks](.github/workflows/ci.yml) on every pull request |
@@ -65,7 +69,7 @@ backend/        FastAPI app, ingestion jobs, migrations, tests
   domain/         deterministic rules: skills taxonomy, roadmap, postings
   infrastructure/ database, LLM providers, course catalog, guest sessions
   ingestion/      vacancy sources, classification, daily history
-  data/           course catalog and learning plans (data/learning/sql.json)
+  data/           course catalog and learning plans (data/learning/sql.json, python.json)
 frontend/       React app; scripts/ prerenders public pages for search engines
 ml/             research notebooks from the first version (not used at runtime)
 docs/           architecture, ranking evaluation, screenshots
@@ -135,7 +139,8 @@ Interactive docs are at `/docs` on a running backend. The main routes:
 | `GET /recommendation/history` | signed-in user's past results |
 | `POST /vacancies/matches` | vacancies of a profession matched against the user's skills |
 | `GET /market/history`, `GET /market/vacancies` | daily market counts and the open vacancies behind them |
-| `GET /learning-plans/{skill}` | topics, free materials and practice tasks (SQL so far) |
+| `POST /recommendation/progress-impact` | recalculate fit, vacancies and rank with skills marked as learned |
+| `GET /learning-plans/{skill}` | topics, free materials and practice tasks (`sql`, `python`) |
 | `POST /parse-resume` | extract skills from a PDF résumé |
 | `POST /ai/preview`, `POST /chat/stream` | free preview and own-key assistant |
 | `GET /api/roadmap`, `GET /api/feedback`, `POST /feedback` | public roadmap and feedback |

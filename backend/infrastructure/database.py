@@ -88,7 +88,8 @@ sa.Index('ix_feedback_votes_user', feedback_votes.c.user_id)
 # Items of the public roadmap (frontend/src/data/productUpdates.js) that feedback can be linked to.
 ROADMAP_KEYS = {'sql-practice', 'market-filters', 'python-practice', 'return-visit', 'live-market', 'career-ranking',
                 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo',
-                'community-feedback', 'more-sources', 'kazakh-materials', 'recommendation-quality'}
+                'community-feedback', 'more-sources', 'kazakh-materials', 'recommendation-quality',
+                'profession-pages', 'telegram-digest', 'application-tracker'}
 
 ai_trial_usage = sa.Table('ai_trial_usage', metadata,
     sa.Column('identity', sa.String(64), primary_key=True),
