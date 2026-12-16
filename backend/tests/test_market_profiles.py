@@ -57,8 +57,50 @@ def test_profiles_are_cached_and_survive_a_failed_reload():
     assert first is not None and 'Frontend Developer' in first
     assert market.get() is first and len(calls) == 1
     now[0] = market_profiles.CACHE_SECONDS + 1
-    assert market.get() is first  # stale profiles beat none
+    assert market.get() is first  # stale profiles beat none and return without blocking
+    if market._refresh_thread is not None:
+        market._refresh_thread.join(timeout=2)
     assert market.get() is first and len(calls) == 2  # and the database is not retried at once
+
+
+def test_expired_profiles_return_stale_immediately_and_refresh_in_background():
+    from threading import Event
+
+    now = [0.0]
+    gate = Event()
+    started = Event()
+    updated_rows = (
+        [{'profession': 'Frontend Developer', 'skills': ['react.js', 'typescript']}] * 30
+        + [{'profession': 'Backend Developer', 'skills': ['python', 'postgresql']}] * 35
+    )
+    calls = []
+
+    def load():
+        calls.append(now[0])
+        if len(calls) == 1:
+            return ROWS
+        started.set()
+        gate.wait(timeout=3)
+        return updated_rows
+
+    market = MarketProfiles(load=load, clock=lambda: now[0])
+    initial = market.get()
+    assert initial is not None and set(initial) == {'Project Manager', 'Frontend Developer'}
+
+    now[0] = market_profiles.CACHE_SECONDS + 5
+    # Must return stale profiles immediately while background refresh is blocked on `gate`.
+    stale = market.get()
+    assert stale is initial
+    assert started.wait(timeout=2)
+    # Concurrent callers during refresh still get stale profiles without spawning duplicate loads.
+    assert market.get() is initial
+    assert len(calls) == 2
+
+    gate.set()
+    assert market._refresh_thread is not None
+    market._refresh_thread.join(timeout=2)
+    refreshed = market.get()
+    assert refreshed is not None and set(refreshed) == {'Backend Developer', 'Frontend Developer'}
 
 
 def test_no_vacancies_means_no_profiles():

@@ -1,16 +1,17 @@
-"""Startup warm-up loads the recommendation services off the request path."""
+"""Startup warm-up primes live market profiles while keeping legacy models and course catalog lazy."""
 from fastapi.testclient import TestClient
 
 import main
+from application.market_profiles import ProfessionProfile
 from application.runtime import Runtime
 
 
-def test_warm_up_loads_recommendation_services(monkeypatch):
+def test_warm_up_loads_only_lightweight_live_services(monkeypatch):
     loaded = []
     runtime = Runtime()
     monkeypatch.setattr(runtime, 'get', loaded.append)
     runtime.warm_up_in_background().join(timeout=5)
-    assert loaded == ['skill_matcher', 'demand', 'course_finder', 'market']
+    assert loaded == ['llm', 'market']
 
 
 def test_startup_warms_up_only_when_enabled(monkeypatch):
@@ -25,22 +26,18 @@ def test_startup_warms_up_only_when_enabled(monkeypatch):
     assert started == [True]
 
 
-def test_warm_up_prefetches_courses_for_live_roadmap_skills():
-    from application.market_profiles import ProfessionProfile
-
+def test_warm_up_primes_market_without_loading_legacy_models_or_course_finder():
     class Market:
+        def __init__(self):
+            self.calls = 0
+
         def get(self):
+            self.calls += 1
             return {'QA Engineer': ProfessionProfile('QA Engineer', 40, {'selenium': 0.5, 'sql': 0.3})}
 
-    class Courses:
-        def __init__(self):
-            self.calls = []
-
-        def find_courses(self, skill, lang):
-            self.calls.append((skill, lang))
-
     runtime = Runtime()
-    courses = Courses()
-    runtime.instances = {'skill_matcher': object(), 'demand': object(), 'course_finder': courses, 'market': Market()}
+    market = Market()
+    runtime.instances = {'market': market}
     runtime.warm_up_in_background().join(timeout=5)
-    assert courses.calls == [(skill, lang) for skill in ('selenium', 'sql') for lang in ('en', 'ru', 'kk')]
+    assert market.calls == 1
+    assert set(runtime.instances) == {'llm', 'market'}

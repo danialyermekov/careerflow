@@ -197,7 +197,25 @@ def configure_local_env(env_file: Path | None) -> bool:
     return has_db
 
 
-def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: float) -> list[str]:
+_BENCH_FINDER: Any = None
+
+
+def seed_sqlite_skill_courses(database_mod: Any, profiles: dict[str, Any] | None, lang: str) -> None:
+    global _BENCH_FINDER
+    from infrastructure.ml.course_finder import CourseFinderService
+
+    skills = sorted({skill for item in (profiles or {}).values() for skill in item.shares})
+    if not skills:
+        return
+    if _BENCH_FINDER is None:
+        _BENCH_FINDER = CourseFinderService()
+    entries = [(skill, lang, _BENCH_FINDER.find_courses(skill, lang)) for skill in skills]
+    database_mod.upsert_skill_courses(entries)
+
+
+def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: float,
+                        precomputed_sqlite: bool = False) -> list[str]:
+    from contextlib import ExitStack
     from fastapi.testclient import TestClient
 
     has_db = configure_local_env(env_file)
@@ -209,7 +227,11 @@ def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: floa
 
     original_load_recent = market_profiles._load_recent
     market_note = 'live DB profiles'
-    if not has_db:
+    if precomputed_sqlite:
+        cached_rows = market_profiles._load_recent() if has_db else synthetic_vacancy_rows()
+        market_profiles._load_recent = lambda: cached_rows
+        market_note = 'precomputed skill_courses (migrated)'
+    elif not has_db:
         synthetic_rows = synthetic_vacancy_rows()
         market_profiles._load_recent = lambda: synthetic_rows
         market_note = 'synthetic 14-profession profiles'
@@ -217,87 +239,96 @@ def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: floa
     rows: list[str] = []
     os.environ['WARM_UP_ON_START'] = 'true'
     settings_mod.get_settings.cache_clear()
-    app = app_main.create_app()
     guest_headers = {'X-Guest-Token': 'a' * 64}
 
-    try:
-        t_boot = time.perf_counter()
-        with TestClient(app) as client:
-            # (b) First request immediately after startup while warm_up_in_background is running.
-            t0 = time.perf_counter()
-            first = client.post('/recommend', json=BENCH_PROFILE, headers=guest_headers)
-            first_ms = (time.perf_counter() - t0) * 1000.0
-            if first.status_code != 200:
-                raise SystemExit(f'Startup POST /recommend failed: {first.status_code} {first.text}')
-            first_timings = parse_server_timing(first.headers.get('server-timing', ''))
+    with ExitStack() as stack:
+        if precomputed_sqlite:
+            stack.enter_context(isolated_sqlite_for_writes(database, simulated_rtt_ms=0.0))
+            built = market_profiles.build_profiles(market_profiles._load_recent())
+            seed_sqlite_skill_courses(database, built, BENCH_PROFILE['lang'])
 
-            warm_thread = getattr(app.state.runtime, '_warm_up_thread', None)
-            if warm_thread is not None:
-                warm_thread.join(timeout=120)
-            full_warmup_ms = (time.perf_counter() - t_boot) * 1000.0
-            rows.append(format_row(
-                'b. First request post-startup',
-                first_ms,
-                first_timings,
-                f'{market_note}; bg warm-up finished at {full_warmup_ms:.0f}ms',
-            ))
-
-            # (c) Warm guest requests.
-            guest_times: list[float] = []
-            guest_timings: list[dict[str, float]] = []
-            for _ in range(max(1, runs)):
-                security.buckets.clear()
+        app = app_main.create_app()
+        try:
+            t_boot = time.perf_counter()
+            with TestClient(app) as client:
+                # (b) First request immediately after startup while warm_up_in_background is running.
                 t0 = time.perf_counter()
-                resp = client.post('/recommend', json=BENCH_PROFILE, headers=guest_headers)
-                elapsed = (time.perf_counter() - t0) * 1000.0
-                assert resp.status_code == 200, resp.text
-                guest_times.append(elapsed)
-                guest_timings.append(parse_server_timing(resp.headers.get('server-timing', '')))
-            med = sorted(range(len(guest_times)), key=lambda i: guest_times[i])[len(guest_times) // 2]
-            rows.append(format_row(
-                'c. Warm guest',
-                statistics.median(guest_times),
-                guest_timings[med],
-                f'median of {len(guest_times)} runs',
-            ))
+                first = client.post('/recommend', json=BENCH_PROFILE, headers=guest_headers)
+                first_ms = (time.perf_counter() - t0) * 1000.0
+                if first.status_code != 200:
+                    raise SystemExit(f'Startup POST /recommend failed: {first.status_code} {first.text}')
+                first_timings = parse_server_timing(first.headers.get('server-timing', ''))
 
-            # (d) Signed-in user request against isolated in-memory SQLite (never mutates remote DATABASE_URL).
-            test_user = {'id': str(uuid4()), 'display_name': 'Bench User'}
-            original_verify = auth.verify_access_token
-            auth.verify_access_token = lambda _token: test_user
-            try:
-                for label, rtt in [('d1. Warm user (local SQLite)', 0.0), (f'd2. Warm user (sim {simulated_rtt_ms:.0f}ms pooler RTT)', simulated_rtt_ms)]:
-                    if rtt < 0:
-                        continue
-                    with isolated_sqlite_for_writes(database, simulated_rtt_ms=rtt) as sql_counter:
-                        database.ensure_user(test_user)
-                        security.buckets.clear()
-                        sql_counter['statements'] = 0
-                        sql_counter['active'] = True
-                        t0 = time.perf_counter()
-                        user_resp = client.post(
-                            '/recommend',
-                            json=BENCH_PROFILE,
-                            headers={'Authorization': 'Bearer bench-token'},
-                        )
-                        user_ms = (time.perf_counter() - t0) * 1000.0
-                        sql_counter['active'] = False
-                        assert user_resp.status_code == 200, user_resp.text
-                        user_timings = parse_server_timing(user_resp.headers.get('server-timing', ''))
-                        # Subtract the 2 auth queries (ensure_user + is_deleting) to show save statements too.
-                        rows.append(format_row(
-                            label,
-                            user_ms,
-                            user_timings,
-                            f'total SQL ops={sql_counter["statements"]} (save + 2 auth)',
-                        ))
-            finally:
-                auth.verify_access_token = original_verify
-                guest_sessions.sessions.clear()
-    finally:
-        market_profiles._load_recent = original_load_recent
-        os.environ.pop('WARM_UP_ON_START', None)
-        settings_mod.get_settings.cache_clear()
+                warm_thread = getattr(app.state.runtime, '_warm_up_thread', None)
+                if warm_thread is not None:
+                    warm_thread.join(timeout=120)
+                full_warmup_ms = (time.perf_counter() - t_boot) * 1000.0
+                loaded_models = sorted(app.state.runtime.instances.keys())
+                rows.append(format_row(
+                    'b. First request post-startup',
+                    first_ms,
+                    first_timings,
+                    f'{market_note}; bg warm-up={full_warmup_ms:.0f}ms; loaded={",".join(loaded_models)}',
+                ))
+
+                # (c) Warm guest requests.
+                guest_times: list[float] = []
+                guest_timings: list[dict[str, float]] = []
+                for _ in range(max(1, runs)):
+                    security.buckets.clear()
+                    t0 = time.perf_counter()
+                    resp = client.post('/recommend', json=BENCH_PROFILE, headers=guest_headers)
+                    elapsed = (time.perf_counter() - t0) * 1000.0
+                    assert resp.status_code == 200, resp.text
+                    guest_times.append(elapsed)
+                    guest_timings.append(parse_server_timing(resp.headers.get('server-timing', '')))
+                med = sorted(range(len(guest_times)), key=lambda i: guest_times[i])[len(guest_times) // 2]
+                rows.append(format_row(
+                    'c. Warm guest',
+                    statistics.median(guest_times),
+                    guest_timings[med],
+                    f'median of {len(guest_times)} runs',
+                ))
+
+                # (d) Signed-in user request against isolated in-memory SQLite (never mutates remote DATABASE_URL).
+                test_user = {'id': str(uuid4()), 'display_name': 'Bench User'}
+                original_verify = auth.verify_access_token
+                auth.verify_access_token = lambda _token: test_user
+                current_profiles = app.state.runtime.get('market').get()
+                try:
+                    for label, rtt in [('d1. Warm user (local SQLite)', 0.0), (f'd2. Warm user (sim {simulated_rtt_ms:.0f}ms pooler RTT)', simulated_rtt_ms)]:
+                        if rtt < 0:
+                            continue
+                        with isolated_sqlite_for_writes(database, simulated_rtt_ms=rtt) as sql_counter:
+                            app.state.runtime.skill_courses_retry_at = 0.0
+                            seed_sqlite_skill_courses(database, current_profiles, BENCH_PROFILE['lang'])
+                            database.ensure_user(test_user)
+                            security.buckets.clear()
+                            sql_counter['statements'] = 0
+                            sql_counter['active'] = True
+                            t0 = time.perf_counter()
+                            user_resp = client.post(
+                                '/recommend',
+                                json=BENCH_PROFILE,
+                                headers={'Authorization': 'Bearer bench-token'},
+                            )
+                            user_ms = (time.perf_counter() - t0) * 1000.0
+                            sql_counter['active'] = False
+                            assert user_resp.status_code == 200, user_resp.text
+                            user_timings = parse_server_timing(user_resp.headers.get('server-timing', ''))
+                            rows.append(format_row(
+                                label,
+                                user_ms,
+                                user_timings,
+                                f'total SQL ops={sql_counter["statements"]} (save + 1 courses + 2 auth)',
+                            ))
+                finally:
+                    auth.verify_access_token = original_verify
+                    guest_sessions.sessions.clear()
+        finally:
+            market_profiles._load_recent = original_load_recent
+            os.environ.pop('WARM_UP_ON_START', None)
+            settings_mod.get_settings.cache_clear()
     return rows
 
 
@@ -309,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
                         help='HTTP scenario when --url is used')
     parser.add_argument('--runs', type=int, default=5, help='repetitions for warm scenarios (default: 5)')
     parser.add_argument('--env-file', type=Path, help='optional dotenv file for read-only live vacancy profile loading in --local')
+    parser.add_argument('--precomputed-sqlite', action='store_true',
+                        help='benchmark post-migration path by pre-populating skill_courses in isolated SQLite')
     parser.add_argument('--simulated-rtt-ms', type=float, default=5.0,
                         help='simulated per-statement pooler RTT in ms for local signed-in comparison (default: 5.0)')
     parser.add_argument('--token', default=os.environ.get('CAREERFLOW_ACCESS_TOKEN'),
@@ -320,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.url:
         rows = run_http_benchmark(args.url, args.scenario, args.runs, args.token, args.cleanup, args.timeout)
     else:
-        rows = run_local_benchmark(args.runs, args.env_file, args.simulated_rtt_ms)
+        rows = run_local_benchmark(args.runs, args.env_file, args.simulated_rtt_ms, args.precomputed_sqlite)
     print_table(rows)
     return 0
 

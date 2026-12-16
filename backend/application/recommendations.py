@@ -1,5 +1,5 @@
 """Recommendation orchestration, with plain data in and plain data out."""
-from time import perf_counter
+from time import monotonic, perf_counter
 from typing import Any
 from uuid import uuid4
 
@@ -10,6 +10,7 @@ from domain.ranking import (
     DEMAND_MARKET_SHARE_COEF, DEMAND_TREND_COEF, LIVE_MARKET_COEF, LIVE_SKILL_COEF, SKILL_MATCHER_COEF,
     get_top_profession,
 )
+from infrastructure import database
 
 
 class RecommendationService:
@@ -22,9 +23,6 @@ class RecommendationService:
 
     def recommend_timed(self, profile: dict[str, Any]) -> tuple[dict[str, Any], dict[str, float]]:
         t_warmup = perf_counter()
-        matcher = self.runtime.get('skill_matcher')
-        demand = self.runtime.get('demand')
-        courses = self.runtime.get('course_finder')
         llm = self.runtime.get('llm')
         market = self.runtime.get('market')
         warmup_ms = (perf_counter() - t_warmup) * 1000.0
@@ -46,10 +44,16 @@ class RecommendationService:
             ranking_ms = (perf_counter() - t_ranking) * 1000.0
 
             t_courses = perf_counter()
-            summaries = self._live_roadmaps(courses, profiles, known, lang)
+            summaries = self._live_roadmaps(profiles, known, lang)
             roadmap, full = summaries[top]['roadmap_with_courses'], summaries[top]['full']
             courses_ms = (perf_counter() - t_courses) * 1000.0
         else:
+            t_fallback_warmup = perf_counter()
+            matcher = self.runtime.get('skill_matcher')
+            demand = self.runtime.get('demand')
+            courses = self.runtime.get('course_finder')
+            warmup_ms += (perf_counter() - t_fallback_warmup) * 1000.0
+
             t_ranking = perf_counter()
             skill_scores = matcher.get_scores(skills)
             demand_scores = demand.get_scores()
@@ -87,19 +91,40 @@ class RecommendationService:
         }
         return result, timings
 
-    @staticmethod
-    def _live_roadmaps(courses, profiles: dict, known: set[str], lang: str) -> dict[str, dict]:
-        """Each offered profession's roadmap, with courses for the skills the user lacks (looked up once per skill)."""
-        found: dict[str, list] = {}
+    def _live_roadmaps(self, profiles: dict, known: set[str], lang: str) -> dict[str, dict]:
+        """Each offered profession's roadmap, reading precomputed courses from DB and filling misses lazily."""
+        plans = {name: market_profiles.roadmap(item, known) for name, item in profiles.items()}
+        missing_skills: list[str] = []
+        seen: set[str] = set()
+        for plan in plans.values():
+            for category_skills in plan['gap'].values():
+                for skill in category_skills:
+                    if skill not in seen:
+                        seen.add(skill)
+                        missing_skills.append(skill)
+
+        now_mono = monotonic()
+        retry_at = getattr(self.runtime, 'skill_courses_retry_at', 0.0)
+        stored = database.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
+        if stored is None:
+            if now_mono >= retry_at:
+                self.runtime.skill_courses_retry_at = now_mono + 60.0
+            courses = self.runtime.get('course_finder')
+            found = {skill: courses.find_courses(skill, lang) for skill in missing_skills}
+        else:
+            found = dict(stored)
+            unmatched = [skill for skill in missing_skills if skill not in found]
+            if unmatched:
+                courses = self.runtime.get('course_finder')
+                computed = {skill: courses.find_courses(skill, lang) for skill in unmatched}
+                found.update(computed)
+                database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched])
+
         summaries = {}
-        for name, item in profiles.items():
-            plan = market_profiles.roadmap(item, known)
-            with_courses = {}
-            for category, missing in plan['gap'].items():
-                with_courses[category] = {}
-                for skill in missing:
-                    if skill not in found:
-                        found[skill] = courses.find_courses(skill, lang)
-                    with_courses[category][skill] = {'courses': found[skill]}
+        for name, plan in plans.items():
+            with_courses = {
+                category: {skill: {'courses': found[skill]} for skill in missing}
+                for category, missing in plan['gap'].items()
+            }
             summaries[name] = {**plan, 'roadmap_with_courses': with_courses}
         return summaries

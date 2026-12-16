@@ -67,10 +67,16 @@ def main(argv: list[str] | None = None) -> int:
             written = upsert(connection, jobs, now)
             removed = purge(connection, now)
         print(f'stored {written}, removed {removed} not seen for 90 days')
-        from ingestion import history
+        from ingestion import courses as ingestion_courses, history
+        from sqlalchemy.exc import SQLAlchemyError
 
         with get_connection() as connection:  # its own transaction: a failure here keeps the vacancies stored
             print(f'market history: {history.record(connection, COUNTRIES, now)} daily rows written')
+        try:
+            with get_connection() as connection:  # skips cleanly if 0007_skill_courses is not migrated yet
+                print(f'skill courses: {ingestion_courses.refresh(connection, COUNTRIES, now)} rows written')
+        except SQLAlchemyError as error:
+            print(f'skill courses skipped ({type(error).__name__})', file=sys.stderr)
     for failure in failures:
         print(f'FAILED {failure}', file=sys.stderr)
     # Fail the run only when nothing at all could be collected.
