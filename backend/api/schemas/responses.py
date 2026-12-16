@@ -220,6 +220,23 @@ class ProgressResponse(BaseModel):
     progress: dict[str, JsonValue]
 
 
+class ProgressImpactResponse(BaseModel):
+    profession: str
+    marked_count: int
+    key_skills_before: int
+    key_skills_after: int
+    key_skills_total: int
+    demand_coverage_before: float | None = None
+    demand_coverage_after: float | None = None
+    ready_vacancies_before: int | None = None
+    ready_vacancies_after: int | None = None
+    rank_before: int | None = None
+    rank_after: int | None = None
+    total_professions: int = 0
+    score_before: float | None = None
+    score_after: float | None = None
+
+
 class FiltersResponse(BaseModel):
     saved: bool
     persistent: bool | None = None

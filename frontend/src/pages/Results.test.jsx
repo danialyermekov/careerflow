@@ -648,6 +648,22 @@ describe('editorial Learning Roadmap', () => {
     api.getTrialStatus.mockResolvedValue({ available: false, remaining: 0, total: 3 })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
     api.filterCourses.mockResolvedValue({ courses_by_skills: { python: pythonCourses } })
+    api.getProgressImpact.mockResolvedValue({
+      profession: 'Data Analyst',
+      marked_count: 1,
+      key_skills_before: 1,
+      key_skills_after: 2,
+      key_skills_total: 6,
+      demand_coverage_before: 0.25,
+      demand_coverage_after: 0.5,
+      ready_vacancies_before: 3,
+      ready_vacancies_after: 7,
+      rank_before: 2,
+      rank_after: 1,
+      total_professions: 20,
+      score_before: 0.72,
+      score_after: 0.85,
+    })
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await render(result); await openRoadmap()
   })
@@ -673,6 +689,83 @@ describe('editorial Learning Roadmap', () => {
     expect(checkbox('Python').checked).toBe(false)
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
     expect(container.querySelector('.dependencyNode[data-skill="pandas"]').textContent).toContain('Needs prerequisites')
+  })
+
+  test('closer card appears in overview only after marking a skill and updates live without reload', async () => {
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('[data-closer-card]')).toBeNull()
+    expect(api.getProgressImpact).not.toHaveBeenCalled()
+
+    await openRoadmap()
+    await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
+    expect(api.getProgressImpact).toHaveBeenCalledWith(
+      'Data Analyst',
+      ['SQL'],
+      ['programming::python'],
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+
+    await click(container.querySelector('#results-tab-best'))
+    const closer = container.querySelector('[data-closer-card]')
+    expect(closer).not.toBeNull()
+    expect(closer.textContent).toContain('Closer to this role')
+    expect(closer.textContent).toContain('1 of 6')
+    expect(closer.textContent).toContain('2 of 6')
+    expect(closer.textContent).toContain('25%')
+    expect(closer.textContent).toContain('50%')
+    expect(closer.textContent).toContain('#2 → #1')
+    expect(closer.textContent).toContain('not a verified skill level')
+  })
+
+  test('signed-in user sees skill and vacancy diff compared with the previous history entry', async () => {
+    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    api.getRecommendationHistory.mockResolvedValueOnce({
+      items: [{
+        id: 'older-session',
+        createdAt: '2026-11-20T10:00:00Z',
+        top_profession: 'Data Analyst',
+        selectedProfession: 'Data Analyst',
+        results: {
+          ...result,
+          session_id: 'older-session',
+          demand_scores: {
+            ...result.demand_scores,
+            'Data Analyst': { market_share: 0.12, vacancies: 40 },
+          },
+          roadmaps_by_profession: {
+            'Data Analyst': {
+              full: { programming: ['python', 'sql', 'r'] },
+              gap: { programming: ['python', 'sql', 'r'] },
+              roadmap_with_courses: {},
+            },
+          },
+        },
+        progress: {},
+      }],
+    })
+    const currentWithVacancies = {
+      ...result,
+      session_id: 'current-session',
+      demand_scores: {
+        ...result.demand_scores,
+        'Data Analyst': { market_share: 0.14, vacancies: 55 },
+      },
+      roadmaps_by_profession: {
+        'Data Analyst': {
+          full: { programming: ['python', 'sql', 'r'] },
+          gap: { programming: ['r'] },
+          roadmap_with_courses: roadmap,
+        },
+      },
+    }
+    await render(currentWithVacancies)
+    await click(container.querySelector('#results-tab-best'))
+    const prevCard = container.querySelector('[data-previous-visit]')
+    expect(prevCard).not.toBeNull()
+    expect(prevCard.textContent).toContain('0 of 3')
+    expect(prevCard.textContent).toContain('2 of 3')
+    expect(prevCard.textContent).toContain('40')
+    expect(prevCard.textContent).toContain('55')
   })
 
   test('dependency cards expose real missing and profile-satisfied prerequisites without imposing course gates', () => {

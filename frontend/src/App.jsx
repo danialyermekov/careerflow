@@ -6,7 +6,7 @@ import AppShell from './components/AppShell'
 import { PageSkeleton, ResultsSkeleton } from './components/Skeleton'
 import Hero from './pages/Hero'
 import Form from './pages/Form'
-import { getRecommendation, getRecommendationState } from './utils/api'
+import { getRecommendation, getRecommendationState, saveRoadmapProgress } from './utils/api'
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
@@ -89,8 +89,11 @@ function AppInner() {
             const data = await getRecommendation(saved.profile, { demo: saved.demo })
             if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
               forgetGuestProfile(sessionId)
-              rememberGuestProfile(data.session_id, saved.profile, saved.demo)
+              rememberGuestProfile(data.session_id, saved.profile, saved.demo, saved.progress)
               if (saved.demo) rememberDemoSession(data.session_id)
+              if (saved.progress && typeof saved.progress === 'object') {
+                await saveRoadmapProgress(data.session_id, saved.progress).catch(() => {})
+              }
               rememberLastResult(data.session_id)
               window.history.replaceState({}, '', `/#results/${data.session_id}`)
               setResults({ ...data, _formData: saved.profile, _isDemo: saved.demo })

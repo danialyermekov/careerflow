@@ -58,6 +58,13 @@ class RoadmapProgressRequest(BaseModel):
     selectedProfession: Optional[str] = None
 
 
+class ProgressImpactRequest(BaseModel):
+    profession: str = Field(min_length=1, max_length=100)
+    skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
+    done_skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
+    country: Literal['KZ'] = 'KZ'
+
+
 class CourseFilterPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     filters: dict[str, Any] = Field(default_factory=dict)

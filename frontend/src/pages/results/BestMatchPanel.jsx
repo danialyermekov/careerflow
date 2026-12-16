@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useApp } from '../../context/AppContext'
-import { formatMatchScore, formatNumber } from '../../utils/scoring'
+import { formatDate, formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../components/VacancyMatches'
@@ -39,8 +39,91 @@ function Breakdown({ breakdown, total, text, lang }) {
   </section>
 }
 
+function CloserCard({ impact, loading, text, lang }) {
+  if (!impact && !loading) return null
+  const c = text.closer
+  const pct = value => `${Math.round(value * 100)}%`
+  const rankImproved = impact?.rank_before != null && impact?.rank_after != null && impact.rank_after < impact.rank_before
+  const rankChanged = impact?.rank_before != null && impact?.rank_after != null && impact.rank_after !== impact.rank_before
+  const keysImproved = impact && impact.key_skills_after > impact.key_skills_before
+  const covImproved = impact?.demand_coverage_before != null && impact?.demand_coverage_after != null && impact.demand_coverage_after > impact.demand_coverage_before
+  const readyImproved = impact?.ready_vacancies_before != null && impact?.ready_vacancies_after != null && impact.ready_vacancies_after > impact.ready_vacancies_before
+
+  return <section className={styles.card} aria-labelledby="closer-title" aria-busy={loading || undefined} data-closer-card>
+    <h2 id="closer-title">{c.title}</h2>
+    {!impact && loading ? <p className={styles.note}>{text.loading}</p> : <>
+      <dl className={styles.deltaList}>
+        {impact.key_skills_total > 0 && <div className={styles.deltaRow}>
+          <dt>{c.keySkills}</dt>
+          <dd>
+            <span>{text.coverageOf(impact.key_skills_before, impact.key_skills_total)}</span>
+            <span className={styles.deltaArrow} aria-hidden="true">→</span>
+            <span className={keysImproved ? styles.deltaUp : styles.deltaAfter}>{text.coverageOf(impact.key_skills_after, impact.key_skills_total)}</span>
+          </dd>
+        </div>}
+        {impact.demand_coverage_before != null && impact.demand_coverage_after != null && <div className={styles.deltaRow}>
+          <dt>{c.demandCoverage}</dt>
+          <dd>
+            <span>{pct(impact.demand_coverage_before)}</span>
+            <span className={styles.deltaArrow} aria-hidden="true">→</span>
+            <span className={covImproved ? styles.deltaUp : styles.deltaAfter}>{pct(impact.demand_coverage_after)}</span>
+          </dd>
+        </div>}
+        {impact.ready_vacancies_before != null && impact.ready_vacancies_after != null && <div className={styles.deltaRow}>
+          <dt>{c.readyVacancies}</dt>
+          <dd>
+            <span>{formatNumber(impact.ready_vacancies_before, lang)}</span>
+            <span className={styles.deltaArrow} aria-hidden="true">→</span>
+            <span className={readyImproved ? styles.deltaUp : styles.deltaAfter}>{formatNumber(impact.ready_vacancies_after, lang)}</span>
+          </dd>
+        </div>}
+        {impact.rank_before != null && impact.rank_after != null && impact.total_professions > 1 && <div className={styles.deltaRow}>
+          <dt>{c.rank(impact.total_professions)}</dt>
+          <dd className={rankImproved ? styles.deltaUp : styles.deltaAfter}>
+            {rankChanged ? c.rankChange(impact.rank_before, impact.rank_after) : c.rankSame(impact.rank_after)}
+          </dd>
+        </div>}
+      </dl>
+      <p className={styles.note}>{c.note}</p>
+    </>}
+  </section>
+}
+
+function PreviousVisitCard({ previousVisit, text, lang }) {
+  if (!previousVisit) return null
+  const hasSkills = previousVisit.knownBefore != null && previousVisit.totalBefore != null && previousVisit.knownNow != null && previousVisit.totalNow != null
+  const hasVacancies = previousVisit.vacanciesBefore != null && previousVisit.vacanciesNow != null
+  if (!hasSkills && !hasVacancies) return null
+  const pv = text.previousVisit
+  const skillsUp = hasSkills && previousVisit.knownNow > previousVisit.knownBefore
+  const vacanciesUp = hasVacancies && previousVisit.vacanciesNow > previousVisit.vacanciesBefore
+
+  return <section className={styles.card} aria-labelledby="previous-visit-title" data-previous-visit>
+    <h2 id="previous-visit-title">{pv.title(formatDate(previousVisit.date, lang))}</h2>
+    <dl className={styles.deltaList}>
+      {hasSkills && <div className={styles.deltaRow}>
+        <dt>{pv.keySkills}</dt>
+        <dd>
+          <span>{text.coverageOf(previousVisit.knownBefore, previousVisit.totalBefore)}</span>
+          <span className={styles.deltaArrow} aria-hidden="true">→</span>
+          <span className={skillsUp ? styles.deltaUp : styles.deltaAfter}>{text.coverageOf(previousVisit.knownNow, previousVisit.totalNow)}</span>
+        </dd>
+      </div>}
+      {hasVacancies && <div className={styles.deltaRow}>
+        <dt>{pv.vacancies}</dt>
+        <dd>
+          <span>{formatNumber(previousVisit.vacanciesBefore, lang)}</span>
+          <span className={styles.deltaArrow} aria-hidden="true">→</span>
+          <span className={vacanciesUp ? styles.deltaUp : styles.deltaAfter}>{formatNumber(previousVisit.vacanciesNow, lang)}</span>
+        </dd>
+      </div>}
+    </dl>
+  </section>
+}
+
 export default function BestMatchPanel({ profession, rank, total, isTop, name, t, scoring, vacancies, matches, market,
-  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef }) {
+  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef,
+  progressImpact, hasMarkedSkills = false, previousVisit = null }) {
   const { lang } = useApp()
   const text = t.shell
   const formula = useRef(null)
@@ -116,6 +199,8 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href="/learn/python">{t.shell.practicePython} →</a>}
           </div>
         </section>
+        {hasMarkedSkills && <CloserCard impact={progressImpact?.data} loading={progressImpact?.loading} text={text} lang={lang} />}
+        <PreviousVisitCard previousVisit={previousVisit} text={text} lang={lang} />
         {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>
           <header className={styles.cardHead}><h2>{text.otherProfessions}</h2>
             <button type="button" className={styles.inlineLink} onClick={onCompare}>{text.compareAll}</button></header>
