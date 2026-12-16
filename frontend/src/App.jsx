@@ -134,7 +134,7 @@ function AppInner() {
   return (
     <div className="appShell">
 
-      <Navbar onLogoClick={handleBack} />
+      {page !== 'results' && <Navbar onLogoClick={handleBack} />}
       {(authLoading || (loading && page !== 'hero' && page !== 'form')) && <p className="routeLoading" role="status">{t.beta.loading}</p>}
       {['contact', 'privacy', 'terms', 'disclaimer'].includes(page) && <PublicPage page={page} />}
       {page === 'about' && <About onExploreAdvisor={exploreAdvisor} />}
@@ -196,7 +196,7 @@ function AppInner() {
           </motion.main>
         )}
       </AnimatePresence>
-      <Footer />
+      {page !== 'results' && <Footer />}
     </div>
   )
 }

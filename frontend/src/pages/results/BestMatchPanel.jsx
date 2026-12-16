@@ -1,49 +1,132 @@
+import { useRef } from 'react'
 import { useApp } from '../../context/AppContext'
-import styles from '../Results.module.css'
 import { formatMatchScore } from '../../utils/scoring'
+import MarketChart, { formatDay } from '../../components/MarketChart'
+import SkillDemand from '../../components/SkillDemand'
+import { skillLabel } from '../../components/VacancyMatches'
+import styles from './Overview.module.css'
 
-export default function BestMatchPanel({ profession, rank, isTop, name, t, score, scoring,
-  skillGap, vacancies, explanation, alternatives, profLabel, onSelect, onRoadmap, onCompare,
-  aiCtaInfo, onAdvisor, ranks, incompleteProfile, headingRef }) {
+const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
+const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
+
+function nextStep(matches, missingSkills, text, formatSkill) {
+  const skills = matches?.data?.market?.skills || []
+  const missing = skills.filter(item => !item.known)
+  const unlocking = [...missing].sort((a, b) => b.unlocks - a.unlocks)[0]
+  if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill), unlocking.unlocks)
+  if (missing.length) return text.nextLearn(skillLabel(missing[0].skill))
+  if (missingSkills?.length) return text.nextLearn(formatSkill(missingSkills[0].skill))
+  return text.nextDone
+}
+
+function Breakdown({ breakdown, total, text, lang }) {
+  if (!breakdown || !total) return null
+  const share = count => Math.round(count / total * 100)
+  const seniority = SENIORITY.filter(key => breakdown.seniority?.[key])
+  return <section className={styles.card} aria-labelledby="breakdown-title">
+    <h2 id="breakdown-title">{text.whoIsWanted}</h2>
+    <ul className={styles.bars}>{seniority.map(key => <li key={key} data-unknown={key === 'unknown'}>
+      <span>{text.seniority[key]}</span>
+      <span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${share(breakdown.seniority[key])}%` }} /></span>
+      <span className={styles.num}>{breakdown.seniority[key].toLocaleString(lang)}</span>
+    </li>)}</ul>
+    {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
+    <dl className={styles.pairs}>
+      {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{(breakdown.place?.[key] || 0).toLocaleString(lang)}</dd></div>)}
+    </dl>
+    {!!Object.keys(breakdown.sources || {}).length && <p className={styles.note}>{text.sources}: {Object.entries(breakdown.sources)
+      .sort((a, b) => b[1] - a[1]).map(([source, count]) => `${SOURCE_NAMES[source] || source} ${count.toLocaleString(lang)}`).join(' · ')}</p>}
+  </section>
+}
+
+export default function BestMatchPanel({ profession, rank, total, isTop, name, t, scoring, vacancies, matches, market,
+  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef }) {
   const { lang } = useApp()
-  const description = t.hero.professionDescriptions?.[profession.name]
+  const text = t.shell
+  const formula = useRef(null)
+  const coverage = profession.skillCoverage
+  const known = coverage?.known.length ?? 0
+  const percent = coverage?.total ? Math.round(known / coverage.total * 100) : null
+  const series = market?.data?.series || []
+  const counted = series.filter(point => !point.reconstructed)
+  const openCount = profession.vacancy_count ?? matches?.data?.total ?? null
+  const showFormula = () => {
+    formula.current.open = true
+    formula.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    formula.current.querySelector('summary')?.focus({ preventScroll: true })
+  }
+
   return <div className={styles.bestPanel}>
-    <section className={styles.recommendationHero}>
-      <div data-tour-slot="recommendation" />
-      <div className={styles.heroGrid}>
-        <div>
-          <span className={styles.bestRank}>#{rank} {isTop ? t.results.bestMatch : t.results.selectedProfession}</span>
-          <h2 className={styles.bestName} ref={headingRef} tabIndex={-1}>{name}</h2>
-          {description && <p className={styles.summaryText}>{description}</p>}
-          {profession.vacancy_count != null ? <p className={styles.methodNote}>
-            {profession.vacancy_count.toLocaleString(lang)} {t.results.vacanciesWeek}
-          </p> : profession.vacancies_per_week != null && <p className={styles.methodNote}>
-            {profession.vacancies_per_week.toLocaleString(lang)} {t.results.vacanciesWeekLegacy}
-          </p>}
-          <div className={styles.heroActions}>
-            <button type="button" className={styles.primaryAction} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
-            <button type="button" className={styles.advisorLink} aria-label={aiCtaInfo.buttonFull} onClick={onAdvisor}>{aiCtaInfo.buttonFull}</button>
-          </div>
-        </div>
-        <div className={styles.heroScore}><strong>{t.review.scoreTitle}</strong>{score}<p>{t.review.scoreNote}</p></div>
+    <div data-tour-slot="recommendation" />
+    <header className={styles.head}>
+      <p className={styles.bestRank}>{isTop ? text.bestEyebrow(total) : text.selectedEyebrow(rank, total)}</p>
+      <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
+      <p className={styles.lede}>{coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
+      <details className={styles.gapAssessment} aria-label={t.review.skillGaps}>
+        <summary>{coverage ? t.review.coverageCount(known, coverage.total) : t.review.skillGaps}</summary>
+        {missingSkills == null ? <p className={styles.note}>{t.review.gapUnavailable}</p> : <div className={styles.skillGroups}>
+          <div><h3>{t.review.knownSkills}</h3>
+            {coverage?.known.length ? <div className={styles.gapChips}>{coverage.known.map(({ cat, skill }) => <span key={`${cat}-${skill}`}>{formatSkill(skill)}</span>)}</div> : <p className={styles.note}>{t.review.noSkills}</p>}</div>
+          <div><h3>{t.review.missingSkills}</h3>
+            {missingSkills.length ? <div className={styles.gapChips}>{missingSkills.map(({ cat, skill }) => <span key={`${cat}-${skill}`} data-missing="true">{formatSkill(skill)}</span>)}</div> : <p className={styles.note}>{t.review.gapEmpty}</p>}</div>
+        </div>}
+        <p className={styles.note}>{t.review.coverageNote}</p>
+      </details>
+    </header>
+    {incompleteProfile}
+
+    <div data-tour-slot="explanation" />
+    <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
+      <div className={styles.stat} data-main="true">
+        <strong>{coverage ? text.coverageOf(known, coverage.total) : '—'}</strong>
+        <span>{text.keySkills}{percent != null && ` · ${percent}%`}</span>
       </div>
-      {incompleteProfile}
+      <div className={styles.stat}>
+        <strong>{openCount != null ? openCount.toLocaleString(lang) : '—'}</strong>
+        <span>{text.openVacancies}</span>
+      </div>
+      {market?.data?.counted_since && <div className={styles.stat}>
+        <strong>{counted.reduce((sum, point) => sum + point.new, 0).toLocaleString(lang)}</strong>
+        <span>{text.newSince(formatDay(market.data.counted_since, lang))}</span>
+      </div>}
+      <div className={styles.stat} data-rank-index>
+        <strong className={styles.index}>{formatMatchScore(profession.final_score, lang)}</strong>
+        <span>{text.rankIndex} · <button type="button" className={styles.inlineLink} onClick={showFormula}>{text.howCalculated}</button></span>
+      </div>
+      <div className={styles.chartCell}>
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} />
+      </div>
     </section>
+    <details className={`${styles.card} ${styles.formula}`} ref={formula} data-tour-detail="explanation">
+      <summary>{text.howCalculated}</summary>
+      <p className={styles.note}>{text.rankIndexNote}</p>
+      {scoring}
+    </details>
 
-    <div data-tour-slot="explanation">{scoring}</div>
-    {skillGap}
-    {vacancies}
-    {explanation}
-
-    <section className={styles.alternatives} aria-label={t.review.alternatives}>
-      <header className={styles.analysisHeading}><h2>{t.review.alternatives}</h2>
-        <button type="button" className={styles.advisorLink} onClick={onCompare}>{t.results.compareAll}</button>
-      </header>
-      <div className={styles.alternativeGrid}>{alternatives.map(p => <button key={p.name} type="button" onClick={() => onSelect(p.name)}>
-        <span className={styles.alternativeRank}>#{ranks[p.name]}</span>
-        <span>{profLabel(p.name)}</span><strong>{formatMatchScore(p.final_score, lang)}</strong>
-        <span className={styles.alternativeTrack} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, (p.final_score ?? 0) * 100))}%` }} /></span>
-      </button>)}</div>
-    </section>
+    <div className={styles.grid}>
+      <div className={styles.mainColumn}>
+        <SkillDemand matches={matches} />
+        {vacancies}
+      </div>
+      <aside className={styles.sideColumn}>
+        <section className={styles.card} aria-labelledby="next-step-title">
+          <h2 id="next-step-title">{text.nextStep}</h2>
+          <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>
+          <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
+        </section>
+        {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>
+          <header className={styles.cardHead}><h2>{text.otherProfessions}</h2>
+            <button type="button" className={styles.inlineLink} onClick={onCompare}>{text.compareAll}</button></header>
+          <ul className={styles.alternativeGrid}>{alternatives.map(p => <li key={p.name}>
+            <button type="button" onClick={() => onSelect(p.name)}>
+              <span className={styles.alternativeName}><span className={styles.alternativeRank}>#{ranks[p.name]}</span>{profLabel(p.name)}</span>
+              <span className={styles.num}>{[p.skillCoverage && text.coverageOf(p.skillCoverage.known.length, p.skillCoverage.total),
+                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count)].filter(Boolean).join(' · ')}</span>
+            </button>
+          </li>)}</ul>
+        </section>}
+        <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
+      </aside>
+    </div>
   </div>
 }

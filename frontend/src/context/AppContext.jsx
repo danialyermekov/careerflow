@@ -23,7 +23,7 @@ export function AppProvider({ children, initialLanguage }) {
       window.removeEventListener(LLM_SETTINGS_EVENT, refresh)
     }
   }, [])
-  const [theme, setTheme] = useState(() => safeGet('theme', 'light') === 'dark' ? 'dark' : 'light')
+  const [theme, setTheme] = useState(() => safeGet('theme', 'dark') === 'light' ? 'light' : 'dark')
   const [lang,  setLang]  = useState(() => {
     if (initialLanguage) return initialLanguage
     const stored = safeGet('lang', 'en')
@@ -32,7 +32,7 @@ export function AppProvider({ children, initialLanguage }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0B1018' : '#FBFBFA')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0A0A0B' : '#FAFAFA')
     safeSave('theme', theme)
   }, [theme])
 

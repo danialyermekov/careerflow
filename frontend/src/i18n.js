@@ -2,6 +2,7 @@ import { betaTranslations } from './betaI18n'
 import { productTranslations } from './productI18n'
 import { experienceTranslations } from './experienceI18n'
 import { vacanciesTranslations } from './vacanciesI18n'
+import { shellTranslations } from './shellI18n'
 const professionDescriptionsEn = {
   'Data Analyst': 'Explore and communicate patterns in data.',
   'Software Engineer': 'Build and maintain software applications.',
@@ -146,6 +147,7 @@ export const translations = {
     product: productTranslations.en,
     experience: experienceTranslations.en,
     vacancies: vacanciesTranslations.en,
+    shell: shellTranslations.en,
     footer: {
       "links": "Footer links",
       "contact": "Contact",
@@ -469,6 +471,7 @@ export const translations = {
     product: productTranslations.ru,
     experience: experienceTranslations.ru,
     vacancies: vacanciesTranslations.ru,
+    shell: shellTranslations.ru,
     footer: {
       "links": "Ссылки в подвале",
       "contact": "Контакт",
@@ -792,6 +795,7 @@ export const translations = {
     product: productTranslations.kk,
     experience: experienceTranslations.kk,
     vacancies: vacanciesTranslations.kk,
+    shell: shellTranslations.kk,
     footer: {
       "links": "Төменгі сілтемелер",
       "contact": "Байланыс",

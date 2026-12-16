@@ -18,6 +18,9 @@ import LearningRoadmapPanel from './results/LearningRoadmapPanel'
 import HistoryFeedbackPanel from './results/HistoryFeedbackPanel'
 import AdvisorDrawer from './results/AdvisorDrawer'
 import VacancyMatches from '../components/VacancyMatches'
+import AppShell from '../components/AppShell'
+import { useMarket, useVacancyMatches } from '../utils/useMarketData'
+import { formatDay } from '../components/MarketChart'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 import {
   clearRecommendationHistory,
@@ -249,6 +252,14 @@ const DEPENDENCY_RULES = {
   terraform: ['cloud_computing'],
 }
 
+const navIcon = path => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
+const NAV_ICONS = {
+  best: navIcon(<><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></>),
+  all: navIcon(<><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>),
+  roadmap: navIcon(<><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h8M8 11h6"/></>),
+  history: navIcon(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>),
+}
+
 const ChevronIcon = ({ dir = 'left' }) => (
   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
     {dir === 'left'  && <path d="M15 18l-6-6 6-6"/>}
@@ -272,41 +283,6 @@ const CheckIcon = ({ size = 12 }) => (
 )
 
 /* ─── Progress Ring ──────────────────────────────────────────── */
-function ProgressRing({ value, size = 64, stroke = 5, color = '#5b8dee', animKey }) {
-  const { lang } = useApp()
-  const [progress, setProgress] = useState(0)
-  const r    = (size - stroke) / 2
-  const circ = 2 * Math.PI * r
-  const pct  = Math.round(value * 100)
-
-  useEffect(() => {
-    setProgress(0)
-    const t = setTimeout(() => setProgress(pct), 80)
-    return () => clearTimeout(t)
-  }, [pct, animKey])
-
-  return (
-    <div
-      style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke}/>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ - circ * progress / 100}
-          style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1)' }}
-        />
-      </svg>
-      <div style={{
-        position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-        justifyContent: 'center', fontSize: size < 60 ? '0.65rem' : '0.78rem',
-        fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text)',
-        flexDirection: 'column', lineHeight: 1.2,
-      }} aria-label={formatMatchScore(value, lang)}><span>{formatMatchPoints(value, lang)}</span><small style={{ fontSize: '.6rem', color: 'var(--text-2)' }}>/100</small></div>
-    </div>
-  )
-}
-
 function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
   const profileSkills = new Set((formSkills || []).map(normalizeSkillKey))
   const learned = new Set([
@@ -883,12 +859,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     { key: 'market',  label: t.results.sortOptions.market  },
   ].filter(option => hasTrend || option.key !== 'trend')
 
-  const tabs = [
-    { key: 'best',    label: t.results.tabs.best    },
-    { key: 'all',     label: t.results.tabs.all     },
-    { key: 'roadmap', label: t.results.tabs.roadmap },
-    { key: 'history', label: t.review.historyTab },
-  ]
+  const tabs = ['best', 'all', 'roadmap', 'history'].map(key => ({ key, label: t.shell.nav[key], icon: NAV_ICONS[key] }))
 
   const allProfessions = Object.entries(results.final_scores || {}).map(([name, final_score]) => {
     const breakdown = getScoreBreakdown(results, name)
@@ -1673,49 +1644,27 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const missingSkills = gapData ? flattenRoadmapSkills(gapData) : null
   const profile = results._formData || formData || {}
 
-  const animKey = `${activeProfName}${tab}${cardKey}`
+  const matches = useVacancyMatches(activeProfName, profile.skills || [])
+  const market = useMarket(activeProfName)
+  const isDemo = results._isDemo || isDemoSession(results.session_id)
+  const hasNotice = isDemo || !user || persistenceError
 
   return (
     <div className={layoutClass} style={{ '--chat-w': `${chatSize.width}px` }}>
-        <button type="button" className={styles.aiFab} aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
-          <span className={styles.aiFabLabel}>{aiCtaInfo.button}</span>
-        </button>
-      <div className={styles.main}>
-        <header className={styles.resultsIntro}>
-          <div data-tour-slot="continue" />
-          <div className={styles.contextHeading}>
-            <button className={styles.backBtn} onClick={onBack}>{t.results.back}</button>
-            <h1 ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
-          </div>
-          <ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.results.title} />
-          <div className={styles.sessionNotice}>
-            {(results._isDemo || isDemoSession(results.session_id)) && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
-            {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
-              : (results._isDemo || isDemoSession(results.session_id)) && <p>{t.experience.temporary}</p>}
-            {persistenceError && <p role="alert">{t.beta.saveError}</p>}
-          </div>
-        </header>
-        <div className={styles.resultsTools}>
-        <details className={styles.contextTools}>
-          <summary>{t.review.contextTools}</summary>
-          <div className={styles.contextGrid}>
-        <section className={styles.profileInputs}>
-          {profile.skills?.length ? <><h3>{t.review.enteredSkills}</h3><div className={styles.gapChips}>{profile.skills.map(skill => <span key={skill}>{skill}</span>)}</div></> : <p>{t.review.noSkills}</p>}
-        </section>
-          </div>
-        </details>
-        <div className={styles.resultActions}>
-          <button type="button" hidden={tab !== 'all'} className={styles.actionBtnAiSidebar} onClick={handleOpenAiAdvisor}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-            </svg>
-            {aiCtaInfo.button}
+      <AppShell onHome={onBack}
+        nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
+        crumbs={[t.shell.results, tab === 'history' ? t.shell.nav.history : profLabel(activeProfName)]}
+        actions={<>
+          {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
+          <button type="button" className={styles.barButton} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>{t.shell.assistant}</span>
+          </button>
+          <button type="button" className={styles.barButton} onClick={handleShare}>
+            {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
           <details className={styles.actionsDisclosure}>
-          <summary>{t.polish.actions}</summary>
+          <summary>{t.shell.more}</summary>
           <div className={styles.actionsMenu}>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
           <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
@@ -1725,13 +1674,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button className={styles.actionBtn} onClick={handleCopyRoadmap}>
             {copied === 'roadmap' ? <CheckIcon size={12}/> : <CopyIcon size={12}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
-          </button>
-          <button className={styles.actionBtn} onClick={handleShare}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-            </svg>
-            {copied === 'share' ? t.results.copied : t.results.shareResults}
           </button>
           <button className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading}>
             {pdfLoading
@@ -1751,42 +1693,41 @@ export default function Results({ results: initialResults, formData, onBack, onR
           </button>
           </div>
           </details>
-        </div>
-        </div>
+        </>}
+        profile={<>
+          <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}</p>
+          {!!profile.skills?.length && <details className={styles.contextTools}>
+            <summary>{t.review.enteredSkills}</summary>
+            <div className={styles.profileInputs}><div className={styles.gapChips}>{profile.skills.map(skill => <span key={skill}>{skill}</span>)}</div></div>
+          </details>}
+          <button type="button" className={styles.profileEdit} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.shell.editSkills}</button>
+        </>}>
+      <div className={styles.main}>
+        <h1 className="visuallyHidden" ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
+        <div data-tour-slot="continue" />
+        {hasNotice ? <div className={styles.sessionNotice}>
+            {isDemo && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
+            {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
+              : isDemo && <p>{t.experience.temporary}</p>}
+            {persistenceError && <p role="alert">{t.beta.saveError}</p>}
+          </div> : <span hidden />}
         <div className={tab === 'history' ? styles.historyFeedbackLayout : undefined}>
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>
 
           {/* ─ BEST MATCH ─ */}
           {tab === 'history' && <HistoryFeedbackPanel results={results} profession={activeProfName} history={history} user={user} t={t} lang={lang} profLabel={profLabel}
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
-          {tab === 'best' && activeProf && (() => {
-            const activeRank = professionRanks[activeProf.name]
-            return (
-              <BestMatchPanel profession={activeProf} rank={activeRank} isTop={activeProf.name === top_profession}
-                name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
-                alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
-                onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
-                aiCtaInfo={aiCtaInfo} onAdvisor={handleOpenAiAdvisor}
-                incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
-                score={<ProgressRing value={activeProf.final_score ?? 0} size={112} stroke={6}
-                  color="var(--accent)" animKey={animKey} />}
-                scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-                skillGap={<section className={styles.gapAssessment} aria-label={t.review.skillGaps}>
-                  <h2>{t.review.skillGaps}</h2>
-                  {activeProf.skillCoverage && <p>{t.review.coverageCount(activeProf.skillCoverage.known.length, activeProf.skillCoverage.total)}</p>}
-                  {missingSkills == null ? <p>{t.review.gapUnavailable}</p> : <div className={styles.skillGroups}><div>
-                    <h3>{t.review.knownSkills}</h3>
-                    {activeProf.skillCoverage?.known.length ? <div className={styles.gapChips}>{activeProf.skillCoverage.known.map(({cat, skill}) => <span key={`${cat}-${skill}`}>{cap(skill)}</span>)}</div> : <p>{t.review.noSkills}</p>}
-                    </div><div><h3>{t.review.missingSkills}</h3>
-                    {missingSkills.length ? <div className={styles.gapChips}>{missingSkills.map(({cat, skill}) => <span key={`${cat}-${skill}`}>{cap(skill)}</span>)}</div> : <p>{t.review.gapEmpty}</p>}
-                  </div></div>}
-                  <p className={styles.methodNote}>{t.review.coverageNote}</p>
-                  <button type="button" className={styles.advisorLink} onClick={() => setTab('roadmap')}>{t.results.viewFullRoadmap}</button>
-                </section>}
-                vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} />}
-              />
-            )
-          })()}
+          {tab === 'best' && activeProf && (
+            <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
+              isTop={activeProf.name === top_profession} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
+              alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
+              onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
+              matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
+              incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
+              scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
+              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} />}
+            />
+          )}
 
           {/* ─ ALL PROFESSIONS ─ */}
           {tab === 'all' && (
@@ -1817,13 +1758,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
                   })}
                 </div>
               }}
-              advisor={<div className={styles.roadmapAdvisor}><div><h3>{aiCtaInfo.title}</h3><p>{aiCtaInfo.subtitle}</p></div><button type="button" className={styles.advisorLink} onClick={handleOpenAiAdvisor}>{aiCtaInfo.button}</button></div>}
             />
           )}
         </div>
         <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><details ref={feedbackDisclosure} className={styles.historyFeedback}><summary>{t.product.shareFeedback}</summary><Feedback sessionId={results.session_id} editorial={tab === 'history'} /></details></div>
         </div>
       </div>
+      </AppShell>
 
       {/* ─ RIGHT CHAT ─ */}
       <AdvisorDrawer open={rightOpen} onClose={closeAdvisor} title={t.results.chatTitle} closeLabel={t.results.closeAiPanel}

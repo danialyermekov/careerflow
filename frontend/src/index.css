@@ -6,47 +6,51 @@
 
 :root {
   color-scheme: light;
-  --font-sans: "Plus Jakarta Sans", "Segoe UI", Arial, ui-sans-serif, system-ui, sans-serif;
-  --font-display: Newsreader, Georgia, "Times New Roman", serif;
-  --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", monospace;
-  --transition: 0.18s ease;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --font-sans: Inter, "Segoe UI", Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, monospace;
+  --transition: 0.15s ease;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
   --radius-full: 9999px;
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 32px;
-  --content-width: 1280px;
+  --content-width: 1200px;
+  --bar-height: 56px;
   --text-1: var(--text);
 
+  /* Monochrome interface; colour is reserved for data (positive green, missing amber). */
   --bg: #FAFAFA;
   --bg-secondary: #FFFFFF;
-  --bg-tertiary: #F5F5F5;
+  --bg-tertiary: #F4F4F5;
   --panel: #FFFFFF;
-  --panel-strong: #F5F5F5;
+  --panel-strong: #F4F4F5;
   --nav-bg: #FAFAFA;
-  --border: #E0E2E4;
-  --border-control: #7A828D;
-  --border-hover: #7A828D;
-  --orbit-line: #E4E4DE;
+  --border: #E4E4E7;
+  --border-control: #A1A1AA;
+  --border-hover: #A1A1AA;
+  --orbit-line: #E4E4E7;
 
-  --text: #111418;
-  --text-soft: #4B5262;
-  --text-2: #4B5262;
-  --text-3: #5F6875;
-  --primary: #111418;
-  --primary-hover: #2A303C;
+  --text: #09090B;
+  --text-soft: #52525B;
+  --text-2: #52525B;
+  --text-3: #71717A;
+  --primary: #09090B;
+  --primary-hover: #27272A;
   --primary-contrast: #FFFFFF;
-  --accent: #47647C;
-  --accent-hover: #344D63;
+  --accent: #18181B;
+  --accent-hover: #3F3F46;
   --accent-contrast: #FFFFFF;
-  --accent-light: #EDF1F5;
+  --accent-light: #F4F4F5;
   --accent-glow: transparent;
   --success: #15803D;
   --success-surface: #DCFCE7;
+  --data-positive: #16A34A;
+  --data-neutral: #A1A1AA;
   --signal-amber: #D97706;
   /* Amber ink is darker than the decorative signal to meet text contrast. */
   --warning: #9A4E00;
@@ -56,53 +60,50 @@
   --color-error-highlight: #FFDAD6;
 
   --shadow-sm: none;
-  --shadow-md: 0 8px 24px -4px rgba(17, 20, 24, .06), 0 2px 6px -1px rgba(17, 20, 24, .03);
+  --shadow-md: 0 8px 24px -4px rgba(9, 9, 11, .08), 0 2px 6px -1px rgba(9, 9, 11, .04);
   --shadow-lg: var(--shadow-md);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0B1018;
-  --bg-secondary: #121A26;
-  --bg-tertiary: #182231;
-  --panel: #121A26;
-  --panel-strong: #182231;
-  --nav-bg: #0B1018;
-  --border: #2C394B;
-  --border-hover: #64748B;
-  --border-control: #64748B;
-  --orbit-line: #2C394B;
+  --bg: #0A0A0B;
+  --bg-secondary: #111113;
+  --bg-tertiary: #18181B;
+  --panel: #111113;
+  --panel-strong: #18181B;
+  --nav-bg: #0A0A0B;
+  --border: #232327;
+  --border-hover: #3F3F46;
+  --border-control: #52525B;
+  --orbit-line: #232327;
 
-  --text: #F1F5F9;
-  --text-soft: #BAC6D8;
-  --text-2: #BAC6D8;
-  --text-3: #94A3B8;
-  --primary: #F1F5F9;
-  --primary-hover: #DCE4EE;
-  --primary-contrast: #0B1018;
+  --text: #EDEDEF;
+  --text-soft: #A1A1AA;
+  --text-2: #A1A1AA;
+  --text-3: #8B8B94;
+  --primary: #FAFAFA;
+  --primary-hover: #E4E4E7;
+  --primary-contrast: #0A0A0B;
 
-  --accent: #A2B6CC;
-  --accent-hover: #C1CFDE;
-  --accent-contrast: #0B1018;
-  --accent-light: #233244;
+  --accent: #EDEDEF;
+  --accent-hover: #FFFFFF;
+  --accent-contrast: #0A0A0B;
+  --accent-light: #1F1F23;
   --accent-glow: transparent;
-  --success: #59e3a6;
-  --success-surface: #17392a;
-  --warning: #ffbd6b;
-  --signal-amber: #ffbd6b;
-  --warning-surface: #3b2c19;
-  --danger: #ff667c;
-  --color-error: #ff8a9a;
+  --success: #4ADE80;
+  --success-surface: #12301F;
+  --data-positive: #4ADE80;
+  --data-neutral: #52525B;
+  --warning: #F5A524;
+  --signal-amber: #F5A524;
+  --warning-surface: #2E2312;
+  --danger: #FF667C;
+  --color-error: #FF8A9A;
   --color-error-highlight: rgba(255, 102, 124, 0.12);
 
   --shadow-sm: none;
-  --shadow-md: 0 8px 24px rgba(0,0,0,.2);
-  --shadow-lg: 0 24px 64px rgba(0,0,0,.35);
-}
-
-html[lang="ru"], html[lang="kk"] {
-  --font-display: "Noto Serif", Georgia, "Times New Roman", serif;
-  --font-sans: "Noto Sans", "Segoe UI", Arial, sans-serif;
+  --shadow-md: 0 8px 24px rgba(0,0,0,.35);
+  --shadow-lg: 0 24px 64px rgba(0,0,0,.45);
 }
 
 html {
@@ -120,6 +121,8 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
+  font-feature-settings: "cv11", "ss01";
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -129,11 +132,11 @@ body {
 
 h1, h2, h3 {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 h1, h2 { text-wrap: balance; }
-:root[lang="ru"] :is(h1, h2, h3), :root[lang="kk"] :is(h1, h2, h3) { letter-spacing: 0; }
 
 button, input, select, textarea {
   font-variant-numeric: tabular-nums;

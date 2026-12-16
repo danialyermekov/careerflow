@@ -1,0 +1,24 @@
+.card { min-width: 0; padding: 20px 24px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.head { display: flex; flex-direction: column; gap: 4px; }
+.card h2 { font: 600 1rem/1.4 var(--font-sans); letter-spacing: -0.01em; color: var(--text); }
+.note { color: var(--text-3); font-size: .8125rem; line-height: 1.6; }
+.table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .875rem; }
+.table th, .table td { padding: 10px 0; border-top: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.table thead th { padding-top: 0; border-top: 0; font-size: .75rem; font-weight: 500; color: var(--text-3); }
+.table tbody th { width: 34%; padding-right: 16px; font-weight: 500; color: var(--text); }
+.share { display: flex; align-items: center; gap: 12px; }
+.bar { flex: 1; max-width: 220px; height: 4px; border-radius: 2px; background: var(--bg-tertiary); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--data-neutral); }
+tr[data-known="false"] .bar i { background: var(--signal-amber); }
+.value { min-width: 3ch; color: var(--text-2); }
+.status { text-align: right !important; }
+.have { color: var(--text-2); }
+.missing { display: inline-flex; flex-direction: column; align-items: flex-end; color: var(--warning); font-weight: 500; }
+.missing small { font-size: .75rem; font-weight: 400; color: var(--text-3); }
+.more { margin-top: 12px; padding: 0; border: 0; background: none; color: var(--text-2); font: 500 .8125rem/1.5 var(--font-sans); }
+.more:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .card { padding: 16px; }
+  .table tbody th { width: 40%; }
+  .bar { display: none; }
+}

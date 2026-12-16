@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { getVacancyMatches } from '../utils/api'
+import { useVacancyMatches } from '../utils/useMarketData'
 import styles from './VacancyMatches.module.css'
 
 const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
@@ -29,22 +29,6 @@ function salaryText(job, lang, t) {
   return `${range}${period}`
 }
 
-function MarketProfile({ market, t }) {
-  if (!market?.skills?.length) return null
-  const percent = value => Math.round(value * 100)
-  return <div className={styles.market}>
-    <h3>{t.marketTitle}</h3>
-    {market.coverage != null && <p className={styles.coverage}>{t.coverage(percent(market.coverage))}</p>}
-    {!market.reliable && <p className={styles.note}>{t.unreliable(market.sample)}</p>}
-    <ul className={styles.marketList}>{market.skills.map(item => <li key={item.skill} data-known={item.known}>
-      <span className={styles.marketSkill}>{skillLabel(item.skill)}</span>
-      <span className={styles.marketBar} aria-hidden="true"><i style={{ width: `${percent(item.share)}%` }} /></span>
-      <span className={styles.marketShare}>{t.marketShare(percent(item.share))}</span>
-      <span className={styles.marketStatus}>{item.known ? `✓ ${t.known}` : t.toLearnShort}</span>
-    </li>)}</ul>
-  </div>
-}
-
 function workplace(job, t) {
   if (job.worldwide) return t.worldwide
   if (job.is_remote === false) return job.location_country === 'KZ' ? t.onsiteKz : null
@@ -53,55 +37,49 @@ function workplace(job, t) {
 
 function VacancyCard({ job, lang, t }) {
   const source = SOURCE_NAMES[job.source] || job.source
-  const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t), workplace(job, t)].filter(Boolean)
-  return <li className={styles.card}>
-    <h4 className={styles.jobTitle}>{job.title}</h4>
-    {!!meta.length && <p className={styles.meta}>{meta.join(' · ')}</p>}
-    {!!job.missing_skills.length && <div className={styles.skillRow}><span>{t.learn}:</span>
-      {job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</div>}
-    {!!job.matched_skills.length && <div className={styles.skillRow}><span>{t.have}:</span>
-      {job.matched_skills.map(skill => <span key={skill} className={styles.matched}>{skillLabel(skill)}</span>)}</div>}
-    {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
+  const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t)].filter(Boolean)
+  return <li className={styles.row}>
+    <div className={styles.jobMain}>
+      <h4 className={styles.jobTitle}>{job.title}</h4>
+      {!!meta.length && <p className={styles.meta}>{meta.join(' · ')}</p>}
+      {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
+      {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
+    </div>
+    <span className={styles.place}>{workplace(job, t) || '—'}</span>
+    <div className={styles.gaps}>{job.missing_skills.length
+      ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
+      : <span className={styles.none}>—</span>}</div>
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
     <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer">{t.openOn(source)} ↗</a>
   </li>
 }
 
-export default function VacancyMatches({ profession, professionLabel, skills }) {
+// Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
+export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
   const { lang, t } = useApp()
   const text = t.vacancies
-  const [state, setState] = useState({ status: 'loading' })
+  const own = useVacancyMatches(matches ? null : profession, skills)
+  const state = matches || own
   const [view, setView] = useState('ready')
-  const skillKey = (skills || []).join('\u0000')
-
-  useEffect(() => {
-    let active = true
-    setState({ status: 'loading' })
-    Promise.resolve(getVacancyMatches(profession, skillKey ? skillKey.split('\u0000') : []))
-      .then(data => {
-        if (!active) return
-        if (!data || !Array.isArray(data.ready) || !Array.isArray(data.almost)) throw new Error('Unexpected response')
-        setState({ status: 'done', data })
-        setView(data.ready.length || !data.almost.length ? 'ready' : 'almost')
-      })
-      .catch(() => active && setState({ status: 'error' }))
-    return () => { active = false }
-  }, [profession, skillKey])
-
   const data = state.data
+  useEffect(() => {
+    if (data) setView(data.ready.length || !data.almost.length ? 'ready' : 'almost')
+  }, [data])
+
   const jobs = data ? data[view] : []
   return <section className={styles.panel} aria-labelledby="vacancy-matches-title" aria-busy={state.status === 'loading'}>
-    <h2 id="vacancy-matches-title">{text.title}</h2>
+    <header className={styles.head}>
+      <h2 id="vacancy-matches-title">{text.title}</h2>
+      {data && !!data.total && <div className={styles.toggle} role="group" aria-label={text.title}>
+        <button type="button" aria-pressed={view === 'ready'} onClick={() => setView('ready')}>{text.ready(data.ready.length)}</button>
+        <button type="button" aria-pressed={view === 'almost'} onClick={() => setView('almost')}>{text.almost(data.almost.length)}</button>
+      </div>}
+    </header>
     {state.status === 'loading' && <p className={styles.note}>{text.loading}</p>}
     {state.status === 'error' && <p className={styles.note}>{text.error}</p>}
     {data && !data.total && <p className={styles.note}>{text.noJobs}</p>}
     {data && !!data.total && <>
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
-      <MarketProfile market={data.market} t={text} />
-      <div className={styles.toggle} role="group" aria-label={text.title}>
-        <button type="button" aria-pressed={view === 'ready'} onClick={() => setView('ready')}>{text.ready(data.ready.length)}</button>
-        <button type="button" aria-pressed={view === 'almost'} onClick={() => setView('almost')}>{text.almost(data.almost.length)}</button>
-      </div>
       {jobs.length
         ? <ul className={styles.list}>{jobs.map(job => <VacancyCard key={job.url} job={job} lang={lang} t={text} />)}</ul>
         : <p className={styles.note}>{view === 'ready' ? text.readyEmpty : text.almostEmpty}</p>}

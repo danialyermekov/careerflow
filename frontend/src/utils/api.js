@@ -219,3 +219,12 @@ export async function getVacancyMatches(profession, skills) {
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
+
+// Daily open vacancies for the whole market or one profession; days is 7 to 30.
+export async function getMarket(profession, days = 30) {
+  const query = new URLSearchParams({ days: String(days) })
+  if (profession) query.set('profession', profession)
+  const res = await fetch(`${BASE}/market?${query}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
