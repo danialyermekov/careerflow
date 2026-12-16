@@ -102,10 +102,15 @@ def parse(job: dict) -> Vacancy | None:
     )
 
 
+TAG_ALIASES = {'ci-cd': 'ci/cd', 'csharp': 'c#', 'cpp': 'c++', 'plsql': 'oracle', 'nodejs': 'node.js'}
+
+
 def _canonical(names: list[str]) -> tuple[str, ...]:
+    """freehire's tags (lowercase, words joined by hyphens: `ci-cd`, `windows-server`) as our skill names."""
     found: dict[str, None] = {}
     for name in names:
         token = str(name).strip().lower()
+        token = TAG_ALIASES.get(token, token.replace('-', ' '))
         for skill in ((token,) if token in SKILL_PATTERNS else extract_skills(token)):
             found[skill] = None
     return tuple(found)

@@ -113,7 +113,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'javascript': (r'\bjavascript\b', r'\bes6\b'),
     'typescript': (r'\btypescript\b',),
     'c++': (r'(?<![\w+])c\+\+(?![\w+])', r'\bcpp\b'),
-    'c#': (r'(?<![\w#])c#(?![\w#])', r'\.net\b', r'\bdotnet\b'),
+    'c#': (r'(?<![\w#])c#(?![\w#])', r'\.net\b', r'\bdotnet\b', r'\bcsharp\b'),
     'php': (r'\bphp\b',),
     'ruby': (r'\bruby\b',),
     'rust': (r'\brust\b',),
@@ -150,6 +150,11 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'dbt': (r'\bdbt\b',),
     'hadoop': (r'\bhadoop\b',),
     'postgresql': (r'\bpostgres(?:ql)?\b',),
+    # The database, not the company (Oracle Cloud, Oracle as an employer).
+    'oracle': (r'\boracle\s+(?:db|database|sql|dwh|\d+[a-z]?)\b', r'\bpl/sql\b', r'\bplsql\b', r'субд\W{1,3}oracle\b',
+               # listed with other databases: "PostgreSQL / Oracle", "MS SQL Server, PostgreSQL, Oracle"
+               r'(?:postgres(?:ql)?|mysql|ms\s*sql|mssql|sql\s+server)\s*(?:[,/]|или|or|и|and)\s*oracle\b(?!\s+(?:linux|cloud))',
+               r'\boracle\s*(?:[,/]|или|or|и|and)\s*(?:postgres(?:ql)?|mysql|ms\s*sql|mssql|sql\s+server)\b'),
     'mongodb': (r'\bmongo(?:db)?\b',),
     'redis': (r'\bredis\b',),
     'elasticsearch': (r'\belasticsearch\b',),
@@ -168,7 +173,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'ci/cd': (r'\bci\s*/\s*cd\b', r'\bcontinuous\s+(?:integration|delivery|deployment)\b', r'\bgithub\s+actions\b', r'\bgitlab\s+ci\b', r'\bargo\s*cd\b'),
     'helm': (r'\bhelm\b',),
     'monitoring': (r'\bprometheus\b', r'\bgrafana\b', r'\bdatadog\b', r'\bobservability\b'),
-    'microservices': (r'\bmicro-?services\b',),
+    'microservices': (r'\bmicro-?services?\b', r'микросервис'),
     'git': (r'\bgit\b', r'\bgit(?:hub|lab)\b(?!\s+(?:username|profile|account|handle|link|url)s?\b)'),
     'react.js': (r'\breact(?:\.js|js)?\b(?!\s+native)(?!\s+(?:to|quickly|fast)\b)',),
     'react native': (r'\breact\s+native\b',),
@@ -189,7 +194,9 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'laravel': (r'\blaravel\b',),
     'flask': (r'\bflask\b',),
     'fastapi': (r'\bfastapi\b',),
-    'spring': (r'\bspring\s+(?:boot|framework)\b',),
+    # Not the season: "Spring 2027 internship", "spring semester", "spring break".
+    'spring': (r'\bspring\s+(?:boot|framework|cloud|mvc|security|data|webflux)\b',
+               r'(?-i:(?<![\w-])Spring(?![\w-])(?!\s+(?:20\d\d|[Ss]emester|[Tt]erm|[Bb]reak|[Ii]ntern|[Cc]ohort|[Ss]eason)))'),
     'jira': (r'\bjira\b',),
     'agile': (r'\bagile\b', r'\bscrum\b', r'\bkanban\b'),
     # Business analysis and management
@@ -279,11 +286,11 @@ _EMPHASIS = re.compile(r'<\s*(h\d|strong|b)\b[^>]*>.*?</\s*\1\s*>', re.IGNORECAS
 _NICE_HEADING = re.compile(
     r'nice[\s-]+to[\s-]+have|bonus\s+points|bonus(?:es)?\s*(?:if|skills|qualifications)|\bpreferred\b|\bpluses\b|\bplus(?:es)?\s*:'
     r'|would\s+be\s+a\s+plus|good\s+to\s+have|additional\s+skills|desired|desirable|optional|appreciate|would\s+be\s+great|extra\s+credit|не\s+обязательно'
-    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет',
+    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет|бонусом\s+будет|будет\s+бонусом|приветствуется',
     re.IGNORECASE)
 _NICE_LINE = re.compile(
     r'\b(?:is|are|would\s+be|as)\s+an?\s+(?:big\s+|huge\s+|strong\s+)?(?:plus|bonus|advantage|asset)\b|\ba\s+plus\b|\bnice[\s-]+to[\s-]+have\b'
-    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ',
+    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b',
     re.IGNORECASE)
 _SKIP_HEADING = re.compile(
     r'about\s+(?:us|the\s+company|[A-Z]\w+$)|who\s+we\s+are|what\s+we\s+offer|benefits|perks|compensation|our\s+(?:offer|benefits|investors)'
