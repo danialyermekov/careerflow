@@ -1114,6 +1114,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    // Kept outside the try: a later tool round can fail after text and action cards were already shown.
+    let full     = ''
+    let thoughts = ''
+    let actions  = []
 
 
     
@@ -1133,11 +1137,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
       const reader  = response.body.getReader()
       const decoder = new TextDecoder()
-      let full     = ''
-      let thoughts = ''
       let buffer   = ''
       let tool     = ''
-      let actions  = []
 
       while (true) {
         const { done, value } = await reader.read()
@@ -1187,11 +1188,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
     } catch (err) {
       if (err.name === 'AbortError' || version !== aiVersionRef.current) return
+      const failure = t.llm.errors[err.code] || t.llm.errors.provider_unavailable
+      const partial = stripMarkdown(full)
       setMessages(p => {
         const updated = [...p]
-        updated[updated.length - 1] = {
-          role: 'assistant', content: t.llm.errors[err.code] || t.llm.errors.provider_unavailable, thoughts: '', streaming: false, error: true,
-        }
+        updated[updated.length - 1] = partial || actions.length
+          ? { role: 'assistant', content: partial ? `${partial}\n\n${failure}` : failure, thoughts, actions, streaming: false }
+          : { role: 'assistant', content: failure, thoughts: '', streaming: false, error: true }
         return updated
       })
     } finally {
