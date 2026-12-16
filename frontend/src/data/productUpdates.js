@@ -40,8 +40,8 @@ export const productUpdates = [{
 // Shown in this order; a group without items is hidden. Every key needs roadmapItems and roadmapDetails
 // in productI18n.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
-  inProgress: ['telegram-digest'],
-  planned: ['more-sources', 'profession-pages', 'application-tracker'],
+  inProgress: [],
+  planned: ['more-sources', 'profession-pages', 'telegram-digest', 'application-tracker'],
   completed: ['return-visit', 'python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
   exploring: ['kazakh-materials', 'recommendation-quality'],
 }
