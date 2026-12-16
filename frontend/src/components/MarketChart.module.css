@@ -1,6 +1,6 @@
 .chart { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--text-caption); color: var(--text-3); }
-.chart figcaption strong { font-weight: 500; color: var(--text); white-space: nowrap; }
+.chart figcaption strong { font-weight: 550; color: var(--text); white-space: nowrap; }
 .chart svg { display: block; width: 100%; height: 72px; overflow: visible; cursor: crosshair; }
 .chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-xs); }
 .plot { position: relative; }
