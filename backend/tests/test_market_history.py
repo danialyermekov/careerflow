@@ -74,7 +74,7 @@ def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
 
 
 def add_vacancy(engine, source_id, last_seen, **extra):
-    row = {'source': 'freehire', 'source_id': source_id, 'title': 'Data Analyst', 'company': 'Acme',
+    row = {'source': 'freehire', 'source_id': source_id, 'title': 'Data Analyst', 'company': f'Acme {source_id}',
            'url': f'https://example.com/{source_id}', 'profession': 'Data Analyst', 'skills': ['sql'],
            'is_remote': True, 'worldwide': True, 'eligible_countries': [], 'first_seen_at': last_seen,
            'last_seen_at': last_seen, **extra}
