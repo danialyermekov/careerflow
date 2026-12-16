@@ -179,6 +179,9 @@
 }
 
 .legalContent :is(p, li) { max-width: var(--measure); }
+/* Text pages: one centred reading column, so cards end where their text ends instead of leaving half the card empty. */
+.betaPage.readingPage { width: min(800px, 100%); }
+.readingPage :is(p, li), .readingPage .publicHeading p { max-width: none; }
 .legalSection + .legalSection { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .legalContent .legalSection h2 { margin-bottom: 8px; font-size: var(--text-h3); }
 .legalContent p { line-height: var(--leading-body); }
