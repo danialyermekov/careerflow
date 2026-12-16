@@ -444,7 +444,7 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
           {course.rating > 0 && <span className={styles.courseRating}>★ {t.review.pointsValue(Number(course.rating))}</span>}
           {course.reviews != null && (
             <span className={styles.courseReviews}>
-              {Number(course.reviews).toLocaleString(lang)} {t.results.reviews}
+              {formatNumber(course.reviews, lang)} {t.results.reviews}
             </span>
           )}
           {course.hasLanguage !== false && <span className={styles.courseReviews}>{t.results.courseLanguages?.[course.language] || course.language}</span>}
@@ -1531,7 +1531,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               ? `<span class="rm-rating">★ ${formatNumber(c.rating, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>`
               : ''
             const reviews = c.reviews && Number(c.reviews) > 10
-              ? `<span class="rm-reviews">${Number(c.reviews).toLocaleString(lang)} ${t.results.reviews}</span>`
+              ? `<span class="rm-reviews">${formatNumber(c.reviews, lang)} ${t.results.reviews}</span>`
               : ''
             return `<div class="rm-course">
               <strong class="rm-title">${esc(c.title)}</strong>

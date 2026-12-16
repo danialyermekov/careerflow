@@ -1,4 +1,5 @@
-import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatRawValue, formatMatchPoints, formatNumber, formatDate } from './scoring'
+import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatRawValue, formatMatchPoints, formatNumber, formatDate, formatDateTime } from './scoring'
+import { formatDay } from '../components/MarketChart'
 
 test('isLiveScoring identifies live two-factor weights and treats trend or classifier results as legacy', () => {
   expect(isLiveScoring({ scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 } })).toBe(true)
@@ -62,6 +63,16 @@ test.each([['en', '94.3'], ['ru', '94,3'], ['kk', '94,3']])('localized score kee
   expect(formatMatchPoints(.943, lang)).toBe(expected)
   expect(formatMatchScore(.943, lang)).toBe(`${expected} / 100`)
   expect(formatNumber(3, lang, { minimumFractionDigits: 1 })).toBe(lang === 'en' ? '3.0' : '3,0')
+  expect(formatNumber(3645, lang)).toBe(lang === 'en' ? '3,645' : '3\u00A0645')
   expect(formatRawValue(.9865577206853644)).toBe('0.986558')
   expect(formatDate('2026-10-15T12:00:00Z', lang, { timeZone: 'UTC' })).toBe(lang === 'en' ? '15/10/2026' : '15.10.2026')
+})
+
+test('deterministic Kazakh months and datetimes avoid raw CLDR tokens', () => {
+  expect(formatDay('2026-12-16', 'kk', { day: 'numeric', month: 'short' })).toBe('16 жел.')
+  expect(formatDay('2026-12-16', 'kk')).toBe('16 желтоқсан')
+  expect(formatDay('2026-01-05', 'kk', { day: 'numeric', month: 'short' })).toBe('5 қаң.')
+  expect(formatDateTime('2026-12-16T09:05:00Z', 'kk', { timeZone: 'UTC' })).toBe('16 жел. 2026, 09:05')
+  expect(formatDateTime('2026-12-16T09:05:00Z', 'ru', { timeZone: 'UTC' })).toBe('16.12.2026, 09:05')
+  expect(formatDateTime('2026-12-16T09:05:00Z', 'en', { timeZone: 'UTC' })).toBe('16/12/2026, 09:05')
 })

@@ -211,7 +211,7 @@ test('profile help has three steps and links to the existing methodology, with d
 
 test('editorial landing explains career exploration, four-step flow, profession tracks and scroll-only section navigation', async () => {
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack — judged by the requirements of real vacancies')
+  expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack —\u00A0judged by the requirements of real vacancies')
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
   expect(container.querySelectorAll('#career-tracks article')).toHaveLength(20)
@@ -459,7 +459,7 @@ test('About AI CTA enters the real recommendation and advisor flow without sendi
   window.history.replaceState({}, '', '/about')
   await act(async () => root.render(<App />))
   expect(container.textContent).toContain('After sign-in, a limited Gemini preview allows up to 3 questions.')
-  await act(async () => button('Explore AI Advisor').click())
+  await act(async () => button('Explore AI Assistant').click())
   expect(window.location.pathname).toBe('/')
   expect(window.location.hash).toBe('#profile')
   await addSkill('Python')
