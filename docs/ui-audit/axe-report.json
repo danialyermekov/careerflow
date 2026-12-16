@@ -1,0 +1,4597 @@
+{
+  "generatedAt": "2026-12-16T11:42:15.270Z",
+  "rules": {
+    "link-in-text-block": {
+      "id": "link-in-text-block",
+      "impact": "serious",
+      "help": "Links must be distinguishable without relying on color",
+      "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+      "tags": [
+        "cat.color",
+        "wcag2a",
+        "wcag141",
+        "TTv5",
+        "TT13.a",
+        "EN-301-549",
+        "EN-9.1.4.1",
+        "RGAAv4",
+        "RGAA-10.6.1"
+      ],
+      "occurrences": 16,
+      "pages": [
+        "landing (375-dark-ru)",
+        "landing (1440-dark-ru)",
+        "landing (1440-dark-kk)",
+        "landing (1440-light-ru)",
+        "navbar-menu (375-dark-ru)",
+        "navbar-menu (1440-dark-ru)",
+        "navbar-menu (1440-dark-kk)",
+        "navbar-menu (1440-light-ru)",
+        "results-assistant-byok (375-dark-ru)",
+        "results-assistant-byok (1440-dark-ru)",
+        "results-assistant-byok (1440-dark-kk)",
+        "results-assistant-byok (1440-light-ru)",
+        "state-404 (375-dark-ru)",
+        "state-404 (1440-dark-ru)",
+        "state-404 (1440-dark-kk)",
+        "state-404 (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "landing (375-dark-ru)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Изучить методологию</a>"
+        },
+        {
+          "page": "landing (1440-dark-ru)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Изучить методологию</a>"
+        },
+        {
+          "page": "landing (1440-dark-kk)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Әдістемені зерттеу</a>"
+        },
+        {
+          "page": "landing (1440-light-ru)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.59:1 with the surrounding text. (Minimum contrast is 3:1, link text: #52525b, surrounding text: #71717a)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Изучить методологию</a>"
+        },
+        {
+          "page": "navbar-menu (375-dark-ru)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Изучить методологию</a>"
+        },
+        {
+          "page": "navbar-menu (1440-dark-ru)",
+          "target": [
+            "a[href$=\"#methodology\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+          "html": "<a href=\"#methodology\">Изучить методологию</a>"
+        }
+      ]
+    },
+    "heading-order": {
+      "id": "heading-order",
+      "impact": "moderate",
+      "help": "Heading levels should only increase by one",
+      "description": "Ensure the order of headings is semantically correct",
+      "tags": [
+        "cat.semantics",
+        "best-practice"
+      ],
+      "occurrences": 24,
+      "pages": [
+        "results-overview (375-dark-ru)",
+        "results-overview (1440-dark-ru)",
+        "results-overview (1440-dark-kk)",
+        "results-overview (1440-light-ru)",
+        "results-demo-overview (375-dark-ru)",
+        "results-demo-overview (1440-dark-ru)",
+        "results-demo-overview (1440-dark-kk)",
+        "results-demo-overview (1440-light-ru)",
+        "results-roadmap (375-dark-ru)",
+        "results-roadmap (1440-dark-ru)",
+        "results-roadmap (1440-dark-kk)",
+        "results-roadmap (1440-light-ru)",
+        "results-more-menu (375-dark-ru)",
+        "results-more-menu (1440-dark-ru)",
+        "results-more-menu (1440-dark-kk)",
+        "results-more-menu (1440-light-ru)",
+        "results-how-calculated (375-dark-ru)",
+        "results-how-calculated (1440-dark-ru)",
+        "results-how-calculated (1440-dark-kk)",
+        "results-how-calculated (1440-light-ru)",
+        "results-vacancies-pagination (375-dark-ru)",
+        "results-vacancies-pagination (1440-dark-ru)",
+        "results-vacancies-pagination (1440-dark-kk)",
+        "results-vacancies-pagination (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "results-overview (375-dark-ru)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+        },
+        {
+          "page": "results-overview (1440-dark-ru)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+        },
+        {
+          "page": "results-overview (1440-dark-kk)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+        },
+        {
+          "page": "results-overview (1440-light-ru)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+        },
+        {
+          "page": "results-demo-overview (375-dark-ru)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+        },
+        {
+          "page": "results-demo-overview (1440-dark-ru)",
+          "target": [
+            ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+          ],
+          "failureSummary": "Fix any of the following:\n  Heading order invalid",
+          "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+        }
+      ]
+    },
+    "landmark-unique": {
+      "id": "landmark-unique",
+      "impact": "moderate",
+      "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+      "description": "Ensure landmarks are unique",
+      "tags": [
+        "cat.semantics",
+        "best-practice"
+      ],
+      "occurrences": 20,
+      "pages": [
+        "results-overview (375-dark-ru)",
+        "results-overview (1440-dark-ru)",
+        "results-overview (1440-dark-kk)",
+        "results-overview (1440-light-ru)",
+        "results-demo-overview (375-dark-ru)",
+        "results-demo-overview (1440-dark-ru)",
+        "results-demo-overview (1440-dark-kk)",
+        "results-demo-overview (1440-light-ru)",
+        "results-more-menu (375-dark-ru)",
+        "results-more-menu (1440-dark-ru)",
+        "results-more-menu (1440-dark-kk)",
+        "results-more-menu (1440-light-ru)",
+        "results-how-calculated (375-dark-ru)",
+        "results-how-calculated (1440-dark-ru)",
+        "results-how-calculated (1440-dark-kk)",
+        "results-how-calculated (1440-light-ru)",
+        "results-vacancies-pagination (375-dark-ru)",
+        "results-vacancies-pagination (1440-dark-ru)",
+        "results-vacancies-pagination (1440-dark-kk)",
+        "results-vacancies-pagination (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "results-overview (375-dark-ru)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        },
+        {
+          "page": "results-overview (1440-dark-ru)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        },
+        {
+          "page": "results-overview (1440-dark-kk)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        },
+        {
+          "page": "results-overview (1440-light-ru)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        },
+        {
+          "page": "results-demo-overview (375-dark-ru)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        },
+        {
+          "page": "results-demo-overview (1440-dark-ru)",
+          "target": [
+            ".AppShell_sidebar__EIBqR"
+          ],
+          "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+          "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+        }
+      ]
+    },
+    "label-content-name-mismatch": {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+      "tags": [
+        "cat.semantics",
+        "wcag21a",
+        "wcag253",
+        "EN-301-549",
+        "EN-9.2.5.3",
+        "RGAAv4",
+        "RGAA-6.1.5"
+      ],
+      "occurrences": 30,
+      "pages": [
+        "results-overview (1440-dark-ru)",
+        "results-overview (1440-dark-kk)",
+        "results-overview (1440-light-ru)",
+        "results-demo-overview (1440-dark-ru)",
+        "results-demo-overview (1440-dark-kk)",
+        "results-demo-overview (1440-light-ru)",
+        "results-professions (1440-dark-ru)",
+        "results-professions (1440-dark-kk)",
+        "results-professions (1440-light-ru)",
+        "results-roadmap (1440-dark-ru)",
+        "results-roadmap (1440-dark-kk)",
+        "results-roadmap (1440-light-ru)",
+        "results-history (1440-dark-ru)",
+        "results-history (1440-dark-kk)",
+        "results-history (1440-light-ru)",
+        "results-more-menu (1440-dark-ru)",
+        "results-more-menu (1440-dark-kk)",
+        "results-more-menu (1440-light-ru)",
+        "results-course-modal (1440-dark-ru)",
+        "results-course-modal (1440-dark-kk)",
+        "results-course-modal (1440-light-ru)",
+        "results-course-filters (1440-dark-ru)",
+        "results-course-filters (1440-dark-kk)",
+        "results-course-filters (1440-light-ru)",
+        "results-how-calculated (1440-dark-ru)",
+        "results-how-calculated (1440-dark-kk)",
+        "results-how-calculated (1440-light-ru)",
+        "results-vacancies-pagination (1440-dark-ru)",
+        "results-vacancies-pagination (1440-dark-kk)",
+        "results-vacancies-pagination (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "results-overview (1440-dark-ru)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+        },
+        {
+          "page": "results-overview (1440-dark-kk)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+        },
+        {
+          "page": "results-overview (1440-light-ru)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+        },
+        {
+          "page": "results-demo-overview (1440-dark-ru)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+        },
+        {
+          "page": "results-demo-overview (1440-dark-kk)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+        },
+        {
+          "page": "results-demo-overview (1440-light-ru)",
+          "target": [
+            "button[data-assistant-open=\"true\"]"
+          ],
+          "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+          "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+        }
+      ]
+    },
+    "color-contrast": {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+      "tags": [
+        "cat.color",
+        "wcag2aa",
+        "wcag143",
+        "TTv5",
+        "TT13.c",
+        "EN-301-549",
+        "EN-9.1.4.3",
+        "ACT",
+        "RGAAv4",
+        "RGAA-3.2.1"
+      ],
+      "occurrences": 11,
+      "pages": [
+        "results-professions (1440-light-ru)",
+        "results-roadmap (1440-light-ru)",
+        "results-course-modal (1440-light-ru)",
+        "results-course-filters (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "results-professions (1440-light-ru)",
+          "target": [
+            "button[data-profession=\"Software Engineer\"] > .Results_careerRowHeading__WM5Fq > .Results_careerKeySkills__8aTOC > small"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.39 (foreground color: #71717a, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<small>ключевых навыков</small>"
+        },
+        {
+          "page": "results-professions (1440-light-ru)",
+          "target": [
+            "button[data-profession=\"Software Engineer\"] > .Results_careerRowHeading__WM5Fq > .Results_careerScore__IwaSn > small"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.39 (foreground color: #71717a, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<small>индекс рейтинга</small>"
+        },
+        {
+          "page": "results-roadmap (1440-light-ru)",
+          "target": [
+            ".Results_skillItemWrap__VjsfG[data-skill=\"java\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 35% вакансий</span>"
+        },
+        {
+          "page": "results-roadmap (1440-light-ru)",
+          "target": [
+            ".Results_skillItemWrap__VjsfG[data-skill=\"rest api\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+        },
+        {
+          "page": "results-roadmap (1440-light-ru)",
+          "target": [
+            ".Results_skillItemWrap__VjsfG[data-skill=\"ci/cd\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+        },
+        {
+          "page": "results-course-modal (1440-light-ru)",
+          "target": [
+            ".Results_skillItemWrap__VjsfG[data-skill=\"java\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+          ],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+          "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 35% вакансий</span>"
+        }
+      ]
+    },
+    "landmark-one-main": {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "description": "Ensure the document has a main landmark",
+      "tags": [
+        "cat.semantics",
+        "best-practice"
+      ],
+      "occurrences": 4,
+      "pages": [
+        "state-skeleton (375-dark-ru)",
+        "state-skeleton (1440-dark-ru)",
+        "state-skeleton (1440-dark-kk)",
+        "state-skeleton (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "state-skeleton (375-dark-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+          "html": "<html lang=\"ru\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-dark-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+          "html": "<html lang=\"ru\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-dark-kk)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+          "html": "<html lang=\"kk\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-light-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+          "html": "<html lang=\"ru\" data-theme=\"light\">"
+        }
+      ]
+    },
+    "page-has-heading-one": {
+      "id": "page-has-heading-one",
+      "impact": "moderate",
+      "help": "Page should contain a level-one heading",
+      "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+      "tags": [
+        "cat.semantics",
+        "best-practice"
+      ],
+      "occurrences": 4,
+      "pages": [
+        "state-skeleton (375-dark-ru)",
+        "state-skeleton (1440-dark-ru)",
+        "state-skeleton (1440-dark-kk)",
+        "state-skeleton (1440-light-ru)"
+      ],
+      "sampleNodes": [
+        {
+          "page": "state-skeleton (375-dark-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+          "html": "<html lang=\"ru\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-dark-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+          "html": "<html lang=\"ru\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-dark-kk)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+          "html": "<html lang=\"kk\" data-theme=\"dark\">"
+        },
+        {
+          "page": "state-skeleton (1440-light-ru)",
+          "target": [
+            "html"
+          ],
+          "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+          "html": "<html lang=\"ru\" data-theme=\"light\">"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "slug": "landing",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/landing-375-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "landing",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/landing-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "landing",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/landing-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Әдістемені зерттеу</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "landing",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/landing-1440-light-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.59:1 with the surrounding text. (Minimum contrast is 3:1, link text: #52525b, surrounding text: #71717a)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "navbar-menu",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/navbar-menu-375-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "navbar-menu",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/navbar-menu-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "navbar-menu",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/navbar-menu-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Әдістемені зерттеу</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "navbar-menu",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/navbar-menu-1440-light-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.59:1 with the surrounding text. (Minimum contrast is 3:1, link text: #52525b, surrounding text: #71717a)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "market-all-30",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-30-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-30",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-30-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-30",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-all-30-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-30",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-all-30-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-14",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-14-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-14",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-14-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-14",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-all-14-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-14",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-all-14-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-7",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-7-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-7",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-all-7-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-7",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-all-7-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-all-7",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-all-7-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-30",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-30-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-30",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-30-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-30",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-single-30-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-30",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-single-30-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-14",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-14-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-14",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-14-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-14",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-single-14-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-14",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-single-14-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-7",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-7-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-7",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/market-single-7-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-7",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/market-single-7-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "market-single-7",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/market-single-7-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "about",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/about-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "about",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/about-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "about",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/about-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "about",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/about-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "changelog",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/changelog-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "changelog",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/changelog-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "changelog",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/changelog-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "changelog",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/changelog-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "roadmap",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/roadmap-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "roadmap",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/roadmap-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "roadmap",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/roadmap-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "roadmap",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/roadmap-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/feedback-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/feedback-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-features",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-features-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-features",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-features-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-features",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/feedback-features-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-features",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/feedback-features-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-modal",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-modal-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-modal",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/feedback-modal-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-modal",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/feedback-modal-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "feedback-modal",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/feedback-modal-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "privacy",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/privacy-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "privacy",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/privacy-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "privacy",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/privacy-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "privacy",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/privacy-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "terms",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/terms-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "terms",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/terms-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "terms",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/terms-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "terms",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/terms-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "contact",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/contact-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "contact",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/contact-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "contact",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/contact-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "contact",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/contact-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "disclaimer",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/disclaimer-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "disclaimer",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/disclaimer-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "disclaimer",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/disclaimer-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "disclaimer",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/disclaimer-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "login",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/login-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "login",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/login-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "login",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/login-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "login",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/login-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-history",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/account-history-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-history",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/account-history-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-history",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/account-history-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-history",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/account-history-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-empty",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/account-empty-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/account-empty-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/account-empty-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "account-empty",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/account-empty-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-empty",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-empty-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-empty-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/profile-empty-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-empty",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/profile-empty-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-skills",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-skills-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-skills",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-skills-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-skills",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/profile-skills-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-skills",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/profile-skills-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-resume",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-resume-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-resume",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-resume-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-resume",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/profile-resume-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-resume",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/profile-resume-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-error",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-error-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-error-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/profile-error-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-error",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/profile-error-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-api-error",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-api-error-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-api-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/profile-api-error-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-api-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/profile-api-error-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "profile-api-error",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/profile-api-error-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-overview",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-overview-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-overview",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-overview-1440-dark-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-overview",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-overview-1440-dark-kk.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-overview",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-overview-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-demo-overview",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-demo-overview-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-demo-overview",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-demo-overview-1440-dark-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-demo-overview",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-demo-overview-1440-dark-kk.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-demo-overview",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-demo-overview-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-professions",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-professions-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-professions",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-professions-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-professions",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-professions-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-professions",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-professions-1440-light-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-profession=\"Software Engineer\"] > .Results_careerRowHeading__WM5Fq > .Results_careerKeySkills__8aTOC > small"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.39 (foreground color: #71717a, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<small>ключевых навыков</small>"
+            },
+            {
+              "target": [
+                "button[data-profession=\"Software Engineer\"] > .Results_careerRowHeading__WM5Fq > .Results_careerScore__IwaSn > small"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4.39 (foreground color: #71717a, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<small>индекс рейтинга</small>"
+            }
+          ],
+          "nodeCount": 2
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-roadmap",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-roadmap-375-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_dependencyNode__AE\\+0T.Results_dependencyReady__XgxM9[data-skill=\"java\"] > .Results_dependencyNodeTop__b1639 > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4>Java</h4>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-roadmap",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-roadmap-1440-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_dependencyNode__AE\\+0T.Results_dependencyReady__XgxM9[data-skill=\"java\"] > .Results_dependencyNodeTop__b1639 > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4>Java</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-roadmap",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-roadmap-1440-dark-kk.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_dependencyNode__AE\\+0T.Results_dependencyReady__XgxM9[data-skill=\"java\"] > .Results_dependencyNodeTop__b1639 > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4>Java</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-roadmap",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-roadmap-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"java\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 35% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"rest api\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"ci/cd\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            }
+          ],
+          "nodeCount": 3
+        },
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_dependencyNode__AE\\+0T.Results_dependencyReady__XgxM9[data-skill=\"java\"] > .Results_dependencyNodeTop__b1639 > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4>Java</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-history",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-history-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-history",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-history-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-history",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-history-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-history",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-history-1440-light-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-more-menu",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-more-menu-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-more-menu",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-more-menu-1440-dark-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-more-menu",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-more-menu-1440-dark-kk.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-more-menu",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-more-menu-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-assistant-free",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-assistant-free-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free-guest",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-guest-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free-guest",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-guest-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free-guest",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-assistant-free-guest-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-free-guest",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-assistant-free-guest-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-byok",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-375-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(4) > a[href$=\"privacy\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 2.19:1 with the surrounding text. (Minimum contrast is 3:1, link text: #ededef, surrounding text: #a1a1aa)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"/privacy\">Политика конфиденциальности</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-assistant-byok",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(4) > a[href$=\"privacy\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 2.19:1 with the surrounding text. (Minimum contrast is 3:1, link text: #ededef, surrounding text: #a1a1aa)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"/privacy\">Политика конфиденциальности</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-assistant-byok",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-assistant-byok-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(4) > a[href$=\"privacy\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 2.19:1 with the surrounding text. (Minimum contrast is 3:1, link text: #ededef, surrounding text: #a1a1aa)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"/privacy\">Құпиялық саясаты</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-assistant-byok",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-1440-light-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "p:nth-child(4) > a[href$=\"privacy\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 2.29:1 with the surrounding text. (Minimum contrast is 3:1, link text: #18181b, surrounding text: #52525b)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"/privacy\">Политика конфиденциальности</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-modal",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-course-modal-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-course-modal",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-course-modal-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-modal",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-course-modal-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-modal",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-course-modal-1440-light-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"java\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 35% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"rest api\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"ci/cd\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            }
+          ],
+          "nodeCount": 3
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-filters",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-course-filters-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-course-filters",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-course-filters-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-filters",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-course-filters-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-course-filters",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-course-filters-1440-light-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"java\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 35% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"rest api\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            },
+            {
+              "target": [
+                ".Results_skillItemWrap__VjsfG[data-skill=\"ci/cd\"][draggable=\"true\"] > .Results_skillItem__nsZgW > .Results_skillTopRow__DA4iw > .Results_skillDemandMeta__XTtMy"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.89 (foreground color: #d97706, background color: #f4f4f5, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"Results_skillDemandMeta__XTtMy\">в 31% вакансий</span>"
+            }
+          ],
+          "nodeCount": 3
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-how-calculated",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-how-calculated-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-how-calculated",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-how-calculated-1440-dark-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-how-calculated",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-how-calculated-1440-dark-kk.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-how-calculated",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-how-calculated-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle+ Backend Developer</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-vacancies-pagination",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-vacancies-pagination-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-vacancies-pagination",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-vacancies-pagination-1440-dark-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-vacancies-pagination",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-vacancies-pagination-1440-dark-kk.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Middle Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Бұл ұсынысты AI кеңесшімен талқылау\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-vacancies-pagination",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-vacancies-pagination-1440-light-ru.png",
+      "violationCount": 3,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "help": "Heading levels should only increase by one",
+          "description": "Ensure the order of headings is semantically correct",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".VacancyMatches_row__Pqlih:nth-child(1) > .VacancyMatches_jobMain__F0JCs > h4"
+              ],
+              "failureSummary": "Fix any of the following:\n  Heading order invalid",
+              "html": "<h4 class=\"VacancyMatches_jobTitle__mY+xl\">Data Analyst</h4>"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "description": "Ensure that elements labelled through their content must have their visible text as part of their accessible name",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "button[data-assistant-open=\"true\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Text inside the element is not included in the accessible name",
+              "html": "<button type=\"button\" class=\"Results_barButton__laRnc\" data-assistant-open=\"true\" aria-label=\"Обсудить рекомендацию с AI-советником\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "description": "Ensure landmarks are unique",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                ".AppShell_sidebar__EIBqR"
+              ],
+              "failureSummary": "Fix any of the following:\n  The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+              "html": "<aside class=\"AppShell_sidebar__EIBqR\" data-open=\"false\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-skeleton",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-skeleton-375-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "description": "Ensure the document has a main landmark",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+              "html": "<html lang=\"ru\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+              "html": "<html lang=\"ru\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-skeleton",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-skeleton-1440-dark-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "description": "Ensure the document has a main landmark",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+              "html": "<html lang=\"ru\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+              "html": "<html lang=\"ru\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-skeleton",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/state-skeleton-1440-dark-kk.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "description": "Ensure the document has a main landmark",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+              "html": "<html lang=\"kk\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+              "html": "<html lang=\"kk\" data-theme=\"dark\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-skeleton",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/state-skeleton-1440-light-ru.png",
+      "violationCount": 2,
+      "violations": [
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "description": "Ensure the document has a main landmark",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Document does not have a main landmark",
+              "html": "<html lang=\"ru\" data-theme=\"light\">"
+            }
+          ],
+          "nodeCount": 1
+        },
+        {
+          "id": "page-has-heading-one",
+          "impact": "moderate",
+          "help": "Page should contain a level-one heading",
+          "description": "Ensure that the page, or at least one of its frames contains a level-one heading",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "failureSummary": "Fix all of the following:\n  Page must have a level-one heading",
+              "html": "<html lang=\"ru\" data-theme=\"light\">"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-empty",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-empty-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-empty-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-empty",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/state-empty-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-empty",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/state-empty-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-error",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-error-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-error-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-error",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/state-error-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-error",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/state-error-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-result-unavailable",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-result-unavailable-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-result-unavailable",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-result-unavailable-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-result-unavailable",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/state-result-unavailable-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-result-unavailable",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/state-result-unavailable-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "state-404",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-404-375-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-404",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/state-404-1440-dark-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-404",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/state-404-1440-dark-kk.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.31:1 with the surrounding text. (Minimum contrast is 3:1, link text: #a1a1aa, surrounding text: #8b8b94)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Әдістемені зерттеу</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "state-404",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/state-404-1440-light-ru.png",
+      "violationCount": 1,
+      "violations": [
+        {
+          "id": "link-in-text-block",
+          "impact": "serious",
+          "help": "Links must be distinguishable without relying on color",
+          "description": "Ensure links are distinguished from surrounding text in a way that does not rely on color",
+          "tags": [
+            "cat.color",
+            "wcag2a",
+            "wcag141",
+            "TTv5",
+            "TT13.a",
+            "EN-301-549",
+            "EN-9.1.4.1",
+            "RGAAv4",
+            "RGAA-10.6.1"
+          ],
+          "nodes": [
+            {
+              "target": [
+                "a[href$=\"#methodology\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  The link has insufficient color contrast of 1.59:1 with the surrounding text. (Minimum contrast is 3:1, link text: #52525b, surrounding text: #71717a)\n  The link has no styling (such as underline) to distinguish it from the surrounding text",
+              "html": "<a href=\"#methodology\">Изучить методологию</a>"
+            }
+          ],
+          "nodeCount": 1
+        }
+      ]
+    },
+    {
+      "slug": "results-assistant-byok-chat",
+      "width": 375,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-chat-375-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-byok-chat",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-chat-1440-dark-ru.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-byok-chat",
+      "width": 1440,
+      "theme": "dark",
+      "lang": "kk",
+      "screen": "screens/results-assistant-byok-chat-1440-dark-kk.png",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "slug": "results-assistant-byok-chat",
+      "width": 1440,
+      "theme": "light",
+      "lang": "ru",
+      "screen": "screens/results-assistant-byok-chat-1440-light-ru.png",
+      "violationCount": 0,
+      "violations": []
+    }
+  ]
+}
