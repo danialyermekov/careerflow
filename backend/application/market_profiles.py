@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from threading import Lock
+from threading import Lock, Thread
 
 from application.vacancy_matches import MARKET_MIN_SHARE
 
@@ -114,24 +114,48 @@ def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict[str, 
 
 
 class MarketProfiles:
-    """Profiles from the database, reloaded at most once per CACHE_SECONDS. None when unavailable."""
+    """Profiles from the database, refreshed in the background after CACHE_SECONDS. None when unavailable."""
 
     def __init__(self, load: Callable[[], Iterable[dict]] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._load = load or _load_recent
         self._clock = clock
         self._lock = Lock()
+        self._init_lock = Lock()
         self._profiles: dict[str, ProfessionProfile] | None = None
         self._expires = 0.0
+        self._initialized = False
+        self._refreshing = False
+        self._refresh_thread: Thread | None = None
+
+    def _reload_once(self) -> None:
+        try:
+            loaded = build_profiles(self._load()) or None
+            with self._lock:
+                self._profiles = loaded
+                self._expires = self._clock() + CACHE_SECONDS
+                self._initialized = True
+        except Exception:
+            log.exception('Could not load vacancy profiles; using the built-in profession profiles')
+            with self._lock:
+                self._expires = self._clock() + RETRY_SECONDS
+                self._initialized = True
+        finally:
+            with self._lock:
+                self._refreshing = False
 
     def get(self) -> dict[str, ProfessionProfile] | None:
+        if not self._initialized:
+            with self._init_lock:
+                if not self._initialized:
+                    self._reload_once()
+            with self._lock:
+                return self._profiles
         with self._lock:
-            if self._clock() >= self._expires:
-                try:
-                    self._profiles = build_profiles(self._load()) or None
-                    self._expires = self._clock() + CACHE_SECONDS
-                except Exception:
-                    log.exception('Could not load vacancy profiles; using the built-in profession profiles')
-                    self._expires = self._clock() + RETRY_SECONDS
+            if self._clock() >= self._expires and not self._refreshing:
+                self._refreshing = True
+                thread = Thread(target=self._reload_once, name='market-profiles-refresh', daemon=True)
+                self._refresh_thread = thread
+                thread.start()
             return self._profiles
 
 

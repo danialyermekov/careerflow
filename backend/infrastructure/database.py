@@ -5,6 +5,7 @@ from functools import lru_cache
 from uuid import UUID, uuid4
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from core.config import DATABASE_URL
 
 metadata = sa.MetaData(schema='careerflow')
@@ -138,6 +139,13 @@ vacancy_daily = sa.Table('vacancy_daily', metadata,
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
     sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
 
+# Precomputed top courses per skill and locale; populated by ingestion and filled on demand when a skill is missing.
+skill_courses = sa.Table('skill_courses', metadata,
+    sa.Column('skill', sa.String(200), primary_key=True),
+    sa.Column('lang', sa.String(10), primary_key=True),
+    sa.Column('courses_json', sa.JSON, nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -171,6 +179,44 @@ def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
     query = sa.select(vacancies.c.profession, vacancies.c.skills).where(vacancies.c.last_seen_at >= since, _open_to(country))
     with get_engine().connect() as conn:
         return [dict(row._mapping) for row in conn.execute(query)]
+
+
+def get_skill_courses(skills: list[str] | set[str] | tuple[str, ...], lang: str) -> dict[str, list] | None:
+    """Courses stored for `skills` in `lang`, or None when the table is not migrated or unreachable."""
+    unique = list(dict.fromkeys(skills))
+    if not unique:
+        return {}
+    query = sa.select(skill_courses.c.skill, skill_courses.c.courses_json).where(
+        skill_courses.c.lang == lang, skill_courses.c.skill.in_(unique))
+    try:
+        with get_engine().connect() as conn:
+            return {row.skill: row.courses_json for row in conn.execute(query)}
+    except (SQLAlchemyError, RuntimeError):
+        return None
+
+
+def upsert_skill_courses(entries: list[tuple[str, str, list]], connection: sa.Connection | None = None,
+                         updated_at: datetime | None = None) -> int:
+    """Store `(skill, lang, courses)` rows, updating existing ones. Returns rows written."""
+    if not entries:
+        return 0
+    stamp = updated_at or now()
+    rows = [{'skill': skill, 'lang': lang, 'courses_json': courses, 'updated_at': stamp}
+            for skill, lang, courses in entries]
+    stmt = insert(skill_courses)
+    upsert_stmt = stmt.on_conflict_do_update(
+        index_elements=[skill_courses.c.skill, skill_courses.c.lang],
+        set_={'courses_json': stmt.excluded.courses_json, 'updated_at': stmt.excluded.updated_at},
+    )
+    if connection is not None:
+        connection.execute(upsert_stmt, rows)
+        return len(rows)
+    try:
+        with get_connection() as conn:
+            conn.execute(upsert_stmt, rows)
+        return len(rows)
+    except (SQLAlchemyError, RuntimeError):
+        return 0
 
 def list_market(country: str, profession: str | None, since) -> tuple[list[dict], list[dict], dict]:
     """Market history from `since` (a date) for the market page: per-profession daily totals, per-skill daily open
