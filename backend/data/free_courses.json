@@ -1,0 +1,1078 @@
+[
+ {
+  "skills": [
+   "python"
+  ],
+  "title": "Основы Python — хендбук",
+  "platform": "Яндекс Образование",
+  "url": "https://contest.yandex.ru/tracks/python/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебник с задачами от Яндекса: от первых программ до функций, классов и модулей."
+ },
+ {
+  "skills": [
+   "javascript"
+  ],
+  "title": "Современный учебник JavaScript",
+  "platform": "learn.javascript.ru",
+  "url": "https://learn.javascript.ru/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Подробный учебник по языку и браузерному JavaScript с задачами к каждой главе."
+ },
+ {
+  "skills": [
+   "machine learning"
+  ],
+  "title": "Учебник по машинному обучению",
+  "platform": "ШАД Яндекса",
+  "url": "https://contest.yandex.ru/tracks/ml/",
+  "language": "ru",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Учебник ШАД: линейные модели, деревья, ансамбли, оценка качества и нейросети."
+ },
+ {
+  "skills": [
+   "git"
+  ],
+  "title": "Pro Git",
+  "platform": "git-scm.com",
+  "url": "https://git-scm.com/book/ru/v2",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Официальная книга о Git на русском: основы, ветки, работа с удалёнными репозиториями."
+ },
+ {
+  "skills": [
+   "django"
+  ],
+  "title": "Учебник Django Girls",
+  "platform": "Django Girls",
+  "url": "https://tutorial.djangogirls.org/ru/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Пошаговое создание блога на Django: от установки Python до публикации сайта."
+ },
+ {
+  "skills": [
+   "rust"
+  ],
+  "title": "Язык программирования Rust",
+  "platform": "doc.rust-lang.ru",
+  "url": "https://doc.rust-lang.ru/book/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Перевод официальной книги о Rust: владение, типы, ошибки, многопоточность."
+ },
+ {
+  "skills": [
+   "postgresql"
+  ],
+  "title": "DBA1. Администрирование PostgreSQL. Базовый курс",
+  "platform": "Postgres Professional",
+  "url": "https://postgrespro.ru/education/courses/DBA1",
+  "language": "ru",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Бесплатный курс Postgres Professional: видео, презентации и практика по администрированию."
+ },
+ {
+  "skills": [
+   "kubernetes"
+  ],
+  "title": "Основы Kubernetes",
+  "platform": "kubernetes.io",
+  "url": "https://kubernetes.io/ru/docs/tutorials/kubernetes-basics/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Интерактивное введение в Kubernetes: кластер, развёртывание, масштабирование, обновление."
+ },
+ {
+  "skills": [
+   "react.js"
+  ],
+  "title": "Изучение React",
+  "platform": "react.dev",
+  "url": "https://ru.react.dev/learn",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Официальное руководство React на русском: компоненты, состояние, хуки."
+ },
+ {
+  "skills": [
+   "vue.js"
+  ],
+  "title": "Учебник Vue.js",
+  "platform": "vuejs.org",
+  "url": "https://ru.vuejs.org/tutorial/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Интерактивный учебник Vue в браузере: реактивность, компоненты, события."
+ },
+ {
+  "skills": [
+   "fastapi"
+  ],
+  "title": "Учебник FastAPI",
+  "platform": "fastapi.tiangolo.com",
+  "url": "https://fastapi.tiangolo.com/ru/tutorial/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Официальное руководство FastAPI: маршруты, параметры, модели, зависимости."
+ },
+ {
+  "skills": [
+   "c#"
+  ],
+  "title": "Пишем первый код на C#",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/paths/get-started-c-sharp-part-1/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Модули Microsoft Learn с упражнениями в браузере: переменные, строки, вычисления."
+ },
+ {
+  "skills": [
+   "powerbi"
+  ],
+  "title": "Аналитика данных Microsoft: начало работы",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/paths/data-analytics-microsoft/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебный путь Microsoft Learn по Power BI: подключение данных, модели, отчёты."
+ },
+ {
+  "skills": [
+   "azure"
+  ],
+  "title": "Основы облачных технологий Azure",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебный путь Microsoft Learn: облачные модели, услуги и основы Azure."
+ },
+ {
+  "skills": [
+   "python"
+  ],
+  "title": "CS50's Introduction to Programming with Python",
+  "platform": "Harvard CS50",
+  "url": "https://cs50.harvard.edu/python/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Harvard course with lectures and problem sets, from functions to classes and libraries."
+ },
+ {
+  "skills": [
+   "sql"
+  ],
+  "title": "CS50's Introduction to Databases with SQL",
+  "platform": "Harvard CS50",
+  "url": "https://cs50.harvard.edu/sql/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Harvard course on querying, designing and optimising relational databases."
+ },
+ {
+  "skills": [
+   "sql",
+   "bigquery"
+  ],
+  "title": "Intro to SQL",
+  "platform": "Kaggle Learn",
+  "url": "https://www.kaggle.com/learn/intro-to-sql",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Short hands-on lessons on SQL queries against BigQuery datasets."
+ },
+ {
+  "skills": [
+   "r"
+  ],
+  "title": "R for Data Science",
+  "platform": "r4ds.hadley.nz",
+  "url": "https://r4ds.hadley.nz/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free book on importing, tidying, transforming and visualising data in R."
+ },
+ {
+  "skills": [
+   "java"
+  ],
+  "title": "Java Programming",
+  "platform": "University of Helsinki MOOC",
+  "url": "https://java-programming.mooc.fi/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "University of Helsinki course with hundreds of automatically checked exercises."
+ },
+ {
+  "skills": [
+   "scala"
+  ],
+  "title": "Tour of Scala",
+  "platform": "scala-lang.org",
+  "url": "https://docs.scala-lang.org/tour/tour-of-scala.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official short tour of the Scala language features."
+ },
+ {
+  "skills": [
+   "go"
+  ],
+  "title": "A Tour of Go",
+  "platform": "go.dev",
+  "url": "https://go.dev/tour/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official interactive tour of Go with code you run in the browser."
+ },
+ {
+  "skills": [
+   "c"
+  ],
+  "title": "CS50x: Introduction to Computer Science",
+  "platform": "Harvard CS50",
+  "url": "https://cs50.harvard.edu/x/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Harvard course that starts with C: memory, algorithms and data structures."
+ },
+ {
+  "skills": [
+   "javascript"
+  ],
+  "title": "The Modern JavaScript Tutorial",
+  "platform": "javascript.info",
+  "url": "https://javascript.info/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Detailed tutorial on the language and the browser, with tasks for each chapter."
+ },
+ {
+  "skills": [
+   "typescript"
+  ],
+  "title": "The TypeScript Handbook",
+  "platform": "typescriptlang.org",
+  "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official guide to TypeScript types and everyday use."
+ },
+ {
+  "skills": [
+   "c++"
+  ],
+  "title": "Learn C++",
+  "platform": "learncpp.com",
+  "url": "https://www.learncpp.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free step-by-step C++ tutorials from basics to modern C++."
+ },
+ {
+  "skills": [
+   "c#"
+  ],
+  "title": "Write your first code using C#",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/paths/get-started-c-sharp-part-1/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Microsoft Learn modules with in-browser exercises on C# basics."
+ },
+ {
+  "skills": [
+   "php"
+  ],
+  "title": "PHP For Beginners",
+  "platform": "Laracasts",
+  "url": "https://laracasts.com/series/php-for-beginners-2023-edition",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free video series on PHP from the first script to a small application."
+ },
+ {
+  "skills": [
+   "ruby"
+  ],
+  "title": "Ruby",
+  "platform": "The Odin Project",
+  "url": "https://www.theodinproject.com/paths/full-stack-ruby-on-rails/courses/ruby",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Open curriculum on Ruby with projects you build yourself."
+ },
+ {
+  "skills": [
+   "ruby on rails"
+  ],
+  "title": "Full Stack Ruby on Rails",
+  "platform": "The Odin Project",
+  "url": "https://www.theodinproject.com/paths/full-stack-ruby-on-rails",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Open full-stack curriculum: Ruby, databases, Rails and JavaScript with projects."
+ },
+ {
+  "skills": [
+   "rust"
+  ],
+  "title": "The Rust Programming Language",
+  "platform": "rust-lang.org",
+  "url": "https://doc.rust-lang.org/book/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "The official Rust book: ownership, types, errors and concurrency."
+ },
+ {
+  "skills": [
+   "bash",
+   "linux"
+  ],
+  "title": "The Linux Command Line",
+  "platform": "linuxcommand.org",
+  "url": "https://linuxcommand.org/tlcl.php",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free book on the shell, everyday commands and writing shell scripts."
+ },
+ {
+  "skills": [
+   "linux"
+  ],
+  "title": "Introduction to Linux (LFS101)",
+  "platform": "Linux Foundation",
+  "url": "https://training.linuxfoundation.org/training/introduction-to-linux/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Linux Foundation course on Linux tools, the shell and system administration basics."
+ },
+ {
+  "skills": [
+   "kotlin"
+  ],
+  "title": "Kotlin tour",
+  "platform": "kotlinlang.org",
+  "url": "https://kotlinlang.org/docs/kotlin-tour-welcome.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official tour of Kotlin with exercises for each step."
+ },
+ {
+  "skills": [
+   "swift"
+  ],
+  "title": "Develop in Swift",
+  "platform": "Apple Developer",
+  "url": "https://developer.apple.com/tutorials/develop-in-swift",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Apple tutorials on Swift and building apps in Xcode."
+ },
+ {
+  "skills": [
+   "ios"
+  ],
+  "title": "Introducing SwiftUI",
+  "platform": "Apple Developer",
+  "url": "https://developer.apple.com/tutorials/swiftui",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Apple step-by-step tutorials for building iOS interfaces with SwiftUI."
+ },
+ {
+  "skills": [
+   "powerbi"
+  ],
+  "title": "Get started with Microsoft data analytics",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/paths/data-analytics-microsoft/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Microsoft Learn path on Power BI: getting data, modelling and reports."
+ },
+ {
+  "skills": [
+   "azure"
+  ],
+  "title": "Describe cloud concepts",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/paths/microsoft-azure-fundamentals-describe-cloud-concepts/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Microsoft Learn path on cloud models, services and Azure basics."
+ },
+ {
+  "skills": [
+   "pandas"
+  ],
+  "title": "Pandas",
+  "platform": "Kaggle Learn",
+  "url": "https://www.kaggle.com/learn/pandas",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Short hands-on lessons on selecting, grouping and cleaning data with pandas."
+ },
+ {
+  "skills": [
+   "numpy"
+  ],
+  "title": "NumPy: the absolute basics for beginners",
+  "platform": "numpy.org",
+  "url": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official NumPy introduction: arrays, indexing and operations."
+ },
+ {
+  "skills": [
+   "scikit-learn",
+   "machine learning"
+  ],
+  "title": "Machine learning in Python with scikit-learn",
+  "platform": "Inria",
+  "url": "https://inria.github.io/scikit-learn-mooc/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Inria course on predictive modelling with scikit-learn, with exercises and quizzes."
+ },
+ {
+  "skills": [
+   "machine learning"
+  ],
+  "title": "Machine Learning Crash Course",
+  "platform": "Google for Developers",
+  "url": "https://developers.google.com/machine-learning/crash-course",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Google course with videos, visualisations and exercises on core ML ideas."
+ },
+ {
+  "skills": [
+   "tensorflow"
+  ],
+  "title": "TensorFlow tutorials",
+  "platform": "tensorflow.org",
+  "url": "https://www.tensorflow.org/tutorials",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official notebooks on building and training models with TensorFlow and Keras."
+ },
+ {
+  "skills": [
+   "pytorch"
+  ],
+  "title": "Learn the Basics",
+  "platform": "PyTorch",
+  "url": "https://docs.pytorch.org/tutorials/beginner/basics/intro.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official PyTorch tutorial: tensors, data, models, training and saving."
+ },
+ {
+  "skills": [
+   "deep learning"
+  ],
+  "title": "Practical Deep Learning for Coders",
+  "platform": "fast.ai",
+  "url": "https://course.fast.ai/",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "fast.ai course on training and deploying deep learning models."
+ },
+ {
+  "skills": [
+   "nlp",
+   "llm"
+  ],
+  "title": "LLM Course",
+  "platform": "Hugging Face",
+  "url": "https://huggingface.co/learn/llm-course/chapter1/1",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Hugging Face course on transformers, fine-tuning and working with language models."
+ },
+ {
+  "skills": [
+   "computer vision"
+  ],
+  "title": "CS231n: Deep Learning for Computer Vision",
+  "platform": "Stanford",
+  "url": "https://cs231n.stanford.edu/",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Stanford course materials on convolutional networks and visual recognition."
+ },
+ {
+  "skills": [
+   "rag"
+  ],
+  "title": "LangChain: Chat with Your Data",
+  "platform": "DeepLearning.AI",
+  "url": "https://www.deeplearning.ai/courses/langchain-chat-with-your-data",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Short course on retrieval-augmented generation: loading, splitting, embedding and retrieving documents."
+ },
+ {
+  "skills": [
+   "mlops"
+  ],
+  "title": "MLOps Zoomcamp",
+  "platform": "DataTalks.Club",
+  "url": "https://github.com/DataTalksClub/mlops-zoomcamp",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Free course on experiment tracking, orchestration, deployment and monitoring of models."
+ },
+ {
+  "skills": [
+   "etl",
+   "spark"
+  ],
+  "title": "Data Engineering Zoomcamp",
+  "platform": "DataTalks.Club",
+  "url": "https://github.com/DataTalksClub/data-engineering-zoomcamp",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Free course on pipelines, data warehouses, batch processing with Spark and streaming."
+ },
+ {
+  "skills": [
+   "a/b testing"
+  ],
+  "title": "Introduction to A/B Testing",
+  "platform": "Udacity",
+  "url": "https://www.udacity.com/course/ab-testing--ud257",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Free Udacity course on designing and analysing online experiments."
+ },
+ {
+  "skills": [
+   "airflow"
+  ],
+  "title": "Airflow 101: Building your first workflow",
+  "platform": "Apache Airflow",
+  "url": "https://airflow.apache.org/docs/apache-airflow/stable/tutorial/fundamentals.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Airflow tutorial: DAGs, operators, scheduling and testing."
+ },
+ {
+  "skills": [
+   "kafka"
+  ],
+  "title": "Apache Kafka 101",
+  "platform": "Confluent Developer",
+  "url": "https://developer.confluent.io/courses/apache-kafka/events/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Confluent course on topics, partitions, producers and consumers."
+ },
+ {
+  "skills": [
+   "dbt"
+  ],
+  "title": "dbt Fundamentals",
+  "platform": "dbt Labs",
+  "url": "https://learn.getdbt.com/courses/dbt-fundamentals",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free dbt Labs course on models, sources, tests and documentation."
+ },
+ {
+  "skills": [
+   "postgresql"
+  ],
+  "title": "PostgreSQL Tutorial",
+  "platform": "postgresql.org",
+  "url": "https://www.postgresql.org/docs/current/tutorial.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official tutorial: creating tables, queries, joins, transactions and window functions."
+ },
+ {
+  "skills": [
+   "mongodb"
+  ],
+  "title": "MongoDB University",
+  "platform": "MongoDB",
+  "url": "https://learn.mongodb.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free MongoDB courses on data modelling, queries and aggregation."
+ },
+ {
+  "skills": [
+   "docker"
+  ],
+  "title": "Docker Learn",
+  "platform": "Docker",
+  "url": "https://docs.docker.com/learn/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Docker introduction: images, containers, Compose and building your own images."
+ },
+ {
+  "skills": [
+   "kubernetes"
+  ],
+  "title": "Introduction to Kubernetes (LFS158)",
+  "platform": "Linux Foundation",
+  "url": "https://training.linuxfoundation.org/training/introduction-to-kubernetes/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Linux Foundation course on Kubernetes architecture and workloads."
+ },
+ {
+  "skills": [
+   "terraform"
+  ],
+  "title": "Get started with Terraform on AWS",
+  "platform": "HashiCorp Developer",
+  "url": "https://developer.hashicorp.com/terraform/tutorials/aws-get-started",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official tutorials on writing, applying and changing infrastructure with Terraform."
+ },
+ {
+  "skills": [
+   "ansible"
+  ],
+  "title": "Getting started with Ansible",
+  "platform": "Ansible",
+  "url": "https://docs.ansible.com/projects/ansible/latest/getting_started/index.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official introduction to inventories, playbooks and modules."
+ },
+ {
+  "skills": [
+   "jenkins"
+  ],
+  "title": "Jenkins tutorials",
+  "platform": "jenkins.io",
+  "url": "https://www.jenkins.io/doc/tutorials/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official tutorials on building pipelines in Jenkins."
+ },
+ {
+  "skills": [
+   "ci/cd"
+  ],
+  "title": "Continuous integration (Full Stack Open, part 11)",
+  "platform": "University of Helsinki",
+  "url": "https://fullstackopen.com/en/part11",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Part of Full Stack Open on GitHub Actions pipelines, testing and deployment."
+ },
+ {
+  "skills": [
+   "git"
+  ],
+  "title": "Pro Git",
+  "platform": "git-scm.com",
+  "url": "https://git-scm.com/book/en/v2",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "The official Git book: basics, branching and working with remotes."
+ },
+ {
+  "skills": [
+   "git"
+  ],
+  "title": "Learn Git Branching",
+  "platform": "learngitbranching.js.org",
+  "url": "https://learngitbranching.js.org/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Interactive visual exercises on commits, branches, merges and rebases."
+ },
+ {
+  "skills": [
+   "react.js"
+  ],
+  "title": "Learn React",
+  "platform": "react.dev",
+  "url": "https://react.dev/learn",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official React guide: components, state and hooks."
+ },
+ {
+  "skills": [
+   "react native"
+  ],
+  "title": "React Native (Full Stack Open, part 10)",
+  "platform": "University of Helsinki",
+  "url": "https://fullstackopen.com/en/part10",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Part of Full Stack Open on building mobile apps with React Native."
+ },
+ {
+  "skills": [
+   "node.js"
+  ],
+  "title": "Node.js and Express (Full Stack Open, part 3)",
+  "platform": "University of Helsinki",
+  "url": "https://fullstackopen.com/en/part3",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Part of Full Stack Open on building a REST backend with Node.js and Express."
+ },
+ {
+  "skills": [
+   "graphql"
+  ],
+  "title": "GraphQL (Full Stack Open, part 8)",
+  "platform": "University of Helsinki",
+  "url": "https://fullstackopen.com/en/part8",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Part of Full Stack Open on GraphQL servers and clients."
+ },
+ {
+  "skills": [
+   "flutter"
+  ],
+  "title": "Flutter learning pathway",
+  "platform": "Flutter",
+  "url": "https://docs.flutter.dev/learn/pathway",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Flutter path from the first app to layouts, state and networking."
+ },
+ {
+  "skills": [
+   "android",
+   "kotlin"
+  ],
+  "title": "Android Basics with Compose",
+  "platform": "Android Developers",
+  "url": "https://developer.android.com/courses/android-basics-compose/course",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Google course on Kotlin and building Android apps with Jetpack Compose."
+ },
+ {
+  "skills": [
+   "html"
+  ],
+  "title": "Learn HTML",
+  "platform": "web.dev",
+  "url": "https://web.dev/learn/html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Google web.dev course on semantic, accessible HTML."
+ },
+ {
+  "skills": [
+   "css"
+  ],
+  "title": "Learn CSS",
+  "platform": "web.dev",
+  "url": "https://web.dev/learn/css",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Google web.dev course on the box model, layout, flexbox and grid."
+ },
+ {
+  "skills": [
+   "angular.js"
+  ],
+  "title": "Learn Angular",
+  "platform": "angular.dev",
+  "url": "https://angular.dev/tutorials/learn-angular",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official interactive Angular tutorial in the browser."
+ },
+ {
+  "skills": [
+   "vue.js"
+  ],
+  "title": "Vue.js Tutorial",
+  "platform": "vuejs.org",
+  "url": "https://vuejs.org/tutorial/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official interactive Vue tutorial in the browser."
+ },
+ {
+  "skills": [
+   "next.js"
+  ],
+  "title": "Learn Next.js",
+  "platform": "Vercel",
+  "url": "https://nextjs.org/learn",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official course building a dashboard app with Next.js."
+ },
+ {
+  "skills": [
+   "django"
+  ],
+  "title": "Django Girls Tutorial",
+  "platform": "Django Girls",
+  "url": "https://tutorial.djangogirls.org/en/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Step-by-step tutorial building and publishing a blog with Django."
+ },
+ {
+  "skills": [
+   "django",
+   "javascript"
+  ],
+  "title": "CS50's Web Programming with Python and JavaScript",
+  "platform": "Harvard CS50",
+  "url": "https://cs50.harvard.edu/web/",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": true,
+  "description": "Harvard course on Django, JavaScript, SQL and web app design."
+ },
+ {
+  "skills": [
+   "laravel"
+  ],
+  "title": "30 Days to Learn Laravel",
+  "platform": "Laracasts",
+  "url": "https://laracasts.com/series/30-days-to-learn-laravel-11",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free video series building an application with Laravel."
+ },
+ {
+  "skills": [
+   "flask"
+  ],
+  "title": "The Flask Mega-Tutorial",
+  "platform": "miguelgrinberg.com",
+  "url": "https://blog.miguelgrinberg.com/post/the-flask-mega-tutorial-part-i-hello-world",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Long-running free tutorial building a full web application with Flask."
+ },
+ {
+  "skills": [
+   "fastapi"
+  ],
+  "title": "FastAPI Tutorial - User Guide",
+  "platform": "fastapi.tiangolo.com",
+  "url": "https://fastapi.tiangolo.com/tutorial/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official FastAPI guide: routes, parameters, models and dependencies."
+ },
+ {
+  "skills": [
+   "spring"
+  ],
+  "title": "Building an Application with Spring Boot",
+  "platform": "spring.io",
+  "url": "https://spring.io/guides/gs/spring-boot/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Spring guide to creating and testing a Spring Boot application."
+ },
+ {
+  "skills": [
+   "agile"
+  ],
+  "title": "Agile Coach",
+  "platform": "Atlassian",
+  "url": "https://www.atlassian.com/agile",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Atlassian guides on Scrum, Kanban, sprints and agile planning."
+ },
+ {
+  "skills": [
+   "test automation"
+  ],
+  "title": "Test Automation University",
+  "platform": "Applitools",
+  "url": "https://testautomationu.applitools.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free courses on test automation with Selenium, Cypress, Playwright and API testing."
+ },
+ {
+  "skills": [
+   "playwright"
+  ],
+  "title": "Playwright: getting started",
+  "platform": "playwright.dev",
+  "url": "https://playwright.dev/docs/intro",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Playwright docs: installing, writing and running end-to-end tests."
+ },
+ {
+  "skills": [
+   "cypress"
+  ],
+  "title": "Cypress Learn",
+  "platform": "Cypress",
+  "url": "https://learn.cypress.io/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Cypress courses on end-to-end and component testing."
+ },
+ {
+  "skills": [
+   "selenium"
+  ],
+  "title": "Selenium WebDriver: getting started",
+  "platform": "selenium.dev",
+  "url": "https://www.selenium.dev/documentation/webdriver/getting_started/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Official Selenium guide to installing libraries and writing the first script."
+ },
+ {
+  "skills": [
+   "postman"
+  ],
+  "title": "Postman Academy",
+  "platform": "Postman",
+  "url": "https://academy.postman.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Postman courses on API testing and automation."
+ },
+ {
+  "skills": [
+   "owasp",
+   "penetration testing"
+  ],
+  "title": "Web Security Academy",
+  "platform": "PortSwigger",
+  "url": "https://portswigger.net/web-security",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Free labs on SQL injection, XSS, access control and other OWASP vulnerabilities."
+ },
+ {
+  "skills": [
+   "salesforce"
+  ],
+  "title": "Trailhead",
+  "platform": "Salesforce",
+  "url": "https://trailhead.salesforce.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free Salesforce learning modules with hands-on challenges."
+ },
+ {
+  "skills": [
+   "sap"
+  ],
+  "title": "SAP Learning",
+  "platform": "SAP",
+  "url": "https://learning.sap.com/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free SAP learning journeys on SAP products and technologies."
+ }
+]

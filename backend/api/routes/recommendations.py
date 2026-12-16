@@ -18,6 +18,7 @@ from application.recommendations import RecommendationService
 from core.errors import ServiceError
 from core.logging import format_server_timing, log_failure, log_recommend_timing
 from infrastructure import database, guest_sessions
+from infrastructure.ml.course_finder import course_matches_filters
 
 router = APIRouter()
 
@@ -77,8 +78,15 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
 
 @router.post('/courses/filter', response_model=CoursesResponse, response_model_exclude_unset=True)
 def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_finder)):
-    return {'courses_by_skills': courses.update_courses_by_filters(
-        skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)}
+    found = courses.update_courses_by_filters(skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)
+    # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
+    stored = database.get_skill_courses(payload.skills_gaps, payload.lang) or {}
+    for skill, items in stored.items():
+        free = [course for course in items or [] if course.get('price_type') == 'free'
+                and course_matches_filters(course, payload.filters or {})]
+        if free:
+            found[skill] = free
+    return {'courses_by_skills': found}
 
 
 @router.post('/recommendation/progress-impact', response_model=ProgressImpactResponse)

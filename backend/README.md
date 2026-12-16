@@ -38,7 +38,12 @@ Profiles are rebuilt at most once an hour from vacancies of the last 30 days. Ev
 
 ## Courses and learning plans
 
-Courses come from `data/all_courses.csv`. A course matches when its title or topic names the skill as a whole word; ambiguous names (C, R, Go, 1C) need context listed in `SEARCH_TERMS` in `infrastructure/ml/course_finder.py`. Loading the catalog takes about a minute on the free host, so results are stored per skill and language in `careerflow.skill_courses` and filled in the background (`ingestion/courses.py` backfills them). Prices, availability and ratings are not verified.
+Each skill gets one course per site language, stored in `careerflow.skill_courses`.
+
+- **Free courses, weekly** (`ingestion/free_courses.py`, [workflow](../.github/workflows/refresh-courses.yml)). Sources, in order of preference within the reader's language: the hand-picked list in `data/free_courses.json`, Stepik's public API (free, public, active courses rated at least 4.3 by 10+ reviewers or taken by 3,000+ learners) and Coursera's public catalog (university and DeepLearning.AI courses, free to audit, guided projects excluded). Kazakh readers fall back to Russian, then English; Russian readers to English. Hand-picked links that answer 404 or 410 are dropped. `python -m ingestion.free_courses --dry-run` prints the choice without writing.
+- **Catalog fallback** (`data/all_courses.csv`, ~41,700 courses, mostly paid Udemy). Used for skills with no free course and for skills that appear between weekly runs (`ingestion/courses.py` adds them daily without overwriting free ones). A course matches when its title or topic names the skill as a whole word; ambiguous names (C, R, Go, 1C) need context listed in `SEARCH_TERMS` in `infrastructure/ml/course_finder.py`. Catalog prices and ratings are not verified.
+
+Course filters on the site keep the stored free course when it passes them and use the catalog otherwise.
 
 Learning plans with free materials and practice tasks live in `data/learning/<skill>.json` (SQL and Python). `scripts/learning_sources.py` checks that every link still answers.
 

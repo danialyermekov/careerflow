@@ -110,6 +110,26 @@ def skill_pattern(skill: str) -> str:
     return rf'(?<![\w+#.]){name}(?![\w+#])'
 
 
+def course_matches_filters(course: dict, filters: dict[str, Any]) -> bool:
+    """Whether one serialized course passes the filters `_apply_dynamic_filters` applies to the catalog."""
+    def lowered(values) -> set[str]:
+        return {str(value).lower() for value in ([values] if isinstance(values, str) else values)}
+    if filters.get('levels') and str(course.get('level') or '').lower() not in lowered(filters['levels']):
+        return False
+    if filters.get('price_types') and str(course.get('price_type') or '').lower() not in lowered(filters['price_types']):
+        return False
+    if filters.get('platforms') and str(course.get('platform') or '').lower() not in lowered(filters['platforms']):
+        return False
+    if filters.get('languages') and course.get('language') not in set(filters['languages']):
+        return False
+    if filters.get('has_certificate') is not None and bool(course.get('certificate')) != bool(filters['has_certificate']):
+        return False
+    query = str(filters.get('search_query') or '').lower().strip()
+    if query and query not in f"{course.get('title') or ''} {course.get('description') or ''}".lower():
+        return False
+    return True
+
+
 class CourseFinderService:
     def __init__(self):
         self.courses, self.profession_profiles = load_courses()

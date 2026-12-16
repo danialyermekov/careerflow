@@ -1,0 +1,30 @@
+name: Refresh free courses
+on:
+  schedule:
+    - cron: '0 4 * * 1'  # weekly, Monday 04:00 UTC (10:00 in Almaty), after the daily vacancy collection
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: refresh-courses
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --no-dev
+        working-directory: backend
+      # Stepik and Coursera public APIs plus the hand-picked list in backend/data/free_courses.json; dead links are
+      # dropped. Rewrites careerflow.skill_courses, one course per skill and language.
+      - name: Refresh free courses
+        run: uv run --locked --no-dev python -m ingestion.free_courses
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

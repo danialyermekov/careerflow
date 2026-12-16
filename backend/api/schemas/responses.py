@@ -56,6 +56,8 @@ class CourseResponse(BaseModel):
     language: str | None = None
     price_type: str | None = None
     price: float | None = None
+    access: str | None = None  # 'audit': free to study, certificate paid (Coursera)
+    checked_at: str | None = None  # date the free-course refresh last found the link alive
 
 
 class SkillCourses(BaseModel):
