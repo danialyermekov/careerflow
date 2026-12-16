@@ -3,13 +3,18 @@ import styles from '../Results.module.css'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 
 export default function AllProfessionsPanel({ professions, selected, ranks, topName, profLabel, t,
-  sortOptions, sortBy, onSort, onSelect, onOpenDetails, marketTrackCount }) {
+  sortOptions, sortBy, onSort, onSelect, onOpenDetails, marketTrackCount, formatSkill = skill => skill }) {
   const { lang } = useApp()
   const criterion = { skill: 'skill_match', profile: 'profile_match', trend: 'trend_score', market: 'market_share' }[sortBy]
   const sortLabel = sortOptions.find(option => option.key === sortBy)?.label
   const secondary = profession => {
-    if (!criterion) return profession.skillCoverage
-      ? t.review.coverageCount(profession.skillCoverage.known.length, profession.skillCoverage.total) : t.review.gapUnavailable
+    // The row already shows "3 of 8"; name the first missing skills instead of repeating the count.
+    if (!criterion) {
+      const missing = profession.skillCoverage?.missing
+      if (!missing) return t.review.gapUnavailable
+      return missing.length ? `${t.review.skillGaps}: ${missing.slice(0, 3).map(item => formatSkill(item.skill)).join(', ')}${missing.length > 3 ? '…' : ''}`
+        : t.review.gapEmpty
+    }
     const signal = profession.breakdown.find(item => item.key === criterion)
     if (!signal.available) return `${sortLabel}: —`
     return sortBy === 'market' ? `${t.review.demandShare}: ${t.review.marketPercentage(signal.raw)}`

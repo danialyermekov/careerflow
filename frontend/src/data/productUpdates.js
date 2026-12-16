@@ -1,5 +1,11 @@
 // Dates describe the evidence, not inferred deployment times. See design/CONTENT_MAINTENANCE_AUDIT.md.
 export const productUpdates = [{
+  date: '2026-12-16',
+  dateLabel: 'availabilityVerified',
+  commit: 'bdf99efe3c8328e3b799f59581fba7c5fec89c75',
+  title: 'marketRelease',
+  changes: 'marketChanges',
+}, {
   date: '2026-10-14',
   dateLabel: 'availabilityVerified',
   commit: '6be6e3505c35e6d16f01a20f4edbc5600f523f0b',
@@ -19,9 +25,11 @@ export const productUpdates = [{
   changes: 'mvpChanges',
 }]
 
+// Shown in this order; a group without items is hidden. Every key needs roadmapItems and roadmapDetails
+// in productI18n.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
-  completed: ['career-ranking', 'skill-gaps', 'learning-roadmaps', 'career-comparison', 'course-discovery', 'private-accounts', 'community-feedback', 'guided-demo', 'ai-preview'],
-  inProgress: [],
-  planned: [],
-  exploring: ['market-refresh', 'more-careers', 'recommendation-quality'],
+  inProgress: ['sql-practice', 'market-filters'],
+  planned: ['python-practice', 'return-visit'],
+  completed: ['live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
+  exploring: ['more-sources', 'kazakh-materials', 'recommendation-quality'],
 }

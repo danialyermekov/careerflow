@@ -139,7 +139,8 @@ const getProfessionSkillCoverage = (results, profession) => {
   if (full == null || gap == null) return null
   const all = flattenRoadmapSkills(full)
   const missing = new Set(flattenRoadmapSkills(gap).map(({ cat, skill }) => `${cat}::${normalizeSkillKey(skill)}`))
-  return { total: all.length, known: all.filter(({ cat, skill }) => !missing.has(`${cat}::${normalizeSkillKey(skill)}`)) }
+  const isMissing = ({ cat, skill }) => missing.has(`${cat}::${normalizeSkillKey(skill)}`)
+  return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing) }
 }
 
 const mergeAudioChunks = chunks => {
@@ -1718,7 +1719,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
           {/* ─ ALL PROFESSIONS ─ */}
           {tab === 'all' && (
-            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={top_profession}
+            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={top_profession} formatSkill={cap}
               marketTrackCount={Object.keys(results.demand_scores || {}).length}
               profLabel={profLabel} t={t} sortOptions={SORT_OPTIONS} sortBy={sortBy} onSort={setSortBy}
               onSelect={setSelectedProf} onOpenDetails={() => { detailFocusRequested.current = true; setTab('best') }}

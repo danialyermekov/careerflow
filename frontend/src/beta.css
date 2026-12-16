@@ -79,7 +79,19 @@
 .maintenancePage .releaseDate { margin: 0 0 6px !important; color: var(--text-3) !important; font-size: var(--text-caption) !important; }
 .maintenancePage .releaseTimeline a { display: inline-flex; align-items: center; margin-top: 8px; font-size: var(--text-caption); font-weight: 500; }
 .maintenancePage li { overflow-wrap: anywhere; }
-.roadmapGroup li { scroll-margin-top: 120px; }
+.roadmapGroup { display: grid; gap: var(--space-3); }
+.roadmapGroup h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-ui); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-2); }
+.roadmapGroup h2::before { content: ''; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--text-3); }
+.roadmapGroup[data-group="inProgress"] h2::before { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.roadmapGroup[data-group="completed"] h2::before { background: var(--data-positive); }
+.roadmapCount { color: var(--text-3); font-weight: 500; }
+.productPage .roadmapCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.productPage .roadmapCard { margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); scroll-margin-top: 120px; }
+.roadmapGroup[data-group="inProgress"] .roadmapCard { border-color: var(--border-hover); }
+.roadmapGroup[data-group="exploring"] .roadmapCard { background: transparent; border-style: dashed; }
+.roadmapCard h3 { margin: 0 0 6px; font-size: var(--text-body); font-weight: 600; color: var(--text); }
+.productPage .roadmapCard p { margin: 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
+.roadmapCard:target { border-color: var(--accent); }
 
 /* Account recommendation history list */
 .accountHistoryList { list-style: none; padding: 0 !important; margin: 14px 0 0 !important; border-top: 1px solid var(--border); }
