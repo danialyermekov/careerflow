@@ -304,7 +304,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
         {enriched.map(item => (
           <div key={`${item.cat}-${item.skill}`} data-skill={item.skill} className={`${styles.dependencyNode} ${item.isDone ? styles.dependencyDone : item.ready ? styles.dependencyReady : styles.dependencyLocked}`}>
             <div className={styles.dependencyNodeTop}>
-              <h4>{cap(item.skill)}</h4>
+              <h3>{cap(item.skill)}</h3>
               <strong>{item.isDone ? profileSkills.has(item.key) ? t.review.fromProfile : t.review.selfMarked : item.ready ? t.results.ready : t.results.locked}</strong>
             </div>
             <div className={styles.dependencyPrereq}>

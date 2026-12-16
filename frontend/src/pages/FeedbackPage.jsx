@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
+import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonCards } from '../components/Skeleton'
 import { getPublicFeedback, voteFeedback } from '../utils/api'
 
@@ -60,8 +61,8 @@ export default function FeedbackPage() {
     </div>
     <section id="feedback-list" role="tabpanel" aria-labelledby={`tab-${type}`} aria-busy={status === 'loading'}>
       {status === 'loading' && <SkeletonCards count={4} rows={3} grid label={t.beta.loading} />}
-      {status === 'error' && <p role="alert">{text.loadError} <button onClick={() => setRevision(value => value + 1)}>{text.retry}</button></p>}
-      {status === 'ready' && !items.length && <p className="publicEmpty">{type === 'review' ? text.noReviews : text.noFeatures}</p>}
+      {status === 'error' && <ErrorState message={text.loadError} retryLabel={text.retry} onRetry={() => setRevision(value => value + 1)} />}
+      {status === 'ready' && !items.length && <EmptyState message={type === 'review' ? text.noReviews : text.noFeatures} />}
       <div className="feedbackGrid">{items.map(item => <article className="feedbackCard" key={item.id}>
         {item.type === 'review' ? <p className="reviewStars" aria-label={`${item.rating}/5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</p> : <h2>{item.title}</h2>}
         {item.message && <p className="feedbackMessage">{item.message}</p>}

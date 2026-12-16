@@ -24,5 +24,7 @@
 .settings button:hover { border-color: var(--accent); }
 .settings :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings p { margin: 8px 0 0; line-height: 1.45; }
+.settings a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.settings a:hover { text-decoration-color: currentColor; }
 .status { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .status span { flex: 1; }

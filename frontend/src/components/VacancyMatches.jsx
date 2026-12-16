@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useVacancyMatches } from '../utils/useMarketData'
+import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
 import styles from './VacancyMatches.module.css'
 
@@ -44,7 +45,7 @@ function VacancyCard({ job, lang, t }) {
   const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t)].filter(Boolean)
   return <li className={styles.row}>
     <div className={styles.jobMain}>
-      <h4 className={styles.jobTitle}>{job.title}</h4>
+      <h3 className={styles.jobTitle}>{job.title}</h3>
       {!!meta.length && <p className={styles.meta}>{meta.join(' · ')}</p>}
       {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
       {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
@@ -122,8 +123,8 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
       </div>}
     </header>
     {state.status === 'loading' && <SkeletonCards count={3} rows={2} label={text.loading} />}
-    {state.status === 'error' && <p className={styles.note}>{text.error}</p>}
-    {data && !data.total && <p className={styles.note}>{text.noJobs}</p>}
+    {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
+    {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
       {jobs.length
@@ -146,7 +147,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
             </nav>
           </div>}
         </>
-        : <p className={styles.note}>{view === 'ready' ? text.readyEmpty : text.almostEmpty}</p>}
+        : <EmptyState message={view === 'ready' ? text.readyEmpty : text.almostEmpty} />}
     </>}
     <p className={styles.sourceNote}>{text.sourceNote}</p>
   </section>
