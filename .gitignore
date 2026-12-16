@@ -15,6 +15,7 @@ frontend/dev-server.*.log
 !/docs/architecture.md
 !/docs/ranking-evaluation.md
 !/docs/screenshots/
+!/docs/ui-audit/
 /scripts/
 /CHANGELOG.md
 
