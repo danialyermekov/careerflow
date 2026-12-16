@@ -7,10 +7,18 @@ Two kinds of posting inflate demand without being real openings:
 - reposts and copies: the same company and title in one profession, listed again under a new id.
   They count once, as the most recently published copy.
 """
+import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 STALE_AFTER = timedelta(days=60)
+
+# A posting is open to juniors when the source labels it intern or entry level, or, without a senior label,
+# when its title says so. About half of the postings carry no label at all; they are not counted as junior.
+JUNIOR_LABELS = {'intern', 'entry-level'}
+SENIOR_LABELS = {'senior', 'manager', 'director'}
+JUNIOR_TITLE = re.compile(r'\b(junior|jr\.?|intern(ship)?|trainee|graduate|entry[- ]level)\b|джун|джуниор|стаж[её]р|младш|начинающ',
+                          re.IGNORECASE)
 
 
 def posted_at(row: dict) -> datetime:
@@ -19,6 +27,15 @@ def posted_at(row: dict) -> datetime:
 
 def is_fresh(row: dict, at: datetime) -> bool:
     return posted_at(row) >= at - STALE_AFTER
+
+
+def is_junior(row: dict) -> bool:
+    label = (row.get('seniority') or '').lower()
+    if label in JUNIOR_LABELS:
+        return True
+    if label in SENIOR_LABELS:
+        return False
+    return bool(JUNIOR_TITLE.search(row.get('title') or ''))
 
 
 def posting_key(row: dict) -> tuple[str, str, str]:
