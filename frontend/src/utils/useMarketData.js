@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react'
+import { getMarket, getVacancyMatches } from './api'
+
+// Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data }.
+function useLoad(load, key, valid) {
+  const [state, setState] = useState({ status: key == null ? 'idle' : 'loading' })
+  useEffect(() => {
+    if (key == null) return undefined
+    let active = true
+    setState({ status: 'loading' })
+    Promise.resolve(load())
+      .then(data => {
+        if (!active) return
+        if (!valid(data)) throw new Error('Unexpected response')
+        setState({ status: 'done', data })
+      })
+      .catch(() => active && setState({ status: 'error' }))
+    return () => { active = false }
+  }, [key]) // load and valid change with key
+  return state
+}
+
+// Vacancies of a profession matched against the user's skills. Pass profession null to skip loading.
+export function useVacancyMatches(profession, skills) {
+  const skillKey = (skills || []).join('\u0000')
+  return useLoad(() => getVacancyMatches(profession, skillKey ? skillKey.split('\u0000') : []),
+    profession == null ? null : `${profession}\u0001${skillKey}`,
+    data => !!data && Array.isArray(data.ready) && Array.isArray(data.almost))
+}
+
+// Daily history of open vacancies for a profession, or the whole market when profession is ''.
+export function useMarket(profession, days = 30) {
+  return useLoad(() => getMarket(profession || null, days), profession == null ? null : `${profession}\u0001${days}`,
+    data => !!data && Array.isArray(data.series))
+}

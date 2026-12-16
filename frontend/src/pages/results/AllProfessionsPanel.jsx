@@ -37,7 +37,14 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
             <span className={styles.careerRowHeading}>
               <span className={styles.careerRank} aria-label={`${t.results.overallRank} ${ranks[profession.name]}`}>#{ranks[profession.name]}</span>
               <span className={styles.careerName}>{profLabel(profession.name)} {profession.name === topName && <span className={styles.careerTopBadge}>{t.results.bestMatch}</span>}</span>
-              <strong className={styles.careerScore}>{profession.final_score == null ? '—' : formatMatchScore(profession.final_score, lang)}</strong>
+              <span className={styles.careerKeySkills}>
+                <strong>{profession.skillCoverage ? t.shell.coverageOf(profession.skillCoverage.known.length, profession.skillCoverage.total) : '—'}</strong>
+                <small>{t.shell.keySkills}</small>
+              </span>
+              <span className={styles.careerScore}>
+                <strong>{profession.final_score == null ? '—' : formatMatchScore(profession.final_score, lang)}</strong>
+                <small>{t.shell.rankIndex}</small>
+              </span>
             </span>
             <span className={styles.careerRowMeta}>{secondary(profession)}</span>
           </button>

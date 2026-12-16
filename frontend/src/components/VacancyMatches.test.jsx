@@ -64,26 +64,11 @@ test('formats canonical skill names for display', () => {
   expect(['powerbi', 'react.js', 'c#', 'airflow', 'sql'].map(skillLabel)).toEqual(['Power BI', 'React', 'C#', 'Airflow', 'SQL'])
 })
 
-test.each(['en', 'ru', 'kk'])('shows what the jobs ask for and the weighted coverage in %s', async lang => {
-  const text = translations[lang].vacancies
-  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 40, days: 30, ready: [job('etl')], almost: [],
-    market: { sample: 40, reliable: true, coverage: 0.583, skills: [
-      { skill: 'sql', share: 0.82, known: true }, { skill: 'airflow', share: 0.54, known: false }] } })
-  await render(lang)
-  expect(container.textContent).toContain(text.marketTitle)
-  expect(container.textContent).toContain(text.coverage(58))
-  expect(container.textContent).toContain(text.marketShare(82))
-  expect(container.textContent).toContain(`✓ ${text.known}`)
-  expect(container.textContent).not.toContain(text.unreliable(40))
-  const bars = [...container.querySelectorAll('[aria-hidden="true"] i')].map(bar => bar.style.width)
-  expect(bars).toEqual(['82%', '54%'])
-})
-
-test('marks a small sample as an early signal', async () => {
-  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 7, days: 30, ready: [], almost: [],
-    market: { sample: 7, reliable: false, coverage: 0, skills: [{ skill: 'sql', share: 0.5, known: false }] } })
-  await render()
-  expect(container.textContent).toContain(translations.en.vacancies.unreliable(7))
+test('uses matches passed by the page instead of loading them again', async () => {
+  const matches = { status: 'done', data: { profession: 'Data Engineer', total: 1, days: 30, ready: [job('shared')], almost: [] } }
+  await act(async () => root.render(<AppProvider initialLanguage="en"><VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['Python']} matches={matches} /></AppProvider>))
+  expect(api.getVacancyMatches).not.toHaveBeenCalled()
+  expect(container.textContent).toContain('shared')
 })
 
 test('lists nice-to-have skills apart from the ones to learn', async () => {

@@ -73,7 +73,7 @@ describe('Results component', () => {
     document.body.appendChild(container)
     root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
-    const open = container.querySelector('.aiFab')
+    const open = container.querySelector('[data-assistant-open]')
     await act(async () => open.click())
     await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.byok).click())
   })
@@ -160,16 +160,18 @@ describe('Results component', () => {
     expect(container.querySelector('.advisorByok .assistantAction')).not.toBeNull()
   })
 
-  test('AI CTA button is rendered near top recommendation and dynamically updates label', async () => {
-    const ctaBtn = container.querySelector('.heroActions .advisorLink')
-    expect(ctaBtn).not.toBeNull()
-    expect(ctaBtn.textContent).toContain(translations.en.results.askAiRecommendation)
+  test('one assistant button in the top bar names the configured provider', async () => {
+    expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
+    expect(container.querySelector('.aiFab')).toBeNull()
+    const ctaBtn = container.querySelector('[data-assistant-open]')
+    expect(ctaBtn.textContent).toBe(translations.en.shell.assistant)
+    expect(ctaBtn.getAttribute('aria-label')).toBe(translations.en.results.askAiRecommendation)
 
     await act(async () => saveLLMSettings('anthropic', 'test-key'))
-    expect(ctaBtn.textContent).toContain(translations.en.results.askClaudeRecommendation)
+    expect(ctaBtn.getAttribute('aria-label')).toBe(translations.en.results.askClaudeRecommendation)
 
     await act(async () => saveLLMSettings('gemini', 'test-key'))
-    expect(ctaBtn.textContent).toContain(translations.en.results.askGeminiRecommendation)
+    expect(ctaBtn.getAttribute('aria-label')).toBe(translations.en.results.askGeminiRecommendation)
   })
 
   test('clicking AI CTA button opens the AI Advisor drawer', async () => {
@@ -263,8 +265,7 @@ describe('editorial results navigation and Best Match', () => {
       expect(onEditProfile).toHaveBeenCalledWith(edited._formData)
     } else expect(container.textContent).not.toContain(translations.en.review.incompleteProfile)
     if (known === 3) expect(gap.textContent).toContain(translations.en.review.gapEmpty)
-    const actions = [...gap.querySelectorAll('button')]
-    await act(async () => actions[0].click())
+    await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain('Data Analyst')
     expect(JSON.stringify(edited.roadmaps_by_profession['Data Analyst'].gap.programming)).toBe(JSON.stringify(full.slice(known)))
   })
@@ -307,7 +308,7 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => detail.querySelector('summary').click())
     expect(detail.open).toBe(true)
     expect(edited.classification_scores['Data Analyst']).toBe(raw)
-    expect(container.querySelector('.heroScore').textContent).toContain('95.0')
+    expect(container.querySelector('[data-rank-index]').textContent).toContain('95.0')
   })
 
   test('compact context retains inputs without duplicated rankings/history/roadmap and actions remain accessible', async () => {
@@ -321,7 +322,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(actions).not.toBeNull()
     await act(async () => actions.querySelector('summary').click())
     expect(actions.open).toBe(true)
-    for (const label of ['downloadPdf', 'copyRoadmap', 'shareResults', 'saveResult', 'newAnalysis']) {
+    for (const label of ['downloadPdf', 'copyRoadmap', 'saveResult', 'newAnalysis']) {
       expect([...actions.querySelectorAll('button')].some(b => b.textContent === translations.en.results[label])).toBe(true)
     }
     expect(container.querySelectorAll('.signalMaximum')).toHaveLength(0)
@@ -336,7 +337,7 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => context.querySelector('summary').click())
     const summary = context.querySelector('.profileInputs')
     expect(summary.textContent).not.toContain('Computer Science')
-    expect(container.querySelector('.contextHeading').textContent).not.toContain('GPA')
+    expect(container.querySelector('aside').textContent).not.toContain('GPA')
     expect(summary.textContent).toContain('Python')
     expect(summary.textContent).not.toContain('0.12')
     expect(context.querySelector('.evaluationInputs')).toBeNull()
@@ -374,7 +375,7 @@ describe('editorial results navigation and Best Match', () => {
   test('unavailable preview hides its composer and offers BYOK', async () => {
     api.getRecommendationHistory.mockResolvedValue({ items: [] })
     jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'preview-owner' }, loading: false })
-    await act(async () => container.querySelector('.aiFab').click())
+    await act(async () => container.querySelector('[data-assistant-open]').click())
     expect(container.querySelector('.advisorPreview [data-advisor-composer]')).toBeNull()
     expect(container.querySelector('.advisorPreview .previewQuota')).toBeNull()
     expect(container.querySelector('.advisorPreview').textContent).toContain(translations.en.experience.unavailable)
@@ -395,7 +396,7 @@ describe('editorial results navigation and Best Match', () => {
     try {
       Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
       window.AudioContext = undefined
-      await act(async () => { saveLLMSettings('gemini', 'polish-browser-key'); container.querySelector('.aiFab').click() })
+      await act(async () => { saveLLMSettings('gemini', 'polish-browser-key'); container.querySelector('[data-assistant-open]').click() })
       const microphone = () => container.querySelector(`button[aria-label="${translations.en.results.voiceRecord}"]`)
       expect(microphone().hidden).toBe(true)
       const getUserMedia = jest.fn()
@@ -434,7 +435,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(html).toContain(translations.en.review.manualProgress)
     expect(html).toContain(translations.en.results.courseCatalogNote)
     expect(html).toContain('Noto+Serif')
-    await act(async () => button(translations.en.results.tabs.best).click())
+    await act(async () => button(translations.en.shell.nav.best).click())
     expect(container.querySelectorAll('[data-tour-slot="recommendation"],[data-tour-slot="explanation"]')).toHaveLength(2)
     await act(async () => container.querySelector('button[aria-label*="Ask"]').click())
     expect(container.querySelector('.advisorModal[open] .chatSidebar')).not.toBeNull()
@@ -494,7 +495,7 @@ describe('editorial All Professions master-detail', () => {
   const rows = () => [...container.querySelectorAll('.careerRanking .careerSelect')]
   const detail = () => container.querySelector('#selected-career-details')
   const button = text => [...container.querySelectorAll('button')].find(el => el.textContent === text)
-  const openAll = async () => act(async () => button(translations.en.results.tabs.all).click())
+  const openAll = async () => act(async () => button(translations.en.shell.nav.all).click())
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
@@ -520,7 +521,7 @@ describe('editorial All Professions master-detail', () => {
     for (const row of rows()) {
       expect(row.querySelector('.careerRank').textContent).toBe(`#${overall.indexOf(names.indexOf(row.dataset.profession)) + 1}`)
       expect(row.querySelector('.careerRank').getAttribute('aria-label')).toContain(translations.en.results.overallRank)
-      expect(row.querySelector('.careerScore').textContent).toBe(`${(result.final_scores[row.dataset.profession] * 100).toFixed(1)} / 100`)
+      expect(row.querySelector('.careerScore strong').textContent).toBe(`${(result.final_scores[row.dataset.profession] * 100).toFixed(1)} / 100`)
       if (sort === 'market') expect(row.querySelector('.careerRowMeta').textContent).toBe(`${translations.en.review.demandShare}: ${translations.en.review.marketPercentage(result.demand_scores[row.dataset.profession].market_share)}`)
       else if (sort !== 'score') expect(row.querySelector('.careerRowMeta').textContent).toContain(translations.en.review.index)
       else expect(row.querySelector('.careerRowMeta').textContent).toContain('roadmap skills listed')
@@ -549,7 +550,7 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('.bestName').textContent).toBe(names[1])
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
-    expect(container.querySelector('.heroScore [aria-label="56.0 / 100"]')).not.toBeNull()
+    expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
     expect([...container.querySelectorAll('.signalContribution b')].map(el => el.textContent)).toEqual(['+3.50 points', '+30.00 points', '+17.50 points', '+5.00 points'])
     expect(container.querySelector('.gapAssessment').textContent).toContain('2 of 3')
     expect(container.querySelector('.gapAssessment').textContent).toContain('SQL')
@@ -911,7 +912,8 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('20')
     expect(skill('python').textContent).toContain(translations[lang].review.selfMarked)
-    await click(container.querySelector('.roadmapAdvisor button'))
+    expect(container.querySelector('.roadmapAdvisor')).toBeNull()
+    await click(container.querySelector('[data-assistant-open]'))
     expect(container.querySelector('.chatSidebar')).not.toBeNull()
     expect(api.sendTrialMessage).not.toHaveBeenCalled(); expect(api.sendChatStream).not.toHaveBeenCalled()
   })
@@ -961,7 +963,7 @@ describe('editorial History and Feedback', () => {
     expect(current.textContent).toContain('Currently viewing: Cloud Engineer')
     expect(current.textContent).not.toContain('Run time unavailable')
     await click(current.querySelector('button'))
-    expect(container.querySelector('#results-tab-best').textContent).toBe('Career details')
+    expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.bestName').textContent).toBe('Cloud Engineer')
   })
 
@@ -1022,7 +1024,7 @@ describe('editorial AI Advisor drawer', () => {
     await click(container.querySelector('#results-tab-all'))
     await click(container.querySelector('.careerSelect[data-profession="Cloud Engineer"]'))
     const underlying = container.querySelector('#results-panel'), before = underlying.textContent
-    const trigger = container.querySelector('.resultActions button')
+    const trigger = container.querySelector('[data-assistant-open]')
     await act(async () => { trigger.focus(); trigger.click() })
     expect(drawer()).not.toBeNull(); expect(drawer().getAttribute('aria-modal')).toBe('true')
     expect(drawer().querySelector('.advisorContext').textContent).toContain('Cloud Engineer')
@@ -1037,7 +1039,7 @@ describe('editorial AI Advisor drawer', () => {
   })
 
   test('free consent, draft, quota and conversation survive closing and mode changes', async () => {
-    const trigger = container.querySelector('.aiFab')
+    const trigger = container.querySelector('[data-assistant-open]')
     await act(async () => { trigger.focus(); trigger.click() })
     expect(trigger.closest('[hidden]')).toBeNull()
     const consent = container.querySelector('.freePreview input[type="checkbox"]')
@@ -1061,7 +1063,7 @@ describe('editorial AI Advisor drawer', () => {
 
   test('selected alternative context is supplied to free and BYOK requests through existing history fields', async () => {
     await click(container.querySelector('.alternativeGrid button'))
-    await click(container.querySelector('.aiFab'))
+    await click(container.querySelector('[data-assistant-open]'))
     await act(async () => Simulate.change(container.querySelector('.freePreview input[type="checkbox"]'), { target: { checked: true } }))
     await click(container.querySelector('.previewSuggestions button'))
     expect(api.sendTrialMessage.mock.calls[0][1]).toEqual([{ role: 'user', content: 'The currently selected career is Cloud Engineer. Answer this question about that career using the stored recommendation context.' }])
@@ -1078,7 +1080,7 @@ describe('editorial AI Advisor drawer', () => {
   })
 
   test('Tab stays within active mode, configuration draft survives closing, and resize remains keyboard-operable', async () => {
-    await click(container.querySelector('.aiFab')); await mode('byok')
+    await click(container.querySelector('[data-assistant-open]')); await mode('byok')
     const key = container.querySelector('#llm-api-key')
     key.value = 'unsaved-key'
     const close = drawer().querySelector('.chatCloseBtn')
@@ -1088,12 +1090,12 @@ describe('editorial AI Advisor drawer', () => {
     const width = drawer().querySelector('[role="separator"]')
     await act(async () => Simulate.keyDown(width, { key: 'ArrowLeft' }))
     expect(width.getAttribute('aria-valuenow')).toBe('460')
-    await click(close); await click(container.querySelector('.aiFab'))
+    await click(close); await click(container.querySelector('[data-assistant-open]'))
     expect(container.querySelector('#llm-api-key').value).toBe('unsaved-key')
   })
 
   test('a new recommendation session resets drafts and conversations and ignores stale preview and BYOK responses', async () => {
-    await click(container.querySelector('.aiFab'))
+    await click(container.querySelector('[data-assistant-open]'))
     let finishPreview
     api.sendTrialMessage.mockImplementationOnce(() => new Promise(resolve => { finishPreview = resolve }))
     await act(async () => Simulate.change(container.querySelector('.freePreview input'), { target: { checked: true } }))
@@ -1133,7 +1135,7 @@ describe('editorial AI Advisor drawer', () => {
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
     api.transcribeVoice.mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject }))
     try {
-      await click(container.querySelector('.aiFab')); await mode('byok')
+      await click(container.querySelector('[data-assistant-open]')); await mode('byok')
       await act(async () => saveLLMSettings('gemini', 'test-key'))
       const voice = container.querySelector(`button[aria-label="${translations.en.results.voiceRecord}"]`)
       await click(voice)

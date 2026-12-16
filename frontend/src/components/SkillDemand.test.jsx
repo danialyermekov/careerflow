@@ -1,0 +1,89 @@
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppProvider } from '../context/AppContext'
+import { translations } from '../i18n'
+import { plural } from '../shellI18n'
+import SkillDemand from './SkillDemand'
+import MarketChart from './MarketChart'
+
+let root, container
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+})
+afterEach(() => { act(() => root.unmount()); container.remove() })
+
+const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
+const skills = count => Array.from({ length: count }, (_, index) => ({
+  skill: `skill${index}`, share: (count - index) / 20, known: index % 2 === 0, vacancies: count - index, unlocks: index % 2 ? index : 0,
+}))
+const matches = (items, extra = {}) => ({ status: 'done', data: { total: 40, market: { sample: 40, reliable: true, coverage: .5, skills: items, ...extra } } })
+
+test.each(['en', 'ru', 'kk'])('lists required skills with shares, owned and missing status in %s', async lang => {
+  const text = translations[lang].shell
+  await render(<SkillDemand matches={matches([
+    { skill: 'sql', share: .82, known: true, vacancies: 33, unlocks: 0 },
+    { skill: 'airflow', share: .54, known: false, vacancies: 22, unlocks: 9 },
+  ])} />, lang)
+  const rows = [...container.querySelectorAll('tbody tr')]
+  expect(rows.map(row => row.querySelector('th').textContent)).toEqual(['SQL', 'Airflow'])
+  expect(rows.map(row => row.dataset.known)).toEqual(['true', 'false'])
+  expect(rows[0].textContent).toContain('82%')
+  expect(rows[0].textContent).toContain(text.have)
+  expect(rows[1].textContent).toContain(text.missing)
+  expect(rows[1].textContent).toContain(text.onlyGap(9))
+  expect([...container.querySelectorAll('tbody i')].map(bar => bar.style.width)).toEqual(['82%', '54%'])
+  expect(container.textContent).toContain(text.skillDemandNote('40'))
+})
+
+test('shows eight skills until the reader asks for all of them', async () => {
+  await render(<SkillDemand matches={matches(skills(12))} />)
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(8)
+  const more = container.querySelector('button[aria-expanded]')
+  expect(more.textContent).toBe(translations.en.shell.showAll(12))
+  await act(async () => more.click())
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(12)
+  expect(more.getAttribute('aria-expanded')).toBe('true')
+})
+
+test('marks a small sample and stays empty without data', async () => {
+  await render(<SkillDemand matches={matches(skills(2), { sample: 7, reliable: false })} />)
+  expect(container.textContent).toContain(translations.en.vacancies.unreliable(7))
+  await render(<SkillDemand matches={{ status: 'error' }} />)
+  expect(container.textContent).toBe('')
+})
+
+test('the chart names real dates, ends on the latest value and moves with the keyboard', async () => {
+  const series = [
+    { day: '2026-12-15', open: 3751, new: 3751, reconstructed: true },
+    { day: '2026-12-16', open: 3645, new: 9, reconstructed: false },
+    { day: '2026-12-17', open: 3700, new: 80, reconstructed: false },
+  ]
+  await render(<MarketChart series={series} title="Open vacancies" countedSince="2026-12-16" />)
+  const caption = container.querySelector('figcaption strong')
+  expect(caption.textContent).toBe('Dec 17 · 3,700')
+  expect(container.textContent).toContain('History since Dec 15')
+  expect(container.textContent).toContain(translations.en.shell.chartReconstructed)
+  const plot = container.querySelector('svg')
+  expect(plot.getAttribute('aria-label')).toContain('December 15 · 3751')
+  await act(async () => plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
+  expect(caption.textContent).toBe('Dec 15 · 3,751')
+  await act(async () => plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+  expect(caption.textContent).toBe('Dec 16 · 3,645')
+})
+
+test('the chart explains a missing history', async () => {
+  await render(<MarketChart series={[]} title="Open vacancies" />)
+  expect(container.textContent).toContain(translations.en.shell.chartEmpty)
+})
+
+test('counts agree with each language', () => {
+  expect([1, 2, 5, 11, 21, 22, 25].map(n => plural('ru', n, ['вакансия', 'вакансии', 'вакансий'])))
+    .toEqual(['вакансия', 'вакансии', 'вакансий', 'вакансий', 'вакансия', 'вакансии', 'вакансий'])
+  expect(translations.ru.shell.nextUnlock('Tableau', 9)).toBe('Выучите Tableau: это единственный недостающий навык ещё в 9 вакансиях.')
+  expect(translations.ru.shell.nextUnlock('Tableau', 1)).toContain('в 1 вакансии')
+  expect(translations.en.shell.vacanciesCount(1)).toBe('1 vacancy')
+  for (const lang of ['ru', 'kk']) {
+    expect(Object.keys(translations[lang].shell).sort()).toEqual(Object.keys(translations.en.shell).sort())
+  }
+})

@@ -87,7 +87,7 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(container.textContent).toContain('90.0 / 100')
   expect(container.textContent).toContain('+70.00 points')
   expect(container.textContent).not.toContain('Profile match')
-  expect(container.querySelectorAll('.aiFab')).toHaveLength(1)
+  expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
   expect(container.querySelectorAll('main')).toHaveLength(1)
   expect(container.querySelector('.guidedTour').textContent).toContain('Your Recommendation')
   await act(async () => button('Next').click())

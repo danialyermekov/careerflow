@@ -24,17 +24,17 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test.each([null, 'invalid'])('new or invalid preference %s starts English and light and saves a usable dark toggle', stored => {
+test.each([null, 'invalid'])('new or invalid preference %s starts English and dark and saves a usable light toggle', stored => {
   jest.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU')
   if (stored) localStorage.setItem('lang', stored)
   if (stored) localStorage.setItem('theme', stored)
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
-  expect(document.documentElement.dataset.theme).toBe('light')
-  expect(document.documentElement.lang).toBe('en')
-  expect(localStorage.getItem('theme')).toBe('light')
-  act(() => container.querySelector('button').click())
   expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(document.documentElement.lang).toBe('en')
   expect(localStorage.getItem('theme')).toBe('dark')
+  act(() => container.querySelector('button').click())
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(localStorage.getItem('theme')).toBe('light')
 })
 
 test.each(['en', 'ru', 'kk'])('saved dark preference survives %s language changes and remount', lang => {
@@ -55,11 +55,11 @@ test.each(['en', 'ru', 'kk'])('saved dark preference survives %s language change
   expect(localStorage.getItem('theme')).toBe('light')
 })
 
-test('unavailable browser storage keeps the light default and theme toggle usable', () => {
+test('unavailable browser storage keeps the dark default and theme toggle usable', () => {
   jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage blocked') })
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
-  expect(document.documentElement.dataset.theme).toBe('light')
-  act(() => container.querySelector('button').click())
   expect(document.documentElement.dataset.theme).toBe('dark')
+  act(() => container.querySelector('button').click())
+  expect(document.documentElement.dataset.theme).toBe('light')
 })

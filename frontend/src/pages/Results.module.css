@@ -2896,3 +2896,90 @@
 .historyFeedback { border-top: 1px solid var(--border); }
 .historyFeedback > summary { font: 500 1rem/1.5 var(--font-sans); }
 .historyEmpty { max-width: 65ch; line-height: 1.7; }
+
+/* ─── v3 frame: the shell provides the sidebar and top bar ─────────── */
+.layout, .layout.layoutRightClosed { display: block; min-height: 100dvh; padding-top: 0; background: var(--bg); }
+.main { width: min(1200px, 100%); margin: 0 auto; padding: 28px 32px 80px; }
+.tabs { display: flex; flex-direction: column; gap: 2px; padding: 0; background: none; border: 0; border-radius: 0; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: 500 .875rem/1.4 var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+}
+.tab svg { flex-shrink: 0; color: var(--text-3); }
+.tab:hover { background: var(--bg-tertiary); color: var(--text); }
+.tab.tabActive { background: var(--bg-tertiary); color: var(--text); border: 0; box-shadow: none; }
+.tab.tabActive svg { color: var(--text); }
+.dataDate { font-size: .8125rem; color: var(--text-3); white-space: nowrap; }
+.barButton, .actionsDisclosure summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 500 .8125rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.barButton:hover, .actionsDisclosure summary:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
+.actionsDisclosure summary { list-style: none; }
+.actionsDisclosure summary::-webkit-details-marker { display: none; }
+.actionsMenu { width: 240px; gap: 2px; padding: 6px; border-radius: var(--radius-md); }
+.actionsMenu .actionBtn, .actionsMenu .actionBtnNew {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 500 .8125rem/1.3 var(--font-sans);
+}
+.actionsMenu .actionBtn:hover, .actionsMenu .actionBtnNew:hover { background: var(--bg-tertiary); }
+.profileCount { font-size: .8125rem; color: var(--text); }
+.profileEdit { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font: 500 .8125rem/1.5 var(--font-sans); text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
+.profileEdit:hover { color: var(--text); }
+aside .contextTools summary { min-height: 0; padding: 4px 0; font-size: .75rem; color: var(--text-3); }
+aside .gapChips { gap: 4px; padding: 4px 0; }
+aside .gapChips span { padding: 2px 8px; font-size: .75rem; }
+.sessionNotice { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--border); background: var(--panel); border-radius: var(--radius-md); font-size: .8125rem; }
+.sessionNotice .demoBadge { padding: 2px 8px; border-radius: var(--radius-full); font-size: .75rem; }
+@media (max-width: 960px) {
+  .tabs { flex-direction: row; overflow-x: auto; }
+  .tab { width: auto; flex-shrink: 0; }
+  .main { padding: 20px 16px 64px; }
+  .dataDate { display: none; }
+}
+@media (max-width: 520px) {
+  .barButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Professions list: key-skill coverage leads, the ranking index follows. */
+.careerRowHeading { grid-template-columns: 32px minmax(0, 1fr) 120px 110px; align-items: center; }
+.careerName { font-size: 1rem; }
+.careerKeySkills, .careerRowHeading .careerScore { display: flex; flex-direction: column; align-items: flex-end; gap: 0; }
+.careerKeySkills strong { font: 600 1.125rem/1.3 var(--font-sans); color: var(--text); white-space: nowrap; }
+.careerRowHeading .careerScore strong { font: 500 .875rem/1.4 var(--font-sans); color: var(--text-2); }
+.careerKeySkills small, .careerRowHeading .careerScore small { font-size: .75rem; color: var(--text-3); white-space: nowrap; }
+.careerRow { background: transparent; }
+.careerRanking { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
+.careerRow:last-child { border-bottom: 0; }
+.careerRowSelected { background: var(--bg-tertiary); box-shadow: inset 2px 0 var(--text); }
+@media (max-width: 640px) {
+  .careerRowHeading { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .careerRowHeading .careerScore { display: none; }
+}
