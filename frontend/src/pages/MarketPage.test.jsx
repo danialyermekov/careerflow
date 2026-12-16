@@ -65,10 +65,12 @@ test('choosing a profession loads its own history and the period can be changed'
   expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 7)
 })
 
-test('reports a failed load', async () => {
-  api.getMarket.mockRejectedValue(new Error('down'))
+test('reports a failed load and retries on action', async () => {
+  api.getMarket.mockRejectedValueOnce(new Error('down')).mockResolvedValue(market([day('2026-12-16', 3645)]))
   await render(<MarketPage />)
-  expect(container.querySelector('[role="alert"]').textContent).toBe(translations.en.shell.marketPage.error)
+  expect(container.querySelector('[role="alert"]').textContent).toContain(translations.en.shell.marketPage.error)
+  await act(async () => container.querySelector('[role="alert"] button').click())
+  expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
 test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it really uses in %s', async lang => {

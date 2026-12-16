@@ -24,7 +24,8 @@
 .title span { color: var(--text-3); }
 .subtitle { max-width: 60ch; margin: 0 0 32px; color: var(--text-2); font-size: var(--text-h3); line-height: var(--leading-body); }
 .ctaNote { margin-top: 16px; color: var(--text-3); font-size: var(--text-caption); }
-.ctaNote a { color: var(--text-2); text-underline-offset: 3px; }
+.ctaNote a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.ctaNote a:hover { color: var(--text); text-decoration-color: currentColor; }
 
 .section { padding-top: 88px; padding-bottom: 8px; scroll-margin-top: 88px; }
 .section:focus { outline: none; }

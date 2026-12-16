@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import { useMarket } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
+import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import styles from './MarketPage.module.css'
 
@@ -50,7 +51,7 @@ export default function MarketPage() {
       </div>
     </div>
 
-    {current.status === 'error' && <p className={styles.error} role="alert">{text.error}</p>}
+    {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
 
     {data && <>

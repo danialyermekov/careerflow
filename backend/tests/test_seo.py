@@ -43,6 +43,19 @@ def test_unknown_routes_and_unlisted_files_are_real_404(built_client, path):
     assert response.headers['X-Robots-Tag'] == 'noindex, follow'
 
 
+def test_unknown_browser_html_route_serves_404_app_shell(built_client):
+    html_headers = {'Accept': 'text/html,application/xhtml+xml'}
+    response = built_client.get('/not-a-page', headers=html_headers)
+    assert response.status_code == 404
+    assert 'text/html' in response.headers['content-type']
+    assert '<div id="root"></div>' in response.text
+    assert response.headers['X-Robots-Tag'] == 'noindex, follow'
+    for non_page in ['/api/missing', '/static/missing.js', '/app-shell.html']:
+        asset_res = built_client.get(non_page, headers=html_headers)
+        assert asset_res.status_code == 404
+        assert 'application/json' in asset_res.headers['content-type']
+
+
 def test_robots_sitemap_and_hashed_assets(built_client):
     robots = built_client.get('/robots.txt')
     assert robots.status_code == 200 and robots.headers['content-type'].startswith('text/plain')

@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
 import { getRecommendationHistory, deleteAccount, clearRecommendationHistory } from '../utils/api'
 import BrandLogo from '../components/BrandLogo'
+import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
 import { formatDate, formatMatchScore } from '../utils/scoring'
@@ -88,13 +89,17 @@ export default function Account() {
   const { user, signOut } = useAuth()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('loading')
+  const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    if (user) getRecommendationHistory().then(data => { if (active) { setItems(data.items); setStatus('ready') } }).catch(() => { if (active) setStatus('error') })
+    if (user) {
+      setStatus('loading')
+      getRecommendationHistory().then(data => { if (active) { setItems(data.items); setStatus('ready') } }).catch(() => { if (active) setStatus('error') })
+    }
     return () => { active = false }
-  }, [user])
+  }, [user, revision])
   if (!user) return <Login />
   const remove = async () => {
     if (!window.confirm(t.beta.deleteConfirm)) return
@@ -121,8 +126,8 @@ export default function Account() {
         <h2 id="account-history-title">{t.results.historyTitle}</h2>
         <p className="publicNote">{t.beta.historyNote}</p>
         {status === 'loading' && <SkeletonLines lines={3} label={t.beta.loading} />}
-        {status === 'error' && <p role="alert">{t.beta.loadError}</p>}
-        {status === 'ready' && !items.length && <p className="publicEmpty">{t.beta.emptyHistory}</p>}
+        {status === 'error' && <ErrorState message={t.beta.loadError} retryLabel={t.product.retry} onRetry={() => setRevision(n => n + 1)} />}
+        {status === 'ready' && !items.length && <EmptyState message={t.beta.emptyHistory} />}
         {items.length > 0 && (
           <ul className="accountHistoryList">
             {items.map(item => {

@@ -481,3 +481,13 @@ test.each([404, 500])('unavailable result link (%s) explains recovery and starts
   expect(container.querySelector('[role="alert"]')).toBeNull()
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
+
+test('unknown path renders 404 NotFound page and recovers cleanly to home', async () => {
+  window.history.replaceState({}, '', '/nonexistent-path')
+  await act(async () => root.render(<App />))
+  expect(container.querySelector('h1').textContent).toBe(require('./betaI18n').betaTranslations.en.notFoundTitle)
+  expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow')
+  await act(async () => container.querySelector('a.v3PrimaryBtn').click())
+  expect(window.location.pathname).toBe('/')
+  expect(container.textContent).toContain('How CareerFlow works')
+})

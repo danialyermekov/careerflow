@@ -102,4 +102,13 @@ def serve_frontend_routes(full_path: str, request: Request):
         cache = 'public, max-age=31536000, immutable' if full_path.startswith('static/') else 'public, max-age=3600'
         media_type = 'application/xml' if full_path == 'sitemap.xml' else 'text/plain' if full_path == 'robots.txt' else None
         return FileResponse(asset_path, media_type=media_type, headers={'Cache-Control': cache})
+    accept = request.headers.get('accept', '').lower()
+    if (
+        'text/html' in accept
+        and not full_path.startswith(('api/', 'static/', 'branding/'))
+        and '.' not in Path(full_path).name
+    ):
+        app_shell = FRONTEND_BUILD_DIR / 'app-shell.html'
+        if app_shell.is_file():
+            return FileResponse(app_shell, status_code=404, media_type='text/html')
     raise HTTPException(404, 'Page or asset not found.')
