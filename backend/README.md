@@ -13,7 +13,7 @@ FastAPI service behind [careerflow.live](https://careerflow.live): ranking, mark
 | `ingestion/` | daily vacancy collection, classification and history |
 | `core/` | typed settings, logging, request limits |
 | `migrations/` | Alembic schema versions for the `careerflow` schema |
-| `data/` | course catalog (`all_courses.csv`, ~41,700 courses), learning plans (`learning/sql.json`, `learning/python.json`), 2023 fallback demand data |
+| `data/` | hand-picked free courses (`free_courses.json`), course catalog (`all_courses.csv`, ~41,700 courses), learning plans (`learning/sql.json`, `learning/python.json`), 2023 fallback demand data |
 | `models/` | precomputed artifacts for the fallback ranking |
 | `scripts/` | ranking evaluation, learning-source checks, demand precomputation, benchmark |
 

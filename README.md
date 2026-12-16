@@ -27,7 +27,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 - **Ranking.** Every profession with at least 25 vacancies in the last 30 days is ranked by skill fit (weight 0.85) and the square root of its share of vacancies (0.15). Each number on the page has a "how it's calculated" note.
 - **Skill gaps and vacancies.** For each profession: the skills its vacancies require, which of them you have, the skill that would unlock the most vacancies, and vacancies you can apply to now or with one to three more skills.
 - **Job market.** [`/market`](https://careerflow.live/market) counts open vacancies every day by profession and skill, with filters for place (Kazakhstan or remote) and level (entry level), and lists the vacancies with links to the originals.
-- **Learning plan.** Missing skills grouped by topic, in a suggested order, with courses filtered by language, price, platform, certificate and level. Progress is saved for signed-in users.
+- **Learning plan.** Missing skills grouped by topic, in a suggested order, with up to three free courses per skill in your language (refreshed weekly), filtered by language, price, platform, certificate and level. Progress is saved for signed-in users.
 - **Closer to this role.** Skills you mark as learned are counted again with the same formula: key skills, covered demand, vacancies you could apply to and the profession's rank, before and after. Signed-in users also see what changed since their previous result.
 - **SQL and Python practice.** [`/learn`](https://careerflow.live/learn) and [`/learn/python`](https://careerflow.live/learn/python): 12 topics each, free lessons and 20 tasks checked right in the browser. SQL runs on [sql.js](https://sql.js.org), Python on [Pyodide](https://pyodide.org) in a web worker with a time limit; code never leaves the page.
 - **AI assistant (optional).** Three free Gemini questions after sign-in, or your own Claude or Gemini key kept in the browser. The assistant answers from your results and can look up vacancies and courses. Nothing else needs an AI key.
@@ -70,8 +70,8 @@ backend/        FastAPI app, ingestion jobs, migrations, tests
   application/    ranking, market history, learning plans, assistant tools
   domain/         deterministic rules: skills taxonomy, roadmap, postings
   infrastructure/ database, LLM providers, course catalog, guest sessions
-  ingestion/      vacancy sources, classification, daily history
-  data/           course catalog and learning plans (data/learning/sql.json, python.json)
+  ingestion/      vacancy sources, classification, daily history, weekly free courses
+  data/           hand-picked free courses (free_courses.json), course catalog, learning plans (learning/sql.json, python.json)
 frontend/       React app; scripts/ prerenders public pages for search engines
 ml/             research notebooks from the first version (not used at runtime)
 docs/           architecture, ranking evaluation, screenshots
