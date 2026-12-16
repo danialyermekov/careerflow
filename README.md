@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Demo: open the demo result, mark a skill in the learning plan, see how much closer it brings you, solve a Python task in the browser" width="960">
+  <img src="docs/screenshots/demo.gif" alt="Demo: open the demo result, mark a skill in the learning plan, see how much closer it brings you, solve a Python task in the browser" width="960">
 </p>
 
 <p align="center">
