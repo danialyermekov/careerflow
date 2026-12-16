@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AppProvider, useApp } from './context/AppContext'
 import Navbar from './components/Navbar'
-import { PageSkeleton } from './components/Skeleton'
+import AppShell from './components/AppShell'
+import { PageSkeleton, ResultsSkeleton } from './components/Skeleton'
 import Hero from './pages/Hero'
 import Form from './pages/Form'
 import { getRecommendation, getRecommendationState } from './utils/api'
@@ -22,6 +23,11 @@ import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market']
+const resolvePathPage = pathname => {
+  const path = String(pathname || '').replace(/^\/|\/$/g, '')
+  if (!path || path === 'auth/callback') return 'hero'
+  return publicPages.includes(path) ? path : 'notFound'
+}
 const Results = lazy(() => import('./pages/Results'))
 
 function AppInner() {
@@ -29,10 +35,9 @@ function AppInner() {
   const { loading: authLoading } = useAuth()
   const [page, setPage] = useState(() => {
     const hash = window.location.hash.slice(1)
-    const path = window.location.pathname.replace(/^\/|\/$/g, '')
     if (publicPages.includes(hash)) return hash
     if (hash.startsWith('results/')) return 'results'
-    return !['profile', 'login', 'account'].includes(hash) && !hash.startsWith('results/') && publicPages.includes(path) ? path : 'hero'
+    return ['profile', 'login', 'account'].includes(hash) ? 'hero' : resolvePathPage(window.location.pathname)
   })
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState(null)
@@ -59,8 +64,7 @@ function AppInner() {
       if (hash === '#profile') { setPage('form'); return }
       const sessionId = hash.match(/^#results\/([a-zA-Z0-9-]+)$/)?.[1]
       if (!sessionId) {
-        const pathPage = window.location.pathname.replace(/^\/|\/$/g, '')
-        setPage(publicPages.includes(pathPage) ? pathPage : 'hero'); return
+        setPage(resolvePathPage(window.location.pathname)); return
       }
       if (results?.session_id === sessionId) { rememberLastResult(sessionId); setPage('results'); return }
       const request = {}
@@ -141,14 +145,24 @@ function AppInner() {
   }
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
+  const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
   const waitingForPrivateRoute = authLoading && (['#account', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/'))
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
+  const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
+  const showPageSkeleton = (waitingForPrivateRoute || loadingResultRoute) && !isResultsTarget
+  const resultsFallback = (
+    <AppShell onHome={handleBack} crumbs={[t.shell.results]} nav={<div aria-hidden="true" />}>
+      <ResultsSkeleton label={t.beta.loading} />
+    </AppShell>
+  )
 
   return (
     <div className="appShell">
 
-      {page !== 'results' && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
-      {(waitingForPrivateRoute || loadingResultRoute) && <PageSkeleton label={t.beta.loading} />}
+      {!isResultsTarget && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
+      {showResultsSkeleton && resultsFallback}
+      {showPageSkeleton && <main className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}
+      {!showResultsSkeleton && !showPageSkeleton && <>
       {['contact', 'privacy', 'terms', 'disclaimer'].includes(page) && <PublicPage page={page} />}
       {page === 'about' && <About onExploreAdvisor={exploreAdvisor} />}
       {page === 'feedback' && <FeedbackPage />}
@@ -157,6 +171,19 @@ function AppInner() {
       {page === 'market' && <MarketPage />}
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
+
+      {page === 'notFound' && <main className="betaPage productPage">
+        <header className="publicHeading">
+          <div><p className="publicNote">404</p><h1>{t.beta.notFoundTitle}</h1></div>
+        </header>
+        <section className="betaCard">
+          <p>{t.beta.notFoundNote}</p>
+          <div className="betaActions">
+            <a href="/" className="v3PrimaryBtn" onClick={event => { event.preventDefault(); handleBack() }}>{t.beta.backHome}</a>
+            <button type="button" onClick={handleStart}>{t.results.newAnalysis}</button>
+          </div>
+        </section>
+      </main>}
 
       {page === 'resultUnavailable' && <main className="betaPage productPage">
         <div className="betaPageStack" role="alert">
@@ -191,8 +218,11 @@ function AppInner() {
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
           >
             {error && (
-              <div className="appError">
-                {error}
+              <div className="appError" role="alert">
+                <p>{error}</p>
+                <button type="button" aria-label={t.product.close} title={t.product.close} onClick={() => setError('')}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
               </div>
             )}
             {advisorRequested && <p className="advisorFlowNote" role="status">{t.product.aiNext}</p>}
@@ -209,13 +239,14 @@ function AppInner() {
             exit="exit"
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
           >
-            <Suspense fallback={<PageSkeleton label={t.beta.loading} />}>
+            <Suspense fallback={resultsFallback}>
               <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onHistorySelect={showResult} openAdvisor={advisorRequested} />
             </Suspense>
           </motion.div>
         )}
       </AnimatePresence>
-      {page !== 'results' && <Footer />}
+      </>}
+      {!isResultsTarget && <Footer />}
     </div>
   )
 }

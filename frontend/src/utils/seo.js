@@ -5,7 +5,7 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const path = page === 'hero' ? '/' : `/${page}`
   const metadata = seo.pages[path]
   const publicPage = Boolean(metadata)
-  const privateTitles = { results: t.results.title, form: t.review.start, login: t.beta.login, account: t.beta.account }
+  const privateTitles = { results: t.results.title, form: t.review.start, login: t.beta.login, account: t.beta.account, notFound: t.beta.notFoundTitle }
   const title = viewTitle || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || t.product[page] || t.beta[page] || t.hero.title
   document.title = publicPage && lang === 'en' ? metadata.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro }

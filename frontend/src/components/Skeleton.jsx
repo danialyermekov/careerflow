@@ -43,7 +43,7 @@ export function SkeletonPill({ width = 64, label }) {
 export function PageSkeleton({ label }) {
   return (
     <div className={styles.page} role="status" aria-busy="true">
-      {label && <span className="visuallyHidden">{label}</span>}
+      {label && <h1 className="visuallyHidden">{label}</h1>}
       <div className={styles.pageHeader} aria-hidden="true">
         <span className={`${styles.bar} ${styles.pageHeading}`} />
         <span className={styles.bar} style={{ width: '86%' }} />
@@ -56,6 +56,39 @@ export function PageSkeleton({ label }) {
             <span className={styles.bar} style={{ width: '68%' }} />
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+export function ResultsSkeleton({ label }) {
+  return (
+    <div className={styles.resultsPage} role="status" aria-busy="true">
+      {label && <h1 className="visuallyHidden">{label}</h1>}
+      <div className={styles.pageHeader} aria-hidden="true">
+        <span className={`${styles.bar} ${styles.pageHeading}`} />
+        <span className={styles.bar} style={{ width: '64%' }} />
+      </div>
+      <div className={styles.resultsKpiCard} aria-hidden="true">
+        {[0, 1, 2, 3].map(index => (
+          <div key={index} className={styles.resultsKpiCell}>
+            <span className={`${styles.bar} ${styles.barTitle}`} />
+            <span className={styles.bar} style={{ width: '72%' }} />
+          </div>
+        ))}
+      </div>
+      <div className={styles.resultsColumns} aria-hidden="true">
+        <div className={styles.card}>
+          <span className={`${styles.bar} ${styles.barTitle}`} />
+          <span className={styles.bar} style={{ width: '94%' }} />
+          <span className={styles.bar} style={{ width: '82%' }} />
+          <span className={styles.bar} style={{ width: '76%' }} />
+        </div>
+        <div className={styles.card}>
+          <span className={`${styles.bar} ${styles.barTitle}`} />
+          <span className={styles.bar} style={{ width: '86%' }} />
+          <span className={styles.bar} style={{ width: '64%' }} />
+        </div>
       </div>
     </div>
   )

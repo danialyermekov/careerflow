@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getMarket, getVacancyMatches } from './api'
 
-// Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data }.
+// Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
+  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState({ status: key == null ? 'idle' : 'loading' })
   useEffect(() => {
     if (key == null) return undefined
@@ -16,8 +17,8 @@ function useLoad(load, key, valid) {
       })
       .catch(() => active && setState({ status: 'error' }))
     return () => { active = false }
-  }, [key]) // load and valid change with key
-  return state
+  }, [key, attempt]) // load and valid change with key
+  return { ...state, retry: () => setAttempt(n => n + 1) }
 }
 
 // Vacancies of a profession matched against the user's skills. Pass profession null to skip loading.

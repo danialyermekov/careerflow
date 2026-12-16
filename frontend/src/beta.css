@@ -43,8 +43,14 @@
 .publicTabs button { min-height: var(--control-sm); padding: 0 14px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); }
 .publicTabs button:hover:not(:disabled) { background: transparent; color: var(--text); }
 .publicTabs [aria-selected="true"], .publicTabs [aria-selected="true"]:hover { background: var(--panel-strong); color: var(--text); border: 0; }
-.publicEmpty { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; }
+.publicEmpty { display: grid; gap: 10px; justify-items: start; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; }
+.publicEmpty p { margin: 0; color: var(--text-3) !important; font-size: var(--text-ui) !important; line-height: var(--leading-body); }
 .betaCard .publicEmpty { margin-top: 16px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
+.v3ErrorState { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: var(--space-4) var(--space-6); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: var(--radius-md); background: var(--color-error-highlight); color: var(--color-error); font-size: var(--text-ui); line-height: var(--leading-ui); }
+.v3ErrorState p { margin: 0; color: inherit; font-size: inherit; }
+.v3ErrorState button { min-height: var(--control-sm); padding: 0 12px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: var(--radius-sm); background: transparent; color: inherit; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); cursor: pointer; }
+.v3ErrorState button:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: currentColor; }
+.betaCard .v3ErrorState { margin-top: 16px; padding: var(--space-4); }
 .feedbackGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
 .feedbackCard { display: flex; flex-direction: column; gap: 12px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow-wrap: anywhere; }
 .feedbackCard h2 { font-size: var(--text-h3); margin: 0; }
@@ -149,7 +155,7 @@
 @media (max-width: 640px) {
   .publicHeading { align-items: flex-start; flex-direction: column; }
   .feedbackGrid { grid-template-columns: 1fr; }
-  .betaCard, .publicSection, .advisorShowcase, .feedbackCard, .releaseTimeline > li, .feedbackDialog { padding: var(--space-4); }
+  .betaCard, .publicSection, .advisorShowcase, .feedbackCard, .releaseTimeline > li, .feedbackDialog, .v3ErrorState { padding: var(--space-4); }
 }
 @media (max-width: 480px) { .loginCard { padding: 22px 18px; } }
 
