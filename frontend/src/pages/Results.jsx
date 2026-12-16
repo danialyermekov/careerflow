@@ -609,7 +609,7 @@ function CourseModal({ course, onClose, t }) {
             </a>
           )
         })()}
-        <p style={{ marginTop: 14, fontSize: '0.8rem', color: 'var(--text-3, #888)', lineHeight: 1.45 }}>
+        <p className={styles.modalCatalogNote}>
           {t.results.courseCatalogNote || t.review.roadmapNote}
         </p>
       </div>
@@ -1559,24 +1559,24 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8">
   <title>${t.results.pdfRoadmap}: ${esc(profLabel(activeProfName))}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500&amp;family=Noto+Sans:wght@400;500;600&amp;family=Noto+Serif:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:"Noto Sans","Segoe UI",sans-serif;color:#20262c;background:white;font-size:11pt;line-height:1.55}
+    body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#20262c;background:white;font-size:11pt;line-height:1.55}
     .header{padding:8mm 0 5mm;border-bottom:1px solid #b9c0c5}
-    .header-title,.prof-name,.section-title,.rm-cat{font-family:${lang === 'en' ? 'Newsreader' : '"Noto Serif"'},Georgia,serif;font-weight:500;line-height:1.3}
+    .header-title,.prof-name,.section-title,.rm-cat{font-family:Inter,"Segoe UI",Arial,sans-serif;font-weight:600;line-height:1.3}
     .header-title{font-size:16pt;display:block}
     .header-sub,.prof-sub,.rm-meta,.footer{font-size:10pt;color:#4b5560}
     .body{padding-top:6mm}
-    .prof-name{font-size:26pt;margin-bottom:2mm}
+    .prof-name{font-size:24pt;margin-bottom:2mm}
     .prof-sub{margin-bottom:4mm}
-    p{margin:2mm 0 4mm;max-width:72ch;orphans:3;widows:3}
-    .section-title{font-size:17pt;margin:7mm 0 3mm;break-after:avoid}
+    p{margin:2mm 0 4mm;max-width:68ch;orphans:3;widows:3}
+    .section-title{font-size:16pt;margin:7mm 0 3mm;break-after:avoid}
     .all-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6mm;padding:2mm 0;border-bottom:1px solid #e1e4e6;break-inside:avoid}
     .all-score-row span:last-child{font-variant-numeric:tabular-nums;text-align:right}
     .progress-line{padding:3mm 0;border-block:1px solid #b9c0c5}
     .rm-cat{font-size:14pt;padding:3mm 0;margin-top:5mm;border-bottom:1px solid #b9c0c5;display:flex;justify-content:space-between;gap:5mm;break-after:avoid}
-    .rm-count{font:400 10pt "Noto Sans",sans-serif;white-space:nowrap}
+    .rm-count{font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:10pt;font-weight:400;white-space:nowrap}
     .rm-skill{display:flex;gap:3mm;padding:4mm 0;break-inside:avoid}
     .rm-check{flex-shrink:0}
     .rm-skill-body{min-width:0;flex:1}

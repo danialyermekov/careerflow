@@ -1,8 +1,8 @@
 .chart { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .8125rem; color: var(--text-3); }
+.chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--text-caption); color: var(--text-3); }
 .chart figcaption strong { font-weight: 500; color: var(--text); white-space: nowrap; }
 .chart svg { display: block; width: 100%; height: 72px; overflow: visible; cursor: crosshair; }
-.chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-xs); }
 .plot { position: relative; }
 .base { stroke: var(--border); stroke-width: 1; }
 .line { fill: none; stroke: var(--data-positive); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
@@ -18,6 +18,6 @@
   box-shadow: 0 0 0 3px var(--panel);
   pointer-events: none;
 }
-.axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--text-3); }
-.note { font-size: .75rem; color: var(--text-3); line-height: 1.5; }
-.empty { font-size: .8125rem; color: var(--text-3); }
+.axis { display: flex; justify-content: space-between; font-size: var(--text-caption); color: var(--text-3); }
+.note { font-size: var(--text-caption); color: var(--text-3); line-height: var(--leading-ui); }
+.empty { font-size: var(--text-caption); color: var(--text-3); }

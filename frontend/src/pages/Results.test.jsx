@@ -409,7 +409,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(html).not.toContain('score-fill')
     expect(html).toContain(translations.en.review.manualProgress)
     expect(html).toContain(translations.en.results.courseCatalogNote)
-    expect(html).toContain('Noto+Serif')
+    expect(html).toContain('family=Inter')
     await act(async () => button(translations.en.shell.nav.best).click())
     await act(async () => container.querySelector('button[aria-label*="Ask"]').click())
     expect(container.querySelector('.advisorModal[open] .chatSidebar')).not.toBeNull()

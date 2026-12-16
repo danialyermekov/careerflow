@@ -16,7 +16,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-sm) clamp(20px, 3vw, 48px);
+  padding: var(--space-sm) var(--gutter);
 }
 
 .logo {
@@ -116,7 +116,7 @@
     justify-content: space-between;
     min-height: 64px;
     gap: 8px;
-    padding: var(--space-sm) clamp(20px, 3vw, 48px);
+    padding: var(--space-sm) var(--gutter);
   }
 
   .logo { flex-shrink: 0; }
@@ -127,7 +127,7 @@
   .preferences {
     position: absolute;
     top: calc(100% + 8px);
-    right: clamp(20px, 3vw, 48px);
+    right: var(--gutter);
     width: min(328px, calc(100vw - 32px));
     display: flex;
     flex-wrap: wrap;
