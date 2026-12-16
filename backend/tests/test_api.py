@@ -1,11 +1,20 @@
 from conftest import EXPECTED_PROFESSIONS, TEST_PROFILE
 
 
-def test_health_endpoint(client):
+def test_health_endpoint(client, monkeypatch):
+    from infrastructure import database
+
+    def fail_db():
+        raise AssertionError('/health must not connect to the database')
+
+    monkeypatch.setattr(database, 'get_engine', fail_db)
     response = client.get("/health")
+    head_response = client.head("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+    assert head_response.status_code == 200
+    assert head_response.text == ""
 
 
 def test_recommend_endpoint_returns_complete_payload(recommendation_response):

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 
 from api import auth
@@ -41,6 +41,11 @@ async def indexing_and_canonical_host(request: Request, call_next):
 @health_router.get('/health', response_model=StatusResponse)
 def health():
     return {'status': 'ok'}
+
+
+@health_router.head('/health', include_in_schema=False)
+def health_head():
+    return Response(status_code=200)
 
 
 @health_router.get('/ready', response_model=StatusResponse)
