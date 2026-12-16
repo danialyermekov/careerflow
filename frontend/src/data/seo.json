@@ -4,7 +4,7 @@
   "pages": {
     "/": {
       "title": "CareerFlow | Personalized IT Career Recommendations",
-      "description": "Explore IT career paths with personalized recommendations, skill-gap analysis, and learning roadmaps based on your skills and background."
+      "description": "See which IT profession fits your skills, judged by the requirements of real vacancies in Kazakhstan and remote ones open to Kazakhstan."
     },
     "/about": {
       "title": "About CareerFlow | How Our Career Recommendations Work",
@@ -21,6 +21,10 @@
     "/roadmap": {
       "title": "Product Roadmap | CareerFlow",
       "description": "See available features and planned improvements to CareerFlow's career guidance and personalized learning tools."
+    },
+    "/market": {
+      "title": "IT Job Market in Kazakhstan by Day | CareerFlow",
+      "description": "Open IT vacancies available from Kazakhstan, counted every day: by profession, by skill, in the country and remote."
     },
     "/privacy": {
       "title": "Privacy Policy | CareerFlow",

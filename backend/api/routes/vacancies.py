@@ -28,7 +28,7 @@ def vacancy_matches(request: VacancyMatchRequest):
     return {'profession': request.profession, 'days': WINDOW.days, **match_vacancies(rows, request.skills, request.country)}
 
 
-@router.get('/market', response_model=MarketResponse)
+@router.get('/market/history', response_model=MarketResponse)
 def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30)):
     """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill."""
     try:

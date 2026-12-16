@@ -223,7 +223,7 @@ test('profile help has three steps and links to the existing methodology, with d
 
 test('editorial landing explains career exploration, four-step flow, profession tracks and scroll-only section navigation', async () => {
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe('Explore your IT career options. Find your next learning step.')
+  expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack — judged by the requirements of real vacancies')
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
   expect(container.querySelectorAll('#career-tracks article')).toHaveLength(20)
@@ -389,9 +389,9 @@ test.each(['en', 'ru', 'kk'])('compact footer retains unique public destinations
   localStorage.setItem('lang', lang)
   await act(async () => root.render(<App />))
   const footer = container.querySelector('footer')
-  expect(footer.textContent).toContain('© 2026 CareerFlow')
+  expect(footer.textContent).toContain(`© ${new Date().getFullYear()} CareerFlow`)
   expect([...footer.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
-    '/', '/about', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
+    '/', '/about', '/market', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
   ])
   expect(footer.querySelectorAll('nav h2')).toHaveLength(2)
   const github = footer.querySelector('a[target="_blank"]')

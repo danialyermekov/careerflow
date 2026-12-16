@@ -2983,3 +2983,24 @@ aside .gapChips span { padding: 2px 8px; font-size: .75rem; }
   .careerRowHeading { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .careerRowHeading .careerScore { display: none; }
 }
+
+/* v3 learning plan: one card per category, steps as rows, data next to each skill. */
+.learningPanel .roadmapCat { background: var(--panel); border-color: var(--border); border-radius: var(--radius-md); }
+.learningPanel .catName { font-family: var(--font-sans); font-size: 1rem; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.learningPanel .skillList { padding: 0; }
+.learningPanel .skillItemWrap + .skillItemWrap { border-top: 1px solid var(--border); }
+.learningPanel .skillItem { margin: 0; padding: 16px 20px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.learningPanel .skillTopRow { flex-wrap: wrap; row-gap: 4px; }
+.learningPanel .skillName { margin: 0; font-family: var(--font-sans); font-size: .9375rem; font-weight: 600; }
+.skillDemandMeta { margin-left: auto; color: var(--signal-amber); font-size: .8125rem; }
+.learningPanel .courses { margin-top: 8px; padding-left: 0; }
+.learningPanel .courseWrap { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.learningPanel .course { padding: 0; background: none; border: 0; }
+.learningPanel .courseTitle { font-size: .9375rem; font-weight: 500; white-space: normal; }
+.learningPanel .roadmapReorder button { width: 32px; min-height: 32px; font-size: .875rem; }
+.learningPanel .roadmapProgressPanel, .learningPanel .courseFilterPanel { background: var(--panel); border-radius: var(--radius-md); }
+@media (max-width: 767px), (pointer: coarse) {
+  .learningPanel .roadmapReorder button { width: 44px; min-height: 44px; }
+  .learningPanel .skillItem { padding: 14px 16px; }
+  .skillDemandMeta { flex-basis: 100%; margin-left: 0; }
+}

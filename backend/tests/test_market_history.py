@@ -96,14 +96,14 @@ def test_market_endpoint(client, isolated_db, fresh_history):
     add_vacancy(isolated_db, 'closed', noon - timedelta(days=3))
     add_vacancy(isolated_db, 'us-only', noon, worldwide=False, eligible_countries=['US'])
 
-    body = client.get('/market').json()
+    body = client.get('/market/history').json()
     assert (body['country'], body['days'], body['updated']) == ('KZ', 30, today.isoformat())
     assert [(point['open'], point['new']) for point in body['series']] == [(10, 2), (16, 2)]
     assert [(row['profession'], row['open'], row['change']) for row in body['professions']] == [
         ('Data Analyst', 12, 2), ('Data Engineer', 4, 4)]
     assert body['snapshot'] == {'open': 2, 'country': 1, 'remote': 1, 'sources': {'freehire': 1, 'himalayas': 1}}
 
-    one = client.get("/market", params={"profession": "Data Analyst", "days": 7})
+    one = client.get("/market/history", params={"profession": "Data Analyst", "days": 7})
     assert one.status_code == 200, one.text
     one = one.json()
     assert [point['open'] for point in one['series']] == [10, 12]
@@ -111,8 +111,8 @@ def test_market_endpoint(client, isolated_db, fresh_history):
 
 
 def test_market_endpoint_validates_and_reports_outage(client, monkeypatch):
-    assert client.get('/market', params={'days': 90}).status_code == 422
+    assert client.get('/market/history', params={'days': 90}).status_code == 422
     def fail(*args):
         raise sa.exc.OperationalError('select', {}, Exception('down'))
     monkeypatch.setattr(vacancy_routes, 'market_history', MarketHistory(fail, lambda: D3))
-    assert client.get('/market').status_code == 503
+    assert client.get('/market/history').status_code == 503

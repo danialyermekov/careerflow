@@ -224,7 +224,7 @@ export async function getVacancyMatches(profession, skills) {
 export async function getMarket(profession, days = 30) {
   const query = new URLSearchParams({ days: String(days) })
   if (profession) query.set('profession', profession)
-  const res = await fetch(`${BASE}/market?${query}`)
+  const res = await fetch(`${BASE}/market/history?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }

@@ -1,0 +1,86 @@
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppProvider } from '../context/AppContext'
+import { translations } from '../i18n'
+import * as api from '../utils/api'
+import MarketPage from './MarketPage'
+import Hero from './Hero'
+
+jest.mock('../utils/api')
+
+let root, container
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+})
+afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+
+const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
+const day = (date, open, reconstructed = false) => ({ day: date, open, new: reconstructed ? 0 : 3, reconstructed })
+const market = (series, extra = {}) => ({
+  days: 30, updated: '2026-12-17T06:00:00Z', counted_since: series.find(point => !point.reconstructed)?.day ?? null, series,
+  professions: [
+    { profession: 'Data Analyst', open: 103, change: -3, series: [106, 100, 103].slice(-series.length) },
+    { profession: 'QA Engineer', open: 199, change: -4, series: [203, 190, 199].slice(-series.length) },
+  ],
+  skills: [{ skill: 'sql', open: 900, share: .2234, change: .012 }, { skill: 'ci/cd', open: 700, share: .21, change: 0 }],
+  snapshot: { open: 3645, country: 553, remote: 3092, sources: { freehire: 3093 } }, ...extra,
+})
+
+test('shows today, the daily line and per-skill shares with readable names', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645)]))
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  expect(container.querySelector('h1').textContent).toBe(text.title)
+  expect([...container.querySelectorAll('dd')].map(node => node.textContent)).toEqual(['3,645', '553', '3,092'])
+  const skills = container.querySelector('[aria-labelledby="market-skills"]')
+  expect([...skills.querySelectorAll('tbody th')].map(node => node.textContent)).toEqual(['SQL', 'CI/CD'])
+  expect(skills.textContent).toContain('22%')
+  expect(api.getMarket).toHaveBeenCalledWith(null, 30)
+})
+
+test('hides changes until two days were counted, then measures them from the first counted day', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645)]))
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  expect(container.textContent).not.toContain(text.columns.change)
+  expect(container.textContent).toContain(text.shortHistory('December 16'))
+
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645), day('2026-12-17', 3660)]))
+  await act(async () => container.querySelector('[aria-pressed="false"]').click())
+  const professions = container.querySelector('[aria-labelledby="market-professions"]')
+  expect([...professions.querySelectorAll('tbody td[data-change]')].map(node => node.textContent)).toEqual(['+3', '+9'])
+  // The first day of the window is reconstructed, so skill changes stay hidden.
+  expect(container.querySelector('[aria-labelledby="market-skills"]').textContent).not.toContain(text.columns.change)
+})
+
+test('choosing a profession loads its own history and the period can be changed', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  await render(<MarketPage />, 'ru')
+  await act(async () => container.querySelector('tbody th button').click())
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30)
+  expect(container.querySelector('select').value).toBe('Data Analyst')
+  expect(container.querySelector('[aria-labelledby="market-professions"]')).toBeNull()
+  await act(async () => [...container.querySelectorAll('[role="group"] button')][0].click())
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 7)
+})
+
+test('reports a failed load', async () => {
+  api.getMarket.mockRejectedValue(new Error('down'))
+  await render(<MarketPage />)
+  expect(container.querySelector('[role="alert"]').textContent).toBe(translations.en.shell.marketPage.error)
+})
+
+test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it really uses in %s', async lang => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645)]))
+  api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
+  await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
+  const text = translations[lang].shell.landing
+  const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
+  expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645), format(553), format(3092)))
+  expect(container.textContent).toContain(text.ctaNote)
+  expect(container.textContent).toContain(text.sources)
+  expect(container.textContent).not.toMatch(/hh\.kz|HeadHunter/)
+  expect(container.querySelectorAll('h1 span')).toHaveLength(1)
+  expect(container.querySelector('a[href="/market"]')).toBeTruthy()
+})

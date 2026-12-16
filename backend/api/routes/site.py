@@ -10,7 +10,7 @@ from core.settings import get_settings
 from infrastructure import database
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
-PUBLIC_PAGES = {'', 'about', 'feedback', 'changelog', 'roadmap', 'privacy', 'terms', 'contact', 'disclaimer'}
+PUBLIC_PAGES = {'', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'privacy', 'terms', 'contact', 'disclaimer'}
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
