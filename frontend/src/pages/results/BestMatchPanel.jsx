@@ -113,6 +113,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href="/learn">{t.shell.practiceSql} →</a>}
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href="/learn/python">{t.shell.practicePython} →</a>}
           </div>
         </section>
         {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>

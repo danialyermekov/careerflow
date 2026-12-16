@@ -2,70 +2,145 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { getLearningPlan } from '../utils/api'
 import { checkResult, runQuery, tableDefinitions } from '../utils/sqlPractice'
+import { DEFAULT_TIMEOUT_MS, preloadPython, runPythonTask } from '../utils/pythonPractice'
 import { track } from '../utils/usage'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import styles from './LearnPage.module.css'
 
-const SKILL = 'sql'
-const STORAGE = 'careerflow-learn-sql'
+const SKILLS = [
+  { id: 'sql', href: '/learn' },
+  { id: 'python', href: '/learn/python' },
+]
 const MAX_ROWS = 20
 
-function loadProgress() {
+function skillFromLocation(skillProp, pageProp) {
+  if (skillProp === 'python' || skillProp === 'sql') return skillProp
+  if (pageProp === 'learn/python') return 'python'
+  if (typeof window !== 'undefined') {
+    const path = String(window.location.pathname || '').replace(/^\/+|\/+$/g, '')
+    if (path === 'learn/python') return 'python'
+    const param = new URLSearchParams(window.location.search).get('skill')
+    if (param === 'python') return 'python'
+  }
+  return 'sql'
+}
+
+function storageKey(skill) {
+  return `careerflow-learn-${skill}`
+}
+
+function loadProgress(skill) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}')
-    return { solved: Array.isArray(saved.solved) ? saved.solved : [], topic: typeof saved.topic === 'string' ? saved.topic : null,
-      drafts: saved.drafts && typeof saved.drafts === 'object' ? saved.drafts : {} }
+    const saved = JSON.parse(localStorage.getItem(storageKey(skill)) || '{}')
+    return {
+      skill,
+      solved: Array.isArray(saved.solved) ? saved.solved : [],
+      topic: typeof saved.topic === 'string' ? saved.topic : null,
+      drafts: saved.drafts && typeof saved.drafts === 'object' ? saved.drafts : {},
+    }
   } catch {
-    return { solved: [], topic: null, drafts: {} }
+    return { skill, solved: [], topic: null, drafts: {} }
   }
 }
 
-// Practice for one skill: ordered topics with free materials and tasks checked in the browser.
-export default function LearnPage() {
+// Practice for SQL or Python: ordered topics with free materials and tasks checked right in the browser.
+export default function LearnPage({ skill: skillProp, page }) {
   const { t, lang } = useApp()
   const text = t.learn
+  const [urlSkill, setUrlSkill] = useState(() => skillFromLocation(skillProp, page))
+  const skill = skillProp === 'python' || skillProp === 'sql'
+    ? skillProp
+    : page === 'learn/python' ? 'python' : urlSkill
+
   const [plan, setPlan] = useState({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [progress, setProgress] = useState(loadProgress)
+  const [progress, setProgress] = useState(() => loadProgress(skill))
   const headingRef = useRef(null)
+
+  useEffect(() => {
+    if (skillProp || page) return undefined
+    const sync = () => setUrlSkill(skillFromLocation())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [skillProp, page])
+
+  useEffect(() => {
+    setProgress(current => (current.skill === skill ? current : loadProgress(skill)))
+  }, [skill])
 
   useEffect(() => {
     let active = true
     setPlan({ status: 'loading' })
-    getLearningPlan(SKILL, lang).then(data => active && setPlan({ status: 'done', data }))
+    getLearningPlan(skill, lang).then(data => active && setPlan({ status: 'done', data }))
       .catch(() => active && setPlan({ status: 'error' }))
     return () => { active = false }
-  }, [lang, attempt])
+  }, [skill, lang, attempt])
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE, JSON.stringify(progress)) } catch { /* storage may be unavailable */ }
-  }, [progress])
+    if (progress.skill !== skill) return
+    const { solved, topic, drafts } = progress
+    try { localStorage.setItem(storageKey(skill), JSON.stringify({ solved, topic, drafts })) } catch { /* storage may be unavailable */ }
+  }, [skill, progress])
 
-  const data = plan.status === 'done' ? plan.data : null
+  const activeProgress = progress.skill === skill ? progress : loadProgress(skill)
+  const data = plan.status === 'done' && plan.data?.skill === skill ? plan.data : null
   const topics = useMemo(() => data?.topics || [], [data])
-  const allTasks = topics.flatMap(topic => topic.tasks)
-  const solved = new Set(progress.solved)
-  const topic = topics.find(item => item.id === progress.topic) || topics[0]
+  const allTasks = topics.flatMap(item => item.tasks)
+  const solved = new Set(activeProgress.solved)
+  const topic = topics.find(item => item.id === activeProgress.topic) || topics[0]
   const index = topic ? topics.indexOf(topic) : -1
+
+  useEffect(() => {
+    if (skill !== 'python') return
+    const packages = [...new Set((topic?.tasks || []).flatMap(task => task.packages || []))]
+    preloadPython(packages)
+  }, [skill, topic])
+
+  const switchSkill = (event, target) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    event.preventDefault()
+    if (target.id === skill) return
+    window.history.pushState({}, '', target.href)
+    setUrlSkill(target.id)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
   const openTopic = id => {
-    setProgress(state => ({ ...state, topic: id }))
+    setProgress(state => ({ ...(state.skill === skill ? state : loadProgress(skill)), topic: id }))
     headingRef.current?.scrollIntoView?.({ block: 'start' })
     headingRef.current?.focus({ preventScroll: true })
   }
   const markSolved = id => {
     if (solved.has(id)) return
-    setProgress(state => ({ ...state, solved: [...state.solved, id] }))
-    track('task_solved', 'learn', `${SKILL}:${id}`)
+    setProgress(state => {
+      const base = state.skill === skill ? state : loadProgress(skill)
+      return base.solved.includes(id) ? base : { ...base, solved: [...base.solved, id] }
+    })
+    track('task_solved', 'learn', `${skill}:${id}`)
   }
-  const saveDraft = (id, value) => setProgress(state => ({ ...state, drafts: { ...state.drafts, [id]: value } }))
+  const saveDraft = (id, value) => setProgress(state => {
+    const base = state.skill === skill ? state : loadProgress(skill)
+    return { ...base, drafts: { ...base.drafts, [id]: value } }
+  })
   const done = allTasks.filter(task => solved.has(task.id)).length
+  const isPython = skill === 'python'
+  const title = isPython ? text.python.title : text.title
+  const subtitle = isPython ? text.python.subtitle : text.subtitle
+  const privacy = isPython ? text.python.privacy : text.privacy
 
   return <main className={styles.page}>
     <header className={styles.header}>
       <p className={styles.eyebrow}>{text.eyebrow}</p>
-      <h1>{text.title}</h1>
-      <p>{data?.intro || text.subtitle}</p>
+      <nav className={styles.skillSwitch} aria-label={text.skillNav}>
+        {SKILLS.map(item => <a key={item.id} href={item.href}
+          aria-current={item.id === skill ? 'page' : undefined}
+          onClick={event => switchSkill(event, item)}>
+          {text.skills[item.id]}
+        </a>)}
+      </nav>
+      <h1>{title}</h1>
+      <p>{data?.intro || subtitle}</p>
       {data && <div className={styles.progress}>
         <span>{text.progress(done, allTasks.length)}</span>
         <span className={styles.meter} aria-hidden="true"><i style={{ width: `${allTasks.length ? done / allTasks.length * 100 : 0}%` }} /></span>
@@ -108,9 +183,13 @@ export default function LearnPage() {
 
         <section aria-labelledby="learn-tasks">
           <h3 id="learn-tasks">{text.tasks}</h3>
-          {topic.tasks.length ? topic.tasks.map((task, position) => <Task key={task.id} task={task} number={position + 1}
-            schema={data.dataset.schema} solved={solved.has(task.id)} draft={progress.drafts[task.id]}
-            onDraft={value => saveDraft(task.id, value)} onSolved={() => markSolved(task.id)} text={text} />)
+          {topic.tasks.length ? topic.tasks.map((task, position) => isPython
+            ? <PythonTask key={task.id} task={task} number={position + 1}
+                datasetFiles={data.dataset?.files} solved={solved.has(task.id)} draft={activeProgress.drafts[task.id]}
+                onDraft={value => saveDraft(task.id, value)} onSolved={() => markSolved(task.id)} text={text} />
+            : <SqlTask key={task.id} task={task} number={position + 1}
+                schema={data.dataset.schema} solved={solved.has(task.id)} draft={activeProgress.drafts[task.id]}
+                onDraft={value => saveDraft(task.id, value)} onSolved={() => markSolved(task.id)} text={text} />)
             : <p className={styles.muted}>{text.noTasks}</p>}
         </section>
 
@@ -121,17 +200,27 @@ export default function LearnPage() {
       </article>
     </div>}
 
-    {data && <details className={styles.database}>
+    {data?.dataset?.schema && <details className={styles.database}>
       <summary>{text.database}</summary>
       <p>{data.dataset.description}</p>
       <h3>{text.tables}</h3>
       {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
     </details>}
-    <p className={styles.muted}>{text.privacy} <a href="/#profile">{t.shell.marketPage.ctaButton} →</a></p>
+
+    {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <details className={styles.database}>
+      <summary>{text.python.sampleFiles}</summary>
+      <p>{data.dataset.description}</p>
+      {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
+        <h3>{filename}</h3>
+        <pre><code>{content}</code></pre>
+      </div>)}
+    </details>}
+
+    <p className={styles.muted}>{privacy} <a href="/#profile">{t.shell.marketPage.ctaButton} →</a></p>
   </main>
 }
 
-function Task({ task, number, schema, solved, draft, onDraft, onSolved, text }) {
+function SqlTask({ task, number, schema, solved, draft, onDraft, onSolved, text }) {
   const [query, setQuery] = useState(draft ?? 'SELECT ')
   const [state, setState] = useState({ status: solved ? 'solved' : 'idle' })
   const run = async () => {
@@ -173,6 +262,85 @@ function Task({ task, number, schema, solved, draft, onDraft, onSolved, text }) 
       {state.status === 'error' && <p className={styles.wrong}>{state.message}</p>}
     </div>
     {result && (result.rows.length ? <ResultTable result={result} text={text} /> : <p className={styles.muted}>{text.noRows}</p>)}
+  </div>
+}
+
+function PythonTask({ task, number, datasetFiles, solved, draft, onDraft, onSolved, text }) {
+  const starter = task.starter || ''
+  const [code, setCode] = useState(draft ?? starter)
+  const [state, setState] = useState({ status: solved ? 'solved' : 'idle' })
+  const pyText = text.python
+  const busy = state.status === 'loading' || state.status === 'running'
+
+  const run = async () => {
+    if (!code.trim() || busy) return
+    setState({ status: 'loading' })
+    let result
+    try {
+      result = await runPythonTask({
+        code,
+        task,
+        datasetFiles,
+        onRunning: () => setState(prev => (prev.status === 'loading' ? { status: 'running' } : prev)),
+      })
+    } catch (error) {
+      const msg = error?.message === 'timeout'
+        ? pyText.timeout(Math.round(DEFAULT_TIMEOUT_MS / 1000))
+        : error?.message === 'engine'
+          ? pyText.engineError
+          : pyText.error(error?.message || '')
+      setState({ status: 'error', message: msg })
+      return
+    }
+    if (result.status === 'error') {
+      setState({ status: 'error', message: pyText.error(result.error || ''), stdout: result.stdout })
+      return
+    }
+    if (result.status === 'correct') {
+      setState({ status: 'correct', result, stdout: result.stdout })
+      onSolved()
+      return
+    }
+    const message = result.verdict === 'missing_function'
+      ? pyText.missingFunction(result.functionName || task.function)
+      : result.verdict === 'return_none'
+        ? pyText.returnedNone(result.passed, result.total, result.call, result.expected)
+        : pyText.mismatch(result.passed, result.total, result.call, result.got, result.expected)
+    setState({ status: 'wrong', message, result, stdout: result.stdout })
+  }
+
+  const reset = () => {
+    setCode(starter)
+    onDraft(starter)
+  }
+
+  const id = `task-${task.id}`
+  const buttonLabel = state.status === 'loading' ? pyText.loadingEngine : state.status === 'running' ? text.running : text.run
+
+  return <div className={styles.task} data-solved={solved || undefined}>
+    <div className={styles.taskHead}>
+      <h4 id={`${id}-title`}>{text.task(number)}</h4>
+      {solved && <span className={styles.badge}>✓ {text.solved}</span>}
+    </div>
+    <p>{task.prompt}</p>
+    <textarea className={styles.editor} aria-label={pyText.editor(number)} aria-describedby={`${id}-hint`} value={code} spellCheck={false}
+      rows={Math.min(16, Math.max(5, code.split('\n').length + 1))}
+      onChange={event => { setCode(event.target.value); onDraft(event.target.value) }}
+      onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); run() } }} />
+    <div className={styles.taskActions}>
+      <button type="button" className={styles.primary} onClick={run} disabled={busy}>{buttonLabel}</button>
+      {code !== starter && <button type="button" onClick={reset} disabled={busy}>{pyText.reset}</button>}
+      <span id={`${id}-hint`} className={styles.muted}>{pyText.shortcut}</span>
+    </div>
+    <div aria-live="polite">
+      {state.status === 'correct' && <p className={styles.correct}>{text.correct} {pyText.passedAll(state.result.total)}</p>}
+      {state.status === 'wrong' && <p className={styles.wrong}>{state.message}</p>}
+      {state.status === 'error' && <p className={styles.wrong}>{state.message}</p>}
+    </div>
+    {Boolean(state.stdout) && <div className={styles.output}>
+      <span className={styles.outputLabel}>{pyText.stdout}</span>
+      <pre><code>{state.stdout}</code></pre>
+    </div>}
   </div>
 }
 

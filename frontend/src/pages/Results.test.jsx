@@ -656,8 +656,11 @@ describe('editorial Learning Roadmap', () => {
   test('manual skill completion updates counts, prerequisites and the unchanged debounced payload', async () => {
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 5')
+    expect(skill('python').querySelector('a[href="/learn/python"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/learn/python"]')).not.toBeNull()
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
     expect(checkbox('Python').checked).toBe(true)
+    expect(skill('python').querySelector('a[href="/learn/python"]')).toBeNull()
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('20')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 5')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('4 steps remaining')

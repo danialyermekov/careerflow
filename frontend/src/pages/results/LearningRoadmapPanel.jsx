@@ -113,7 +113,12 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
                   {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceRow} href="/learn">
-                    <span className={styles.courseTitle}>{t.shell.practiceSql}</span>
+                    <span className={styles.practiceTitle}>{t.shell.practiceSql}</span>
+                    <span className={styles.courseMeta}>{t.shell.practiceMeta}</span>
+                    <span className={styles.courseOpen}>{t.shell.practiceOpen} →</span>
+                  </a>}
+                  {!isDone && String(item.skill).toLowerCase() === 'python' && <a className={styles.practiceRow} href="/learn/python">
+                    <span className={styles.practiceTitle}>{t.shell.practicePython}</span>
                     <span className={styles.courseMeta}>{t.shell.practiceMeta}</span>
                     <span className={styles.courseOpen}>{t.shell.practiceOpen} →</span>
                   </a>}

@@ -25,10 +25,11 @@ import ProductRoadmap from './pages/ProductRoadmap'
 import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'learn']
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python']
 const resolvePathPage = pathname => {
   const path = String(pathname || '').replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
+  if (path === 'learn/sql') return 'learn'
   return publicPages.includes(path) ? path : 'notFound'
 }
 const Results = lazy(() => import('./pages/Results'))
@@ -192,7 +193,7 @@ function AppInner() {
       {page === 'changelog' && <Changelog />}
       {page === 'roadmap' && <ProductRoadmap />}
       {page === 'market' && <MarketPage />}
-      {page === 'learn' && <LearnPage />}
+      {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
 

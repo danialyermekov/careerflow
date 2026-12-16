@@ -378,7 +378,7 @@ test.each(['en', 'ru', 'kk'])('compact footer retains unique public destinations
   const footer = container.querySelector('footer')
   expect(footer.textContent).toContain(`© ${new Date().getFullYear()} CareerFlow`)
   expect([...footer.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
-    '/', '/about', '/market', '/learn', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
+    '/', '/about', '/market', '/learn', '/learn/python', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
   ])
   expect(footer.querySelectorAll('nav h2')).toHaveLength(2)
   const github = footer.querySelector('a[target="_blank"]')
@@ -399,18 +399,21 @@ test.each(['en', 'ru', 'kk'])('public updates distinguish verified availability 
   window.history.replaceState({}, '', '/changelog')
   await act(async () => root.render(<App />))
   const entries = [...container.querySelectorAll('.releaseTimeline > li')]
-  expect(entries).toHaveLength(4)
-  expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
+  expect(entries).toHaveLength(5)
+  expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-16', '2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
   const text = require('./productI18n').productTranslations[lang]
-  expect(entries[0].textContent).toContain(text.marketRelease)
-  expect([...entries[0].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.marketChanges)
-  expect(entries[1].textContent).toContain(text.availabilityVerified)
-  expect(entries[1].textContent).toContain(text.redesignRelease)
-  expect([...entries[1].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.redesignChanges)
-  expect(entries[2].textContent).toContain(text.accountRelease)
-  expect(entries[3].textContent).toContain(text.launchDate)
-  expect(entries[0].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/bdf99efe3c8328e3b799f59581fba7c5fec89c75')
-  expect(entries[1].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/6be6e3505c35e6d16f01a20f4edbc5600f523f0b')
+  expect(entries[0].textContent).toContain(text.practiceRelease)
+  expect([...entries[0].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.practiceChanges)
+  expect(entries[1].textContent).toContain(text.marketRelease)
+  expect([...entries[1].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.marketChanges)
+  expect(entries[2].textContent).toContain(text.availabilityVerified)
+  expect(entries[2].textContent).toContain(text.redesignRelease)
+  expect([...entries[2].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.redesignChanges)
+  expect(entries[3].textContent).toContain(text.accountRelease)
+  expect(entries[4].textContent).toContain(text.launchDate)
+  expect(entries[0].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/e532fdbdf04b1d2cbaf593bfae83dd1519be0319')
+  expect(entries[1].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/bdf99efe3c8328e3b799f59581fba7c5fec89c75')
+  expect(entries[2].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/6be6e3505c35e6d16f01a20f4edbc5600f523f0b')
 })
 
 test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and exploratory ideas without the released redesign in %s', async lang => {
@@ -419,12 +422,14 @@ test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and explorat
   await act(async () => root.render(<App />))
   const groups = [...container.querySelectorAll('.roadmapGroup')]
   const text = require('./productI18n').productTranslations[lang]
-  expect(groups.map(group => group.querySelector('h2').firstChild.textContent.trim())).toEqual([text.inProgress, text.roadmapPlanned, text.completed, text.exploring])
-  expect(groups[0].querySelector('#sql-practice h3').textContent).toBe(text.roadmapItems['sql-practice'])
-  expect(groups[0].querySelector('#sql-practice p').textContent).toBe(text.roadmapDetails['sql-practice'])
-  expect(groups[2].querySelector('#private-accounts')).not.toBeNull()
-  expect(groups[2].querySelector('#ai-assistant')).not.toBeNull()
-  expect(groups[3].querySelector('#recommendation-quality')).not.toBeNull()
+  expect(groups.map(group => group.querySelector('h2').firstChild.textContent.trim())).toEqual([text.roadmapPlanned, text.completed, text.exploring])
+  expect(groups[1].querySelector('#python-practice h3').textContent).toBe(text.roadmapItems['python-practice'])
+  expect(groups[1].querySelector('#python-practice p').textContent).toBe(text.roadmapDetails['python-practice'])
+  expect(groups[1].querySelector('#sql-practice h3').textContent).toBe(text.roadmapItems['sql-practice'])
+  expect(groups[1].querySelector('#sql-practice p').textContent).toBe(text.roadmapDetails['sql-practice'])
+  expect(groups[1].querySelector('#private-accounts')).not.toBeNull()
+  expect(groups[1].querySelector('#ai-assistant')).not.toBeNull()
+  expect(groups[2].querySelector('#recommendation-quality')).not.toBeNull()
   for (const key of Object.keys(text.roadmapItems)) expect(text.roadmapDetails[key]).toBeTruthy()
 })
 

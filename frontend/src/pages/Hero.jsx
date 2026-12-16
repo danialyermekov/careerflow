@@ -104,7 +104,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       </dl>}
       <div className={styles.marketChart}><MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} /></div>
       <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
-        <a className={styles.textLink} href="/learn">{t.learn.title} →</a></p>
+        <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
+        <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="scoring-engine">
