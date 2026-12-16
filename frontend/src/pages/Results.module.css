@@ -12,9 +12,6 @@
   margin: 0 auto;
   padding: 28px var(--gutter) 80px;
 }
-@media (min-width: 1440px) {
-  .main { margin-left: 0; }
-}
 
 .tabContent { animation: fadeSlideIn .2s ease both; }
 @keyframes fadeSlideIn {

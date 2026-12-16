@@ -4,10 +4,6 @@
   min-height: 100dvh;
   background: var(--bg);
 }
-/* On wide screens the content starts right after the sidebar and takes the width, instead of floating in the middle. */
-@media (min-width: 1440px) {
-  .topbar .topbarInner { margin-left: 0; }
-}
 
 /* ─── Sidebar ─────────────────────────────────────────────── */
 .sidebar {
