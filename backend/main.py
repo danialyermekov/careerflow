@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.errors import register_error_handlers
 from api.schemas.responses import ErrorResponse
-from api.routes import ai, community, recommendations, site, usage, vacancies
+from api.routes import ai, community, learning, recommendations, site, usage, vacancies
 from application.runtime import Runtime
 from core.config import CORS_ORIGINS
 from core.settings import get_settings
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(community.router)
     app.include_router(vacancies.router)
     app.include_router(usage.router)
+    app.include_router(learning.router)
     app.include_router(site.frontend_router)
     return app
 

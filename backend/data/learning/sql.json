@@ -1,0 +1,428 @@
+{
+  "skill": "sql",
+  "title": {"en": "SQL", "ru": "SQL", "kk": "SQL"},
+  "intro": {
+    "en": "SQL is required in most data, backend, QA and analyst jobs in Kazakhstan. The topics go from simple queries to window functions; each one links free lessons and gives tasks you solve on a small online shop database right in the browser.",
+    "ru": "SQL требуют в большинстве вакансий аналитиков, бэкенд-разработчиков, тестировщиков и инженеров данных в Казахстане. Темы идут от простых запросов до оконных функций; к каждой даны бесплатные уроки и задачи, которые решаются прямо в браузере на небольшой базе интернет-магазина.",
+    "kk": "SQL Қазақстандағы аналитик, бэкенд-әзірлеуші, тестілеуші және деректер инженері вакансияларының көбінде талап етіледі. Тақырыптар қарапайым сұраныстардан терезе функцияларына дейін жалғасады; әрқайсысына тегін сабақтар мен шағын интернет-дүкен базасында браузерде шешілетін тапсырмалар берілген."
+  },
+  "dataset": {
+    "description": {
+      "en": "An online shop: customers (with the customer who referred them), products with prices in tenge, orders with a status (delivered, cancelled, new) and the products in each order.",
+      "ru": "Интернет-магазин: покупатели (и кто их пригласил), товары с ценами в тенге, заказы со статусом (delivered, cancelled, new) и товары в каждом заказе.",
+      "kk": "Интернет-дүкен: сатып алушылар (және оларды кім шақырғаны), бағасы теңгемен берілген тауарлар, мәртебесі бар тапсырыстар (delivered, cancelled, new) және әр тапсырыстағы тауарлар."
+    },
+    "schema": [
+      "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, email TEXT, signup_date TEXT NOT NULL, referrer_id INTEGER REFERENCES customers(id));",
+      "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, price INTEGER NOT NULL);",
+      "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), order_date TEXT NOT NULL, status TEXT NOT NULL);",
+      "CREATE TABLE order_items (order_id INTEGER NOT NULL REFERENCES orders(id), product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL, PRIMARY KEY (order_id, product_id));",
+      "INSERT INTO customers VALUES (1, 'Aigerim', 'Almaty', 'aigerim@example.kz', '2026-01-15', NULL), (2, 'Daniyar', 'Astana', 'daniyar@example.kz', '2026-02-03', 1), (3, 'Madina', 'Almaty', NULL, '2026-02-20', 1), (4, 'Yerlan', 'Shymkent', 'yerlan@example.kz', '2026-03-11', NULL), (5, 'Saule', 'Astana', 'saule@example.kz', '2026-04-02', 2), (6, 'Timur', 'Karaganda', NULL, '2026-05-18', NULL), (7, 'Aruzhan', 'Almaty', 'aruzhan@example.kz', '2026-06-07', 3), (8, 'Nurlan', 'Astana', 'nurlan@example.kz', '2026-07-21', NULL), (9, 'Dana', 'Shymkent', NULL, '2026-08-30', 4), (10, 'Askar', 'Almaty', 'askar@example.kz', '2026-09-12', NULL);",
+      "INSERT INTO products VALUES (1, 'Laptop', 'Electronics', 450000), (2, 'Headphones', 'Electronics', 35000), (3, 'Monitor', 'Electronics', 120000), (4, 'Desk', 'Furniture', 85000), (5, 'Chair', 'Furniture', 60000), (6, 'Notebook', 'Stationery', 1500), (7, 'Pen set', 'Stationery', 2500), (8, 'Backpack', 'Accessories', 18000);",
+      "INSERT INTO orders VALUES (1, 1, '2026-03-01', 'delivered'), (2, 2, '2026-03-05', 'delivered'), (3, 1, '2026-03-20', 'delivered'), (4, 3, '2026-04-02', 'cancelled'), (5, 4, '2026-04-15', 'delivered'), (6, 5, '2026-05-01', 'delivered'), (7, 2, '2026-05-10', 'delivered'), (8, 6, '2026-06-03', 'new'), (9, 7, '2026-06-20', 'delivered'), (10, 3, '2026-07-04', 'delivered'), (11, 8, '2026-08-15', 'delivered'), (12, 1, '2026-09-01', 'cancelled'), (13, 9, '2026-09-18', 'delivered'), (14, 5, '2026-10-02', 'delivered'), (15, 7, '2026-11-11', 'new');",
+      "INSERT INTO order_items VALUES (1, 1, 1), (1, 2, 1), (2, 6, 10), (2, 7, 2), (3, 3, 2), (4, 4, 1), (5, 5, 2), (5, 6, 5), (6, 2, 2), (7, 1, 1), (8, 4, 1), (8, 5, 1), (9, 6, 3), (9, 7, 3), (10, 3, 1), (11, 1, 1), (11, 3, 1), (12, 2, 1), (13, 5, 4), (14, 6, 20), (15, 2, 1), (15, 7, 1);"
+    ]
+  },
+  "topics": [
+    {
+      "id": "select",
+      "title": {"en": "SELECT, sorting and LIMIT", "ru": "SELECT, сортировка и LIMIT", "kk": "SELECT, сұрыптау және LIMIT"},
+      "summary": {
+        "en": "Choose columns, sort rows with ORDER BY and keep the first rows with LIMIT.",
+        "ru": "Выбор столбцов, сортировка строк через ORDER BY и первые строки через LIMIT.",
+        "kk": "Бағандарды таңдау, ORDER BY арқылы жолдарды сұрыптау және LIMIT арқылы алғашқы жолдарды алу."
+      },
+      "materials": [
+        {"title": "Выборка данных — Интерактивный тренажёр по SQL", "url": "https://stepik.org/lesson/297509/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Сортировка (ORDER BY) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415061/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Пейджинг (LIMIT + OFFSET) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415066/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "SELECT queries 101", "url": "https://sqlbolt.com/lesson/select_queries_introduction", "lang": "en", "kind": "interactive", "source": "SQLBolt"},
+        {"title": "Filtering and sorting query results", "url": "https://sqlbolt.com/lesson/filtering_sorting_query_results", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "select-customers-by-name",
+          "prompt": {
+            "en": "List the name and city of every customer, sorted by name.",
+            "ru": "Выведите имя и город каждого покупателя, отсортировав по имени.",
+            "kk": "Әр сатып алушының атын және қаласын атымен сұрыптап шығарыңыз."
+          },
+          "solution": "SELECT name, city FROM customers ORDER BY name;",
+          "ordered": true
+        },
+        {
+          "id": "select-top-3-prices",
+          "prompt": {
+            "en": "Show the three most expensive products: name and price, the most expensive first.",
+            "ru": "Покажите три самых дорогих товара: название и цену, начиная с самого дорогого.",
+            "kk": "Ең қымбат үш тауарды көрсетіңіз: атауы мен бағасы, ең қымбатынан бастап."
+          },
+          "solution": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3;",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "id": "filtering",
+      "title": {"en": "Filtering with WHERE and NULL", "ru": "Фильтрация: WHERE и NULL", "kk": "Сүзу: WHERE және NULL"},
+      "summary": {
+        "en": "Keep the rows you need with WHERE, AND/OR, IN, BETWEEN, LIKE, and handle missing values with IS NULL.",
+        "ru": "Отбор нужных строк через WHERE, AND/OR, IN, BETWEEN, LIKE и работа с пустыми значениями через IS NULL.",
+        "kk": "WHERE, AND/OR, IN, BETWEEN, LIKE арқылы қажетті жолдарды іріктеу және бос мәндермен IS NULL арқылы жұмыс."
+      },
+      "materials": [
+        {"title": "Фильтрация (WHERE + LIKE) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415060/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Отсутствие значения (NULL) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415065/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Queries with constraints", "url": "https://sqlbolt.com/lesson/select_queries_with_constraints", "lang": "en", "kind": "interactive", "source": "SQLBolt"},
+        {"title": "A short note on NULLs", "url": "https://sqlbolt.com/lesson/select_queries_with_nulls", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "filter-cities-since-april",
+          "prompt": {
+            "en": "Names of customers from Almaty or Astana who signed up on or after 2026-04-01.",
+            "ru": "Имена покупателей из Almaty или Astana, зарегистрированных 2026-04-01 или позже.",
+            "kk": "Almaty немесе Astana қаласынан 2026-04-01 немесе одан кейін тіркелген сатып алушылардың аттары."
+          },
+          "solution": "SELECT name FROM customers WHERE city IN ('Almaty', 'Astana') AND signup_date >= '2026-04-01';",
+          "ordered": false
+        },
+        {
+          "id": "filter-no-email",
+          "prompt": {
+            "en": "Names of customers who have no email.",
+            "ru": "Имена покупателей, у которых не указан email.",
+            "kk": "Email көрсетілмеген сатып алушылардың аттары."
+          },
+          "solution": "SELECT name FROM customers WHERE email IS NULL;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "aggregates",
+      "title": {"en": "Aggregate functions", "ru": "Агрегатные функции", "kk": "Агрегаттық функциялар"},
+      "summary": {
+        "en": "Count rows and compute sums, averages, minimums and maximums with COUNT, SUM, AVG, MIN and MAX.",
+        "ru": "Подсчёт строк, сумм, средних, минимумов и максимумов через COUNT, SUM, AVG, MIN и MAX.",
+        "kk": "COUNT, SUM, AVG, MIN және MAX арқылы жолдарды санау, қосынды, орташа, ең кіші және ең үлкен мәндерді есептеу."
+      },
+      "materials": [
+        {"title": "Агрегирующие функции — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415062/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Агрегатные функции — Введение в SQL", "url": "https://stepik.org/lesson/1206678/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Queries with aggregates (Pt. 1)", "url": "https://sqlbolt.com/lesson/select_queries_with_aggregates", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "aggregate-delivered-count",
+          "prompt": {
+            "en": "How many orders have the status delivered? Return one number.",
+            "ru": "Сколько заказов имеют статус delivered? Верните одно число.",
+            "kk": "Қанша тапсырыстың мәртебесі delivered? Бір сан қайтарыңыз."
+          },
+          "solution": "SELECT COUNT(*) FROM orders WHERE status = 'delivered';",
+          "ordered": false
+        },
+        {
+          "id": "aggregate-price-stats",
+          "prompt": {
+            "en": "The lowest, the highest and the average product price, in one row (round the average to whole tenge).",
+            "ru": "Минимальная, максимальная и средняя цена товара одной строкой (среднюю округлите до целых тенге).",
+            "kk": "Тауардың ең төмен, ең жоғары және орташа бағасы бір жолда (орташаны бүтін теңгеге дейін дөңгелектеңіз)."
+          },
+          "solution": "SELECT MIN(price), MAX(price), ROUND(AVG(price)) FROM products;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "group-by",
+      "title": {"en": "GROUP BY and HAVING", "ru": "GROUP BY и HAVING", "kk": "GROUP BY және HAVING"},
+      "summary": {
+        "en": "Compute aggregates per group and filter groups with HAVING.",
+        "ru": "Агрегаты по группам и отбор групп через HAVING.",
+        "kk": "Топтар бойынша агрегаттар және HAVING арқылы топтарды іріктеу."
+      },
+      "materials": [
+        {"title": "Запросы, групповые операции — Интерактивный тренажёр по SQL", "url": "https://stepik.org/lesson/297515/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Группировка (GROUP BY) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415063/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Фильтрация (HAVING) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415064/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Queries with aggregates (Pt. 2)", "url": "https://sqlbolt.com/lesson/select_queries_with_aggregates_pt_2", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "group-customers-per-city",
+          "prompt": {
+            "en": "The number of customers in each city, the city with the most customers first.",
+            "ru": "Количество покупателей в каждом городе, начиная с города, где их больше всего.",
+            "kk": "Әр қаладағы сатып алушылар саны, ең көп қаладан бастап."
+          },
+          "solution": "SELECT city, COUNT(*) AS customers FROM customers GROUP BY city ORDER BY customers DESC;",
+          "ordered": true
+        },
+        {
+          "id": "group-repeat-customers",
+          "prompt": {
+            "en": "Customers who placed more than one order: customer_id and the number of their orders.",
+            "ru": "Покупатели, сделавшие больше одного заказа: customer_id и число их заказов.",
+            "kk": "Бірден көп тапсырыс берген сатып алушылар: customer_id және олардың тапсырыс саны."
+          },
+          "solution": "SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id HAVING COUNT(*) > 1;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "joins",
+      "title": {"en": "Joining tables", "ru": "Соединение таблиц (JOIN)", "kk": "Кестелерді біріктіру (JOIN)"},
+      "summary": {
+        "en": "Combine rows from related tables with INNER JOIN on their keys.",
+        "ru": "Объединение строк связанных таблиц через INNER JOIN по ключам.",
+        "kk": "Байланысқан кестелердің жолдарын кілттер бойынша INNER JOIN арқылы біріктіру."
+      },
+      "materials": [
+        {"title": "Связи между таблицами — Интерактивный тренажёр по SQL", "url": "https://stepik.org/lesson/308885/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Запросы на выборку, соединение таблиц — Интерактивный тренажёр по SQL", "url": "https://stepik.org/lesson/308886/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Соединения таблиц — документация PostgreSQL на русском", "url": "https://postgrespro.ru/docs/postgresql/current/tutorial-join", "lang": "ru", "kind": "docs", "source": "Postgres Pro"},
+        {"title": "Multi-table queries with JOINs", "url": "https://sqlbolt.com/lesson/select_queries_with_joins", "lang": "en", "kind": "interactive", "source": "SQLBolt"},
+        {"title": "Joins Between Tables", "url": "https://www.postgresql.org/docs/current/tutorial-join.html", "lang": "en", "kind": "docs", "source": "PostgreSQL"}
+      ],
+      "tasks": [
+        {
+          "id": "join-orders-with-names",
+          "prompt": {
+            "en": "For every order: the order id, the customer's name and the order date, sorted by order id.",
+            "ru": "Для каждого заказа: id заказа, имя покупателя и дата заказа, по возрастанию id заказа.",
+            "kk": "Әр тапсырыс үшін: тапсырыс id, сатып алушының аты және тапсырыс күні, тапсырыс id бойынша өсу ретімен."
+          },
+          "solution": "SELECT o.id, c.name, o.order_date FROM orders o JOIN customers c ON c.id = o.customer_id ORDER BY o.id;",
+          "ordered": true
+        },
+        {
+          "id": "join-revenue-per-category",
+          "prompt": {
+            "en": "Revenue of delivered orders per product category (price × quantity), the highest first.",
+            "ru": "Выручка по доставленным заказам (delivered) в каждой категории товаров (цена × количество), начиная с наибольшей.",
+            "kk": "Жеткізілген (delivered) тапсырыстар бойынша әр тауар санатының түсімі (баға × саны), ең үлкенінен бастап."
+          },
+          "solution": "SELECT p.category, SUM(p.price * oi.quantity) AS revenue FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.status = 'delivered' GROUP BY p.category ORDER BY revenue DESC;",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "id": "outer-joins",
+      "title": {"en": "LEFT JOIN and missing matches", "ru": "LEFT JOIN и строки без пары", "kk": "LEFT JOIN және жұбы жоқ жолдар"},
+      "summary": {
+        "en": "Keep every row of one table with LEFT JOIN and find rows that have no match.",
+        "ru": "Сохранение всех строк одной таблицы через LEFT JOIN и поиск строк без пары.",
+        "kk": "LEFT JOIN арқылы бір кестенің барлық жолын сақтау және жұбы жоқ жолдарды табу."
+      },
+      "materials": [
+        {"title": "Соединения — PRO SQL", "url": "https://stepik.org/lesson/1364131/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Объединения — PRO SQL", "url": "https://stepik.org/lesson/1409253/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "OUTER JOINs", "url": "https://sqlbolt.com/lesson/select_queries_with_outer_joins", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "outer-customers-without-orders",
+          "prompt": {
+            "en": "Names of customers who have never placed an order.",
+            "ru": "Имена покупателей, которые ни разу не делали заказ.",
+            "kk": "Бірде-бір тапсырыс бермеген сатып алушылардың аттары."
+          },
+          "solution": "SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL;",
+          "ordered": false
+        },
+        {
+          "id": "outer-order-lines-per-product",
+          "prompt": {
+            "en": "Every product with the number of order lines it appears in, 0 for products that were never ordered.",
+            "ru": "Каждый товар и число строк заказов, в которых он встречается; 0 для товаров, которые ни разу не заказывали.",
+            "kk": "Әр тауар және ол кездесетін тапсырыс жолдарының саны; ешқашан тапсырыс берілмеген тауарлар үшін 0."
+          },
+          "solution": "SELECT p.name, COUNT(oi.order_id) FROM products p LEFT JOIN order_items oi ON oi.product_id = p.id GROUP BY p.id, p.name;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "subqueries",
+      "title": {"en": "Subqueries", "ru": "Вложенные запросы", "kk": "Ішкі сұраныстар"},
+      "summary": {
+        "en": "Use the result of one query inside another: in WHERE with IN, or as a single value.",
+        "ru": "Результат одного запроса внутри другого: в WHERE через IN или как одно значение.",
+        "kk": "Бір сұраныстың нәтижесін басқасының ішінде қолдану: WHERE ішінде IN арқылы немесе бір мән ретінде."
+      },
+      "materials": [
+        {"title": "Вложенные запросы — Интерактивный тренажёр по SQL", "url": "https://stepik.org/lesson/297514/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Вложенные запросы — PRO SQL", "url": "https://stepik.org/lesson/1384769/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Subqueries", "url": "https://sqlbolt.com/topic/subqueries", "lang": "en", "kind": "docs", "source": "SQLBolt"}
+      ],
+      "tasks": [
+        {
+          "id": "subquery-above-average",
+          "prompt": {
+            "en": "Products priced above the average product price: name and price.",
+            "ru": "Товары дороже средней цены товара: название и цена.",
+            "kk": "Тауардың орташа бағасынан қымбат тауарлар: атауы мен бағасы."
+          },
+          "solution": "SELECT name, price FROM products WHERE price > (SELECT AVG(price) FROM products);",
+          "ordered": false
+        },
+        {
+          "id": "subquery-cancelled-customers",
+          "prompt": {
+            "en": "Names of customers who have at least one cancelled order.",
+            "ru": "Имена покупателей, у которых есть хотя бы один отменённый (cancelled) заказ.",
+            "kk": "Кем дегенде бір тапсырысы бас тартылған (cancelled) сатып алушылардың аттары."
+          },
+          "solution": "SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders WHERE status = 'cancelled');",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "case",
+      "title": {"en": "Conditions with CASE", "ru": "Условия через CASE", "kk": "CASE арқылы шарттар"},
+      "summary": {
+        "en": "Compute a value by conditions with CASE WHEN, and count rows by condition inside an aggregate.",
+        "ru": "Значение по условиям через CASE WHEN и подсчёт строк по условию внутри агрегата.",
+        "kk": "CASE WHEN арқылы шарттарға байланысты мән және агрегат ішінде шарт бойынша жолдарды санау."
+      },
+      "materials": [
+        {"title": "Условия, ветвления (IF, CASE) — SQL практикум. Основы", "url": "https://stepik.org/lesson/1415067/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Условные выражения — документация PostgreSQL на русском", "url": "https://postgrespro.ru/docs/postgresql/current/functions-conditional", "lang": "ru", "kind": "docs", "source": "Postgres Pro"},
+        {"title": "SQL CASE", "url": "https://mode.com/sql-tutorial/sql-case", "lang": "en", "kind": "docs", "source": "Mode"}
+      ],
+      "tasks": [
+        {
+          "id": "case-price-bands",
+          "prompt": {
+            "en": "Every product with its price band: 'budget' under 20000, 'mid' from 20000 to 100000, 'premium' above 100000.",
+            "ru": "Каждый товар и его ценовая группа: 'budget' дешевле 20000, 'mid' от 20000 до 100000, 'premium' дороже 100000.",
+            "kk": "Әр тауар және оның баға тобы: 20000-нан арзан 'budget', 20000-нан 100000-ға дейін 'mid', 100000-нан қымбат 'premium'."
+          },
+          "solution": "SELECT name, CASE WHEN price < 20000 THEN 'budget' WHEN price <= 100000 THEN 'mid' ELSE 'premium' END FROM products;",
+          "ordered": false
+        },
+        {
+          "id": "case-status-columns",
+          "prompt": {
+            "en": "For each customer who placed orders: name, the number of delivered orders and the number of cancelled orders.",
+            "ru": "Для каждого покупателя с заказами: имя, число доставленных (delivered) и число отменённых (cancelled) заказов.",
+            "kk": "Тапсырыс берген әр сатып алушы үшін: аты, жеткізілген (delivered) және бас тартылған (cancelled) тапсырыстар саны."
+          },
+          "solution": "SELECT c.name, SUM(CASE WHEN o.status = 'delivered' THEN 1 ELSE 0 END), SUM(CASE WHEN o.status = 'cancelled' THEN 1 ELSE 0 END) FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "cte",
+      "title": {"en": "Common table expressions (WITH)", "ru": "Общие табличные выражения (WITH)", "kk": "Жалпы кестелік өрнектер (WITH)"},
+      "summary": {
+        "en": "Name an intermediate result with WITH and query it like a table: long queries become readable steps.",
+        "ru": "Промежуточный результат с именем через WITH, к которому обращаются как к таблице: длинный запрос превращается в понятные шаги.",
+        "kk": "WITH арқылы аралық нәтижеге ат беріп, оған кесте сияқты жүгіну: ұзын сұраныс түсінікті қадамдарға бөлінеді."
+      },
+      "materials": [
+        {"title": "Запросы WITH — документация PostgreSQL на русском", "url": "https://postgrespro.ru/docs/postgresql/current/queries-with", "lang": "ru", "kind": "docs", "source": "Postgres Pro"},
+        {"title": "WITH Queries (Common Table Expressions)", "url": "https://www.postgresql.org/docs/current/queries-with.html", "lang": "en", "kind": "docs", "source": "PostgreSQL"},
+        {"title": "SQLite CTE", "url": "https://www.sqlitetutorial.net/sqlite-cte/", "lang": "en", "kind": "docs", "source": "SQLite Tutorial"}
+      ],
+      "tasks": [
+        {
+          "id": "cte-large-orders",
+          "prompt": {
+            "en": "With WITH, compute each order's total (price × quantity of its products) and return orders whose total is above 100000: order id and total.",
+            "ru": "С помощью WITH посчитайте сумму каждого заказа (цена × количество его товаров) и верните заказы с суммой больше 100000: id заказа и сумму.",
+            "kk": "WITH көмегімен әр тапсырыстың сомасын (тауарларының бағасы × саны) есептеп, сомасы 100000-нан асатын тапсырыстарды қайтарыңыз: тапсырыс id және сома."
+          },
+          "solution": "WITH totals AS (SELECT oi.order_id, SUM(p.price * oi.quantity) AS total FROM order_items oi JOIN products p ON p.id = oi.product_id GROUP BY oi.order_id) SELECT order_id, total FROM totals WHERE total > 100000;",
+          "ordered": false
+        },
+        {
+          "id": "cte-average-by-city",
+          "prompt": {
+            "en": "The average total of delivered orders in each city, rounded to whole tenge.",
+            "ru": "Средняя сумма доставленных (delivered) заказов в каждом городе, округлённая до целых тенге.",
+            "kk": "Әр қаладағы жеткізілген (delivered) тапсырыстардың орташа сомасы, бүтін теңгеге дейін дөңгелектелген."
+          },
+          "solution": "WITH totals AS (SELECT oi.order_id, SUM(p.price * oi.quantity) AS total FROM order_items oi JOIN products p ON p.id = oi.product_id GROUP BY oi.order_id) SELECT c.city, ROUND(AVG(t.total)) FROM totals t JOIN orders o ON o.id = t.order_id JOIN customers c ON c.id = o.customer_id WHERE o.status = 'delivered' GROUP BY c.city;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "title": {"en": "Window functions", "ru": "Оконные функции", "kk": "Терезе функциялары"},
+      "summary": {
+        "en": "Number, rank and sum rows within groups without collapsing them: ROW_NUMBER, RANK and aggregates with OVER (PARTITION BY ... ORDER BY ...). Often asked at interviews.",
+        "ru": "Нумерация, ранжирование и суммы внутри групп без схлопывания строк: ROW_NUMBER, RANK и агрегаты с OVER (PARTITION BY ... ORDER BY ...). Часто спрашивают на собеседованиях.",
+        "kk": "Жолдарды біріктірмей топ ішінде нөмірлеу, саралау және қосу: ROW_NUMBER, RANK және OVER (PARTITION BY ... ORDER BY ...) бар агрегаттар. Сұхбаттарда жиі сұралады."
+      },
+      "materials": [
+        {"title": "Оконные функции — документация PostgreSQL на русском", "url": "https://postgrespro.ru/docs/postgresql/current/tutorial-window", "lang": "ru", "kind": "docs", "source": "Postgres Pro"},
+        {"title": "Window Functions", "url": "https://www.postgresql.org/docs/current/tutorial-window.html", "lang": "en", "kind": "docs", "source": "PostgreSQL"},
+        {"title": "SQL Window Functions", "url": "https://mode.com/sql-tutorial/sql-window-functions", "lang": "en", "kind": "docs", "source": "Mode"},
+        {"title": "SQLite Window Functions", "url": "https://www.sqlitetutorial.net/sqlite-window-functions/", "lang": "en", "kind": "docs", "source": "SQLite Tutorial"}
+      ],
+      "tasks": [
+        {
+          "id": "window-order-sequence",
+          "prompt": {
+            "en": "Number each customer's orders by date: customer_id, order id and its sequence number (1 for the customer's first order).",
+            "ru": "Пронумеруйте заказы каждого покупателя по дате: customer_id, id заказа и его порядковый номер (1 — первый заказ покупателя).",
+            "kk": "Әр сатып алушының тапсырыстарын күні бойынша нөмірлеңіз: customer_id, тапсырыс id және оның реттік нөмірі (1 — сатып алушының алғашқы тапсырысы)."
+          },
+          "solution": "SELECT customer_id, id, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date) FROM orders;",
+          "ordered": false
+        },
+        {
+          "id": "window-price-rank",
+          "prompt": {
+            "en": "Rank products by price within their category, 1 for the most expensive: category, name and rank.",
+            "ru": "Ранжируйте товары по цене внутри категории, 1 — самый дорогой: категория, название и ранг.",
+            "kk": "Тауарларды санат ішінде бағасы бойынша саралаңыз, 1 — ең қымбаты: санат, атауы және дәрежесі."
+          },
+          "solution": "SELECT category, name, RANK() OVER (PARTITION BY category ORDER BY price DESC) FROM products;",
+          "ordered": false
+        }
+      ]
+    },
+    {
+      "id": "keys-and-design",
+      "title": {"en": "Keys and table design", "ru": "Ключи и проектирование таблиц", "kk": "Кілттер және кестелерді жобалау"},
+      "summary": {
+        "en": "Primary and foreign keys, one-to-many and many-to-many relations, CREATE TABLE. Read the lessons; the tasks above already use these four related tables.",
+        "ru": "Первичные и внешние ключи, связи «один ко многим» и «многие ко многим», CREATE TABLE. Изучите уроки: задачи выше уже построены на этих четырёх связанных таблицах.",
+        "kk": "Бастапқы және сыртқы кілттер, «бірге көп» және «көпке көп» байланыстары, CREATE TABLE. Сабақтарды оқыңыз: жоғарыдағы тапсырмалар осы төрт байланысқан кестеге құрылған."
+      },
+      "materials": [
+        {"title": "Первичные ключи — SQL практикум. Основы", "url": "https://stepik.org/lesson/1413885/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Внешние ключи — SQL практикум. Основы", "url": "https://stepik.org/lesson/1413888/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Виды связей между таблицами — SQL практикум. Основы", "url": "https://stepik.org/lesson/1413891/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Creating tables", "url": "https://sqlbolt.com/lesson/creating_tables", "lang": "en", "kind": "interactive", "source": "SQLBolt"}
+      ],
+      "tasks": []
+    },
+    {
+      "id": "indexes",
+      "title": {"en": "Indexes and query speed", "ru": "Индексы и скорость запросов", "kk": "Индекстер және сұраныс жылдамдығы"},
+      "summary": {
+        "en": "What an index is, when it speeds a query up and when it does not. Asked in backend and data engineering interviews.",
+        "ru": "Что такое индекс, когда он ускоряет запрос и когда нет. Спрашивают на собеседованиях бэкендеров и инженеров данных.",
+        "kk": "Индекс деген не, ол сұранысты қашан жылдамдатады және қашан жылдамдатпайды. Бэкенд және деректер инженерлерінің сұхбаттарында сұралады."
+      },
+      "materials": [
+        {"title": "Индексы — SQL практикум. Основы", "url": "https://stepik.org/lesson/1413887/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Индексы — PRO SQL", "url": "https://stepik.org/lesson/1364123/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Индексы: введение — документация PostgreSQL на русском", "url": "https://postgrespro.ru/docs/postgresql/current/indexes-intro", "lang": "ru", "kind": "docs", "source": "Postgres Pro"},
+        {"title": "Indexes: Introduction", "url": "https://www.postgresql.org/docs/current/indexes-intro.html", "lang": "en", "kind": "docs", "source": "PostgreSQL"},
+        {"title": "Use The Index, Luke", "url": "https://use-the-index-luke.com/", "lang": "en", "kind": "docs", "source": "Markus Winand"}
+      ],
+      "tasks": []
+    }
+  ]
+}
