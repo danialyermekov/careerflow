@@ -478,6 +478,19 @@ test.each([404, 500])('unavailable result link (%s) explains recovery and starts
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
 
+test('a guest result the server forgot is calculated again from the profile kept in this tab', async () => {
+  const profile = { skills: ['Python', 'SQL'], lang: 'en' }
+  sessionStorage.setItem('careerflow-guest-profile:lost-result', JSON.stringify({ profile, demo: true }))
+  window.history.replaceState({}, '', '/#results/lost-result')
+  api.getRecommendationState.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 })).mockResolvedValue({ progress: {} })
+  await act(async () => root.render(<App />))
+  expect(api.getRecommendation).toHaveBeenCalledWith(profile, { demo: true })
+  expect(window.location.hash).toBe(`#results/${result.session_id}`)
+  expect(container.textContent).not.toContain('This result could not be restored')
+  expect(sessionStorage.getItem('careerflow-guest-profile:lost-result')).toBeNull()
+  expect(JSON.parse(sessionStorage.getItem(`careerflow-guest-profile:${result.session_id}`)).profile).toEqual(profile)
+})
+
 test('unknown path renders 404 NotFound page and recovers cleanly to home', async () => {
   window.history.replaceState({}, '', '/nonexistent-path')
   await act(async () => root.render(<App />))

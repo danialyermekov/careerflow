@@ -9,6 +9,7 @@ import Form from './pages/Form'
 import { getRecommendation, getRecommendationState } from './utils/api'
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
+import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
 import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -34,7 +35,7 @@ const Results = lazy(() => import('./pages/Results'))
 
 function AppInner() {
   const { t, lang } = useApp()
-  const { loading: authLoading } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [page, setPage] = useState(() => {
     const hash = window.location.hash.slice(1)
     if (publicPages.includes(hash)) return hash
@@ -80,7 +81,25 @@ function AppInner() {
           setPage('results')
         }
       } catch {
+        // The server forgot this guest result (it restarted): calculate it again from the profile kept in this tab.
+        const saved = !user && readGuestProfile(sessionId)
+        if (saved && !cancelled && pendingRequest.current === request && window.location.hash === hash) {
+          try {
+            const data = await getRecommendation(saved.profile, { demo: saved.demo })
+            if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
+              forgetGuestProfile(sessionId)
+              rememberGuestProfile(data.session_id, saved.profile, saved.demo)
+              if (saved.demo) rememberDemoSession(data.session_id)
+              rememberLastResult(data.session_id)
+              window.history.replaceState({}, '', `/#results/${data.session_id}`)
+              setResults({ ...data, _formData: saved.profile, _isDemo: saved.demo })
+              setPage('results')
+              return
+            }
+          } catch {}
+        }
         if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
+          forgetGuestProfile(sessionId)
           if (readLastResult() === sessionId) clearLastResult()
           setError('')
           setPage('resultUnavailable')
@@ -93,7 +112,7 @@ function AppInner() {
     window.addEventListener('hashchange', route)
     window.addEventListener('popstate', route)
     return () => { cancelled = true; window.removeEventListener('hashchange', route); window.removeEventListener('popstate', route) }
-  }, [results, authLoading])
+  }, [results, authLoading, user])
 
   useEffect(() => {
     if (page !== 'results' || !results) updatePageMetadata(page, t, lang)
@@ -130,6 +149,7 @@ function AppInner() {
       const data = await getRecommendation(profile, { demo: isDemo })
       if (pendingRequest.current !== request || window.location.href !== routeUrl) return
       if (isDemo) rememberDemoSession(data.session_id)
+      if (!user) rememberGuestProfile(data.session_id, profile, isDemo)
       showResult({ ...data, _formData: profile, _isDemo: isDemo })
     } catch (e) {
       if (pendingRequest.current === request && window.location.href === routeUrl) {
