@@ -7,7 +7,6 @@ import { getScoreBreakdown, formatMatchScore, formatMatchPoints, formatRawValue,
 import { isDemoSession } from '../utils/demoProfile'
 import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
-import GuidedTour from '../components/GuidedTour'
 import FreePreview from '../components/FreePreview'
 import AssistantActions from '../components/AssistantActions'
 import AdvisorComposer from '../components/AdvisorComposer'
@@ -735,15 +734,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
       detailFocusRequested.current = false
     }
   }, [tab])
-  const [tourStep, setTourStep] = useState(initialResults._guided ? 0 : null)
   const resultHeading = useRef(null)
-  useEffect(() => { if (tourStep === null) resultHeading.current?.focus({ preventScroll: true }) }, [tourStep, results.session_id])
+  useEffect(() => { resultHeading.current?.focus({ preventScroll: true }) }, [results.session_id])
   const [advisorMode, setAdvisorMode] = useState(llmProvider ? 'byok' : 'preview')
-  const changeTourStep = step => {
-    setTourStep(step)
-    setTab(step === 2 ? 'all' : step === 3 ? 'roadmap' : 'best')
-    if (step === 0 || step === 1) setSelectedProf(null)
-  }
   const [doneSkills, setDoneSkills] = useState(new Set())
   const [sortBy,       setSortBy]       = useState('score')
   const [selectedProf, setSelectedProf] = useState(null)
@@ -1704,7 +1697,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
         </>}>
       <div className={styles.main}>
         <h1 className="visuallyHidden" ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
-        <div data-tour-slot="continue" />
         {hasNotice ? <div className={styles.sessionNotice}>
             {isDemo && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
             {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
@@ -1884,7 +1876,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
         </div>
       </AdvisorDrawer>
 
-      {tourStep !== null && <GuidedTour step={tourStep} onStep={changeTourStep} onClose={() => setTourStep(null)} onAdvisor={handleOpenAiAdvisor} location={tab} />}
 
       {/* ─ COURSE MODAL ─ */}
       {activeCourse && (

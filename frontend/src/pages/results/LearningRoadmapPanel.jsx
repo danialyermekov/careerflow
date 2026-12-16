@@ -53,7 +53,6 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
 
   const demandOf = skill => (demand || []).find(row => row.skill.toLowerCase() === String(skill).toLowerCase())
   return <section className={styles.learningPanel} aria-labelledby="learning-roadmap-title">
-    <div data-tour-slot="roadmap" />
     <header className={styles.roadmapOverview}>
       <div><h2 id="learning-roadmap-title" className={styles.roadmapHint}>{t.review.learningTitle(profession)}</h2><p>{t.review.roadmapMethod}</p></div>
     </header>

@@ -90,7 +90,7 @@ function AppInner() {
 
   const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form') }
   const handleEditProfile = profile => { handleStart(); setProfileDraft(profile) }
-  const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true, true) }
+  const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
   const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
   const showResult = data => {
     cancelPendingRequest()
@@ -104,7 +104,7 @@ function AppInner() {
     else handleStart()
   }
 
-  const handleSubmit = async (profile, isDemo = false, guided = false) => {
+  const handleSubmit = async (profile, isDemo = false) => {
     if (pendingRequest.current) return
     const request = {}
     const routeUrl = window.location.href
@@ -115,7 +115,7 @@ function AppInner() {
       const data = await getRecommendation(profile, { demo: isDemo })
       if (pendingRequest.current !== request || window.location.href !== routeUrl) return
       if (isDemo) rememberDemoSession(data.session_id)
-      showResult({ ...data, _formData: profile, _isDemo: isDemo, _guided: guided })
+      showResult({ ...data, _formData: profile, _isDemo: isDemo })
     } catch (e) {
       if (pendingRequest.current === request && window.location.href === routeUrl) {
         const text = requestText.current
