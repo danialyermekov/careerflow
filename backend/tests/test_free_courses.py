@@ -44,7 +44,17 @@ def test_dead_hand_picked_links_are_dropped_and_courses_are_marked_free():
 
 @pytest.mark.parametrize('outcome, alive', [(200, True), (403, True), (404, False), (410, False)])
 def test_link_check_drops_only_links_that_are_gone(outcome, alive):
-    assert fc.link_alive('https://x.example/', opener=lambda url: outcome) is alive
+    assert fc.link_alive('https://x.example/course/1', opener=lambda url: (outcome, url)) is alive
+
+
+@pytest.mark.parametrize('final, alive', [
+    ('https://ru.hexlet.io/courses', False),  # removed course sent back to the catalog
+    ('https://ru.hexlet.io/', False),
+    ('https://ru.hexlet.io/programs/git-basics-free', True),
+    ('https://ru.hexlet.io/programs/git-basics-free/lessons/intro', True),
+])
+def test_link_check_treats_a_redirect_up_to_a_catalog_as_gone(final, alive):
+    assert fc.link_alive('https://ru.hexlet.io/programs/git-basics-free', opener=lambda url: (200, final)) is alive
 
 
 def test_link_check_gives_a_second_chance_to_network_errors(monkeypatch):
@@ -55,7 +65,7 @@ def test_link_check_gives_a_second_chance_to_network_errors(monkeypatch):
         calls.append(url)
         if len(calls) == 1:
             raise urllib.error.URLError('reset')
-        return 200
+        return 200, url
     assert fc.link_alive('https://x.example/', opener=flaky) is True
 
     def down(url):
@@ -94,11 +104,13 @@ def test_stepik_keeps_free_well_rated_courses_whose_title_names_the_skill():
         _stepik_course(4, 'Поколение Python'),  # found by search, but the title is not about SQL
         _stepik_course(5, 'SQL на английском', language='en'),
         _stepik_course(6, 'Сырой курс по SQL', average=3.1, count=40, learners=100),
+        _stepik_course(9, 'SQL без отзывов, но популярный', average=4.1, count=3, learners=1500),
+        _stepik_course(10, 'SQL с невысокой оценкой', average=3.8, count=3, learners=1500),
         _stepik_course(7, 'Архивный SQL', archived=True),
         _stepik_course(8, '[Архив] Старый SQL'),
     ])
     found = stepik.courses('sql', 'ru', CHECKED)
-    assert [course['title'] for course in found] == ['Интерактивный тренажёр по SQL', 'Основы SQL']
+    assert [course['title'] for course in found] == ['Интерактивный тренажёр по SQL', 'Основы SQL', 'SQL без отзывов, но популярный']
     assert found[0]['platform'] == 'Stepik' and found[0]['level'] == 'Beginner' and found[0]['reviews'] == 5000
     assert found[0]['course_url'] == 'https://stepik.org/course/2/'
 
@@ -138,22 +150,55 @@ def _free(title, language):
     return fc._course(title, 'P', f'https://example.com/{title}', language, 'Beginner', False, '', CHECKED)
 
 
-def test_choice_prefers_the_reader_language_then_hand_picked_then_stepik_then_coursera():
-    curated = [_free('picked en', 'en')]
-    stepik = {'ru': [_free('stepik ru', 'ru')], 'en': [_free('stepik en', 'en')]}
+def test_choice_takes_up_to_three_courses_one_per_source_before_seconds_and_the_reader_language_first():
+    picked = {'en': [_free('picked en', 'en'), _free('picked en 2', 'en')], 'ru': [_free('picked ru', 'ru')]}
+    stepik = {'ru': [_free('stepik ru', 'ru'), _free('stepik ru 2', 'ru')], 'en': [_free('stepik en', 'en')],
+              'kk': [_free('stepik kk', 'kk')]}
+    microsoft = {'en': [_free('ms en', 'en')], 'ru': [_free('ms ru', 'ru')]}
     coursera = {'en': [_free('coursera en', 'en')]}
-    assert fc.choose(curated, stepik, coursera, 'en')['title'] == 'picked en'
-    assert fc.choose(curated, stepik, coursera, 'ru')['title'] == 'stepik ru'
-    assert fc.choose([_free('picked ru', 'ru')] + curated, stepik, coursera, 'ru')['title'] == 'picked ru'
-    assert fc.choose(curated, {'kk': [_free('stepik kk', 'kk')], **stepik}, coursera, 'kk')['title'] == 'stepik kk'
-    assert fc.choose(curated, stepik, coursera, 'kk')['title'] == 'stepik ru'
-    assert fc.choose([], {}, coursera, 'en')['title'] == 'coursera en'
-    assert fc.choose([], {'ru': [_free('stepik ru', 'ru')]}, {}, 'en') is None
+    pools = [picked, stepik, microsoft, coursera]
+
+    def titles(lang, chosen_pools=pools):
+        return [course['title'] for course in fc.choose(chosen_pools, lang)]
+    assert titles('en') == ['picked en', 'stepik en', 'ms en']
+    assert titles('ru') == ['picked ru', 'stepik ru', 'ms ru']
+    assert titles('kk') == ['stepik kk', 'picked ru', 'stepik ru']
+    assert titles('ru', [picked, {'ru': stepik['ru']}, {}, {}]) == ['picked ru', 'stepik ru', 'stepik ru 2']
+    assert titles('ru', [{}, {}, {}, coursera]) == ['coursera en']
+    assert fc.choose([{'ru': [_free('stepik ru', 'ru')]}], 'en') == []
+    parts = {'en': [_free('Excel for Analysts, Part 1', 'en'), _free('Excel for Analysts, Part 2', 'en'), _free('Excel charts', 'en')]}
+    assert [c['title'] for c in fc.choose([parts], 'en')] == ['Excel for Analysts, Part 1', 'Excel charts']
+    same = _free('same', 'en')
+    assert [c['title'] for c in fc.choose([{'en': [same]}, {'en': [same, _free('other', 'en')]}], 'en')] == ['same', 'other']
+
+
+def test_microsoft_learn_keeps_titles_about_the_skill_and_skips_product_courses():
+    rows = [
+        {'title': 'Get started with Python', 'url': 'https://learn.microsoft.com/en-us/training/paths/python/?WT.mc_id=api',
+         'levels': ['beginner'], 'popularity': 0.4, 'summary': 's', '_path': True},
+        {'title': 'Python fundamentals module', 'url': 'https://learn.microsoft.com/en-us/training/modules/py/',
+         'levels': ['beginner'], 'popularity': 0.9, 'summary': 's', '_path': False},
+        {'title': 'Python on Azure Functions', 'url': 'https://learn.microsoft.com/a', 'levels': [], 'popularity': 1, '_path': True},
+        {'title': 'Explore Microsoft Graph scenarios for Python development', 'url': 'https://learn.microsoft.com/b',
+         'levels': [], 'popularity': 1, '_path': True},
+        {'title': 'Build apps with Python and more', 'url': 'https://learn.microsoft.com/c', 'levels': [], 'popularity': 1, '_path': True},
+        {'title': 'Python for Minecraft', 'url': 'https://learn.microsoft.com/e', 'levels': [], 'popularity': 1, '_path': True},
+        {'title': 'Get started with Python: Part 2', 'url': 'https://learn.microsoft.com/f', 'levels': [], 'popularity': 0.9, '_path': True},
+        {'title': 'Get started with Python: Part 1', 'url': 'https://learn.microsoft.com/g', 'levels': [], 'popularity': 0.1, '_path': True},
+    ]
+    found = fc.mslearn_courses(rows, 'python', 'en', CHECKED)
+    assert [course['title'] for course in found] == ['Get started with Python', 'Get started with Python: Part 1',
+                                                     'Get started with Python: Part 2']
+    assert found[0]['course_url'] == 'https://learn.microsoft.com/en-us/training/paths/python/'
+    assert found[0]['level'] == 'Beginner' and found[0]['platform'] == 'Microsoft Learn'
+    azure = [{'title': 'Azure fundamentals', 'url': 'https://learn.microsoft.com/d', 'levels': [], 'popularity': 1, '_path': True}]
+    assert [course['title'] for course in fc.mslearn_courses(azure, 'azure', 'en', CHECKED)] == ['Azure fundamentals']
 
 
 def test_skills_without_a_free_course_keep_the_catalog_course():
     entries = fc.collect(['docker', 'sap'], CHECKED, curated={'docker': [_free('Docker Learn', 'en')]}, stepik=None,
-                         catalog=[], fallback=lambda skill, lang: [{'title': f'catalog {skill} {lang}', 'price_type': 'paid'}])
+                         catalog=[], mslearn={'en': [], 'ru': []},
+                         fallback=lambda skill, lang: [{'title': f'catalog {skill} {lang}', 'price_type': 'paid'}])
     chosen = {(skill, lang): courses[0]['title'] for skill, lang, courses in entries}
     assert chosen[('docker', 'ru')] == 'Docker Learn'
     assert chosen[('sap', 'kk')] == 'catalog sap kk'

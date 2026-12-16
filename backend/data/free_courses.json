@@ -169,6 +169,164 @@
  },
  {
   "skills": [
+   "git"
+  ],
+  "title": "Основы Git",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/git-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета: коммиты, ветки, слияние и работа с GitHub, с практикой в браузере."
+ },
+ {
+  "skills": [
+   "bash",
+   "linux"
+  ],
+  "title": "Основы командной строки",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/cli-basics",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета: навигация, файлы, права доступа, потоки и переменные окружения."
+ },
+ {
+  "skills": [
+   "python"
+  ],
+  "title": "Основы Python",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/python-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета с упражнениями: переменные, условия, циклы и функции."
+ },
+ {
+  "skills": [
+   "javascript"
+  ],
+  "title": "Основы JavaScript",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/javascript-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета с упражнениями: типы, функции, условия и циклы."
+ },
+ {
+  "skills": [
+   "php"
+  ],
+  "title": "Основы PHP",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/php-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета с упражнениями по основам языка PHP."
+ },
+ {
+  "skills": [
+   "java"
+  ],
+  "title": "Основы Java",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/java-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета с упражнениями по основам языка Java."
+ },
+ {
+  "skills": [
+   "sql"
+  ],
+  "title": "Основы SQL",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/sql-basics-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета: выборки, фильтрация, сортировка, группировка и соединения."
+ },
+ {
+  "skills": [
+   "html",
+   "css"
+  ],
+  "title": "Основы веб-разработки",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/web-development-free",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета: как устроены сайты, HTML, CSS и первые шаги в вёрстке."
+ },
+ {
+  "skills": [
+   "go"
+  ],
+  "title": "Основы Go",
+  "platform": "Хекслет",
+  "url": "https://ru.hexlet.io/programs/go-basics",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Бесплатный курс Хекслета с упражнениями по основам языка Go."
+ },
+ {
+  "skills": [
+   "c++"
+  ],
+  "title": "Основы C++ — хендбук",
+  "platform": "Яндекс Образование",
+  "url": "https://contest.yandex.ru/tracks/cpp/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебник Яндекса по C++ с задачами: от синтаксиса до шаблонов и стандартной библиотеки."
+ },
+ {
+  "skills": [
+   "flutter"
+  ],
+  "title": "Flutter — хендбук",
+  "platform": "Яндекс Образование",
+  "url": "https://contest.yandex.ru/tracks/flutter/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебник Яндекса по Flutter и Dart: виджеты, состояние, навигация и работа с сетью."
+ },
+ {
+  "skills": [
+   "linux"
+  ],
+  "title": "Основы Linux — хендбук",
+  "platform": "Яндекс Образование",
+  "url": "https://contest.yandex.ru/tracks/linux/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Учебник Яндекса по Linux: файловая система, процессы, командная строка и администрирование."
+ },
+ {
+  "skills": [
+   "statistics"
+  ],
+  "title": "Математика для анализа данных — хендбук",
+  "platform": "Яндекс Образование",
+  "url": "https://contest.yandex.ru/tracks/math/",
+  "language": "ru",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Учебник Яндекса: линейная алгебра, матанализ, теория вероятностей и статистика для анализа данных."
+ },
+ {
+  "skills": [
    "python"
   ],
   "title": "CS50's Introduction to Programming with Python",

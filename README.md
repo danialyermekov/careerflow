@@ -44,7 +44,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 3. Daily counts per profession and skill go to a history table, so the market page and trends survive the 90-day purge of raw vacancies.
 4. Profession profiles (the share of vacancies requiring each skill) are rebuilt from the last 30 days.
 
-Courses are refreshed weekly by a [separate job](.github/workflows/refresh-courses.yml): for each skill it picks one free course in the reader's language from a hand-picked list, Stepik and Coursera, and drops dead links. Skills with no free course keep a course from the older catalog, marked with its price.
+Courses are refreshed weekly by a [separate job](.github/workflows/refresh-courses.yml): for each skill it picks up to three free courses, in the reader's language first, from a hand-picked list, Stepik, Microsoft Learn and Coursera, and drops dead links. Skills with no free course keep a course from the older catalog, marked with its price.
 
 The numbers describe these three sources, not the whole labour market. Roles whose postings name few technical skills, such as product or project managers, have thinner profiles.
 

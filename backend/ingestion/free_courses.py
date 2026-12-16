@@ -3,14 +3,15 @@
     uv run python -m ingestion.free_courses            # rewrite careerflow.skill_courses
     uv run python -m ingestion.free_courses --dry-run  # print the chosen course per skill and language
 
-Three sources, all free to learn from:
+Four sources, all free to learn from:
 - a hand-picked list in data/free_courses.json, checked for dead links on every run;
 - Stepik, through its public API: free, public, active courses with good reviews;
+- Microsoft Learn's public catalog (English and Russian), titles about the skill rather than a Microsoft product;
 - Coursera's public catalog: university and DeepLearning.AI courses, free to audit.
 
-One course is chosen per skill and language: the hand-picked course in that language first, then Stepik, then
-Coursera, then the same order in another language. Skills with no free course keep the course from the
-older catalog (data/all_courses.csv), marked with its price as before.
+Up to three courses are chosen per skill and language: the reader's language first, and within it one course
+from each source (hand-picked, Stepik, Microsoft Learn, Coursera) before a second from any. Skills with no
+free course keep the course from the older catalog (data/all_courses.csv), marked with its price as before.
 """
 import argparse
 import json
@@ -36,12 +37,18 @@ STEPIK_QUERIES: dict[str, str] = {
     'angular.js': 'Angular', 'no-sql': 'NoSQL', 'a/b testing': 'A/B тест', '1c': '1С', 'ci/cd': 'CI/CD',
     'rest api': 'REST API', 'ms project': 'MS Project', 'iso 27001': 'ISO 27001',
 }
+# Words that open a course title before the skill: "Introduction to Docker" is about Docker.
+TITLE_LEADS = re.compile(r'^(?:an? )?(?:introduction to|intro to|get started with|getting started with|fundamentals of|'
+                         r'learn|основы|введение в|начало работы с|знакомство с|начните работу с)\s+', re.I)
 ARCHIVED = re.compile(r'\[\s*(?:архив|archive)', re.I)  # authors mark retired courses in the title
 STEPIK_LEVELS = {'easy': 'Beginner', 'normal': 'Intermediate', 'hard': 'Advanced'}
 # A Stepik course is offered when learners rate it well enough or many people finish it.
 STEPIK_MIN_RATING = 4.3
 STEPIK_MIN_REVIEWS = 10
 STEPIK_MIN_LEARNERS = 3000
+# A rating a little lower is fine for a course many people take.
+STEPIK_POPULAR_RATING = 4.0
+STEPIK_POPULAR_LEARNERS = 1000
 
 # Coursera partners whose courses can be audited for free. Companies are left out: their certificate
 # programmes often have no free audit. Short names as Coursera's partners.v1 API gives them.
@@ -99,24 +106,36 @@ def load_curated(path: Path = CURATED_PATH) -> list[dict]:
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def link_alive(url: str, opener: Callable[[str], int] | None = None) -> bool:
-    """False only for links that are gone (404, 410, unknown host); a site refusing bots still counts as alive."""
-    def status(target: str) -> int:
+def link_alive(url: str, opener: Callable[[str], tuple[int, str]] | None = None) -> bool:
+    """False for links that are gone: 404, 410, an unknown host, or a redirect up to a catalog or home page
+    (Hexlet and Yandex send removed courses to their catalog). A site refusing bots still counts as alive."""
+    def status(target: str) -> tuple[int, str]:
         request = urllib.request.Request(target, headers={'User-Agent': 'Mozilla/5.0 ' + USER_AGENT})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                return response.status
+                return response.status, response.geturl()
         except urllib.error.HTTPError as error:
-            return error.code
+            return error.code, target
     check = opener or status
     for attempt in range(2):
         try:
-            return check(url) not in (404, 410)
+            code, final = check(url)
         except (urllib.error.URLError, TimeoutError, OSError):
             if attempt:
                 return False
             time.sleep(3)
+            continue
+        if code in (404, 410):
+            return False
+        return not redirected_up(url, final)
     return False
+
+
+def redirected_up(original: str, final: str) -> bool:
+    """Whether `final` is a shallower page than `original`, such as a catalog the course was removed from."""
+    def depth(address: str) -> int:
+        return len([part for part in urllib.parse.urlsplit(address).path.split('/') if part])
+    return depth(final) < depth(original)
 
 
 def curated_courses(items: list[dict], checked: str, alive: Callable[[str], bool] = link_alive) -> dict[str, list[dict]]:
@@ -181,8 +200,10 @@ class Stepik:
         if (course.get('readiness') or 0) < 0.9:
             return False
         reviews = course['_reviews']
-        rated = (reviews.get('average') or 0) >= STEPIK_MIN_RATING and (reviews.get('count') or 0) >= STEPIK_MIN_REVIEWS
-        return rated or (course.get('learners_count') or 0) >= STEPIK_MIN_LEARNERS
+        average, learners = reviews.get('average') or 0, course.get('learners_count') or 0
+        rated = average >= STEPIK_MIN_RATING and (reviews.get('count') or 0) >= STEPIK_MIN_REVIEWS
+        popular = average >= STEPIK_POPULAR_RATING and learners >= STEPIK_POPULAR_LEARNERS
+        return rated or popular or learners >= STEPIK_MIN_LEARNERS
 
     @staticmethod
     def score(course: dict) -> float:
@@ -192,7 +213,7 @@ class Stepik:
     def courses(self, skill: str, lang: str, checked: str, limit: int = 3) -> list[dict]:
         pattern = skill_matcher(skill)
         # Kazakh courses are few, one search page finds them all.
-        hits = self.search(STEPIK_QUERIES.get(skill, skill), lang, pages=1 if lang == 'kk' else 2)
+        hits = self.search(STEPIK_QUERIES.get(skill, skill), lang, pages=1 if lang == 'kk' else 3)
         # Details are fetched only for titles that name the skill: most search hits do not.
         ids = [course_id for course_id, title in hits if pattern.search(title.lower())]
         self.load(ids)
@@ -205,6 +226,21 @@ class Stepik:
                         (course.get('summary') or '').strip()[:300], checked,
                         rating=course['_reviews'].get('average') or 0.0, reviews=course['_reviews'].get('count') or 0)
                 for course in found[:limit]]
+
+
+def title_names_skill(pattern: re.Pattern, title: str) -> str | None:
+    """'start' or 'end' when the skill opens or closes the title (after "Introduction to" and the like), else None.
+
+    A skill in the middle of a title is usually a side topic ("Building Rust AWS Lambda Microservices with
+    Cargo Lambda") or another meaning of the name ("Battery State-of-Charge (SOC) Estimation").
+    """
+    lowered = TITLE_LEADS.sub('', title.lower().strip())
+    found = [match for match in pattern.finditer(lowered) if match.group()]
+    if any(match.start() == 0 for match in found):
+        return 'start'
+    if any(not lowered[match.end():].strip(' .)') for match in found):
+        return 'end'
+    return None
 
 
 # ── Coursera ─────────────────────────────────────────────────────────────────
@@ -235,30 +271,71 @@ def coursera_catalog(get_json: Callable[[str], Any] = fetch_json, pause: float =
 
 
 def coursera_courses(catalog: list[dict], skill: str, lang: str, checked: str, limit: int = 3) -> list[dict]:
-    """Catalog courses in `lang` whose title starts or ends with the skill, those starting with it first.
-
-    A skill in the middle of a title is usually a side topic ("Building Rust AWS Lambda Microservices with
-    Cargo Lambda") or another meaning of the name ("Battery State-of-Charge (SOC) Estimation").
-    """
+    """Catalog courses in `lang` whose title starts or ends with the skill, those starting with it first."""
     pattern = skill_matcher(skill)
     matches = []
     for row in catalog:
         title = (row.get('name') or '').strip()
         if lang not in row.get('primaryLanguages', []):
             continue
-        lowered = title.lower()
-        found = [match for match in pattern.finditer(lowered) if match.group()]
-        starts = any(match.start() == 0 for match in found)
-        ends = any(not lowered[match.end():].strip(' .)') for match in found)
-        if starts or ends:
-            matches.append((not starts, len(title), title, row))
+        place = title_names_skill(pattern, title)
+        if place:
+            matches.append((place != 'start', len(title), title, row))
     matches.sort(key=lambda item: item[:3])
     return [_course(title, 'Coursera', f"https://www.coursera.org/learn/{row['slug']}", lang, 'Mixed', False,
                     (row.get('description') or '').strip()[:300], checked, access='audit')
             for _, _, title, row in matches[:limit]]
 
 
-# ── Choosing one course ──────────────────────────────────────────────────────
+# ── Microsoft Learn ──────────────────────────────────────────────────────────
+
+MSLEARN_LOCALES = {'en': 'en-us', 'ru': 'ru-ru'}
+MSLEARN_LEVELS = {'beginner': 'Beginner', 'intermediate': 'Intermediate', 'advanced': 'Advanced'}
+# Most Microsoft Learn content teaches a skill through a Microsoft product; such titles are kept only for
+# skills that are that product.
+MSLEARN_PRODUCT = re.compile(r'\b(?:azure|copilot|fabric|dynamics|business central|power platform|power apps|power automate|'
+                             r'sentinel|cosmos|intune|entra|defender|purview|dataverse|microsoft graph|sharepoint|teams|hyper-v)\b', re.I)
+# Never a course about the skill itself: games for children, partner certifications, low-code automation.
+MSLEARN_SKIP = re.compile(r'minecraft|accreditation|аккредитац|partnership|партнерств|power automate|power apps|dynamics', re.I)
+PART_SUFFIX = re.compile(r'[\s,:–-]*(?:part|часть)\s*\d+.*$', re.I)
+PART_NUMBER = re.compile(r'(?:part|часть)\s*(\d+)', re.I)
+MSLEARN_OWN_PRODUCTS = frozenset({'azure', 'microsoft 365', 'powerbi', 'sql server', 'windows server', 'active directory'})
+
+
+def mslearn_catalog(lang: str, get_json: Callable[[str], Any] = fetch_json) -> list[dict]:
+    """Learning paths and modules of Microsoft Learn in one locale; all of them are free."""
+    data = get_json(f'https://learn.microsoft.com/api/catalog/?locale={MSLEARN_LOCALES[lang]}&type=modules,learningPaths')
+    return ([{**row, '_path': True} for row in data.get('learningPaths', [])]
+            + [{**row, '_path': False} for row in data.get('modules', [])])
+
+
+def mslearn_courses(catalog: list[dict], skill: str, lang: str, checked: str, limit: int = 3) -> list[dict]:
+    """Paths before modules, part 1 before part 2, the most popular first, among titles that start or end with
+    the skill and are not about a Microsoft product or a partner certification."""
+    pattern = skill_matcher(skill)
+    matches = []
+    for row in catalog:
+        title = (row.get('title') or '').strip()
+        if MSLEARN_SKIP.search(title) or skill not in MSLEARN_OWN_PRODUCTS and MSLEARN_PRODUCT.search(title):
+            continue
+        place = title_names_skill(pattern, title)
+        if place:
+            part = PART_NUMBER.search(title)
+            matches.append((place != 'start', not row.get('_path'), int(part.group(1)) if part else 0,
+                            -(row.get('popularity') or 0), title, row))
+    matches.sort(key=lambda item: item[:5])
+    courses = []
+    for *_, title, row in matches[:limit]:
+        levels = row.get('levels') or []
+        level = MSLEARN_LEVELS.get(levels[0], 'Mixed') if levels else 'Mixed'
+        courses.append(_course(title, 'Microsoft Learn', (row.get('url') or '').split('?')[0], lang, level, False,
+                               (row.get('summary') or '').strip()[:300], checked))
+    return [course for course in courses if course['course_url']]
+
+
+# ── Choosing courses ─────────────────────────────────────────────────────────
+
+COURSES_PER_SKILL = 3
 
 
 def language_order(lang: str) -> tuple[str, ...]:
@@ -266,26 +343,45 @@ def language_order(lang: str) -> tuple[str, ...]:
     return {'kk': ('kk', 'ru', 'en'), 'ru': ('ru', 'en'), 'en': ('en',)}.get(lang, ('en',))
 
 
-def choose(curated: list[dict], stepik: dict[str, list[dict]], coursera: dict[str, list[dict]], lang: str) -> dict | None:
-    """The first free course in the reader's language order: hand-picked, then Stepik, then Coursera."""
+def choose(pools: list[dict[str, list[dict]]], lang: str, limit: int = COURSES_PER_SKILL) -> list[dict]:
+    """Up to `limit` free courses, best first: the reader's language before others, and within a language the
+    first course of each source (in `pools` order) before a second course from any source."""
+    chosen: list[dict] = []
+    seen: set[str] = set()
+
+    def keys(course: dict) -> set[str]:
+        # Parts of one course ("…, Part 2") count as that course.
+        return {course['course_url'], PART_SUFFIX.sub('', course['title']).strip().lower()}
+
+    def take(course: dict) -> bool:
+        if keys(course) & seen or len(chosen) >= limit:
+            return False
+        seen.update(keys(course))
+        chosen.append(course)
+        return True
     for language in language_order(lang):
-        for pool in (
-            [course for course in curated if course['language'] == language],
-            stepik.get(language, []),
-            coursera.get(language, []),
-        ):
-            if pool:
-                return pool[0]
-    return None
+        candidates = [pool.get(language, []) for pool in pools]
+        for courses in candidates:
+            for course in courses:
+                if take(course):
+                    break
+        for courses in candidates:
+            for course in courses:
+                take(course)
+    return chosen
 
 
 def collect(skills: Iterable[str], checked: str, *, curated: dict[str, list[dict]], stepik: Stepik | None,
-            catalog: list[dict], fallback: Callable[[str, str], list] | None = None) -> list[tuple[str, str, list]]:
+            catalog: list[dict], mslearn: dict[str, list[dict]] | None = None,
+            fallback: Callable[[str, str], list] | None = None) -> list[tuple[str, str, list]]:
     """`(skill, lang, courses)` rows for every skill in all site languages."""
     entries = []
     for index, skill in enumerate(sorted(set(skills)), 1):
         if index % 20 == 0:
             print(f'free courses: {index} skills done', file=sys.stderr, flush=True)
+        picked: dict[str, list[dict]] = {}
+        for course in curated.get(skill, []):
+            picked.setdefault(course['language'], []).append(course)
         stepik_found: dict[str, list[dict]] = {}
         if stepik is not None:
             for language in ('ru', 'en', 'kk'):
@@ -293,11 +389,13 @@ def collect(skills: Iterable[str], checked: str, *, curated: dict[str, list[dict
                     stepik_found[language] = stepik.courses(skill, language, checked)
                 except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as error:
                     print(f'stepik {skill}/{language} skipped ({type(error).__name__})', file=sys.stderr)
+        microsoft = {language: mslearn_courses(rows, skill, language, checked)
+                     for language, rows in (mslearn or {}).items()}
         coursera_found = {'en': coursera_courses(catalog, skill, 'en', checked)} if catalog else {}
         for lang in LANGUAGES:
-            course = choose(curated.get(skill, []), stepik_found, coursera_found, lang)
-            if course is not None:
-                entries.append((skill, lang, [course]))
+            courses = choose([picked, stepik_found, microsoft, coursera_found], lang)
+            if courses:
+                entries.append((skill, lang, courses))
             elif fallback is not None:
                 entries.append((skill, lang, fallback(skill, lang)))
     return entries
@@ -317,13 +415,20 @@ def refresh(connection: Any, countries: Iterable[str], now: datetime, *, dry_run
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         print(f'coursera skipped ({type(error).__name__})', file=sys.stderr)
         catalog = []
+    mslearn: dict[str, list[dict]] = {}
+    for language in MSLEARN_LOCALES:
+        try:
+            mslearn[language] = mslearn_catalog(language)
+        except (urllib.error.URLError, TimeoutError, ValueError) as error:
+            print(f'microsoft learn {language} skipped ({type(error).__name__})', file=sys.stderr)
     from infrastructure.ml.course_finder import CourseFinderService
     finder = CourseFinderService()
-    entries = collect(skills, checked, curated=curated, stepik=Stepik(), catalog=catalog, fallback=finder.find_courses)
+    entries = collect(skills, checked, curated=curated, stepik=Stepik(), catalog=catalog, mslearn=mslearn,
+                      fallback=finder.find_courses)
     if dry_run:
         for skill, lang, courses in entries:
-            first = courses[0] if courses else {}
-            print(f"{skill:24} {lang}  {first.get('platform', '—'):22} {first.get('price_type', ''):5} {first.get('title', '')[:70]}")
+            for course in courses:
+                print(f"{skill:24} {lang}  {course.get('platform', '—'):22} {course.get('price_type', ''):5} {course.get('title', '')[:70]}")
         return len(entries)
     return upsert_skill_courses(entries, connection=connection, updated_at=now)
 
