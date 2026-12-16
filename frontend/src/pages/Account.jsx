@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
 import { getRecommendationHistory, deleteAccount, clearRecommendationHistory } from '../utils/api'
-import BrandLogo from '../components/BrandLogo'
 import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
@@ -34,9 +33,6 @@ export function Login() {
   return (
     <main className="betaPage loginPage">
       <section className="loginCard" aria-label={t.beta.login}>
-        <div className="loginBrand">
-          <BrandLogo />
-        </div>
         <h1 className="loginTitle">{t.beta.welcome}</h1>
         <p className="loginSubtitle">{t.beta.loginSubtitle}</p>
 

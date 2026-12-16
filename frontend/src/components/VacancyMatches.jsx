@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { formatNumber } from '../utils/scoring'
 import { useVacancyMatches } from '../utils/useMarketData'
 import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
@@ -95,8 +96,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
   const currentPage = Math.min(page, totalPages)
   const start = (currentPage - 1) * PAGE_SIZE
   const visibleJobs = jobs.slice(start, start + PAGE_SIZE)
-  const locale = lang === 'kk' ? 'kk-KZ' : lang
-  const fmt = n => n.toLocaleString(locale)
+  const fmt = n => formatNumber(n, lang)
 
   const goToPage = nextPage => {
     const clamped = Math.max(1, Math.min(totalPages, nextPage))

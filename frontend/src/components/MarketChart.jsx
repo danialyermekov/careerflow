@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { KK_MONTHS_LONG, KK_MONTHS_SHORT, formatNumber } from '../utils/scoring'
 import styles from './MarketChart.module.css'
 
 const WIDTH = 320
@@ -9,10 +10,15 @@ const PAD = { top: 8, right: 8, bottom: 8, left: 8 }
 export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }) => {
   const date = new Date(`${day}T00:00:00`)
   if (Number.isNaN(date.getTime())) return day
-  try { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang, options).format(date) } catch { return day }
+  if (lang === 'kk') {
+    const monthNames = options?.month === 'short' ? KK_MONTHS_SHORT : KK_MONTHS_LONG
+    return `${date.getDate()} ${monthNames[date.getMonth()]}`
+  }
+  const locale = lang === 'ru' ? 'ru-RU' : 'en-US'
+  try { return new Intl.DateTimeFormat(locale, options).format(date) } catch { return day }
 }
 
-export const formatCount = (value, lang) => Number(value).toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
+export const formatCount = (value, lang) => formatNumber(value, lang, { maximumFractionDigits: 0 })
 
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 export default function MarketChart({ series, title, countedSince }) {
@@ -52,7 +58,7 @@ export default function MarketChart({ series, title, countedSince }) {
     <figure className={styles.chart}>
       <figcaption>
         <span>{title}</span>
-        <strong aria-live="polite">{text.chartPoint(formatDay(point.day, lang, { day: 'numeric', month: 'short' }), point.open.toLocaleString(lang))}</strong>
+        <strong aria-live="polite">{text.chartPoint(formatDay(point.day, lang, { day: 'numeric', month: 'short' }), formatCount(point.open, lang))}</strong>
       </figcaption>
       <div className={styles.plot}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" tabIndex={0}

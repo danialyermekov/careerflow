@@ -1,4 +1,4 @@
-import { formatMatchScore, formatNumber } from '../../utils/scoring'
+import { formatDateTime, formatMatchScore, formatNumber } from '../../utils/scoring'
 import { isDemoSession } from '../../utils/demoProfile'
 import { SkeletonCards } from '../../components/Skeleton'
 import styles from '../Results.module.css'
@@ -11,14 +11,15 @@ function HistoryRecord({ record, current, selectedProfession, t, lang, profLabel
   const score = result.final_scores?.[name]
   const date = record.createdAt && new Date(record.createdAt)
   const hasDate = date && !Number.isNaN(date.getTime())
+  const isDemo = Boolean(result._isDemo || isDemoSession(result.session_id))
   return <article className={`${styles.historyRecord} ${current ? styles.historyCurrent : ''}`}>
-    <div className={styles.historyRecordMeta}>
-      <strong>{current ? t.review.currentRecommendation : t.review.previousRecommendation}</strong>
-      {(result._isDemo || isDemoSession(result.session_id)) && <span>{t.review.demoLabel}</span>}
-    </div>
+    {(current || isDemo) && <div className={styles.historyRecordMeta}>
+      {current && <strong>{t.review.currentRecommendation}</strong>}
+      {isDemo && <span>{t.review.demoLabel}</span>}
+    </div>}
     <div className={styles.historyRecordHeading}>
       <div><h3>{profLabel(name)}</h3>
-        {hasDate && <time dateTime={date.toISOString()}>{date.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang === 'ru' ? 'ru-RU' : 'en-GB', { dateStyle: 'medium', timeStyle: 'medium' })}</time>}
+        {hasDate && <time dateTime={date.toISOString()}>{formatDateTime(date, lang)}</time>}
       </div>
       <div className={styles.historyRecordScore}><span>{t.review.scoreTitle}</span><strong>{typeof score === 'number' ? formatMatchScore(score, lang) : '—'}</strong></div>
     </div>
@@ -28,7 +29,6 @@ function HistoryRecord({ record, current, selectedProfession, t, lang, profLabel
       {profile.field_of_study && <span>{t.form.fields[profile.field_of_study] || profile.field_of_study}</span>}
       {profile.gpa != null && <span>GPA {formatNumber(profile.gpa, lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span>}
     </div>}
-    {result.session_id && <details className={styles.historyTechnical}><summary>{t.review.technicalDetails}</summary><code>{result.session_id}</code></details>}
     <button type="button" className={current ? styles.primaryAction : styles.secondaryAction} onClick={onOpen}>{current ? t.review.viewResults : t.review.inspectRun}</button>
   </article>
 }

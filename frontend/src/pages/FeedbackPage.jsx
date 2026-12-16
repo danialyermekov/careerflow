@@ -5,6 +5,7 @@ import Feedback from '../components/Feedback'
 import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonCards } from '../components/Skeleton'
 import { getPublicFeedback, voteFeedback } from '../utils/api'
+import { formatDate } from '../utils/scoring'
 
 export default function FeedbackPage() {
   const { t, lang } = useApp()
@@ -67,7 +68,7 @@ export default function FeedbackPage() {
         {item.type === 'review' ? <p className="reviewStars" aria-label={`${item.rating}/5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</p> : <h2>{item.title}</h2>}
         {item.message && <p className="feedbackMessage">{item.message}</p>}
         <div className="feedbackMeta"><span>{item.developer_feedback ? text.developer : text.anonymous}</span>
-          <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString(lang === 'kk' ? 'kk-KZ' : lang)}</time></div>
+          <time dateTime={item.created_at}>{formatDate(item.created_at, lang)}</time></div>
         {item.type === 'feature' && <div className="featureActions"><span className="statusBadge">{text[item.development_status]}</span>
           <span>{item.votes} {text.votes}</span>
           {user ? <button type="button" disabled={busy !== null} aria-pressed={item.voted} onClick={() => vote(item)}>{item.voted ? text.unvote : text.vote}</button> :

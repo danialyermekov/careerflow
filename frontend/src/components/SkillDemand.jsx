@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { formatNumber } from '../utils/scoring'
 import { skillLabel } from './VacancyMatches'
 import { SkeletonLines } from './Skeleton'
 import styles from './SkillDemand.module.css'
@@ -21,7 +22,7 @@ export default function SkillDemand({ matches }) {
     <section className={styles.card} aria-labelledby="skill-demand-title">
       <header className={styles.head}>
         <h2 id="skill-demand-title">{text.skillDemand}</h2>
-        <p className={styles.note}>{text.skillDemandNote(market.sample.toLocaleString(lang))}</p>
+        <p className={styles.note}>{text.skillDemandNote(formatNumber(market.sample, lang))}</p>
       </header>
       {!market.reliable && <p className={styles.note}>{t.vacancies.unreliable(market.sample)}</p>}
       <table className={styles.table}>
