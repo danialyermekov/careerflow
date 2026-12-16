@@ -221,3 +221,59 @@ def test_ingestion_populates_skill_courses_for_market_skills_in_all_languages(is
     assert sorted((row.skill, row.lang) for row in rows) == [
         (skill, lang) for skill in ('react.js', 'typescript') for lang in ('en', 'kk', 'ru')
     ]
+
+
+def test_unloaded_course_catalog_answers_at_once_and_fills_missing_courses_in_background(isolated_db, monkeypatch):
+    database.upsert_skill_courses([('css', 'en', [{'title': 'Stored CSS', 'platform': 'Stepik', 'rating': 4.7,
+                                                   'reviews': 40, 'course_url': 'https://example.com/css'}])])
+    finder = _StubFinder()
+    app = main.create_app()
+    runtime = app.state.runtime
+    runtime.instances = {'llm': DummyLLM(), 'market': _LiveMarket()}
+    threads = []
+    original_fill = runtime.fill_courses_in_background
+
+    def tracked_fill(skills, lang, store):
+        # Loading the catalog must never happen on the request thread.
+        monkeypatch.setitem(runtime.instances, 'course_finder', finder)
+        thread = original_fill(skills, lang, store)
+        threads.append(thread)
+        return thread
+
+    monkeypatch.setattr(runtime, 'fill_courses_in_background', tracked_fill)
+    guest_sessions.sessions.clear()
+
+    with TestClient(app, headers={'X-Guest-Token': 'd' * 64}) as client:
+        first = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Python', 'SQL'], 'lang': 'en'})
+        assert first.status_code == 200, first.text
+        body = first.json()
+        assert body['roadmap_with_courses']['webframeworks']['css']['courses'][0]['title'] == 'Stored CSS'
+        # 'pandas' is not stored yet: the answer leaves it without courses instead of waiting for the catalog.
+        assert body['roadmaps_by_profession']['Data Scientist']['roadmap_with_courses']['libraries']['pandas']['courses'] == []
+        assert len(threads) == 1
+        threads[0].join(timeout=5)
+
+        second = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Python', 'SQL'], 'lang': 'en'})
+        pandas = second.json()['roadmaps_by_profession']['Data Scientist']['roadmap_with_courses']['libraries']['pandas']
+        assert pandas['courses'][0]['title'] == 'pandas (en)'
+    assert database.get_skill_courses(['pandas'], 'en')['pandas'][0]['title'] == 'pandas (en)'
+    assert finder.calls == [('pandas', 'en')]
+
+
+def test_background_fill_skips_skills_already_being_filled(monkeypatch):
+    runtime = Runtime()
+    started = []
+
+    class SlowFinder(_StubFinder):
+        def find_courses(self, skill, lang='en'):
+            started.append(skill)
+            return []
+
+    runtime.instances = {'course_finder': SlowFinder()}
+    runtime._pending_courses.add(('sql', 'en'))
+    thread = runtime.fill_courses_in_background(['sql', 'git', 'git'], 'en', store=False)
+    assert thread is not None
+    thread.join(timeout=5)
+    assert started == ['git']
+    assert runtime.fill_courses_in_background(['sql'], 'en', store=False) is None
+    assert ('git', 'en') not in runtime._pending_courses
