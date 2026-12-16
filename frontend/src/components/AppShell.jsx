@@ -39,7 +39,7 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
         <div className={styles.nav}>{nav}</div>
         <div className={styles.foot} id={menuId}>
           {profile && <section className={styles.profile} aria-label={text.profile}>
-            <h2>{text.profile}</h2>
+            <span className={styles.profileLabel}>{text.profile}</span>
             {profile}
           </section>}
           <a className={styles.footLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {

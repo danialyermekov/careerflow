@@ -586,7 +586,7 @@ function CourseModal({ course, onClose, t }) {
             <CloseIcon size={16} />
           </button>
         </div>
-        <h3 id="learning-course-title" className={styles.modalTitle}>{course.title || t.review.courseUntitled}</h3>
+        <h2 id="learning-course-title" className={styles.modalTitle}>{course.title || t.review.courseUntitled}</h2>
         {course.description ? (
           <p className={styles.modalDesc}>{course.description}</p>
         ) : (
@@ -669,9 +669,9 @@ function ScoringFormulaHeader({ results, profession, t }) {
                     <span className={styles.scoringFactorName}>{title}</span>
                     {hint && <span className={styles.scoringFactorHint}>{hint}</span>}
                   </th>
-                  <td>{item.available ? formatMatchScore(item.value, lang) : '—'}</td>
-                  <td>{item.weight == null ? '—' : `${Number((item.weight * 100).toFixed(1))}%`}</td>
-                  <td>{item.available && item.contribution != null ? `+${formatNumber(item.contribution, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : '—'}</td>
+                  <td data-label={text.columns.normalized}>{item.available ? formatMatchScore(item.value, lang) : '—'}</td>
+                  <td data-label={text.columns.weight}>{item.weight == null ? '—' : `${Number((item.weight * 100).toFixed(1))}%`}</td>
+                  <td data-label={text.columns.points}>{item.available && item.contribution != null ? `+${formatNumber(item.contribution, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : '—'}</td>
                 </tr>
               )
             })}
