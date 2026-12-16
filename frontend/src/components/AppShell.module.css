@@ -1,8 +1,13 @@
 .shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--bg);
+}
+/* On wide screens the sidebar sits next to the content instead of at the window edge. */
+@media (min-width: 1440px) {
+  .shell { max-width: calc(var(--sidebar-width) + var(--workspace-width)); margin: 0 auto; }
+  .sidebar { border-left: 1px solid var(--border); }
 }
 
 /* ─── Sidebar ─────────────────────────────────────────────── */
@@ -34,23 +39,25 @@
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px;
+  gap: 4px;
+  padding: 16px 12px 14px;
   border-top: 1px solid var(--border);
 }
-.profile { padding: 4px 8px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
-.profileLabel { display: block; margin-bottom: 6px; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); letter-spacing: 0; color: var(--text-3); }
+.profile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 8px 16px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.profile > * { margin: 0; }
+.profileLabel { display: block; margin-bottom: 2px; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-ui); letter-spacing: 0; color: var(--text-3); }
 .footLink {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  gap: 10px;
+  min-height: 36px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: var(--text-ui);
 }
 .footLink:hover { background: var(--bg-tertiary); color: var(--text); }
-.settings { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 0; }
+.settings { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 14px 8px 0; border-top: 1px solid var(--border); }
 .themeButton {
   display: inline-flex;
   align-items: center;
@@ -75,7 +82,7 @@
   background: transparent;
   color: var(--text-3);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
 }
 .languages button[aria-pressed="true"] { background: var(--panel-strong); color: var(--text); }
@@ -109,7 +116,7 @@
 .crumbs ol { display: flex; align-items: center; gap: 8px; list-style: none; min-width: 0; font-size: var(--text-ui); color: var(--text-3); white-space: nowrap; }
 .crumbs li { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
 .crumbs li + li::before { content: '/'; margin-right: 8px; color: var(--border-hover); }
-.crumbs li[aria-current="page"] { flex-shrink: 0; max-width: 100%; color: var(--text); font-weight: 500; }
+.crumbs li[aria-current="page"] { flex-shrink: 0; max-width: 100%; color: var(--text); font-weight: 550; }
 .crumbs a, .crumbs button { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; cursor: pointer; }
 .crumbs a:hover, .crumbs button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }

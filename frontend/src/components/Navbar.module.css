@@ -50,7 +50,7 @@
 .iconBtn.settingsBtn { display: none; }
 
 .resultsLink, .accountLink, .feedbackLink { color: var(--text); min-height: var(--control-sm); display: inline-flex; align-items: center; padding: 0 12px; font-size: var(--text-ui); text-decoration: none; border-radius: var(--radius-sm); }
-.resultsLink { font-weight: 500; white-space: nowrap; }
+.resultsLink { font-weight: 550; white-space: nowrap; }
 .resultsLink:hover, .accountLink:hover, .feedbackLink:hover { background: var(--bg-tertiary); }
 
 .iconBtn {
@@ -85,7 +85,7 @@
   background: transparent;
   color: var(--text-3);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: 650;
   transition: background var(--transition), color var(--transition);
 }
 
