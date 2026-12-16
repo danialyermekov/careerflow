@@ -37,7 +37,7 @@ afterEach(() => {
   jest.clearAllMocks()
 })
 
-test.each(['en', 'ru', 'kk'])('Login page renders brand logo, title, buttons with icons, divider, and guest link in %s', async lang => {
+test.each(['en', 'ru', 'kk'])('Login page renders single card without duplicate brand logo, title, buttons with icons, divider, and guest link in %s', async lang => {
   const t = translations[lang].beta
   await act(async () => {
     root.render(
@@ -49,8 +49,7 @@ test.each(['en', 'ru', 'kk'])('Login page renders brand logo, title, buttons wit
     )
   })
 
-  expect(container.querySelector('.loginBrand').textContent).toBe('CareerFlow')
-  expect(container.querySelector('.loginBrand img')).toBeNull()
+  expect(container.querySelector('.loginBrand')).toBeNull()
   expect(container.querySelector('h1').textContent).toBe(t.welcome)
   expect(container.querySelector('.loginSubtitle').textContent).toBe(t.loginSubtitle)
 

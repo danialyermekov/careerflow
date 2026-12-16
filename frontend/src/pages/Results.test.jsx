@@ -182,7 +182,7 @@ describe('Results component', () => {
     expect(container.querySelector('.advisorModal[open]')).toBeNull()
 
     // Click the top recommendation CTA button
-    const ctaBtn = container.querySelector('button[aria-label*="Ask"]')
+    const ctaBtn = container.querySelector(`button[aria-label="${translations.en.results.askAiRecommendation}"]`)
     expect(ctaBtn).not.toBeNull()
     await act(async () => ctaBtn.click())
 
@@ -411,7 +411,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(html).toContain(translations.en.results.courseCatalogNote)
     expect(html).toContain('family=Inter')
     await act(async () => button(translations.en.shell.nav.best).click())
-    await act(async () => container.querySelector('button[aria-label*="Ask"]').click())
+    await act(async () => container.querySelector(`button[aria-label="${translations.en.results.askAiRecommendation}"]`).click())
     expect(container.querySelector('.advisorModal[open] .chatSidebar')).not.toBeNull()
     expect(api.sendTrialMessage).not.toHaveBeenCalled()
   })
@@ -930,7 +930,8 @@ describe('editorial History and Feedback', () => {
     expect(cards).toHaveLength(2)
     expect(cards[0].textContent).toContain(translations.en.review.currentRecommendation); expect(cards[0].querySelector('.historyRecordScore strong').textContent).toBe('80.0 / 100')
     expect(cards[0].textContent).toContain('Computer Science'); expect(cards[0].textContent).toContain('3.4')
-    expect(cards[1].textContent).toContain('Previous recommendation'); expect(cards[1].textContent).toContain('Data Analyst'); expect(cards[1].textContent).toContain('Currently viewing: Cloud Engineer'); expect(cards[1].textContent).toContain('80.0 / 100')
+    expect(container.querySelector('.historyPreviousTitle').textContent).toBe('Previous recommendation')
+    expect(cards[1].textContent).not.toContain('Previous recommendation'); expect(cards[1].textContent).toContain('Data Analyst'); expect(cards[1].textContent).toContain('Currently viewing: Cloud Engineer'); expect(cards[1].textContent).toContain('80.0 / 100')
     expect(new Date(cards[1].querySelector('time').dateTime).getTime()).toBe(new Date(previous.createdAt).getTime())
     expect(container.querySelector('.historyFeedbackLayout .feedbackColumn form')).not.toBeNull()
     await click(cards[1].querySelector('button'))

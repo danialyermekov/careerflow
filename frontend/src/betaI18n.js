@@ -20,12 +20,13 @@ export const betaTranslations = {
     loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: 'completed steps', fullPrivacy: 'Read the full Privacy Policy',
     aboutText: [
       'CareerFlow helps people exploring or switching into technical roles compare IT professions found in current vacancies. Enter your skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
-      'Recommendations compare your skills with what vacancies collected every day ask for in each profession, weigh in each profession’s share of those vacancies, and build rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
+      'Recommendations compare your skills with what vacancies collected every day ask for in each profession, weigh in each profession’s share of those vacancies, and build rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional assistants using your own API key.',
       'CareerFlow v1.1 is a Public Beta, developed and maintained by Danial Yermekov. Original project contributors: Danial Yermekov, Nurbek Seiilbek and Turan Tastan.',
     ],
     contactText: 'Contact the maintainer by email, report reproducible problems on GitHub, or send feedback in the app.',
     issues: 'GitHub issue tracker',
     privacyHeadings: ["Sign-in and identity", "Profiles and results", "Feedback", "Uploads and browser storage", "AI providers", "Retention and deletion"],
+    privacyPreviewHeading: 'Free AI preview',
     termsHeadings: ["Purpose and responsibility", "Acceptable use"],
     disclaimerHeadings: ["Scores and model limits", "Market data, courses and AI"],
     privacyText: [
@@ -66,11 +67,12 @@ export const betaTranslations = {
     loadError: 'Не удалось загрузить историю аккаунта. Повторите попытку.', emptyHistory: 'Сохранённых рекомендаций пока нет.', savedProgress: 'шагов выполнено', fullPrivacy: 'Читать полную политику конфиденциальности',
     aboutText: [
       'CareerFlow помогает тем, кто выбирает направление в IT или меняет специализацию, сравнить IT-профессии из текущих вакансий. Укажите навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
-      'Рекомендации сравнивают ваши навыки с тем, что просят ежедневно собираемые вакансии каждой профессии, учитывают долю профессии среди этих вакансий и строят учебные планы по правилам. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
+      'Рекомендации сравнивают ваши навыки с тем, что просят ежедневно собираемые вакансии каждой профессии, учитывают долю профессии среди этих вакансий и строят учебные планы по правилам. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные ассистенты, работающие с вашим API-ключом.',
       'CareerFlow v1.1 находится в публичной бете. Разработку и поддержку осуществляет Danial Yermekov. Авторы первоначального проекта: Danial Yermekov, Nurbek Seiilbek и Turan Tastan.',
     ],
     contactText: 'Напишите разработчику по email, сообщите о воспроизводимой проблеме в GitHub или отправьте отзыв в приложении.', issues: 'Сообщить о проблеме в GitHub',
     privacyHeadings: ["Вход и идентификация", "Профили и результаты", "Отзывы", "Загрузки и хранение в браузере", "AI-провайдеры", "Хранение и удаление"],
+    privacyPreviewHeading: 'Бесплатный предпросмотр ИИ',
     termsHeadings: ["Назначение и ответственность", "Правила использования"],
     disclaimerHeadings: ["Баллы и ограничения модели", "Рыночные данные, курсы и AI"],
     privacyText: [
@@ -110,12 +112,13 @@ export const betaTranslations = {
     deleteError: 'Жою аяқталмады. Қайталаңыз немесе contact@careerflow.live мекенжайына жазыңыз. Серверді баптау қажет болуы мүмкін.',
     loadError: 'Аккаунт тарихын жүктеу мүмкін болмады. Қайталаңыз.', emptyHistory: 'Сақталған ұсыныстар әзірге жоқ.', savedProgress: 'қадам орындалды', fullPrivacy: 'Толық құпиялық саясатын оқу',
     aboutText: [
-      'CareerFlow IT саласында бағыт таңдап жүргендерге немесе мамандығын ауыстыратындарға ағымдағы вакансиялардағы IT мамандықтарын салыстыруға көмектеседі. Дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
-      'Ұсыныстар дағдыларыңызды күн сайын жиналатын вакансиялардың әр мамандықтағы талаптарымен салыстырады, мамандықтың сол вакансиялардағы үлесін ескереді және ережелер бойынша оқу жоспарын құрады. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
+      'CareerFlow IT саласында бағыт таңдап жүргендерге немесе мамандығын ауыстыратындарға ағымдағы бос орындардағы IT мамандықтарын салыстыруға көмектеседі. Дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
+      'Ұсыныстар дағдыларыңызды күн сайын жиналатын бос орындардың әр мамандықтағы талаптарымен салыстырады, мамандықтың сол бос орындардағы үлесін ескереді және ережелер бойынша оқу жоспарын құрады. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша AI-көмекшілер.',
       'CareerFlow v1.1 ашық бета нұсқасында. Әзірлеу мен қолдауды Danial Yermekov жүзеге асырады. Бастапқы жоба авторлары: Danial Yermekov, Nurbek Seiilbek және Turan Tastan.',
     ],
     contactText: 'Әзірлеушіге email жазыңыз, қайталанатын мәселені GitHub-та хабарлаңыз немесе қолданбада пікір жіберіңіз.', issues: 'GitHub-та мәселе хабарлау',
     privacyHeadings: ["Кіру және сәйкестендіру", "Профильдер мен нәтижелер", "Пікірлер", "Жүктеу және браузерде сақтау", "AI провайдерлері", "Сақтау және жою"],
+    privacyPreviewHeading: 'Тегін AI алдын ала қарау',
     termsHeadings: ["Мақсаты және жауапкершілік", "Пайдалану ережелері"],
     disclaimerHeadings: ["Балдар және модель шектеулері", "Нарық деректері, курстар және AI"],
     privacyText: [
@@ -131,8 +134,8 @@ export const betaTranslations = {
       'Сервисті заңды қолданыңыз, бөлісуге құқығыңыз бар деректерді ғана жіберіңіз, өзгенің аккаунтына кіруге, жүктеуді теріс пайдалануға немесе спам жіберуге тырыспаңыз. Сыртқы курстар мен AI қызметтерінің өз шарттары бар. Ашық бета өзгеруі немесе қолжетімсіз болуы мүмкін; сұрақтарды әзірлеушіге жіберіңіз.',
     ],
     disclaimerText: [
-      'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Олар көрсетілген дағдыларды вакансиялардағы дағды профильдерімен салыстырады және нақты мансап нәтижелерін болжамайды.',
-      'Нарық көрсеткіштері бүкіл еңбек нарығы емес, бірнеше сайттың соңғы 30 күндегі вакансиялары бойынша есептеледі. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
+      'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Олар көрсетілген дағдыларды бос орындардағы дағды профильдерімен салыстырады және нақты мансап нәтижелерін болжамайды.',
+      'Нарық көрсеткіштері бүкіл еңбек нарығы емес, бірнеше сайттың соңғы 30 күндегі бос орындары бойынша есептеледі. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
     ],
   },
 }

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useApp } from '../../context/AppContext'
-import { formatMatchScore } from '../../utils/scoring'
+import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../components/VacancyMatches'
@@ -28,14 +28,14 @@ function Breakdown({ breakdown, total, text, lang }) {
     <ul className={styles.bars}>{seniority.map(key => <li key={key} data-unknown={key === 'unknown'}>
       <span>{text.seniority[key]}</span>
       <span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${share(breakdown.seniority[key])}%` }} /></span>
-      <span className={styles.num}>{breakdown.seniority[key].toLocaleString(lang)}</span>
+      <span className={styles.num}>{formatNumber(breakdown.seniority[key], lang)}</span>
     </li>)}</ul>
     {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
     <dl className={styles.pairs}>
-      {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{(breakdown.place?.[key] || 0).toLocaleString(lang)}</dd></div>)}
+      {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
     </dl>
     {!!Object.keys(breakdown.sources || {}).length && <p className={styles.note}>{text.sources}: {Object.entries(breakdown.sources)
-      .sort((a, b) => b[1] - a[1]).map(([source, count]) => `${SOURCE_NAMES[source] || source} ${count.toLocaleString(lang)}`).join(' · ')}</p>}
+      .sort((a, b) => b[1] - a[1]).map(([source, count]) => `${SOURCE_NAMES[source] || source} ${formatNumber(count, lang)}`).join(' · ')}</p>}
   </section>
 }
 
@@ -80,11 +80,11 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <span>{text.keySkills}{percent != null && ` · ${percent}%`}</span>
       </div>
       <div className={styles.stat}>
-        <strong>{openCount != null ? openCount.toLocaleString(lang) : '—'}</strong>
+        <strong>{openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
         <span>{text.openVacancies}</span>
       </div>
       {market?.data?.counted_since && <div className={styles.stat}>
-        <strong>{counted.reduce((sum, point) => sum + point.new, 0).toLocaleString(lang)}</strong>
+        <strong>{formatNumber(counted.reduce((sum, point) => sum + point.new, 0), lang)}</strong>
         <span>{text.newSince(formatDay(market.data.counted_since, lang))}</span>
       </div>}
       <div className={styles.stat} data-rank-index>
