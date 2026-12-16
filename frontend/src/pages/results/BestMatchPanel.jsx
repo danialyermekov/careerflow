@@ -110,7 +110,10 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <section className={styles.card} aria-labelledby="next-step-title">
           <h2 id="next-step-title">{text.nextStep}</h2>
           <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>
-          <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
+          <div className={styles.nextActions}>
+            <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href="/learn">{t.shell.practiceSql} →</a>}
+          </div>
         </section>
         {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>
           <header className={styles.cardHead}><h2>{text.otherProfessions}</h2>

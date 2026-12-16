@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.schemas.requests import VacancyMatchRequest
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse
 from application.market_history import MarketHistory
+from application.market_vacancies import MarketVacancies
 from application.vacancy_matches import match_vacancies
 from core.logging import log_failure
 from infrastructure import database
@@ -20,6 +21,8 @@ market_history = MarketHistory(
     lambda: database.now().date(),
     load_postings=lambda since: database.list_market_postings(COUNTRY, datetime.combine(since, time.min, timezone.utc)),
     country=COUNTRY)
+market_vacancies = MarketVacancies(
+    lambda profession: database.list_recent_vacancies(profession, COUNTRY, database.now() - WINDOW), COUNTRY)
 
 
 @router.post('/vacancies/matches', response_model=VacancyMatchesResponse)
@@ -45,3 +48,15 @@ def market(profession: str | None = Query(None, min_length=1, max_length=100), d
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market history', error)
         raise HTTPException(503, 'Market data is unavailable right now.') from None
+
+
+@router.get('/market/vacancies')
+def market_postings(profession: str | None = Query(None, min_length=1, max_length=100),
+                    place: Literal['country', 'remote'] | None = None, level: Literal['junior'] | None = None,
+                    offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
+    """The open postings counted on the market page, newest first, with links to the originals."""
+    try:
+        return market_vacancies.get(profession, place, level, offset, limit)
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market vacancies', error)
+        raise HTTPException(503, 'Vacancies are unavailable right now.') from None

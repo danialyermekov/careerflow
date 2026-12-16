@@ -743,7 +743,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [savedCurrent, setSavedCurrent] = useState(false)
   const [listening, setListening] = useState(false)
   const [voiceNotice, setVoiceNotice] = useState('')
-  const [chatSize, setChatSize] = useState({ width: 440, height: null })
+  const [chatSize, setChatSize] = useState({ width: 480, height: null })
   const [courseFilters, setCourseFilters] = useState(COURSE_FILTER_DEFAULTS)
   const [filteredRoadmap, setFilteredRoadmap] = useState(null)   // ← overrides rawRoadmap courses when filters are active
   const [filterLoading,  setFilterLoading]  = useState(false)
@@ -1645,6 +1645,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
     <div className={layoutClass} style={{ '--chat-w': `${chatSize.width}px` }}>
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
+        links={[{ href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
+          { href: '/learn', label: t.shell.practiceSql }]}
         crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
@@ -1763,8 +1765,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
         context={<><strong>{profLabel(activeProfName)}</strong><span>{t.review.scoreTitle}: {activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'}</span></>}
         width={chatSize.width} widthLabel={t.review.advisorWidth} onResize={startChatResize} onWidthChange={width => setChatSize(size => ({ ...size, width }))}>
         <div className="advisorModes" aria-label={t.results.chatTitle}>
-          <button type="button" data-mode="preview" aria-pressed={advisorMode === 'preview'} onClick={() => setAdvisorMode('preview')}>{t.experience.free}</button>
-          <button type="button" data-mode="byok" aria-pressed={advisorMode === 'byok'} onClick={() => setAdvisorMode('byok')}>{t.experience.byok}</button>
+          <button type="button" data-mode="preview" aria-pressed={advisorMode === 'preview'} onClick={() => setAdvisorMode('preview')}>{t.experience.modeFree}</button>
+          <button type="button" data-mode="byok" aria-pressed={advisorMode === 'byok'} onClick={() => setAdvisorMode('byok')}>{t.experience.modeKey}</button>
         </div>
         <div className={styles.advisorPreview} hidden={advisorMode !== 'preview'}><FreePreview key={results.session_id} sessionId={results.session_id} careerContext={advisorCareerContext} onByok={() => setAdvisorMode('byok')} onAction={runAssistantAction} profLabel={profLabel} formatSkill={cap} /></div>
         <div className={styles.advisorByok} hidden={advisorMode !== 'byok'}>

@@ -91,14 +91,13 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
   return (
     <section className="freePreview" aria-label={text.free}>
       <div className="previewHeader">
-        {!unavailable && <h3>{text.free}</h3>}
-        {!unavailable && <p className="previewSubtitle">{text.freeText}</p>}
-        {!unavailable && quota && <p className="previewQuota" role="status">{text.remaining(quota.remaining, quota.total)}</p>}
-        {!unavailable && quota?.total > 0 && <div className="previewQuotaTrack" role="progressbar" aria-label={text.free} aria-valuemin={0} aria-valuemax={quota.total} aria-valuenow={quota.remaining}><i style={{ width: `${Math.max(0, Math.min(100, quota.remaining / quota.total * 100))}%` }} /></div>}
+        {!unavailable && !exhausted && <p className="previewSubtitle">{text.freeText}</p>}
+        {!unavailable && !exhausted && quota && <p className="previewQuota" role="status">{text.remaining(quota.remaining, quota.total)}</p>}
+        {!unavailable && !exhausted && quota?.total > 0 && <div className="previewQuotaTrack" role="progressbar" aria-label={text.free} aria-valuemin={0} aria-valuemax={quota.total} aria-valuenow={quota.remaining}><i style={{ width: `${Math.max(0, Math.min(100, quota.remaining / quota.total * 100))}%` }} /></div>}
         {!quota && !error && <SkeletonLines lines={2} label={t.beta.loading} />}
         {unavailable && <p className="previewStatus previewUnavailable" role="status"><strong>{text.unavailable}</strong></p>}
         {unavailable && <p>{text.unavailableHelp}</p>}
-        {!unavailable && exhausted && <p className="previewStatus previewExhausted">{text.exhausted}</p>}
+        {!unavailable && exhausted && <p className="previewStatus previewExhausted" role="status">{text.exhausted}</p>}
       </div>
       {(unavailable || exhausted) && onByok && <button type="button" onClick={onByok}>{text.connectKey}</button>}
       {error && !['unavailable', 'exhausted'].includes(error) && <p className="previewAlert" role="alert">{text[error] || text.failed}</p>}

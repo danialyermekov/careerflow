@@ -127,7 +127,7 @@ export default function LearnPage() {
       <h3>{text.tables}</h3>
       {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
     </details>}
-    <p className={styles.muted}>{text.privacy}</p>
+    <p className={styles.muted}>{text.privacy} <a href="/#profile">{t.shell.marketPage.ctaButton} →</a></p>
   </main>
 }
 

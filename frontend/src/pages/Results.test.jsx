@@ -75,7 +75,7 @@ describe('Results component', () => {
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
     const open = container.querySelector('[data-assistant-open]')
     await act(async () => open.click())
-    await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.byok).click())
+    await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.modeKey).click())
   })
 
   afterEach(() => {
@@ -1076,7 +1076,7 @@ describe('editorial AI Advisor drawer', () => {
     expect(document.activeElement.closest('[hidden]')).toBeNull()
     const width = drawer().querySelector('[role="separator"]')
     await act(async () => Simulate.keyDown(width, { key: 'ArrowLeft' }))
-    expect(width.getAttribute('aria-valuenow')).toBe('460')
+    expect(width.getAttribute('aria-valuenow')).toBe('500')
     await click(close); await click(container.querySelector('[data-assistant-open]'))
     expect(container.querySelector('#llm-api-key').value).toBe('unsaved-key')
   })
@@ -1147,7 +1147,7 @@ describe('editorial AI Advisor drawer', () => {
     await act(async () => root.render(<AppProvider><Results results={result} openAdvisor /></AppProvider>))
     const text = translations[lang]
     expect(drawer().querySelector('.advisorContext').textContent).toContain(text.professions['Data Analyst'])
-    expect(drawer().querySelector('.advisorModes').textContent).toContain(text.experience.free)
+    expect(drawer().querySelector('.advisorModes').textContent).toContain(text.experience.modeFree)
     expect(drawer().querySelector('.chatCloseBtn').getAttribute('aria-label')).toBe(text.results.closeAiPanel)
     expect(drawer().querySelector('.previewMessages').getAttribute('aria-label')).toBe(text.review.advisorConversation)
     expect(api.sendTrialMessage).not.toHaveBeenCalled(); expect(api.sendChatStream).not.toHaveBeenCalled()

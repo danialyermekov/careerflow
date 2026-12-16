@@ -232,6 +232,17 @@ export async function getMarket(profession, days = 30, { place, level } = {}) {
   return res.json()
 }
 
+// Open postings counted on the market page, newest first: { total, offset, items }.
+export async function getMarketVacancies({ profession, place, level, offset = 0, limit = 20 } = {}) {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  if (profession) query.set('profession', profession)
+  if (place) query.set('place', place)
+  if (level) query.set('level', level)
+  const res = await fetch(`${BASE}/market/vacancies?${query}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 // A learning plan: topics, free materials and practice tasks with their expected results (never the solutions).
 export async function getLearningPlan(skill, lang) {
   const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)

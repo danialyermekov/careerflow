@@ -27,6 +27,24 @@
 .rowLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bar { display: inline-block; width: 64px; height: 4px; margin-right: 10px; vertical-align: middle; border-radius: 2px; background: var(--panel-strong); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--text-3); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
+.cardHead h2 { margin: 0; }
+.jobs { margin: 0; padding: 0; list-style: none; }
+.jobs li { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+.jobs li:first-child { border-top: 0; }
+.jobs li > div { min-width: 0; }
+.jobTitle { color: var(--text); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-ui); overflow-wrap: anywhere; }
+.jobTitle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jobMeta, .jobSkills { margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
+.jobSkills { color: var(--text-3); }
+.jobSource { flex-shrink: 0; color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; }
+.more { margin-top: 12px; min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-ui); font-weight: 500; cursor: pointer; }
+.more:hover:not(:disabled) { background: var(--bg-tertiary); }
+.cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.cta h2 { margin-bottom: 4px; }
+.cta p { margin: 0; max-width: var(--measure); color: var(--text-2); line-height: var(--leading-body); }
+.ctaButton { display: inline-flex; align-items: center; min-height: var(--control-md); padding: 0 16px; border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-contrast); font-size: var(--text-ui); font-weight: 500; white-space: nowrap; }
+.ctaButton:hover { background: var(--primary-hover); }
 .muted { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); }
 .card .muted { margin-top: 12px; }
 .error { color: var(--color-error); }
@@ -38,4 +56,5 @@
   .controls label { flex: 1 1 100%; }
   .periods { flex-wrap: wrap; }
   .card { padding: 16px; }
+  .jobs li { flex-direction: column; gap: 6px; }
 }
