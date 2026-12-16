@@ -1,0 +1,68 @@
+"""Daily market history: how many vacancies were open and new on each day, per profession and skill.
+
+Vacancies are deleted 90 days after they stop appearing, so without this table the history of demand
+would be lost. Each run writes today's counts, overwriting an earlier run of the same day. Days before
+the table existed are reconstructed once from the vacancies still stored: a vacancy counts as open on
+every day from its first to its last sighting. Those rows are marked `reconstructed` and undercount
+vacancies already purged. A stored day is never rewritten, except today's; a day the job missed is
+reconstructed by the next run.
+"""
+from collections import Counter
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
+
+from infrastructure.database import _open_to, vacancies, vacancy_daily
+
+TOTAL = ''  # the skill value of a profession's own row
+Key = tuple[str, str]  # (profession, skill)
+
+
+def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
+    """(open, new) per (profession, skill) and per (profession, TOTAL) for one day."""
+    open_count: Counter = Counter()
+    new_count: Counter = Counter()
+    for row in rows:
+        first, last = row['first_seen_at'].date(), row['last_seen_at'].date()
+        if not first <= day <= last:
+            continue
+        keys = [(row['profession'], TOTAL)] + [(row['profession'], skill) for skill in dict.fromkeys(row['skills'] or ())]
+        open_count.update(keys)
+        if first == day:
+            new_count.update(keys)
+    return {key: (count, new_count[key]) for key, count in open_count.items()}
+
+
+def record(connection: sa.Connection, countries: Iterable[str], now: datetime) -> int:
+    """Write today's counts for every country and reconstruct missing earlier days. Returns rows written."""
+    today = now.date()
+    written = 0
+    for country in countries:
+        rows = [dict(row._mapping) for row in connection.execute(
+            sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.first_seen_at, vacancies.c.last_seen_at)
+            .where(_open_to(country)))]
+        if not rows:
+            continue
+        stored = {row.day for row in connection.execute(
+            sa.select(vacancy_daily.c.day).where(vacancy_daily.c.country == country).distinct())}
+        start = min(row['first_seen_at'].date() for row in rows)
+        days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
+        for day in days:
+            if day != today and day in stored:
+                continue
+            counts = daily_counts(rows, day)
+            written += _write(connection, country, day, counts, reconstructed=day != today)
+    return written
+
+
+def _write(connection: sa.Connection, country: str, day: date, counts: dict[Key, tuple[int, int]], reconstructed: bool) -> int:
+    if not counts:
+        return 0
+    rows = [{'day': day, 'country': country, 'profession': profession, 'skill': skill,
+             'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': reconstructed}
+            for (profession, skill), (open_, new) in counts.items()]
+    connection.execute(sa.delete(vacancy_daily).where(vacancy_daily.c.day == day, vacancy_daily.c.country == country))
+    connection.execute(insert(vacancy_daily), rows)
+    return len(rows)

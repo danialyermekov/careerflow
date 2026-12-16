@@ -247,3 +247,47 @@ def test_freehire_reads_each_category_once_without_repeats():
     searches = [params for url, params in client.requests if url == freehire.SEARCH_URL]
     assert [(p['category'], p['offset']) for p in searches] == [('backend', 0), ('backend', 100), ('qa', 0)]
     assert all(p['countries'] == 'KZ' and p['is_tech'] == 'tech' and p['limit'] == 100 for p in searches)
+
+
+def test_daily_history_counts_open_and_new_vacancies_per_skill():
+    from datetime import date
+    from ingestion.history import TOTAL, daily_counts
+    day = lambda d: datetime(2026, 12, d, 8, tzinfo=timezone.utc)  # noqa: E731
+    rows = [
+        {'profession': 'Data Engineer', 'skills': ['sql', 'airflow', 'sql'], 'first_seen_at': day(10), 'last_seen_at': day(15)},
+        {'profession': 'Data Engineer', 'skills': ['sql'], 'first_seen_at': day(14), 'last_seen_at': day(16)},
+        {'profession': 'QA Engineer', 'skills': [], 'first_seen_at': day(1), 'last_seen_at': day(9)},
+    ]
+    counts = daily_counts(rows, date(2026, 12, 14))
+    assert counts == {('Data Engineer', TOTAL): (2, 1), ('Data Engineer', 'sql'): (2, 1), ('Data Engineer', 'airflow'): (1, 0)}
+    assert daily_counts(rows, date(2026, 12, 16)) == {('Data Engineer', TOTAL): (1, 0), ('Data Engineer', 'sql'): (1, 0)}
+    assert daily_counts(rows, date(2026, 12, 9)) == {('QA Engineer', TOTAL): (1, 0)}
+
+
+def test_history_rewrites_today_and_reconstructs_only_missing_days():
+    from datetime import date
+    from ingestion import history
+
+    class Result(list):
+        pass
+
+    class Connection:
+        def __init__(self):
+            self.written: list[tuple] = []
+            self.selects = 0
+
+        def execute(self, statement, rows=None):
+            sql = str(statement)
+            if sql.startswith('SELECT careerflow.vacancies'):
+                return [type('R', (), {'_mapping': {'profession': 'QA Engineer', 'skills': ['jira'],
+                        'first_seen_at': datetime(2026, 12, 13, tzinfo=timezone.utc),
+                        'last_seen_at': datetime(2026, 12, 16, tzinfo=timezone.utc)}})()]
+            if sql.startswith('SELECT DISTINCT'):
+                return [type('R', (), {'day': date(2026, 12, 14)})(), type('R', (), {'day': date(2026, 12, 16)})()]
+            if rows is not None:
+                self.written += [(row['day'], row['reconstructed']) for row in rows]
+            return Result()
+
+    connection = Connection()
+    history.record(connection, ['KZ'], datetime(2026, 12, 16, 3, tzinfo=timezone.utc))  # type: ignore[arg-type]
+    assert sorted(set(connection.written)) == [(date(2026, 12, 13), True), (date(2026, 12, 15), True), (date(2026, 12, 16), False)]
