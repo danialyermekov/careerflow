@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useApp } from '../../context/AppContext'
-import { formatDate, formatMatchScore, formatNumber } from '../../utils/scoring'
+import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../components/VacancyMatches'
@@ -91,15 +91,21 @@ function CloserCard({ impact, loading, text, lang }) {
 
 function PreviousVisitCard({ previousVisit, text, lang }) {
   if (!previousVisit) return null
+  // Rows that did not change are left out, and so is the card when nothing changed.
   const hasSkills = previousVisit.knownBefore != null && previousVisit.totalBefore != null && previousVisit.knownNow != null && previousVisit.totalNow != null
+    && (previousVisit.knownBefore !== previousVisit.knownNow || previousVisit.totalBefore !== previousVisit.totalNow)
   const hasVacancies = previousVisit.vacanciesBefore != null && previousVisit.vacanciesNow != null
+    && previousVisit.vacanciesBefore !== previousVisit.vacanciesNow
   if (!hasSkills && !hasVacancies) return null
+  const day = String(previousVisit.date || '').slice(0, 10)
+  const sameYear = day.slice(0, 4) === String(new Date().getFullYear())
+  const dateLabel = formatDay(day, lang, sameYear ? undefined : { day: 'numeric', month: 'long', year: 'numeric' })
   const pv = text.previousVisit
   const skillsUp = hasSkills && previousVisit.knownNow > previousVisit.knownBefore
   const vacanciesUp = hasVacancies && previousVisit.vacanciesNow > previousVisit.vacanciesBefore
 
   return <section className={styles.card} aria-labelledby="previous-visit-title" data-previous-visit>
-    <h2 id="previous-visit-title">{pv.title(formatDate(previousVisit.date, lang))}</h2>
+    <h2 id="previous-visit-title">{pv.title(dateLabel)}</h2>
     <dl className={styles.deltaList}>
       {hasSkills && <div className={styles.deltaRow}>
         <dt>{pv.keySkills}</dt>
