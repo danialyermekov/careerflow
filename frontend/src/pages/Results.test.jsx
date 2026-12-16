@@ -119,6 +119,29 @@ describe('Results component', () => {
     expect(history.some(m => m.content === 'Career advice')).toBe(false)
   })
 
+  test('streamed tool steps show progress and a proposed action runs only after confirmation', async () => {
+    await act(async () => saveLLMSettings('gemini', 'test-only-secret'))
+    const stream = 'data: {"type":"tool","name":"find_vacancies"}\n\n' +
+      'data: {"type":"action","action":{"action":"compare_professions"}}\n\n' +
+      'data: {"type":"text","content":"Press the button below."}\n\n' +
+      'data: [DONE]\n\n'
+    const chunks = [stream]
+    const reader = { read: jest.fn(async () => chunks.length
+      ? { value: new TextEncoder().encode(chunks.shift()), done: false }
+      : { done: true }) }
+    api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
+    const input = container.querySelector('.chatInputField')
+    await act(async () => Simulate.change(input, { target: { value: 'Compare everything', style: {}, scrollHeight: 20 } }))
+    await act(async () => container.querySelector(`.advisorByok button[aria-label="${translations.en.results.chatSend}"]`).click())
+    const actions = translations.en.experience.actions
+    const card = container.querySelector('.advisorByok .assistantAction')
+    expect(card.textContent).toContain(actions.compare_professions())
+    expect(container.querySelector('#results-tab-all')?.getAttribute('aria-selected')).not.toBe('true')
+    await act(async () => card.querySelector('button').click())
+    expect(card.textContent).toContain(actions.done)
+    expect(container.querySelector('#results-tab-all').getAttribute('aria-selected')).toBe('true')
+  })
+
   test('AI CTA button is rendered near top recommendation and dynamically updates label', async () => {
     const ctaBtn = container.querySelector('.heroActions .advisorLink')
     expect(ctaBtn).not.toBeNull()

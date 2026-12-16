@@ -5,19 +5,26 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from api.auth import optional_user, require_user
-from api.dependencies import get_llm, get_llm_credentials
+from api.dependencies import get_llm, get_llm_credentials, get_runtime
 from api.errors import llm_http_error
 from api.routes.recommendations import recommendation_state
 from api.schemas.requests import ChatRequest, TrialRequest
 from api.schemas.responses import ChatResponse, PreviewChatResponse, PreviewStatusResponse, TranscriptionResponse
 from application import ai_trial
 from application.assistant_context import market_context
+from application.assistant_tools import GUIDE, REPLY_LANGUAGE, AssistantTools
 from domain.chat_policy import is_career_chat_allowed, off_topic_response
 from core.logging import log_failure
 from infrastructure import guest_sessions
 from infrastructure.llm import safe_llm_error
 
 router = APIRouter()
+
+
+def assistant_tools(request: Request, results: dict, lang: str) -> AssistantTools:
+    runtime = get_runtime(request)
+    market = runtime.get('market')
+    return AssistantTools(results, market.get() if market is not None else None, runtime.get('course_finder'), lang)
 
 
 @router.get('/ai/preview', response_model=PreviewStatusResponse, response_model_exclude_unset=True)
@@ -39,7 +46,9 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
     except RuntimeError:
         ai_trial.error('trial_unavailable')
     try:
-        answer = ai_trial.answer(result, [item.model_dump() for item in payload.history], payload.message, payload.lang, model)
+        tools = assistant_tools(request, result, payload.lang) if is_career_chat_allowed(payload.message) else None
+        answer, actions = ai_trial.answer(result, [item.model_dump() for item in payload.history], payload.message,
+                                          payload.lang, model, tools)
     except Exception as exc:
         log_failure('Preview generation', exc)
         ai_trial.finish(key, reservation, refund=True)
@@ -49,7 +58,7 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
             ai_trial.error('trial_unavailable')
         ai_trial.error('trial_provider_failed')
     ai_trial.finish(key, reservation)
-    return {'response': answer, 'remaining': remaining, 'provider': 'gemini'}
+    return {'response': answer, 'remaining': remaining, 'provider': 'gemini', 'actions': actions}
 
 
 @router.post('/chat', response_model=ChatResponse)
@@ -88,7 +97,9 @@ def chat_stream(request: ChatRequest, http_request: Request, credentials: tuple[
                 user=Depends(optional_user), llm=Depends(get_llm)):
     provider, api_key = credentials
     results = recommendation_state(request.session_id, http_request, user)['results']
-    context = results['context'] + (market_context(results) if is_career_chat_allowed(request.message) else '')
+    allowed = is_career_chat_allowed(request.message)
+    context = results['context'] + (market_context(results) if allowed else '')
+    tools = assistant_tools(http_request, results, request.lang) if allowed else None
 
     def generate():
         try:
@@ -98,6 +109,7 @@ def chat_stream(request: ChatRequest, http_request: Request, credentials: tuple[
                 yield from (f'data: {chunk}\n\n' for chunk in llm.chat_stream(
                     context=context, history=[item.model_dump() for item in request.history],
                     message=request.message, deep=request.deep, provider=provider, api_key=api_key,
+                    tools=tools, guide=GUIDE, reply_hint=REPLY_LANGUAGE[request.lang],
                 ))
         except Exception as error:
             safe = safe_llm_error(error)

@@ -139,7 +139,7 @@ class DummyLLM:
     def chat(self, context, history, message, *, provider, api_key):
         return f"Mock advisor response: {message}"
 
-    def chat_stream(self, context, history, message, deep=False, *, provider, api_key):
+    def chat_stream(self, context, history, message, deep=False, *, provider, api_key, tools=None, guide='', reply_hint=''):
         yield "Mock streamed advisor response"
 
 

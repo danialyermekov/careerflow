@@ -203,6 +203,17 @@ Sign in and choose **Try with Gemini** to ask up to three questions about the cu
 
 Fresh local installations default to `GEMINI_DEMO_ENABLED=false`. When deliberately enabled, the preview uses `GEMINI_DEMO_API_KEY`, falling back to the legacy server-side `API_KEY` only for this preview. Neither key belongs in React variables or Docker build arguments. Preview conversations are not saved to recommendation history; the request sends a limited recommendation context. Both the preview and BYOK chat add live vacancy facts for the top profession at question time: required-skill shares, the user's weighted coverage and up to five closest postings (title, company, missing and nice-to-have skills). If the provider reports the preview key out of quota or credit, or rejects it, the preview closes for the rest of the UTC day instead of failing for each visitor; production allows 30 preview messages a day (`GEMINI_DEMO_GLOBAL_DAILY_LIMIT`). See [development configuration](#development-configuration) for the quota and model variables. Supported preview models are `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `gemini-2.5-flash-lite`; other model IDs fail closed, with no Pro fallback.
 
+#### Tools and actions
+
+Both the preview and BYOK chat can call tools while answering (`backend/application/assistant_tools.py`):
+
+- read tools that run on the server: a profession's live profile (vacancies, required-skill shares, which of them the user has, skill fit), the vacancies closest to the user's skills, which professions ask for a skill, and courses for a skill;
+- `propose_action`: open a profession, open the roadmap, compare all professions, or mark roadmap skills as learned.
+
+The assistant never runs an action itself. A proposal appears under its answer as a card, and the page runs it only when the user presses **Do it**. Read tools change nothing.
+
+The free preview allows two tool rounds per answer, because it runs on the maintainer's key; a user's own key has no step limit, only a guard of 12 rounds against a model stuck in a loop. The loop is in `backend/infrastructure/llm_agent.py`.
+
 #### Bring Your Own Key (Claude / Gemini)
 
 For BYOK chat, open the AI assistant panel, select Claude / Anthropic or Gemini / Google, enter your API key, and choose **Use key**. Use **Remove key** to disable BYOK immediately. The following capabilities and credential-handling details apply to BYOK; the Free Preview is a separate, quota-limited text chat.

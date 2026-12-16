@@ -2,6 +2,9 @@ import json
 import logging
 from collections.abc import Iterator
 from core.settings import get_settings
+from infrastructure import llm_agent
+
+PREVIEW_MAX_STEPS = 2  # tool rounds per free-preview answer: it runs on the maintainer's key
 
 
 class LLMError(RuntimeError):
@@ -57,7 +60,8 @@ class GeminiProvider:
             for item in history
         ] + [types.Content(role="user", parts=[types.Part(text=message)])]
 
-    def chat_preview(self, api_key, model, system, history, message):
+    def chat_preview(self, api_key, model, system, history, message, tools=None):
+        """Answer text and the actions the model proposed. At most PREVIEW_MAX_STEPS tool rounds."""
         from google import genai
         from google.genai import types
 
@@ -70,12 +74,12 @@ class GeminiProvider:
         with genai.Client(api_key=api_key, vertexai=False, http_options=types.HttpOptions(
             base_url=get_settings().gemini_base_url, timeout=20000,
             retry_options=types.HttpRetryOptions(attempts=1))) as client:
-            response = client.models.generate_content(model=model, contents=self._contents(history, message),
-                config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=600,
-                    thinking_config=thinking, tools=[]))
-            if not response.text:
+            config = types.GenerateContentConfig(system_instruction=system, max_output_tokens=600, thinking_config=thinking)
+            rounds = llm_agent.GeminiRounds(client, model, self._contents(history, message), config, tools)
+            text, actions = llm_agent.collect(llm_agent.run(rounds, tools, PREVIEW_MAX_STEPS))
+            if not text.strip() and not actions:
                 raise LLMError(503, 'trial_provider_failed', 'Free AI preview could not answer.')
-            return response.text
+            return text, actions
 
     def chat(self, api_key: str, system: str, history: list[dict[str, str]], message: str) -> str:
         from google.genai import types
@@ -88,7 +92,8 @@ class GeminiProvider:
             )
             return response.text or ""
 
-    def chat_stream(self, api_key: str, system: str, history: list[dict[str, str]], message: str, deep: bool) -> Iterator[dict[str, str]]:
+    def chat_stream(self, api_key: str, system: str, history: list[dict[str, str]], message: str, deep: bool,
+                    tools: llm_agent.Tools | None = None) -> Iterator[dict]:
         from google.genai import types
 
         config = types.GenerateContentConfig(
@@ -97,15 +102,9 @@ class GeminiProvider:
             thinking_config=types.ThinkingConfig(include_thoughts=True) if deep else None,
         )
         with self._client(api_key) as client:
-            for chunk in client.models.generate_content_stream(
-                model="gemini-2.5-pro" if deep else "gemini-2.5-flash-lite",
-                contents=self._contents(history, message), config=config,
-            ):
-                if not chunk.candidates or not chunk.candidates[0].content:
-                    continue
-                for part in chunk.candidates[0].content.parts or []:
-                    if part.text:
-                        yield {"type": "thought" if part.thought else "text", "content": part.text}
+            rounds = llm_agent.GeminiRounds(client, "gemini-2.5-pro" if deep else "gemini-3.5-flash-lite",
+                                            self._contents(history, message), config, tools)
+            yield from llm_agent.run(rounds, tools, max_steps=None)  # the user's own key: no step cap
 
     def transcribe_audio(self, api_key: str, audio: bytes, mime_type: str, lang: str) -> str:
         from google.genai import types
@@ -145,19 +144,15 @@ class ClaudeProvider:
             )
             return "".join(part.text for part in response.content if part.type == "text")
 
-    def chat_stream(self, api_key: str, system: str, history: list[dict[str, str]], message: str, deep: bool) -> Iterator[dict[str, str]]:
+    def chat_stream(self, api_key: str, system: str, history: list[dict[str, str]], message: str, deep: bool,
+                    tools: llm_agent.Tools | None = None) -> Iterator[dict]:
         with self._client(api_key) as client:
-            with client.messages.stream(
-                model="claude-sonnet-5-5", system=system, max_tokens=8192 if deep else 2000,
-                messages=history + [{"role": "user", "content": message}],
-                thinking={"type": "adaptive", "display": "summarized"} if deep else {"type": "between_tools"},
-            ) as stream:
-                for event in stream:
-                    if event.type == "content_block_delta":
-                        if event.delta.type == "text_delta":
-                            yield {"type": "text", "content": event.delta.text}
-                        elif event.delta.type == "thinking_delta":
-                            yield {"type": "thought", "content": event.delta.thinking}
+            rounds = llm_agent.ClaudeRounds(client, {
+                "model": "claude-sonnet-5-5", "system": system, "max_tokens": 8192 if deep else 2000,
+                "messages": history + [{"role": "user", "content": message}],
+                "thinking": {"type": "adaptive", "display": "summarized"} if deep else {"type": "between_tools"},
+            }, tools)
+            yield from llm_agent.run(rounds, tools, max_steps=None)  # the user's own key: no step cap
 
     def transcribe_audio(self, api_key: str, audio: bytes, mime_type: str, lang: str) -> str:
         raise LLMError(400, "voice_unsupported", "Voice transcription is only available with Gemini.")
@@ -264,12 +259,14 @@ Rules:
 
     def chat_stream(
         self, context: str, history: list[dict], message: str, deep: bool = False,
-        *, provider: str, api_key: str,
+        *, provider: str, api_key: str, tools: llm_agent.Tools | None = None, guide: str = '', reply_hint: str = '',
     ) -> Iterator[str]:
         provider, api_key = validate_credentials(provider, api_key)
+        question = f"Context:\n{context}\n\nQuestion: {message}" + (f"\n\n({reply_hint})" if reply_hint else '')
         try:
             for chunk in PROVIDERS[provider]().chat_stream(
-                api_key, self.system_prompt, history, f"Context:\n{context}\n\nQuestion: {message}", deep,
+                api_key, self.system_prompt + guide, history, question, deep,
+                tools,
             ):
                 yield json.dumps(chunk)
         except Exception as error:

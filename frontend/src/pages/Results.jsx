@@ -9,6 +9,7 @@ import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
 import GuidedTour from '../components/GuidedTour'
 import FreePreview from '../components/FreePreview'
+import AssistantActions from '../components/AssistantActions'
 import AdvisorComposer from '../components/AdvisorComposer'
 import ResultsNavigation from './results/ResultsNavigation'
 import BestMatchPanel from './results/BestMatchPanel'
@@ -1135,6 +1136,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
       let full     = ''
       let thoughts = ''
       let buffer   = ''
+      let tool     = ''
+      let actions  = []
 
       while (true) {
         const { done, value } = await reader.read()
@@ -1155,14 +1158,19 @@ export default function Results({ results: initialResults, formData, onBack, onR
           }
           if (data.type === 'thought') {
             thoughts += data.content
+          } else if (data.type === 'tool') {
+            tool = data.name
+          } else if (data.type === 'action') {
+            actions = [...actions, data.action]
           } else if (data.content) {
             full += data.content
+            tool = ''
           }
 
           setMessages(p => {
             const updated = [...p]
             updated[updated.length - 1] = {
-              role: 'assistant', content: stripMarkdown(full), thoughts, streaming: true,
+              role: 'assistant', content: stripMarkdown(full), thoughts, tool, actions, streaming: true,
             }
             return updated
           })
@@ -1172,7 +1180,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       setMessages(p => {
         const updated = [...p]
         updated[updated.length - 1] = {
-          role: 'assistant', content: stripMarkdown(full) || t.errors.api, thoughts, streaming: false,
+          role: 'assistant', content: stripMarkdown(full) || (actions.length ? '' : t.errors.api), thoughts, actions, streaming: false,
         }
         return updated
       })
@@ -1195,6 +1203,28 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setSelectedProf(name)
     setTab('best')
     setCardKey(k => k + 1)
+  }
+
+  // Runs an action the assistant proposed, after the user pressed its button. False: nothing to apply.
+  const runAssistantAction = action => {
+    if (action.action === 'open_profession' && action.profession) {
+      handleSelectProf(action.profession)
+    } else if (action.action === 'open_roadmap') {
+      if (action.profession) setSelectedProf(action.profession)
+      setTab('roadmap')
+    } else if (action.action === 'compare_professions') {
+      setTab('all')
+    } else if (action.action === 'mark_skills_done') {
+      const wanted = new Set((action.skills || []).map(skill => skill.toLowerCase()))
+      const keys = Object.entries(roadmapAdapted).flatMap(([cat, skills]) =>
+        skills.filter(item => wanted.has(item.skill.toLowerCase())).map(item => `${cat}::${item.skill}`))
+      if (!keys.length) return false
+      setDoneSkills(previous => new Set([...previous, ...keys]))
+      setTab('roadmap')
+    } else {
+      return false
+    }
+    return true
   }
 
   const handleCopyRoadmap = () => {
@@ -1801,7 +1831,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button type="button" data-mode="preview" aria-pressed={advisorMode === 'preview'} onClick={() => setAdvisorMode('preview')}>{t.experience.free}</button>
           <button type="button" data-mode="byok" aria-pressed={advisorMode === 'byok'} onClick={() => setAdvisorMode('byok')}>{t.experience.byok}</button>
         </div>
-        <div className={styles.advisorPreview} hidden={advisorMode !== 'preview'}><FreePreview key={results.session_id} sessionId={results.session_id} careerContext={advisorCareerContext} onByok={() => setAdvisorMode('byok')} /></div>
+        <div className={styles.advisorPreview} hidden={advisorMode !== 'preview'}><FreePreview key={results.session_id} sessionId={results.session_id} careerContext={advisorCareerContext} onByok={() => setAdvisorMode('byok')} onAction={runAssistantAction} profLabel={profLabel} formatSkill={cap} /></div>
         <div className={styles.advisorByok} hidden={advisorMode !== 'byok'}>
         <LLMSettings />
         {llmProvider && <>
@@ -1827,13 +1857,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
                 )}
                 <div className={`${styles.msgBubble} ${m.streaming ? styles.msgStreaming : ''}`}>
                   <span role={m.error ? 'alert' : undefined}>{i === 0 ? t.results.initialChat(profLabel(top_profession)) : m.content}</span>
-                  {m.streaming && !m.content && (
+                  {m.streaming && (!m.content || m.tool) && (
                     <span className={styles.thinkingStatus}>
-                      {t.results.analyzing}
+                      {(m.tool && t.experience.actions.tools[m.tool]) || t.results.analyzing}
                       <span className={styles.thinkingDots}><i/><i/><i/></span>
                     </span>
                   )}
                 </div>
+                {m.actions?.length > 0 && <AssistantActions actions={m.actions} onRun={runAssistantAction} profLabel={profLabel} formatSkill={cap} />}
                 {!m.streaming && m.content && (
                   <button
                     className={`${styles.msgCopyBtn} ${m.role === 'user' ? styles.msgCopyBtnUser : styles.msgCopyBtnAi}`}

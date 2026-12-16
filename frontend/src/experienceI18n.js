@@ -27,6 +27,13 @@ export const experienceTranslations = {
     suggestions: ['Why was this career recommended to me?', 'Which skill should I learn first?', 'How can I improve my career profile?'],
     privacy: 'The optional Gemini preview sends your question, up to four recent messages and selected skills, career match, gaps, roadmap, courses and statistics from public job postings to Google after your consent. It excludes account names, email, raw CV and academic profile fields. Do not include sensitive or confidential information. Google may use unpaid-tier inputs and outputs for product improvement and human review; with Cloud Billing enabled, they are not used for improvement but limited abuse-monitoring retention applies. We have not independently verified this project’s billing tier. A server-issued HttpOnly trial cookie lasts up to one year; PostgreSQL stores a hashed trial/account identifier and lifetime message count, temporary request reservations, daily global usage and short-lived hashed IP rate-limit counters. Clearing guest cookies can create a new allocation; global limits constrain provider usage. Signing in uses a separate verified-account allocation. Application code does not store preview conversations. Trial usage lasts until account deletion or maintainer cleanup; guest allocations have no automatic expiry.',
     contact: 'Questions or feedback:',
+    actions: {
+      suggested: 'Suggested action', confirm: 'Do it', dismiss: 'No thanks', done: 'Done', dismissed: 'Dismissed',
+      notInRoadmap: 'These skills are not in the open roadmap.',
+      open_profession: name => `Open ${name}`, open_roadmap: name => name ? `Open the ${name} roadmap` : 'Open the learning roadmap',
+      compare_professions: () => 'Compare all professions', mark_skills_done: (name, skills) => `Mark as learned: ${skills}`,
+      tools: { profession_overview: 'Looking at the profession…', find_vacancies: 'Looking for vacancies…', skill_demand: 'Checking skill demand…', find_courses: 'Looking for courses…', propose_action: 'Preparing an action…' },
+    },
   },
   ru: {
     signInRequired: 'Войдите в аккаунт, чтобы задать до 3 вопросов Gemini бесплатно.',
@@ -56,6 +63,13 @@ export const experienceTranslations = {
     suggestions: ['Почему мне рекомендована эта профессия?', 'Какой навык стоит освоить первым?', 'Как улучшить мой карьерный профиль?'],
     privacy: 'Опциональный Gemini-предпросмотр после согласия отправляет Google вопрос, до четырёх недавних сообщений и выбранные навыки, соответствие профессиям, пробелы, учебный план, курсы и статистику по открытым вакансиям. Имена аккаунтов, email, исходное резюме и академические поля профиля исключены. Не отправляйте чувствительные и конфиденциальные сведения. На бесплатном API-tier Google может использовать ввод и ответы для улучшения продуктов и проверки людьми; при подключённом Cloud Billing данные не используются для улучшения, но ограниченное хранение для контроля злоупотреблений сохраняется. Billing-tier проекта независимо не проверен. Серверная HttpOnly-cookie действует до года; PostgreSQL хранит хеш идентификатора гостя/аккаунта, общий расход сообщений, временные резервирования запросов, суточный общий расход и краткосрочные хеши IP для ограничения частоты. Очистка cookie позволяет гостю получить новую квоту; общий лимит ограничивает использование провайдера. После входа используется отдельная квота проверенного аккаунта. Код приложения не сохраняет переписку предпросмотра. Расход аккаунта хранится до удаления аккаунта или очистки разработчиком; для гостевых квот автоматическое удаление не реализовано.',
     contact: 'Вопросы или обратная связь:',
+    actions: {
+      suggested: 'Ассистент предлагает', confirm: 'Выполнить', dismiss: 'Не надо', done: 'Готово', dismissed: 'Отменено',
+      notInRoadmap: 'Этих навыков нет в открытом плане.',
+      open_profession: name => `Открыть профессию ${name}`, open_roadmap: name => name ? `Открыть план обучения: ${name}` : 'Открыть план обучения',
+      compare_professions: () => 'Сравнить все профессии', mark_skills_done: (name, skills) => `Отметить изученными: ${skills}`,
+      tools: { profession_overview: 'Смотрю профессию…', find_vacancies: 'Ищу вакансии…', skill_demand: 'Смотрю спрос на навык…', find_courses: 'Ищу курсы…', propose_action: 'Готовлю действие…' },
+    },
   },
   kk: {
     signInRequired: 'Gemini-ге 3 сұраққа дейін тегін қою үшін аккаунтыңызға кіріңіз.',
@@ -85,5 +99,12 @@ export const experienceTranslations = {
     suggestions: ['Бұл мамандық маған неге ұсынылды?', 'Алдымен қай дағдыны үйренуім керек?', 'Мансап профилімді қалай жақсартамын?'],
     privacy: 'Қосымша Gemini алдын ала қарауы келісімнен кейін Google-ға сұрақты, соңғы төрт хабарламаға дейін және таңдалған дағдыларды, мамандық сәйкестігін, олқылықтарды, оқу жоспары мен курстарды, ашық вакансиялар статистикасын жібереді. Аккаунт аты, email, бастапқы түйіндеме және академиялық профиль өрістері жіберілмейді. Құпия немесе сезімтал ақпарат жібермеңіз. Тегін API деңгейінде Google деректерді өнімдерді жақсарту және адамдардың тексеруі үшін қолдана алады; Cloud Billing қосылса, жақсарту үшін қолданылмайды, бірақ теріс пайдалануды бақылауға арналған шектеулі сақтау қалады. Жобаның billing деңгейі тәуелсіз тексерілмеген. Сервер берген HttpOnly-cookie бір жылға дейін жарамды; PostgreSQL қонақ/аккаунт идентификаторының хешін, жалпы хабарлама санын, уақытша сұрау резервтерін, тәуліктік жалпы шығынды және жиілікті шектейтін қысқа мерзімді IP хештерін сақтайды. Cookie тазаланса, қонақ жаңа квота ала алады; жалпы лимит провайдер шығынын шектейді. Кіргенде тексерілген аккаунттың жеке квотасы қолданылады. Қолданба алдын ала қарау хат алмасуын сақтамайды. Аккаунт шығыны аккаунт жойылғанша немесе әзірлеуші тазалағанша сақталады; қонақ квоталары автоматты жойылмайды.',
     contact: 'Сұрақтар немесе пікірлер:',
+    actions: {
+      suggested: 'Көмекші ұсынады', confirm: 'Орындау', dismiss: 'Қажет емес', done: 'Дайын', dismissed: 'Бас тартылды',
+      notInRoadmap: 'Бұл дағдылар ашық жоспарда жоқ.',
+      open_profession: name => `${name} мамандығын ашу`, open_roadmap: name => name ? `Оқу жоспарын ашу: ${name}` : 'Оқу жоспарын ашу',
+      compare_professions: () => 'Барлық мамандықтарды салыстыру', mark_skills_done: (name, skills) => `Меңгерілген деп белгілеу: ${skills}`,
+      tools: { profession_overview: 'Мамандықты қарап жатырмын…', find_vacancies: 'Бос орындарды іздеп жатырмын…', skill_demand: 'Дағдыға сұранысты тексеріп жатырмын…', find_courses: 'Курстарды іздеп жатырмын…', propose_action: 'Әрекетті дайындап жатырмын…' },
+    },
   },
 }
