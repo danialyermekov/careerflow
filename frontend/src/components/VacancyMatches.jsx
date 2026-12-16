@@ -134,11 +134,15 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
           {totalPages > 1 && <div className={styles.paginationBar}>
             <p className={styles.pageRange} aria-live="polite">{pagText.showing(fmt(start + 1), fmt(start + visibleJobs.length), fmt(jobs.length))}</p>
             <nav className={styles.pagination} aria-label={pagText.nav}>
-              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label={pagText.prev}>←</button>
+              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label={pagText.prev}>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+              </button>
               {pageItems(currentPage, totalPages).map(item => typeof item === 'number'
                 ? <button type="button" key={item} onClick={() => goToPage(item)} aria-current={item === currentPage ? 'page' : undefined} aria-label={pagText.page(item)}>{item}</button>
                 : <span key={item} className={styles.ellipsis} aria-hidden="true">…</span>)}
-              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label={pagText.next}>→</button>
+              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label={pagText.next}>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
             </nav>
           </div>}
         </>

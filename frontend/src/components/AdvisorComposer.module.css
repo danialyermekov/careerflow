@@ -1,8 +1,9 @@
 .composer { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; flex-shrink: 0; gap: 12px; padding: 16px 0; border-top: 1px solid var(--border); background: var(--panel); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 400; line-height: var(--leading-body); }
 .inputRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; min-width: 0; }
-.inputRow textarea { width: 100%; min-width: 0; min-height: 76px; max-height: 160px; margin: 0; padding: 12px; resize: vertical; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-body); font-weight: 400; line-height: var(--leading-body); }
-.send { min-height: 44px; max-width: 110px; padding: 10px 12px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-contrast); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-ui); overflow-wrap: anywhere; }
+.inputRow textarea { width: 100%; min-width: 0; min-height: var(--control-lg); max-height: 160px; margin: 0; padding: 8px 12px; resize: vertical; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-body); font-weight: 400; line-height: var(--leading-body); }
+.send { min-height: var(--control-lg); max-width: 110px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-contrast); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); overflow-wrap: anywhere; }
 .send:hover:not(:disabled) { background: var(--primary-hover); }
 .composer :is(button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.composer :is(button, textarea):disabled { opacity: .55; cursor: not-allowed; }
+.composer :is(button, textarea):disabled { opacity: .45; cursor: not-allowed; }
+.composer button[aria-busy="true"]:disabled { cursor: wait; }
 .composer p { margin: 0; }

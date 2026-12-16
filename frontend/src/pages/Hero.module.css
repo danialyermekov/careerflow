@@ -6,19 +6,15 @@
 .textLink { color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 4px; }
 .textLink:hover { text-decoration-color: currentColor; }
 
-.cta, .secondaryCta { display: inline-flex; justify-content: center; align-items: center; min-height: 40px; padding: 8px 18px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); font-family: inherit; font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); text-align: center; cursor: pointer; transition: background var(--transition); }
+.cta, .secondaryCta { display: inline-flex; justify-content: center; align-items: center; min-height: var(--control-lg); padding: 8px 18px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); font-family: inherit; font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); text-align: center; cursor: pointer; transition: background var(--transition); }
 .cta { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); }
-.cta:hover { background: var(--primary-hover); }
+.cta:hover:not(:disabled) { background: var(--primary-hover); }
 .secondaryCta { background: transparent; color: var(--text); }
-.secondaryCta:hover { background: var(--panel-strong); }
-.demoCta:disabled { opacity: .65; cursor: wait; }
-.demoCta { position: relative; display: inline-grid; max-width: 100%; overflow: hidden; }
-.demoCta > span { grid-area: 1 / 1; }
-.busyLine { position: absolute; bottom: 5px; left: 15%; width: 24%; height: 2px; background: currentColor; animation: demoProgress 1s ease-in-out infinite alternate; }
+.secondaryCta:hover:not(:disabled) { background: var(--panel-strong); border-color: var(--border-hover); }
+.demoCta { gap: 8px; max-width: 100%; }
+.demoCta[aria-busy="true"]:disabled { opacity: .65; cursor: wait; }
 .demoError { flex-basis: 100%; color: var(--color-error); font-size: var(--text-ui); }
 .demoError button { margin-top: 8px; }
-@keyframes demoProgress { to { transform: translateX(190%); } }
-@media (prefers-reduced-motion: reduce) { .busyLine { animation: none; left: 38%; } }
 .ctaGroup { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 
 .hero { padding-top: 96px; padding-bottom: 72px; }
