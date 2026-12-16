@@ -340,15 +340,15 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
     .filter((value, index, arr) => arr.findIndex(item => normalizeFilterValue(item) === normalizeFilterValue(value)) === index)
 
   return (
-    <section className={styles.courseFilterPanel} aria-busy={loading}>
-      <div className={styles.compareHeader}>
+    <details className={styles.courseFilterPanel} aria-busy={loading} open={activeCount > 0 || undefined}>
+      <summary className={styles.compareHeader}>
         <span>{labels.title}</span>
         <small role="status">
           {loading
             ? t.review.loadingCourses
             : labels.active(activeCount)}
         </small>
-      </div>
+      </summary>
       <div className={styles.courseFilterGrid}>
         <label>
           <span>{labels.certificate}</span>
@@ -405,7 +405,7 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
           <button type="button" className={styles.resetFilters} onClick={onReset}>{labels.reset}</button>
         </div>
       )}
-    </section>
+    </details>
   )
 }
 
@@ -453,10 +453,9 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
           {course.hasLevel !== false && <span className={styles.courseReviews}>{t.results.courseFilters?.levels?.[course.level] || course.level}</span>}
           {formatCoursePrice(course, t) && <span className={styles.coursePrice}>{formatCoursePrice(course, t)}</span>}
         </span>
-        <span className={styles.courseDetailsLabel}>{t.review.courseDetails}</span>
       </button>
       <div className={styles.roadmapCourseActions}>
-        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.secondaryAction} onClick={() => track('course_opened', 'results', course.platform)}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)}</a>}
+        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.courseOpen} onClick={() => track('course_opened', 'results', course.platform)}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)} ↗</a>}
         <button type="button" className={styles.courseCopyBtn} aria-label={`${t.results.copy}: ${course.title || t.review.courseUntitled}`} onClick={onCopy}>
         {copied ? <CheckIcon/> : <CopyIcon/>}
         </button>

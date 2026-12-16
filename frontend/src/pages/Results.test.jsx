@@ -453,6 +453,7 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => container.querySelector('.alternativeGrid button').click())
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 3')
+    await act(async () => container.querySelector('.planToolbar button[aria-pressed]').click())
     const categories = () => [...container.querySelectorAll('.roadmap .catName')].map(el => el.textContent)
     expect(categories()).toEqual(['Data & ML', 'Cloud services'])
     const [libraries, cloud] = container.querySelectorAll('.roadmapCat')
@@ -634,6 +635,8 @@ describe('editorial Learning Roadmap', () => {
   const categories = () => [...container.querySelectorAll('.roadmapCat')].map(el => el.dataset.category)
   const courseTitles = () => [...container.querySelectorAll('.courseTitle')].map(el => el.textContent)
   const openRoadmap = async () => click(container.querySelector('#results-tab-roadmap'))
+  // Reorder handles and buttons appear only after "Change order".
+  const enableReorder = async () => { const toggle = container.querySelector('.planToolbar button[aria-pressed="false"]'); if (toggle) await click(toggle) }
   const settleWrites = async () => act(async () => new Promise(resolve => setTimeout(resolve, 400)))
   const render = async value => act(async () => root.render(<AppProvider><Results results={value} /></AppProvider>))
 
@@ -680,7 +683,18 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
   })
 
+  test('reorder handles and buttons appear only after asking to change the order', async () => {
+    expect(container.querySelector('.roadmapReorder')).toBeNull()
+    expect(container.querySelector('.roadmapCat').getAttribute('draggable')).toBeNull()
+    await enableReorder()
+    expect(container.querySelector('.roadmapReorder')).not.toBeNull()
+    expect(container.querySelector('.roadmapCat').getAttribute('draggable')).toBe('true')
+    await click(container.querySelector('.planToolbar button[aria-pressed="true"]'))
+    expect(container.querySelector('.roadmapReorder')).toBeNull()
+  })
+
   test('dragging categories and skills updates visible order and existing persisted order keys', async () => {
+    await enableReorder()
     const [programming, , tools] = container.querySelectorAll('.roadmapCat')
     await act(async () => Simulate.dragStart(tools))
     await act(async () => Simulate.dragOver(programming))
@@ -695,6 +709,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('keyboard move controls retain focus, respect boundaries and use the same ordering handlers', async () => {
+    await enableReorder()
     const tools = container.querySelector('[data-category="analyst_tools"]')
     const move = tools.querySelector('button[aria-label="Move up: Analyst tools"]')
     expect(tools.querySelector('button[aria-label="Move down: Analyst tools"]').disabled).toBe(true)
@@ -726,6 +741,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('moves to first and last positions transfer focus to an enabled control for the same item', async () => {
+    await enableReorder()
     const tools = container.querySelector('[data-category="analyst_tools"]')
     const activate = async button => act(async () => { button.focus(); button.click() })
     const up = tools.querySelector('button[aria-label="Move up: Analyst tools"]')
@@ -752,6 +768,7 @@ describe('editorial Learning Roadmap', () => {
     const partialRoadmap = { programming: { ...roadmap.programming, javascript: { courses: [] } } }
     api.getRecommendationState.mockResolvedValueOnce({ progress: { skillOrders: { programming: ['python'] } } })
     await render({ ...result, session_id: 'partial-skill-order', roadmap_with_courses: partialRoadmap, roadmaps_by_profession: { 'Data Analyst': { roadmap_with_courses: partialRoadmap } } })
+    await enableReorder()
     const up = skill('r').querySelector('button[aria-label="Move up: R"]')
     await act(async () => { up.focus(); up.click() })
     expect([...container.querySelectorAll('.skillName')].map(el => el.textContent)).toEqual(['Python', 'R', 'JavaScript'])

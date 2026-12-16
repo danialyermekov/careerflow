@@ -249,7 +249,7 @@
 .dependencyPrereq .prereqDone { border-color: var(--border-hover); color: var(--text); }
 .dragHint { margin: 0; max-width: var(--measure); color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-body); }
 
-.courseFilterPanel { margin: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.courseFilterPanel { margin: 0; padding: 12px var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .compareHeader { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-ui); color: var(--text); }
 .compareHeader small { color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; line-height: var(--leading-ui); }
 .courseFilterGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
@@ -290,8 +290,19 @@
 .skillName { margin: 0; font-family: var(--font-sans); font-size: var(--text-body); font-weight: 600; line-height: var(--leading-ui); color: var(--text); overflow-wrap: anywhere; }
 .roadmapSkillDone .skillName { text-decoration: line-through; }
 .roadmapStatus { color: var(--text-2); font-size: var(--text-caption); }
-.practiceLink { display: inline-block; margin: 4px 0 8px; color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
-.skillDemandMeta { margin-left: auto; color: var(--warning); font-size: var(--text-caption); }
+.practiceRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; margin: 4px 0 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); }
+.practiceRow:hover { border-color: var(--border-hover); }
+.practiceRow .courseMeta { grid-column: 1; color: var(--text-2); font-size: var(--text-caption); }
+.practiceRow .courseOpen { grid-column: 2; grid-row: 1 / span 2; }
+.skillDemandMeta { margin-left: auto; color: var(--text-2); font-size: var(--text-caption); }
+.planToolbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.planToolbar > details { flex: 1 1 320px; }
+.planToolbar > button { min-height: var(--control-md); }
+.courseFilterPanel > summary { cursor: pointer; list-style: none; }
+.courseFilterPanel > summary::-webkit-details-marker { display: none; }
+.courseFilterPanel > summary > span::before { content: '▸ '; color: var(--text-3); }
+.courseFilterPanel[open] > summary > span::before { content: '▾ '; }
+.courseFilterPanel[open] > summary { margin-bottom: 12px; }
 
 .roadmapReorder { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .roadmapDragHandle { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: var(--control-sm); color: var(--text-3); cursor: grab; }
@@ -302,13 +313,16 @@
 .roadmapDropTarget { outline: 2px dashed var(--accent); outline-offset: -3px; }
 
 .courses { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-.courseWrap { position: relative; display: flex; flex-direction: column; align-items: start; gap: 8px; min-width: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
-.course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 36px; gap: 6px; padding: 4px 0; background: none; border: 0; text-align: left; cursor: pointer; }
+.courseWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
+.course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 36px; gap: 4px; padding: 4px 0 12px; background: none; border: 0; text-align: left; cursor: pointer; }
 .courseTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 500; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
 .courseMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
 .coursePlatform, .courseRating, .courseReviews, .coursePrice { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; line-height: var(--leading-ui); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .courseDetailsLabel { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.roadmapCourseActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.roadmapCourseActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.course:hover .courseTitle { text-decoration: underline; text-underline-offset: 3px; }
+.courseOpen { color: var(--text); font-size: var(--text-ui); font-weight: 500; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
+.courseOpen:hover { text-decoration-color: currentColor; }
 .courseCopyBtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-sm); width: var(--control-sm); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-2); cursor: pointer; }
 .courseCopyBtn:hover { background: var(--bg-tertiary); color: var(--accent); border-color: var(--accent); }
 .courseFallback, .courseEmptyState { color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-body); margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
@@ -597,8 +611,9 @@
 }
 
 @media (max-width: 960px) {
-  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
-  .tab { width: 100%; justify-content: center; padding: 0 8px; }
+  .tabs { display: flex; flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { width: auto; flex: 0 0 auto; justify-content: center; padding: 0 12px; }
   .main { padding: 20px var(--gutter) 64px; }
 }
 
@@ -609,16 +624,15 @@
 }
 
 @media (max-width: 640px) {
-  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tab { justify-content: flex-start; padding: 0 10px; }
+  .tab svg { display: none; }
   .learningPanel { gap: 16px; }
   .roadmapProgressPanel, .courseFilterPanel, .recommendedCoursesPanel { padding: var(--space-4); }
   .roadmapCategoryHeader { flex-wrap: wrap; padding: var(--space-4); gap: 8px; }
   .roadmapCategoryHeader h3 { flex-basis: 100%; order: -1; }
   .skillItem { padding: var(--space-4); }
   .skillTopRow .roadmapReorder { order: 2; flex-basis: 100%; }
-  .courseWrap { align-items: stretch; }
-  .roadmapCourseActions .secondaryAction { flex: 1; min-width: 0; }
+  .courseWrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .course { padding-bottom: 4px; }
   .careerToolbar { padding: 12px; }
   .careerSort { width: 100%; }
   .careerSort > span { width: 100%; }

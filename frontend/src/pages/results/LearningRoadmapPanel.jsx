@@ -33,10 +33,12 @@ function ReorderControls({ name, previous, next, onMove, t }) {
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, openCats, dragItem,
   onDragChange, onMoveCategory, onMoveSkill, onToggleCategory, onToggleSkill, catLabel, t, formatSkill, demand, fallbackNotice, dependencies, filters, renderCourses, advisor }) {
   const [dropTarget, setDropTarget] = useState(null)
+  // Reordering is rarely needed, so its handles and buttons appear only after asking for them.
+  const [reorder, setReorder] = useState(false)
   const percentage = total ? Math.round(completed / total * 100) : 0
   const itemKey = item => `${item.type}::${item.cat}::${item.skill || ''}`
   const clearDrag = () => { onDragChange(null); setDropTarget(null) }
-  const dragProps = item => ({
+  const dragProps = item => !reorder ? {} : ({
     draggable: true,
     onDragStart: e => {
       e.stopPropagation()
@@ -75,8 +77,11 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       <p>{t.review.manualProgress}</p>
       {dependencies}
     </section>
-    <p className={styles.dragHint}>{t.results.dragHint} {t.review.keyboardReorder}</p>
-    {filters}
+    <div className={styles.planToolbar}>
+      {filters}
+      <button type="button" className={styles.secondaryAction} aria-pressed={reorder} onClick={() => setReorder(on => !on)}>{reorder ? t.review.reorderDone : t.review.reorder}</button>
+    </div>
+    {reorder && <p className={styles.dragHint}>{t.results.dragHint} {t.review.keyboardReorder}</p>}
     {!total && <p className={styles.courseEmptyState}>{t.review.learningEmpty}</p>}
     <div className={styles.roadmap}>
       {entries.map(([cat, skills], categoryIndex) => {
@@ -86,7 +91,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
         const contentId = `learning-category-${encodeURIComponent(cat)}`
         return <section key={cat} data-category={cat} className={`${styles.roadmapCat} ${dragClass(category)}`} {...dragProps(category)}>
           <div className={styles.roadmapCategoryHeader}>
-            <ReorderControls name={catLabel(cat)} previous={entries[categoryIndex - 1]?.[0]} next={entries[categoryIndex + 1]?.[0]} onMove={target => onMoveCategory(cat, target)} t={t} />
+            {reorder && <ReorderControls name={catLabel(cat)} previous={entries[categoryIndex - 1]?.[0]} next={entries[categoryIndex + 1]?.[0]} onMove={target => onMoveCategory(cat, target)} t={t} />}
             <h3><button type="button" className={styles.catHeader} onClick={() => onToggleCategory(cat)} aria-expanded={isOpen} aria-controls={contentId}>
               <span className={styles.catName}>{catLabel(cat)}</span>
               <span className={styles.catCount}>{doneCount} / {skills.length}</span>
@@ -102,12 +107,16 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                 {isDone && (index === 0 || !doneSkills.has(`${cat}::${skills[index - 1].skill}`)) && <div className={styles.completedDivider}>{t.results.completedSteps}</div>}
                 <div className={`${styles.skillItem} ${isDone ? styles.roadmapSkillDone : ''}`}>
                   <div className={styles.skillTopRow}>
-                    <ReorderControls name={formatSkill(item.skill)} previous={sameStatus(skills[index - 1])} next={sameStatus(skills[index + 1])} onMove={target => onMoveSkill(cat, item.skill, target)} t={t} />
+                    {reorder && <ReorderControls name={formatSkill(item.skill)} previous={sameStatus(skills[index - 1])} next={sameStatus(skills[index + 1])} onMove={target => onMoveSkill(cat, item.skill, target)} t={t} />}
                     <label className={styles.skillCompletion}><input type="checkbox" aria-label={formatSkill(item.skill)} checked={isDone} onChange={() => onToggleSkill(cat, item.skill)} /><span className={styles.skillName}>{formatSkill(item.skill)}</span></label>
                     {!isDone && demandOf(item.skill) && <span className={styles.skillDemandMeta}>{t.shell.planDemand(Math.round(demandOf(item.skill).share * 100))}{demandOf(item.skill).unlocks > 0 && ` · ${t.shell.onlyGap(demandOf(item.skill).unlocks)}`}</span>}
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
-                  {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceLink} href="/learn">{t.shell.practiceSql} →</a>}
+                  {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceRow} href="/learn">
+                    <span className={styles.courseTitle}>{t.shell.practiceSql}</span>
+                    <span className={styles.courseMeta}>{t.shell.practiceMeta}</span>
+                    <span className={styles.courseOpen}>{t.shell.practiceOpen} →</span>
+                  </a>}
                   {!isDone && renderCourses(item, cat)}
                 </div>
               </div>

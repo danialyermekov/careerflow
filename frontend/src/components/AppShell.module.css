@@ -117,7 +117,9 @@
 
 @media (max-width: 960px) {
   .shell { display: block; }
-  .sidebar { position: sticky; top: 0; z-index: 50; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .siteLinks { display: none; }
+  .sidebar[data-open="true"] .siteLinks { display: flex; }
   .brand { border-bottom: 0; padding: 0 16px; }
   .menuButton {
     display: inline-flex;
