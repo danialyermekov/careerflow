@@ -23,6 +23,7 @@ export const shellTranslations = {
   en: {
     nav: { best: 'Overview', all: 'Professions', roadmap: 'Learning roadmap', history: 'History' },
     navLabel: 'Results sections',
+    siteLinks: 'More on CareerFlow', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice',
     results: 'Results',
     myResults: 'My results',
     assistant: 'AI Assistant',
@@ -96,6 +97,7 @@ export const shellTranslations = {
   ru: {
     nav: { best: 'Обзор', all: 'Профессии', roadmap: 'План обучения', history: 'История' },
     navLabel: 'Разделы результатов',
+    siteLinks: 'Ещё на сайте', marketFor: name => `Вакансии: ${name}`, practiceSql: 'Практика по SQL',
     results: 'Результаты',
     myResults: 'Мои результаты',
     assistant: 'ИИ-ассистент',
@@ -169,6 +171,7 @@ export const shellTranslations = {
   kk: {
     nav: { best: 'Шолу', all: 'Мамандықтар', roadmap: 'Оқу жоспары', history: 'Тарих' },
     navLabel: 'Нәтиже бөлімдері',
+    siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы',
     results: 'Нәтижелер',
     myResults: 'Менің нәтижелерім',
     assistant: 'AI-көмекші',
@@ -311,6 +314,8 @@ const marketPage = {
     level: 'Level', levels: { all: 'Any level', junior: 'Entry level' },
     juniorNote: 'Only about half of the postings state a level. This view counts those marked junior or internship, or with it in the title.',
     emptyFiltered: 'No open vacancies match these filters right now.',
+    ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
+    vacanciesTitle: 'Open vacancies', vacanciesCount: n => `${n} open now · newest first`, showMore: n => `Show ${n} more`,
   },
   ru: {
     title: 'IT-вакансии, доступные из Казахстана',
@@ -329,6 +334,8 @@ const marketPage = {
     level: 'Уровень', levels: { all: 'Любой', junior: 'Для начинающих' },
     juniorNote: 'Уровень указан примерно в половине вакансий. Здесь — те, где он отмечен как junior или стажировка либо указан в названии.',
     emptyFiltered: 'Сейчас нет открытых вакансий с такими фильтрами.',
+    ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
+    vacanciesTitle: 'Открытые вакансии', vacanciesCount: n => `${n} открыто сейчас · сначала новые`, showMore: n => `Показать ещё ${n}`,
   },
   kk: {
     title: 'Қазақстаннан қолжетімді IT бос орындары',
@@ -347,6 +354,8 @@ const marketPage = {
     level: 'Деңгей', levels: { all: 'Кез келген', junior: 'Бастаушыларға' },
     juniorNote: 'Деңгей бос орындардың шамамен жартысында ғана көрсетілген. Мұнда junior немесе тағылымдама деп белгіленген не атауында көрсетілген бос орындар.',
     emptyFiltered: 'Қазір бұл сүзгілерге сай ашық бос орын жоқ.',
+    ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
+    vacanciesTitle: 'Ашық бос орындар', vacanciesCount: n => `Қазір ${n} ашық · алдымен жаңалары`, showMore: n => `Тағы ${n} көрсету`,
   },
 }
 

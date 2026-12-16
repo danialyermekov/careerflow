@@ -198,13 +198,16 @@ def _fresh(at: datetime):
     """Postings no older than STALE_AFTER at `at`; see domain.postings."""
     return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= at - STALE_AFTER
 
-def list_recent_vacancies(profession: str, country: str, since: datetime) -> list[dict]:
-    """Current postings of a profession seen since `since` that a resident of `country` can apply to.
+def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[dict]:
+    """Current postings of a profession (every profession for None) seen since `since` that a resident of
+    `country` can apply to.
 
     Stale postings are left out and reposts of one company and title count once (domain.postings)."""
-    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since,
-                                        _fresh(now()), _open_to(country))
-             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000))
+    conditions = [vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country)]
+    if profession is not None:
+        conditions.append(vacancies.c.profession == profession)
+    query = (sa.select(vacancies).where(*conditions)
+             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
     with get_engine().connect() as conn:
         return distinct_postings(dict(row._mapping) for row in conn.execute(query))
 

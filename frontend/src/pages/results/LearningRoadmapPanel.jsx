@@ -107,6 +107,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                     {!isDone && demandOf(item.skill) && <span className={styles.skillDemandMeta}>{t.shell.planDemand(Math.round(demandOf(item.skill).share * 100))}{demandOf(item.skill).unlocks > 0 && ` · ${t.shell.onlyGap(demandOf(item.skill).unlocks)}`}</span>}
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
+                  {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceLink} href="/learn">{t.shell.practiceSql} →</a>}
                   {!isDone && renderCourses(item, cat)}
                 </div>
               </div>

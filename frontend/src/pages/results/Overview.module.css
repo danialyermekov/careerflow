@@ -40,6 +40,8 @@
 .sideColumn { grid-column: span 4; display: grid; gap: 16px; min-width: 0; }
 
 .nextText { margin-top: 8px; font-size: var(--text-ui); line-height: var(--leading-body); color: var(--text-2); }
+.nextActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; }
+.nextActions .primary { margin-top: 0; }
 .primary {
   margin-top: 16px;
   min-height: var(--control-md);

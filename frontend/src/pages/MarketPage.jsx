@@ -6,6 +6,7 @@ import { useMarket } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
+import MarketVacancyList from '../components/MarketVacancyList'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -31,7 +32,7 @@ export default function MarketPage() {
   const { t, lang } = useApp()
   const text = t.shell.marketPage
   const [days, setDays] = useState(30)
-  const [profession, setProfession] = useState('')
+  const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('profession') || '')
   const [place, setPlace] = useState(() => initialFilter('place', PLACES))
   const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
   const filtered = !!(place || level)
@@ -46,9 +47,11 @@ export default function MarketPage() {
     else query.delete(name)
     const search = query.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
-    ;(name === 'place' ? setPlace : setLevel)(value)
+    if (name === 'profession') setProfessionState(value)
+    else (name === 'place' ? setPlace : setLevel)(value)
     track('market_filtered', 'market', `${name}:${value || 'all'}`)
   }
+  const setProfession = value => setFilter('profession', value)
   const professions = overall.status === 'done' ? overall.data.professions : []
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
@@ -58,7 +61,7 @@ export default function MarketPage() {
   // Reconstructed days are estimates; changes are measured from the first counted day only.
   const firstCounted = data ? data.series.findIndex(point => !point.reconstructed) : -1
   const countedDays = data ? data.series.length - Math.max(firstCounted, 0) : 0
-  const shortHistory = since && countedDays < days
+  const shortHistory = since && countedDays < 2
   const professionChange = row => firstCounted < 0 ? 0 : row.series[row.series.length - 1] - row.series[firstCounted]
   const showProfessionChange = firstCounted >= 0 && countedDays >= 2
   const showSkillChange = firstCounted === 0 && countedDays >= 2
@@ -73,6 +76,7 @@ export default function MarketPage() {
       <label>{text.profession}
         <select value={profession} onChange={event => setProfession(event.target.value)}>
           <option value="">{text.allProfessions}</option>
+          {profession && !professions.some(row => row.profession === profession) && <option value={profession}>{name(profession)}</option>}
           {professions.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
         </select>
       </label>
@@ -130,6 +134,11 @@ export default function MarketPage() {
           {showSkillChange && <p className={styles.muted}>{text.changeNote}</p>}
         </section>
       </div>
+      <MarketVacancyList profession={profession || null} place={place || null} level={level || null} />
+      <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
+        <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
+        <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
+      </section>
     </>}
     <p className={styles.muted}>{text.sourcesNote}</p>
   </main>

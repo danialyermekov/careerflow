@@ -13,6 +13,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   window.history.replaceState({}, '', '/')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
 
@@ -84,6 +85,7 @@ test('choosing a profession loads its own history and the period can be changed'
   await act(async () => container.querySelector('tbody th button').click())
   expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: '' })
   expect(container.querySelector('select').value).toBe('Data Analyst')
+  expect(window.location.search).toBe('?profession=Data+Analyst')
   expect(container.querySelector('[aria-labelledby="market-professions"]')).toBeNull()
   const period = container.querySelector(`[role="group"][aria-label="${translations.ru.shell.marketPage.period}"]`)
   await act(async () => period.querySelector('button').click())
@@ -110,4 +112,28 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.textContent).not.toMatch(/hh\.kz|HeadHunter/)
   expect(container.querySelectorAll('h1 span')).toHaveLength(1)
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
+})
+
+const job = (title, extra = {}) => ({ title, company: `Co ${title}`, url: `https://example.org/${title}`, source: 'freehire',
+  profession: 'Data Analyst', skills: ['sql', 'power bi'], location_country: null, published_at: '2026-12-15T08:00:00+00:00', ...extra })
+
+test('lists the open vacancies behind the numbers with links, filters and more pages', async () => {
+  window.history.replaceState({}, '', '/market?profession=Data%20Analyst&level=junior')
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValueOnce({ total: 21, offset: 0, items: [job('Junior Analyst', { location_country: 'KZ' })] })
+    .mockResolvedValueOnce({ total: 21, offset: 1, items: [job('Intern')] })
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: 'junior' })
+  expect(api.getMarketVacancies).toHaveBeenCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 0, limit: 20 })
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  expect(list.textContent).toContain(text.vacanciesCount('21'))
+  const link = list.querySelector('a')
+  expect(link.getAttribute('href')).toBe('https://example.org/Junior Analyst')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(list.textContent).toContain(`Co Junior Analyst · ${text.places.country}`)
+  expect(list.textContent).toContain('SQL, Power BI')
+  await act(async () => list.querySelector('button').click())
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 1, limit: 20 })
+  expect([...list.querySelectorAll('li a')].map(a => a.textContent)).toEqual(['Junior Analyst', 'Intern'])
 })

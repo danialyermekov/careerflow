@@ -22,7 +22,7 @@ const MoonIcon = () => (
 
 // Application frame: a sidebar whose brand row shares one line with the 56px top bar.
 // `nav` goes into the sidebar, `crumbs` and `actions` into the top bar, `profile` above the settings.
-export default function AppShell({ nav, crumbs = [], actions, profile, onHome, children }) {
+export default function AppShell({ nav, links = [], crumbs = [], actions, profile, onHome, children }) {
   const { theme, toggleTheme, lang, setLanguage, t } = useApp()
   const { user, loading } = useAuth()
   const text = t.shell
@@ -36,7 +36,12 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
           <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={menuId}
             onClick={() => setMenuOpen(open => !open)}>{text.menu}</button>
         </div>
-        <div className={styles.nav}>{nav}</div>
+        <div className={styles.nav}>{nav}
+          {!!links.length && <nav className={styles.siteLinks} aria-label={text.siteLinks}>
+            <span className={styles.profileLabel}>{text.siteLinks}</span>
+            {links.map(link => <a key={link.href} className={styles.footLink} href={link.href}>{link.label}</a>)}
+          </nav>}
+        </div>
         <div className={styles.foot} id={menuId}>
           {profile && <section className={styles.profile} aria-label={text.profile}>
             <span className={styles.profileLabel}>{text.profile}</span>

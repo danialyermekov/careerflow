@@ -5,6 +5,7 @@
 .note { max-width: var(--measure); color: var(--text-3); font-size: var(--text-ui); line-height: var(--leading-body); }
 .textLink { color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 4px; }
 .textLink:hover { text-decoration-color: currentColor; }
+.marketLinks { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
 
 .cta, .secondaryCta { display: inline-flex; justify-content: center; align-items: center; min-height: var(--control-lg); padding: 8px 18px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); font-family: inherit; font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); text-align: center; cursor: pointer; transition: background var(--transition); }
 .cta { background: var(--primary); color: var(--primary-contrast); border-color: var(--primary); }
