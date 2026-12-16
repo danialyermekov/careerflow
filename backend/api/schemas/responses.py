@@ -1,6 +1,6 @@
 """Explicit public JSON contracts; optional fields are excluded when absent."""
 from typing import Literal
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field, JsonValue, field_validator
 
@@ -133,6 +133,8 @@ class MarketSkill(BaseModel):
     skill: str
     share: float
     known: bool
+    vacancies: int = 0  # vacancies that require the skill
+    unlocks: int = 0  # for a missing skill: vacancies where it is the only missing one
 
 
 class MarketProfile(BaseModel):
@@ -149,6 +151,48 @@ class VacancyMatchesResponse(BaseModel):
     ready: list[VacancyMatch]
     almost: list[VacancyMatch]
     market: MarketProfile
+    # Counts of the same vacancies: seniority (junior, middle, senior, lead, unknown), place (country, remote), sources.
+    breakdown: dict[str, dict[str, int]] = {}
+
+
+class MarketDay(BaseModel):
+    day: date
+    open: int
+    new: int
+    reconstructed: bool  # filled in from stored vacancies, not counted on the day
+
+
+class MarketProfession(BaseModel):
+    profession: str
+    open: int
+    change: int  # open on the last day minus open on the first day of the window
+    series: list[int]  # open vacancies on each day of `series`
+
+
+class MarketSkillTrend(BaseModel):
+    skill: str
+    open: int
+    share: float  # of open vacancies on the last day
+    change: float  # share change since the first day, as a fraction (0.031 = 3.1 percentage points)
+
+
+class MarketSnapshot(BaseModel):
+    open: int
+    country: int  # located in the country
+    remote: int  # remote vacancies open to its residents
+    sources: dict[str, int]
+
+
+class MarketResponse(BaseModel):
+    country: str
+    profession: str | None = None
+    days: int
+    updated: date | None = None
+    counted_since: date | None = None  # first day counted on the day itself; earlier days are reconstructed
+    series: list[MarketDay]
+    professions: list[MarketProfession]
+    skills: list[MarketSkillTrend]
+    snapshot: MarketSnapshot
 
 
 class CoursesResponse(BaseModel):

@@ -1,0 +1,118 @@
+"""The market page: history built from vacancy_daily and the /market endpoint."""
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+import sqlalchemy as sa
+
+from api.routes import vacancies as vacancy_routes
+from application.market_history import MarketHistory, build
+from infrastructure import database
+
+D1, D2, D3 = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)
+
+
+def total(day, profession, open_, new=0, reconstructed=False):
+    return {'day': day, 'profession': profession, 'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': reconstructed}
+
+
+def skill(day, name, open_):
+    return {'day': day, 'skill': name, 'open_vacancies': open_}
+
+
+def test_build_sums_professions_per_day_and_compares_first_and_last_day():
+    totals = [total(D1, 'Data Analyst', 90, reconstructed=True), total(D1, 'Data Engineer', 10, reconstructed=True),
+              total(D2, 'Data Analyst', 100, 4), total(D2, 'Data Engineer', 20, 3), total(D3, 'Data Analyst', 105, 6),
+              total(D3, 'Data Engineer', 15, 1), total(D1, 'QA Engineer', 5, reconstructed=True)]
+    skills = [skill(D1, 'sql', 50), skill(D3, 'sql', 48), skill(D1, 'tableau', 10), skill(D3, 'tableau', 30),
+              skill(D3, 'rust', 1), skill(D2, 'sql', 999)]
+    result = build(totals, skills, {'open': 120}, 30)
+    assert [(p['day'], p['open'], p['new'], p['reconstructed']) for p in result['series']] == [
+        (D1, 105, 0, True), (D2, 120, 7, False), (D3, 120, 7, False)]
+    assert (result['updated'], result['counted_since']) == (D3, D2)
+    assert result['professions'] == [
+        {'profession': 'Data Analyst', 'open': 105, 'change': 15, 'series': [90, 100, 105]},
+        {'profession': 'Data Engineer', 'open': 15, 'change': 5, 'series': [10, 20, 15]}]  # QA closed: left out
+    assert result['skills'] == [
+        {'skill': 'sql', 'open': 48, 'share': 0.4, 'change': round(0.4 - 50 / 105, 4)},
+        {'skill': 'tableau', 'open': 30, 'share': 0.25, 'change': round(0.25 - 10 / 105, 4)}]  # rust under 2%
+    assert result['snapshot'] == {'open': 120}
+
+
+def test_build_without_history():
+    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'series': [],
+                                             'professions': [], 'skills': [], 'snapshot': {'open': 0}}
+
+
+def test_history_is_cached_per_profession_and_window():
+    calls = []
+    def load(profession, since):
+        calls.append((profession, since))
+        return [total(D3, 'Data Analyst', 5)], [], {}
+    clock = [0.0]
+    history = MarketHistory(load, lambda: D3, lambda: clock[0])
+    history.get(None, 30)
+    history.get(None, 30)
+    history.get('Data Analyst', 7)
+    assert calls == [(None, D3 - timedelta(days=29)), ('Data Analyst', D3 - timedelta(days=6))]
+    clock[0] = 10_000
+    history.get(None, 30)
+    assert len(calls) == 3
+
+
+@pytest.fixture
+def fresh_history(monkeypatch):
+    history = MarketHistory(lambda profession, since: database.list_market('KZ', profession, since),
+                            lambda: database.now().date())
+    monkeypatch.setattr(vacancy_routes, 'market_history', history)
+
+
+def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
+    with engine.begin() as connection:
+        connection.execute(sa.insert(database.vacancy_daily), {
+            'day': day, 'country': country, 'profession': profession, 'skill': skill_name,
+            'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False})
+
+
+def add_vacancy(engine, source_id, last_seen, **extra):
+    row = {'source': 'freehire', 'source_id': source_id, 'title': 'Data Analyst', 'company': 'Acme',
+           'url': f'https://example.com/{source_id}', 'profession': 'Data Analyst', 'skills': ['sql'],
+           'is_remote': True, 'worldwide': True, 'eligible_countries': [], 'first_seen_at': last_seen,
+           'last_seen_at': last_seen, **extra}
+    with engine.begin() as connection:
+        connection.execute(sa.insert(database.vacancies), row)
+
+
+def test_market_endpoint(client, isolated_db, fresh_history):
+    today = database.now().date()
+    yesterday = today - timedelta(days=1)
+    for day, open_ in ((yesterday, 10), (today, 12)):
+        add_daily(isolated_db, day, 'Data Analyst', '', open_, new=2)
+        add_daily(isolated_db, day, 'Data Analyst', 'sql', open_ // 2)
+    add_daily(isolated_db, today, 'Data Engineer', '', 4)
+    add_daily(isolated_db, today, 'Data Engineer', '', 99, country='US')
+    noon = datetime.combine(today, datetime.min.time(), timezone.utc) + timedelta(hours=12)
+    add_vacancy(isolated_db, 'kz', noon, location_country='KZ', worldwide=False, eligible_countries=['KZ'])
+    add_vacancy(isolated_db, 'remote', noon, source='himalayas')
+    add_vacancy(isolated_db, 'closed', noon - timedelta(days=3))
+    add_vacancy(isolated_db, 'us-only', noon, worldwide=False, eligible_countries=['US'])
+
+    body = client.get('/market').json()
+    assert (body['country'], body['days'], body['updated']) == ('KZ', 30, today.isoformat())
+    assert [(point['open'], point['new']) for point in body['series']] == [(10, 2), (16, 2)]
+    assert [(row['profession'], row['open'], row['change']) for row in body['professions']] == [
+        ('Data Analyst', 12, 2), ('Data Engineer', 4, 4)]
+    assert body['snapshot'] == {'open': 2, 'country': 1, 'remote': 1, 'sources': {'freehire': 1, 'himalayas': 1}}
+
+    one = client.get("/market", params={"profession": "Data Analyst", "days": 7})
+    assert one.status_code == 200, one.text
+    one = one.json()
+    assert [point['open'] for point in one['series']] == [10, 12]
+    assert one['skills'] == [{'skill': 'sql', 'open': 6, 'share': 0.5, 'change': 0.0}]
+
+
+def test_market_endpoint_validates_and_reports_outage(client, monkeypatch):
+    assert client.get('/market', params={'days': 90}).status_code == 422
+    def fail(*args):
+        raise sa.exc.OperationalError('select', {}, Exception('down'))
+    monkeypatch.setattr(vacancy_routes, 'market_history', MarketHistory(fail, lambda: D3))
+    assert client.get('/market').status_code == 503

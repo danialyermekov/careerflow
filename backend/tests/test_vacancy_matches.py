@@ -80,8 +80,10 @@ def test_market_profile_weights_coverage_by_how_often_skills_are_asked():
     market = match_vacancies(rows, ['Python'])['market']
     assert market['sample'] == 10 and market['reliable'] is False
     assert market['skills'] == [
-        {'skill': 'python', 'share': 0.9, 'known': True}, {'skill': 'sql', 'share': 0.7, 'known': False},
-        {'skill': 'airflow', 'share': 0.3, 'known': False}, {'skill': 'kafka', 'share': 0.1, 'known': False}]
+        {'skill': 'python', 'share': 0.9, 'known': True, 'vacancies': 9, 'unlocks': 0},
+        {'skill': 'sql', 'share': 0.7, 'known': False, 'vacancies': 7, 'unlocks': 6},
+        {'skill': 'airflow', 'share': 0.3, 'known': False, 'vacancies': 3, 'unlocks': 3},
+        {'skill': 'kafka', 'share': 0.1, 'known': False, 'vacancies': 1, 'unlocks': 0}]
     assert market['coverage'] == round(0.9 / 2.0, 3)
 
 
@@ -91,3 +93,31 @@ def test_market_profile_drops_rare_skills_and_handles_no_data():
     assert market['reliable'] is True and market['coverage'] == 1.0
     assert [item['skill'] for item in market['skills']] == ['python', 'sql']
     assert match_vacancies([], ['Python'])['market'] == {'sample': 0, 'reliable': False, 'coverage': None, 'skills': []}
+
+
+def test_unlocks_count_only_vacancies_where_the_skill_is_the_single_gap():
+    rows = [job('a', ['python', 'tableau']), job('b', ['python', 'tableau', 'etl']), job('c', ['sql', 'tableau']),
+            job('d', ['tableau'])]  # too few recognised skills to count
+    skills = {item['skill']: item for item in match_vacancies(rows, ['Python', 'SQL'])['market']['skills']}
+    assert (skills['tableau']['vacancies'], skills['tableau']['unlocks']) == (4, 2)
+    assert (skills['etl']['vacancies'], skills['etl']['unlocks']) == (1, 0)
+
+
+def test_breakdown_by_seniority_place_and_source():
+    rows = [job('a', ['python', 'sql'], seniority='Entry-level', location_country='KZ'),
+            job('b', ['python', 'sql'], seniority='Intern'), job('c', ['python', 'sql'], seniority='Senior', source='freehire'),
+            job('d', ['python', 'sql'], seniority='Director'), job('e', ['python', 'sql'])]
+    assert match_vacancies(rows, ['Python'])['breakdown'] == {
+        'seniority': {'junior': 2, 'senior': 1, 'lead': 1, 'unknown': 1},
+        'place': {'country': 1, 'remote': 4},
+        'sources': {'himalayas': 4, 'freehire': 1}}
+
+
+def test_endpoint_returns_breakdown(client, isolated_db):
+    add_vacancy(isolated_db, 'kz', location_country='KZ', seniority='Mid-level', is_remote=False)
+    add_vacancy(isolated_db, 'remote', worldwide=True)
+    body = client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': ['Python']}).json()
+    assert body['breakdown']['place'] == {'country': 1, 'remote': 1}
+    assert body['breakdown']['seniority'] == {'middle': 1, 'unknown': 1}
+    assert {item['skill']: item['unlocks'] for item in body['market']['skills']} == {'python': 0, 'sql': 0, 'airflow': 0}
+

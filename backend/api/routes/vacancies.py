@@ -1,17 +1,21 @@
-"""Collected vacancies matched against a user's skills."""
+"""Collected vacancies matched against a user's skills, and the daily history of the market."""
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schemas.requests import VacancyMatchRequest
-from api.schemas.responses import VacancyMatchesResponse
+from api.schemas.responses import MarketResponse, VacancyMatchesResponse
+from application.market_history import MarketHistory
 from application.vacancy_matches import match_vacancies
 from core.logging import log_failure
 from infrastructure import database
 
 router = APIRouter()
 WINDOW = timedelta(days=30)
+COUNTRY = 'KZ'
+market_history = MarketHistory(lambda profession, since: database.list_market(COUNTRY, profession, since),
+                               lambda: database.now().date())
 
 
 @router.post('/vacancies/matches', response_model=VacancyMatchesResponse)
@@ -21,4 +25,14 @@ def vacancy_matches(request: VacancyMatchRequest):
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Vacancy matches', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
-    return {'profession': request.profession, 'days': WINDOW.days, **match_vacancies(rows, request.skills)}
+    return {'profession': request.profession, 'days': WINDOW.days, **match_vacancies(rows, request.skills, request.country)}
+
+
+@router.get('/market', response_model=MarketResponse)
+def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30)):
+    """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill."""
+    try:
+        return {'country': COUNTRY, 'profession': profession, **market_history.get(profession, days)}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market history', error)
+        raise HTTPException(503, 'Market data is unavailable right now.') from None
