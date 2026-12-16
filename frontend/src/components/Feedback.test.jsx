@@ -49,3 +49,10 @@ test('feature consent is explicit and success never claims immediate publication
   expect(container.textContent).toContain(productTranslations.en.pendingNote)
   expect(container.querySelector('input[type="checkbox"]').checked).toBe(false)
 })
+
+test('editorial feedback omits duplicate h2 heading when embedded inside summary or dialog', async () => {
+  await act(async () => root.render(<AppProvider><Feedback editorial /></AppProvider>))
+  expect(container.querySelector('h2')).toBeNull()
+  await act(async () => root.render(<AppProvider><Feedback /></AppProvider>))
+  expect(container.querySelector('h2').textContent).toBe(productTranslations.en.shareFeedback)
+})

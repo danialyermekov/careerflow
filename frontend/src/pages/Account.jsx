@@ -5,6 +5,7 @@ import { getRecommendationHistory, deleteAccount, clearRecommendationHistory } f
 import BrandLogo from '../components/BrandLogo'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
+import { formatDate, formatMatchScore } from '../utils/scoring'
 
 function GoogleIcon() {
   return (
@@ -83,7 +84,7 @@ export function Login() {
 }
 
 export default function Account() {
-  const { t } = useApp()
+  const { t, lang } = useApp()
   const { user, signOut } = useAuth()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('loading')
@@ -105,17 +106,57 @@ export default function Account() {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
     try { await clearRecommendationHistory(); setItems([]); clearLastResult(); notifyHistoryCleared() } catch { setError(t.beta.loadError) }
   }
-  return <main className="betaPage"><section className="betaCard" aria-busy={status === 'loading' || undefined}>
-    <h1>{t.beta.account}</h1><p>{user.user_metadata?.full_name || user.user_metadata?.name || user.email}</p><p>{user.email}</p>
-    <p>{t.beta.historyNote}</p>
-    {status === 'loading' && <SkeletonLines lines={3} label={t.beta.loading} />}
-    {status === 'error' && <p role="alert">{t.beta.loadError}</p>}
-    {status === 'ready' && !items.length && <p>{t.beta.emptyHistory}</p>}
-    <ul>{items.map(item => <li key={item.id}><a href={`/#results/${item.results.session_id}`}>{t.professions[item.selectedProfession] || item.selectedProfession}</a>
-      {' · '}{item.progress.done.length} {t.beta.savedProgress}</li>)}</ul>
-    <div className="betaActions"><button onClick={signOut}>{t.beta.logout}</button>
-      {items.length > 0 && <button onClick={clear}>{t.results.clearHistory}</button>}
-      <button disabled={busy} aria-busy={busy || undefined} onClick={remove}>{busy && <ButtonSpinner />}{busy ? t.beta.loading : t.beta.deleteAccount}</button></div>
-    {error && <p role="alert">{error}</p>}
-  </section></main>
+  const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email
+  return (
+    <main className="betaPage productPage">
+      <header className="publicHeading">
+        <div>
+          <h1>{t.beta.account}</h1>
+          <p>{displayName}{user.email && displayName !== user.email ? ` · ${user.email}` : ''}</p>
+        </div>
+        <a href="/#profile" className="v3PrimaryBtn">{t.results.newAnalysis}</a>
+      </header>
+
+      <section className="betaCard" aria-labelledby="account-history-title" aria-busy={status === 'loading' || undefined}>
+        <h2 id="account-history-title">{t.results.historyTitle}</h2>
+        <p className="publicNote">{t.beta.historyNote}</p>
+        {status === 'loading' && <SkeletonLines lines={3} label={t.beta.loading} />}
+        {status === 'error' && <p role="alert">{t.beta.loadError}</p>}
+        {status === 'ready' && !items.length && <p className="publicEmpty">{t.beta.emptyHistory}</p>}
+        {items.length > 0 && (
+          <ul className="accountHistoryList">
+            {items.map(item => {
+              const profession = item.selectedProfession || item.top_profession || item.results?.top_profession
+              const score = item.results?.final_scores?.[profession]
+              const doneCount = item.progress?.done?.length ?? 0
+              const hasValidDate = item.createdAt && !Number.isNaN(new Date(item.createdAt).getTime())
+              return (
+                <li key={item.id} className="accountHistoryRow">
+                  <div className="accountHistoryMain">
+                    <a className="accountHistoryLink" href={`/#results/${item.results.session_id}`}>
+                      {t.professions[profession] || profession}
+                    </a>
+                    {hasValidDate && <time dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>}
+                  </div>
+                  <span className="accountHistoryMeta">
+                    {typeof score === 'number' && <strong>{formatMatchScore(score, lang)}</strong>}
+                    <span>{doneCount} {t.beta.savedProgress}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="betaActions">
+        <button type="button" onClick={signOut}>{t.beta.logout}</button>
+        {items.length > 0 && <button type="button" onClick={clear}>{t.results.clearHistory}</button>}
+        <button type="button" className="v3DangerBtn" disabled={busy} aria-busy={busy || undefined} onClick={remove}>
+          {busy && <ButtonSpinner />}{busy ? t.beta.loading : t.beta.deleteAccount}
+        </button>
+      </div>
+      {error && <p className="v3ErrorText" role="alert">{error}</p>}
+    </main>
+  )
 }

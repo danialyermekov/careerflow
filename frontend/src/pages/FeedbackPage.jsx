@@ -45,7 +45,7 @@ export default function FeedbackPage() {
   }
   return <main className="betaPage productPage"><header className="publicHeading">
     <div><h1>{text.feedback}</h1><p>{text.feedbackSubtitle}</p></div>
-    <button type="button" onClick={() => dialog.current.showModal()}>{text.shareFeedback}</button>
+    <button type="button" className="v3PrimaryBtn" onClick={() => dialog.current.showModal()}>{text.shareFeedback}</button>
   </header>
     <div className="publicTabs" role="tablist" aria-label={text.feedback}>
       {['review', 'feature'].map(kind => <button type="button" role="tab" id={`tab-${kind}`} tabIndex={type === kind ? 0 : -1} aria-selected={type === kind} aria-controls="feedback-list" key={kind}
@@ -76,10 +76,10 @@ export default function FeedbackPage() {
       {voteError && <p role="alert">{text.voteError}</p>}
       {hasMore && <button disabled={busy !== null} aria-busy={busy === 'more' || undefined} onClick={more}>{busy === 'more' && <ButtonSpinner />}{text.more}</button>}
     </section>
-    <p>{t.experience.contact} <a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
+    <p className="publicNote">{t.experience.contact} <a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
     <dialog ref={dialog} className="feedbackDialog" aria-labelledby="feedback-dialog-title">
       <div className="dialogHeading"><h2 id="feedback-dialog-title">{text.shareFeedback}</h2><button type="button" onClick={() => dialog.current.close()}>{text.close}</button></div>
-      <Feedback />
+      <Feedback editorial />
     </dialog>
   </main>
 }

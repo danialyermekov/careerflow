@@ -128,14 +128,17 @@ test('Account shows aria-busy skeleton while loading and renders links to saved 
     await act(async () => resolveHistory({
       items: [{
         id: 'h1',
+        createdAt: '2026-10-15T12:00:00Z',
         selectedProfession: 'Data Engineer',
-        results: { session_id: 'saved-de-1' },
+        results: { session_id: 'saved-de-1', final_scores: { 'Data Engineer': 0.84 } },
         progress: { done: ['programming::sql'] },
       }],
     }))
-    const link = container.querySelector('a[href="/#results/saved-de-1"]')
+    const link = container.querySelector('.accountHistoryList a[href="/#results/saved-de-1"]')
     expect(link).not.toBeNull()
     expect(link.textContent).toBe(translations.ru.professions['Data Engineer'])
+    expect(container.querySelector('.accountHistoryMeta').textContent).toContain('84,0 / 100')
+    expect(container.querySelectorAll('.v3PrimaryBtn')).toHaveLength(1)
   } finally {
     mock.mockRestore()
   }

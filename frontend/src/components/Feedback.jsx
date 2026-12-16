@@ -31,7 +31,7 @@ export default function Feedback({ sessionId, editorial = false }) {
     } catch { setStatus('error') }
   }
   return <section className={editorial ? styles.editorial : 'betaCard'} aria-label={text.feedback}>
-    <h2>{text.shareFeedback}</h2>
+    {!editorial && <h2>{text.shareFeedback}</h2>}
     <form onSubmit={submit} aria-busy={status === 'loading'}>
       <label>{text.type}<select value={type} onChange={e => { setType(e.target.value); setRating(''); setTitle(''); setMessage(''); setSteps(''); setConsent(false); setStatus('') }}>
         {['review', 'feature', 'bug'].map(key => <option key={key} value={key}>{text[key]}</option>)}
