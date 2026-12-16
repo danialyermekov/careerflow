@@ -42,7 +42,7 @@
 .nextText { margin-top: 8px; font-size: var(--text-ui); line-height: var(--leading-body); color: var(--text-2); }
 .primary {
   margin-top: 16px;
-  min-height: 36px;
+  min-height: var(--control-md);
   padding: 0 14px;
   border: 1px solid var(--primary);
   border-radius: var(--radius-sm);

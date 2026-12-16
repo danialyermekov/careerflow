@@ -255,25 +255,21 @@ const NAV_ICONS = {
   history: navIcon(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>),
 }
 
-const ChevronIcon = ({ dir = 'left' }) => (
-  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-    {dir === 'left'  && <path d="M15 18l-6-6 6-6"/>}
-    {dir === 'right' && <path d="M9 18l6-6-6-6"/>}
-    {dir === 'down'  && <path d="M6 9l6 6 6-6"/>}
-    {dir === 'up'    && <path d="M18 15l-6-6-6 6"/>}
-  </svg>
-)
-
 /* ─── Copy Icon ──────────────────────────────────────────────── */
-const CopyIcon = ({ size = 12 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+const CopyIcon = ({ size = 14 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <rect x="9" y="9" width="13" height="13" rx="2"/>
     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
   </svg>
 )
-const CheckIcon = ({ size = 12 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+const CheckIcon = ({ size = 14 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <polyline points="20 6 9 17 4 12"/>
+  </svg>
+)
+const CloseIcon = ({ size = 14 }) => (
+  <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+    <path d="M18 6L6 18M6 6l12 12"/>
   </svg>
 )
 
@@ -400,7 +396,8 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
         <div className={styles.activeFilters}>
           {COURSE_FILTER_KEYS.filter(key => filters[key] !== 'all').map(key => (
             <button key={key} type="button" onClick={() => setFilter(key, 'all')}>
-              {labels[key]}: {labels[filters[key]] || languageLabels[filters[key]] || labels.levels?.[filters[key]] || filters[key]}
+              <span>{labels[key]}: {labels[filters[key]] || languageLabels[filters[key]] || labels.levels?.[filters[key]] || filters[key]}</span>
+              <CloseIcon size={14} />
             </button>
           ))}
           <button type="button" className={styles.resetFilters} onClick={onReset}>{labels.reset}</button>
@@ -586,9 +583,7 @@ function CourseModal({ course, onClose, t }) {
             )}
           </div>
           <button type="button" className={styles.modalClose} aria-label={t.review.closeCourse} onClick={onClose}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M18 6L6 18M6 6l12 12"/>
-            </svg>
+            <CloseIcon size={16} />
           </button>
         </div>
         <h3 id="learning-course-title" className={styles.modalTitle}>{course.title || t.review.courseUntitled}</h3>
@@ -1650,7 +1645,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
           <button type="button" className={styles.barButton} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span>{t.shell.assistant}</span>
           </button>
           <button type="button" className={styles.barButton} onClick={handleShare}>
@@ -1661,17 +1656,17 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <div className={styles.actionsMenu}>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
           <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
-            <CheckIcon size={12}/>
+            <CheckIcon size={14}/>
             {savedCurrent ? t.results.savedResult : t.results.saveResult}
           </button>
           <button className={styles.actionBtn} onClick={handleCopyRoadmap}>
-            {copied === 'roadmap' ? <CheckIcon size={12}/> : <CopyIcon size={12}/>}
+            {copied === 'roadmap' ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
           </button>
           <button className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading} aria-busy={pdfLoading || undefined}>
             {pdfLoading
               ? <ButtonSpinner />
-              : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              : <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
@@ -1753,7 +1748,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
             />
           )}
         </div>
-        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><details ref={feedbackDisclosure} className={styles.historyFeedback}><summary>{t.product.shareFeedback}</summary><Feedback sessionId={results.session_id} editorial={tab === 'history'} /></details></div>
+        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><details ref={feedbackDisclosure} className={styles.historyFeedback}><summary>{t.product.shareFeedback}</summary><Feedback sessionId={results.session_id} editorial={tab === 'history'} secondarySubmit={tab === 'history'} /></details></div>
         </div>
       </div>
       </AppShell>
@@ -1812,7 +1807,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
                       setTimeout(() => setCopiedMsg(null), 2000)
                     }}
                   >
-                    {copiedMsg === `msg-${i}` ? <CheckIcon size={10}/> : <CopyIcon size={10}/>}
+                    {copiedMsg === `msg-${i}` ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
                   </button>
                 )}
               </div>
@@ -1853,7 +1848,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               aria-pressed={listening}
               title={listening ? t.results.voiceStop : t.results.voiceRecord}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                 <line x1="12" y1="19" x2="12" y2="23"/>
@@ -1861,7 +1856,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               </svg>
             </button>
             <button type="button" className={styles.voiceBtn} hidden={!window.speechSynthesis} disabled={!messages.some(m => m.role === 'assistant' && m.content && !m.streaming)} onClick={speakLastAnswer} title={t.results.voicePlay} aria-label={t.results.voicePlay}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                 <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>

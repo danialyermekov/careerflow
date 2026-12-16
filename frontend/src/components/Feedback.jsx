@@ -4,7 +4,7 @@ import { submitFeedback } from '../utils/api'
 import { ButtonSpinner } from './Skeleton'
 import styles from './Feedback.module.css'
 
-export default function Feedback({ sessionId, editorial = false }) {
+export default function Feedback({ sessionId, editorial = false, secondarySubmit = false }) {
   const { t } = useApp()
   const text = t.product
   const ratingId = useId()
@@ -49,7 +49,7 @@ export default function Feedback({ sessionId, editorial = false }) {
       <p>{text.moderationNote}</p>
       <p><a href="/privacy">{t.beta.privacy}</a> · <a href="/terms">{t.beta.terms}</a></p>
       <input name="website" type="text" hidden tabIndex={-1} autoComplete="off" />
-      <button type="submit" disabled={status === 'loading'} aria-busy={status === 'loading' || undefined}>{status === 'loading' && <ButtonSpinner />}{status === 'loading' ? t.beta.loading : text.submit}</button>
+      <button type="submit" className={secondarySubmit ? styles.secondarySubmit : undefined} disabled={status === 'loading'} aria-busy={status === 'loading' || undefined}>{status === 'loading' && <ButtonSpinner />}{status === 'loading' ? t.beta.loading : text.submit}</button>
       {status === 'success' && <p role="status">{text.thanks}{publicSubmitted && <> {text.pendingNote}</>}</p>}
       {status === 'error' && <p role="alert">{text.submitError}</p>}
     </form>

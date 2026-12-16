@@ -10,7 +10,7 @@ export default function AdvisorComposer({ className = '', sendClassName = '', te
     {toolbar}
     {status}
     <div className={styles.inputRow}>
-      <textarea {...textareaProps} ref={textareaRef} rows={2}
+      <textarea {...textareaProps} ref={textareaRef} rows={1}
         onChange={event => {
           textareaProps.onChange(event)
           event.currentTarget.style.height = 'auto'

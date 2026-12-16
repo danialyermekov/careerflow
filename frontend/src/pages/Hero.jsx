@@ -4,6 +4,7 @@ import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
+import { ButtonSpinner } from '../components/Skeleton'
 import styles from './Hero.module.css'
 
 // Professions with enough current vacancies when this list was written; the ranking itself uses whatever the data holds.
@@ -24,10 +25,10 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const launchDemo = source => { setDemoSource(source); onDemo() }
   const demoButton = source => <>
     <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={() => launchDemo(source)} disabled={demoLoading}
+      aria-busy={demoLoading || undefined}
       aria-label={demoLoading ? t.experience.preparingDemo : t.experience.liveDemo}>
-      <span aria-hidden="true" style={{ visibility: demoLoading ? 'hidden' : 'visible' }}>{t.experience.liveDemo}</span>
-      <span aria-hidden="true" style={{ visibility: demoLoading ? 'visible' : 'hidden' }}>{t.experience.preparingDemo}</span>
-      {demoLoading && <i className={styles.busyLine} aria-hidden="true" />}
+      {demoLoading && <ButtonSpinner />}
+      <span>{demoLoading ? t.experience.preparingDemo : t.experience.liveDemo}</span>
     </button>
     {error && demoSource === source && <div className={styles.demoError}><p role="alert">{error}</p><button className={styles.secondaryCta} onClick={() => launchDemo(source)}>{t.product.retry}</button></div>}
   </>

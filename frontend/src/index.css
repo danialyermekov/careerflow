@@ -207,6 +207,23 @@ button, input, select, textarea {
   outline-offset: 2px;
 }
 
+button:active:not(:disabled) {
+  opacity: .88;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+[aria-busy="true"],
+[aria-busy="true"] button:disabled {
+  cursor: wait;
+}
+
 .appShell {
   position: relative;
   min-height: 100vh;
