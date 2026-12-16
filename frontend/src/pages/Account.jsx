@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
 import { getRecommendationHistory, deleteAccount, clearRecommendationHistory } from '../utils/api'
 import BrandLogo from '../components/BrandLogo'
+import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
+import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
 
 function GoogleIcon() {
   return (
@@ -101,19 +103,19 @@ export default function Account() {
   }
   const clear = async () => {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
-    try { await clearRecommendationHistory(); setItems([]) } catch { setError(t.beta.loadError) }
+    try { await clearRecommendationHistory(); setItems([]); clearLastResult(); notifyHistoryCleared() } catch { setError(t.beta.loadError) }
   }
-  return <main className="betaPage"><section className="betaCard">
+  return <main className="betaPage"><section className="betaCard" aria-busy={status === 'loading' || undefined}>
     <h1>{t.beta.account}</h1><p>{user.user_metadata?.full_name || user.user_metadata?.name || user.email}</p><p>{user.email}</p>
     <p>{t.beta.historyNote}</p>
-    {status === 'loading' && <p role="status">{t.beta.loading}</p>}
+    {status === 'loading' && <SkeletonLines lines={3} label={t.beta.loading} />}
     {status === 'error' && <p role="alert">{t.beta.loadError}</p>}
     {status === 'ready' && !items.length && <p>{t.beta.emptyHistory}</p>}
-    <ul>{items.map(item => <li key={item.id}><a href={`#results/${item.results.session_id}`}>{t.professions[item.selectedProfession] || item.selectedProfession}</a>
+    <ul>{items.map(item => <li key={item.id}><a href={`/#results/${item.results.session_id}`}>{t.professions[item.selectedProfession] || item.selectedProfession}</a>
       {' · '}{item.progress.done.length} {t.beta.savedProgress}</li>)}</ul>
     <div className="betaActions"><button onClick={signOut}>{t.beta.logout}</button>
       {items.length > 0 && <button onClick={clear}>{t.results.clearHistory}</button>}
-      <button disabled={busy} onClick={remove}>{busy ? t.beta.loading : t.beta.deleteAccount}</button></div>
+      <button disabled={busy} aria-busy={busy || undefined} onClick={remove}>{busy && <ButtonSpinner />}{busy ? t.beta.loading : t.beta.deleteAccount}</button></div>
     {error && <p role="alert">{error}</p>}
   </section></main>
 }

@@ -1,5 +1,6 @@
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import { isDemoSession } from '../../utils/demoProfile'
+import { SkeletonCards } from '../../components/Skeleton'
 import styles from '../Results.module.css'
 
 function HistoryRecord({ record, current, selectedProfession, t, lang, profLabel, onOpen }) {
@@ -32,14 +33,16 @@ function HistoryRecord({ record, current, selectedProfession, t, lang, profLabel
   </article>
 }
 
-export default function HistoryFeedbackPanel({ results, profession, history, user, t, lang, profLabel, onOpen, onCurrent, onClear }) {
+export default function HistoryFeedbackPanel({ results, profession, history, loading = false, user, t, lang, profLabel, onOpen, onCurrent, onClear }) {
   const saved = history.find(item => results.session_id && item.results?.session_id === results.session_id)
   const previous = history.filter(item => item.results && item !== saved)
-  return <section className={styles.historyPanel} aria-labelledby="history-title">
+  return <section className={styles.historyPanel} aria-labelledby="history-title" aria-busy={loading || undefined}>
     <header><h2 id="history-title">{t.results.historyTitle}</h2><p>{t.review.historyPrivacy}</p></header>
     <HistoryRecord record={{ results, createdAt: saved?.createdAt || results.created_at }} current selectedProfession={profession} t={t} lang={lang} profLabel={profLabel} onOpen={onCurrent} />
     <h3 className={styles.historyPreviousTitle}>{t.review.previousRecommendation}</h3>
-    {previous.length ? previous.map(item => <HistoryRecord key={item.id} record={item} t={t} lang={lang} profLabel={profLabel} onOpen={() => onOpen(item)} />) : <p className={styles.historyEmpty}>{user ? t.results.noHistory : t.review.guestHistoryEmpty}</p>}
+    {loading ? <SkeletonCards count={2} rows={2} label={t.beta.loading} />
+      : previous.length ? previous.map(item => <HistoryRecord key={item.id} record={item} t={t} lang={lang} profLabel={profLabel} onOpen={() => onOpen(item)} />)
+      : <p className={styles.historyEmpty}>{user ? t.results.noHistory : t.review.guestHistoryEmpty}</p>}
     {user && history.length > 0 && <button type="button" className={styles.historyClear} onClick={onClear}>{t.results.clearHistory}</button>}
   </section>
 }

@@ -2,10 +2,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AppProvider, useApp } from './context/AppContext'
 import Navbar from './components/Navbar'
+import { PageSkeleton } from './components/Skeleton'
 import Hero from './pages/Hero'
 import Form from './pages/Form'
 import { getRecommendation, getRecommendationState } from './utils/api'
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
+import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -60,18 +62,23 @@ function AppInner() {
         const pathPage = window.location.pathname.replace(/^\/|\/$/g, '')
         setPage(publicPages.includes(pathPage) ? pathPage : 'hero'); return
       }
-      if (results?.session_id === sessionId) { setPage('results'); return }
+      if (results?.session_id === sessionId) { rememberLastResult(sessionId); setPage('results'); return }
       const request = {}
       pendingRequest.current = request
       setLoading(true)
       try {
         const state = await getRecommendationState(sessionId)
         if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
+          rememberLastResult(sessionId)
           setResults({ ...state.results, _isDemo: isDemoSession(sessionId) })
           setPage('results')
         }
       } catch {
-        if (!cancelled && pendingRequest.current === request && window.location.hash === hash) { setError(''); setPage('resultUnavailable') }
+        if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
+          if (readLastResult() === sessionId) clearLastResult()
+          setError('')
+          setPage('resultUnavailable')
+        }
       } finally {
         if (!cancelled && pendingRequest.current === request) cancelPendingRequest()
       }
@@ -94,6 +101,7 @@ function AppInner() {
   const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
   const showResult = data => {
     cancelPendingRequest()
+    if (data?.session_id) rememberLastResult(data.session_id)
     setResults(data)
     window.history.pushState({}, '', `/#results/${data.session_id}`)
     setPage('results')
@@ -132,11 +140,15 @@ function AppInner() {
     exit: { opacity: 0, scale: 1.025, y: -18, filter: 'blur(10px)' },
   }
 
+  const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
+  const waitingForPrivateRoute = authLoading && (['#account', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/'))
+  const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
+
   return (
     <div className="appShell">
 
-      {page !== 'results' && <Navbar onLogoClick={handleBack} />}
-      {(authLoading || (loading && page !== 'hero' && page !== 'form')) && <p className="routeLoading" role="status">{t.beta.loading}</p>}
+      {page !== 'results' && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
+      {(waitingForPrivateRoute || loadingResultRoute) && <PageSkeleton label={t.beta.loading} />}
       {['contact', 'privacy', 'terms', 'disclaimer'].includes(page) && <PublicPage page={page} />}
       {page === 'about' && <About onExploreAdvisor={exploreAdvisor} />}
       {page === 'feedback' && <FeedbackPage />}
@@ -192,7 +204,7 @@ function AppInner() {
             exit="exit"
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
           >
-            <Suspense fallback={<p className="routeLoading" role="status" aria-busy="true">{t.beta.loading}</p>}>
+            <Suspense fallback={<PageSkeleton label={t.beta.loading} />}>
               <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onHistorySelect={showResult} openAdvisor={advisorRequested} />
             </Suspense>
           </motion.main>

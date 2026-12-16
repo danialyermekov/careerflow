@@ -68,10 +68,13 @@ export function getGuestHeaders() {
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
-      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && key === 'careerflow-guest-token')) storage.removeItem(key)
+      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result'))) storage.removeItem(key)
     }
   }
-  if (guest) guestToken = null
+  if (guest) {
+    guestToken = null
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('careerflow:last-result'))
+  }
 }
 
 let callbackPromise

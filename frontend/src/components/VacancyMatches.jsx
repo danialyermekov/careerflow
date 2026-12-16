@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useVacancyMatches } from '../utils/useMarketData'
+import { SkeletonCards } from './Skeleton'
 import styles from './VacancyMatches.module.css'
 
 export const PAGE_SIZE = 10
@@ -120,7 +121,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
         <button type="button" aria-pressed={view === 'almost'} onClick={() => switchView('almost')}>{text.almost(data.almost.length)}</button>
       </div>}
     </header>
-    {state.status === 'loading' && <p className={styles.note}>{text.loading}</p>}
+    {state.status === 'loading' && <SkeletonCards count={3} rows={2} label={text.loading} />}
     {state.status === 'error' && <p className={styles.note}>{text.error}</p>}
     {data && !data.total && <p className={styles.note}>{text.noJobs}</p>}
     {data && !!data.total && <>

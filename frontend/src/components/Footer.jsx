@@ -4,7 +4,7 @@ import BrandLogo from './BrandLogo'
 
 export default function Footer() {
   const { t } = useApp()
-  return <div className="siteFooter">
+  return <div className={`siteFooter ${styles.container}`}>
     <footer className={styles.footer}>
       <div className={styles.footerBrand}><a href="/" aria-label="CareerFlow"><BrandLogo /></a><p>{t.product.footerDescription}</p><span>© {new Date().getFullYear()} CareerFlow</span></div>
       <nav aria-label={t.footer.links}>

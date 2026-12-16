@@ -1,4 +1,4 @@
-.pageLayout { max-width: 820px; margin: auto; padding: 121px 24px 96px; }
+.pageLayout { width: min(var(--content-width), 100%); margin: 0 auto; padding: 120px clamp(20px, 3vw, 48px) 96px; }
 .header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; padding-bottom: 32px; margin-bottom: 32px; border-bottom: 1px solid var(--border); }
 .step, .title, .demoNotice { grid-column: 1 / -1; }
 .step { margin-bottom: 12px; color: var(--text-2); font-size: .875rem; }
@@ -78,7 +78,7 @@
 @media (max-width: 767px) {
   .header { display: block; }
   .demoActions { margin-top: 20px; }
-  .pageLayout { padding: 113px 20px 64px; }
+  .pageLayout { padding: 112px clamp(20px, 3vw, 48px) 64px; }
   .section { padding: 20px; }
   .grid2 { grid-template-columns: 1fr; }
   .checkGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -87,7 +87,7 @@
   .actions { flex-direction: column-reverse; align-items: stretch; }
   .submit { padding: 12px 16px; }
 }
-@media (max-width: 640px) { .pageLayout { padding-top: 40px; } }
+@media (max-width: 640px) { .pageLayout { padding-top: 32px; } }
 @media (max-width: 380px) {
   .checkGrid { grid-template-columns: 1fr; }
   .stars { gap: 4px; }

@@ -93,6 +93,8 @@
 .crumbs li { overflow: hidden; text-overflow: ellipsis; }
 .crumbs li + li::before { content: '/'; margin-right: 8px; color: var(--border-hover); }
 .crumbs li[aria-current="page"] { color: var(--text); font-weight: 500; }
+.crumbs a, .crumbs button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.crumbs a:hover, .crumbs button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .content { flex: 1; min-width: 0; }
 

@@ -4,11 +4,12 @@ import { useAuth } from '../context/AuthContext'
 import { getTrialStatus, sendTrialMessage } from '../utils/api'
 import AdvisorComposer from './AdvisorComposer'
 import AssistantActions from './AssistantActions'
+import { SkeletonLines } from './Skeleton'
 
 export default function FreePreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
   const { user, loading } = useAuth()
   const { t } = useApp()
-  if (loading) return <section className="freePreview"><p role="status">{t.beta.loading}</p></section>
+  if (loading) return <section className="freePreview" aria-busy="true"><SkeletonLines lines={3} label={t.beta.loading} /></section>
   if (!user) return (
     <section className="freePreview" aria-label={t.experience.free}>
       <p>{t.experience.signInRequired}</p>
@@ -92,7 +93,7 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
         {!unavailable && <p className="previewSubtitle">{text.freeText}</p>}
         {!unavailable && quota && <p className="previewQuota" role="status">{text.remaining(quota.remaining, quota.total)}</p>}
         {!unavailable && quota?.total > 0 && <div className="previewQuotaTrack" role="progressbar" aria-label={text.free} aria-valuemin={0} aria-valuemax={quota.total} aria-valuenow={quota.remaining}><i style={{ width: `${Math.max(0, Math.min(100, quota.remaining / quota.total * 100))}%` }} /></div>}
-        {!quota && !error && <p className="previewStatus" role="status">{t.beta.loading}</p>}
+        {!quota && !error && <SkeletonLines lines={2} label={t.beta.loading} />}
         {unavailable && <p className="previewStatus previewUnavailable" role="status"><strong>{text.unavailable}</strong></p>}
         {unavailable && <p>{text.unavailableHelp}</p>}
         {!unavailable && exhausted && <p className="previewStatus previewExhausted">{text.exhausted}</p>}
@@ -128,7 +129,7 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
       </div>
 
       <AdvisorComposer className="previewForm" onSend={() => send()} sendDisabled={!enabled || !input.trim()}
-        sendLabel={busy ? t.beta.loading : t.results.chatSend}
+        sendBusy={busy} sendLabel={busy ? t.beta.loading : t.results.chatSend}
         consent={<label className="previewConsentCompact">
           <input
             type="checkbox"

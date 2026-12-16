@@ -1,8 +1,11 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import styles from './Navbar.module.css'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
+import { SkeletonPill } from './Skeleton'
+import { getRecommendationHistory } from '../utils/api'
+import { HISTORY_CLEARED_EVENT, LAST_RESULT_EVENT, readLastResult } from '../utils/lastResult'
 
 const SunIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -17,10 +20,12 @@ const MoonIcon = () => (
   </svg>
 )
 
-export default function Navbar({ onLogoClick }) {
+export default function Navbar({ onLogoClick, lastResultId = null }) {
   const { theme, toggleTheme, lang, setLanguage, t } = useApp()
   const { user, loading } = useAuth()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [sessionResultId, setSessionResultId] = useState(() => readLastResult())
+  const [historyResultId, setHistoryResultId] = useState(null)
   const settingsButton = useRef(null)
   const settingsId = useId()
   const languages = [
@@ -28,6 +33,42 @@ export default function Navbar({ onLogoClick }) {
     { key: 'ru', label: 'RU' },
     { key: 'kk', label: 'KZ' },
   ]
+
+  useEffect(() => {
+    const sync = () => setSessionResultId(readLastResult())
+    sync()
+    window.addEventListener(LAST_RESULT_EVENT, sync)
+    window.addEventListener('hashchange', sync)
+    window.addEventListener('popstate', sync)
+    return () => {
+      window.removeEventListener(LAST_RESULT_EVENT, sync)
+      window.removeEventListener('hashchange', sync)
+      window.removeEventListener('popstate', sync)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!user?.id || loading) {
+      setHistoryResultId(null)
+      return undefined
+    }
+    let active = true
+    const clear = () => { if (active) setHistoryResultId(null) }
+    window.addEventListener(HISTORY_CLEARED_EVENT, clear)
+    Promise.resolve(typeof getRecommendationHistory === 'function' ? getRecommendationHistory() : null)
+      .then(data => {
+        if (!active) return
+        const latest = data?.items?.[0]?.results?.session_id || null
+        setHistoryResultId(latest)
+      })
+      .catch(() => { if (active) setHistoryResultId(null) })
+    return () => {
+      active = false
+      window.removeEventListener(HISTORY_CLEARED_EVENT, clear)
+    }
+  }, [user?.id, loading])
+
+  const targetResultId = lastResultId || sessionResultId || (user ? historyResultId : null)
 
   return (
     <nav className={styles.nav} aria-label={t.nav.title} onKeyDown={event => {
@@ -44,9 +85,9 @@ export default function Navbar({ onLogoClick }) {
           <BrandLogo />
         </a>
         <div className={styles.actions}>
-          <a className={styles.accountLink} href={user ? '/#account' : '/#login'} onClick={() => {
+          <a className={styles.accountLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
             if (!user && !['#login', '#account'].includes(window.location.hash)) sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-          }}>{loading ? t.beta.loading : user ? t.beta.account : t.beta.login}</a>
+          }}>{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <button type="button" ref={settingsButton} className={`${styles.iconBtn} ${styles.settingsBtn}`}
             aria-label={t.nav.settings} aria-expanded={settingsOpen} aria-controls={settingsId}
             onClick={() => setSettingsOpen(open => !open)}>
@@ -55,6 +96,7 @@ export default function Navbar({ onLogoClick }) {
             </svg>
           </button>
           <div className={styles.preferences} id={settingsId} data-open={settingsOpen}>
+          {targetResultId && <a className={styles.resultsLink} href={`/#results/${targetResultId}`}>{t.shell.myResults}</a>}
           <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
           <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>
           <button className={styles.iconBtn} onClick={toggleTheme} title={t.nav.themeToggle || t.nav.theme} aria-label={t.nav.themeToggle || t.nav.theme} aria-pressed={theme === 'dark'}>
