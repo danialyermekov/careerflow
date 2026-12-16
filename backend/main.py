@@ -33,6 +33,7 @@ def create_app() -> FastAPI:
         allow_methods=['GET', 'POST', 'PUT', 'DELETE'],
         allow_headers=['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Demo-Session',
                        'X-Filename', 'X-LLM-Provider', 'X-LLM-API-Key'],
+        expose_headers=['Server-Timing'],
     )
     app.include_router(site.health_router)
     app.include_router(recommendations.router)

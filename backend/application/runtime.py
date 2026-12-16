@@ -10,6 +10,7 @@ class Runtime:
     def __init__(self) -> None:
         self.instances: dict[str, Any] = {}
         self._lock = Lock()
+        self._warm_up_thread: Thread | None = None
 
     def get(self, name: str) -> Any:
         factories = {
@@ -38,5 +39,6 @@ class Runtime:
                     self.get('course_finder').find_courses(skill, lang)
 
         thread = Thread(target=load, name='runtime-warm-up', daemon=True)
+        self._warm_up_thread = thread
         thread.start()
         return thread
