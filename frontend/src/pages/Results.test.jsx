@@ -251,22 +251,19 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.signalRadar,.skillGapRadar,.chartControls')).toBeNull()
   })
 
-  test.each([0, 2, 3])('skill gaps show %s listed roadmap skills without a binary radar', async known => {
+  test.each([0, 2, 3])('with %s known skills the overview has no second skill list and no binary radar', async known => {
     const full = ['python', 'sql', 'r']
     const edited = { ...result, session_id: `gap-${known}`, _formData: { ...result._formData, skills: full.slice(0, known) },
       roadmaps_by_profession: { ...result.roadmaps_by_profession, 'Data Analyst': { full: { programming: full }, gap: { programming: full.slice(known) } } } }
     const onEditProfile = jest.fn()
     await act(async () => root.render(<AppProvider><Results results={edited} onEditProfile={onEditProfile} /></AppProvider>))
-    const gap = container.querySelector('.gapAssessment')
-    expect(gap.querySelector('summary').textContent).toBe(translations.en.review.skillGapsToggle)
-    expect(gap.querySelectorAll('.gapChips span')).toHaveLength(3)
-    expect(gap.querySelector('svg,.methodTable')).toBeNull()
+    expect(container.querySelector('.gapAssessment')).toBeNull()
+    expect(container.textContent).not.toContain(translations.en.review.skillGapsToggle)
+    expect(container.querySelector('.skillGapRadar,.methodTable')).toBeNull()
     if (!known) {
-      expect(gap.textContent).toContain(translations.en.review.noSkills)
       await act(async () => button(translations.en.review.addSkills).click())
       expect(onEditProfile).toHaveBeenCalledWith(edited._formData)
     } else expect(container.textContent).not.toContain(translations.en.review.incompleteProfile)
-    if (known === 3) expect(gap.textContent).toContain(translations.en.review.gapEmpty)
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain('Data Analyst')
     expect(JSON.stringify(edited.roadmaps_by_profession['Data Analyst'].gap.programming)).toBe(JSON.stringify(full.slice(known)))
@@ -316,13 +313,12 @@ describe('editorial results navigation and Best Match', () => {
 
   test('profile summary shows entered skills without GPA or TF-IDF weights', async () => {
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
-    const context = container.querySelector('.contextTools')
-    await act(async () => context.querySelector('summary').click())
-    const summary = context.querySelector('.profileInputs')
-    expect(summary.textContent).not.toContain('Computer Science')
-    expect(container.querySelector('aside').textContent).not.toContain('GPA')
-    expect(summary.textContent).toContain('Python')
-    expect(context.querySelector('.evaluationInputs')).toBeNull()
+    const aside = container.querySelector('aside')
+    expect(container.querySelector('.contextTools')).toBeNull()
+    expect(aside.textContent).not.toContain('Computer Science')
+    expect(aside.textContent).not.toContain('GPA')
+    expect(aside.textContent).toContain(translations.en.shell.editSkills)
+    expect(aside.querySelector('.evaluationInputs')).toBeNull()
   })
 
   test('Best Match limits alternatives to three while All Professions keeps every career without another comparison', async () => {
@@ -393,7 +389,7 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => container.querySelector('.alternativeGrid button').click())
     expect(container.querySelector('.bestName').textContent).toBe('Data Scientist')
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
-    expect(container.querySelector('[aria-label="Skills to develop"]').textContent).toContain('PyTorch')
+    expect(container.querySelector('.bestPanel').textContent).toContain('NumPy')
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain('Data Scientist')
     expect(container.querySelector('.roadmap .catHeader')).not.toBeNull()
@@ -417,11 +413,10 @@ describe('editorial results navigation and Best Match', () => {
   })
 
   test('compact context retains inputs without duplicated rankings/history/roadmap and actions remain accessible', async () => {
-    const context = container.querySelector('.contextTools')
-    expect(context.querySelector('.sidebarScores')).toBeNull()
-    expect(context.querySelector('.roadmapPreview')).toBeNull()
-    expect(context.textContent).not.toContain(translations.en.results.historyTitle)
-    expect(context.textContent).toContain('Python')
+    const aside = container.querySelector('aside')
+    expect(aside.querySelector('.sidebarScores')).toBeNull()
+    expect(aside.querySelector('.roadmapPreview')).toBeNull()
+    expect(container.querySelector('.contextTools')).toBeNull()
     expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestNote)).toHaveLength(2)
     const actions = container.querySelector('.actionsDisclosure')
     expect(actions).not.toBeNull()
@@ -437,7 +432,7 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => root.render(<AppProvider><Results results={{ ...result, scoring_weights: undefined, roadmaps_by_profession: undefined }} /></AppProvider>))
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     await act(async () => container.querySelector('.alternativeGrid button').click())
-    expect(container.querySelector('[aria-label="Skills to develop"]').textContent).toContain('Skill-gap data is unavailable for this career.')
+    expect(container.querySelector('.gapUnavailable').textContent).toContain('Skill-gap data is unavailable for this career.')
     expect(container.querySelector('.skillGapRadar')).toBeNull()
   })
 
@@ -544,8 +539,7 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     expect(container.querySelector('.bestName').parentElement.textContent).toContain('2 of the 3')
-    expect(container.querySelector('.gapAssessment').textContent).toContain('SQL')
-    expect(container.querySelector('.gapAssessment').textContent).toContain('Skill-1')
+    expect(container.querySelector('.bestPanel').textContent).toContain('Skill-1')
     expect(api.sendChatStream).not.toHaveBeenCalled(); expect(api.sendTrialMessage).not.toHaveBeenCalled()
   })
 
@@ -573,8 +567,8 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     const details = container.querySelector('.bestPanel')
     expect(details.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
-    expect(details.querySelector('.gapAssessment').textContent).toContain(translations.en.review.gapUnavailable)
-    expect(details.querySelector('.gapAssessment').textContent).not.toContain('Top-only')
+    expect(details.querySelector('.gapUnavailable').textContent).toContain(translations.en.review.gapUnavailable)
+    expect(details.textContent).not.toContain('Top-only')
     expect(details.textContent).not.toMatch(/NaN|Infinity|undefined/)
   })
 
@@ -594,8 +588,8 @@ describe('editorial All Professions master-detail', () => {
     expect(rows().every(row => !row.querySelector('.careerRowMeta').textContent.includes('among 7 professions'))).toBe(true)
     await act(async () => container.querySelector('.careerSort button[data-sort="trend"]').click())
     await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
-    expect(container.querySelector('.gapAssessment').textContent).toContain('Skill-1')
-    expect(container.querySelector('.gapAssessment').textContent).not.toContain('Skill-4')
+    expect(container.querySelector('.bestPanel').textContent).toContain('Skill-1')
+    expect(container.querySelector('.bestPanel').textContent).not.toContain('Skill-4')
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain(names[1])

@@ -1796,10 +1796,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
         </>}
         profile={<>
           <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}</p>
-          {!!profile.skills?.length && <details className={styles.contextTools}>
-            <summary>{t.review.enteredSkills}</summary>
-            <div className={styles.profileInputs}><div className={styles.gapChips}>{profile.skills.map(skill => <span key={skill}>{skill}</span>)}</div></div>
-          </details>}
           <button type="button" className={styles.profileEdit} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.shell.editSkills}</button>
         </>}>
       <div className={styles.main}>
