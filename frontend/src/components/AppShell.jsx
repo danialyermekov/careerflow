@@ -7,6 +7,19 @@ import styles from './AppShell.module.css'
 
 const LANGUAGES = [['ru', 'RU'], ['en', 'EN'], ['kk', 'KZ']]
 
+const SunIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="5" />
+    <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+  </svg>
+)
+
+const MoonIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+  </svg>
+)
+
 // Application frame: a sidebar whose brand row shares one line with the 56px top bar.
 // `nav` goes into the sidebar, `crumbs` and `actions` into the top bar, `profile` above the settings.
 export default function AppShell({ nav, crumbs = [], actions, profile, onHome, children }) {
@@ -17,7 +30,7 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
   const menuId = useId()
   return (
     <div className={styles.shell}>
-      <aside className={styles.sidebar} data-open={menuOpen}>
+      <aside className={styles.sidebar} aria-label={t.nav.title} data-open={menuOpen}>
         <div className={styles.brand}>
           <a href="/" aria-label={t.nav.title} onClick={event => { if (onHome) { event.preventDefault(); onHome() } }}><BrandLogo /></a>
           <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={menuId}
@@ -35,8 +48,9 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
           <a className={styles.footLink} href="/feedback">{t.product.feedbackNav}</a>
           <div className={styles.settings}>
             <button type="button" className={styles.themeButton} onClick={toggleTheme} aria-pressed={theme === 'dark'}
+              title={`${text.theme}: ${theme === 'dark' ? text.themeDark : text.themeLight}`}
               aria-label={`${text.theme}: ${theme === 'dark' ? text.themeDark : text.themeLight}`}>
-              {theme === 'dark' ? text.themeDark : text.themeLight}
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
             </button>
             <div className={styles.languages} role="group" aria-label={text.language}>
               {LANGUAGES.map(([key, label]) => <button key={key} type="button" aria-pressed={lang === key}
@@ -47,12 +61,14 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
       </aside>
       <div className={styles.body}>
         <header className={styles.topbar}>
-          <nav className={styles.crumbs} aria-label={text.results}>
-            <ol>{crumbs.filter(Boolean).map((crumb, index) => <li key={index} aria-current={index === crumbs.length - 1 ? 'page' : undefined}>{crumb}</li>)}</ol>
-          </nav>
-          <div className={styles.actions}>{actions}</div>
+          <div className={styles.topbarInner}>
+            <nav className={styles.crumbs} aria-label={text.results}>
+              <ol>{crumbs.filter(Boolean).map((crumb, index) => <li key={index} aria-current={index === crumbs.length - 1 ? 'page' : undefined}>{crumb}</li>)}</ol>
+            </nav>
+            <div className={styles.actions}>{actions}</div>
+          </div>
         </header>
-        <div className={styles.content}>{children}</div>
+        <main className={styles.content}>{children}</main>
       </div>
     </div>
   )

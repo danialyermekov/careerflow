@@ -1,11 +1,12 @@
-.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: 120px var(--gutter) 64px; min-height: 50vh; display: grid; gap: 16px; align-content: start; }
+.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 40px) var(--gutter) 64px; min-height: 50vh; display: grid; gap: 16px; align-content: start; }
+.betaPageStack { display: grid; gap: 16px; }
 .betaCard { padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
 .betaCard h1, .betaCard h2 { margin-bottom: 10px; }
 .betaCard p, .betaCard li { font-size: var(--text-body); line-height: var(--leading-body); color: var(--text-2); margin-bottom: 10px; overflow-wrap: anywhere; }
 .betaCard :is(p, li), .publicSection :is(p, li) { max-width: var(--measure); }
 .betaCard p:last-child { margin-bottom: 0; }
 .betaCard ul, .betaCard ol { padding-left: 20px; }
-.betaCard a, .siteFooter a, .productPage a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.betaCard a, .productPage a { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
 .betaCard a:hover, .productPage a:hover { text-decoration-color: currentColor; }
 .betaCard label { display: grid; gap: 6px; margin: 12px 0; font-size: var(--text-caption); font-weight: 500; color: var(--text-2); }
 .betaCard input, .betaCard select, .betaCard textarea { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
