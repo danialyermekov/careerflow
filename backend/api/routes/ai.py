@@ -8,6 +8,7 @@ from api.auth import optional_user, require_user
 from api.dependencies import get_llm, get_llm_credentials, get_runtime
 from api.errors import llm_http_error
 from api.routes.recommendations import recommendation_state
+from api.routes.usage import track
 from api.schemas.requests import ChatRequest, TrialRequest
 from api.schemas.responses import ChatResponse, PreviewChatResponse, PreviewStatusResponse, TranscriptionResponse
 from application import ai_trial
@@ -58,6 +59,7 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
             ai_trial.error('trial_unavailable')
         ai_trial.error('trial_provider_failed')
     ai_trial.finish(key, reservation)
+    track(request, user, 'assistant_message', detail='preview')
     return {'response': answer, 'remaining': remaining, 'provider': 'gemini', 'actions': actions}
 
 
@@ -70,10 +72,12 @@ def chat(request: ChatRequest, http_request: Request, credentials: tuple[str, st
     context = results['context'] + market_context(results)
     provider, api_key = credentials
     try:
-        return {'response': llm.chat(context=context, history=[item.model_dump() for item in request.history],
-                                     message=request.message, provider=provider, api_key=api_key)}
+        answer = llm.chat(context=context, history=[item.model_dump() for item in request.history],
+                          message=request.message, provider=provider, api_key=api_key)
     except Exception as error:
         raise llm_http_error(error) from None
+    track(http_request, user, 'assistant_message', detail='own_key')
+    return {'response': answer}
 
 
 @router.post('/voice/transcribe', response_model=TranscriptionResponse)
@@ -100,6 +104,8 @@ def chat_stream(request: ChatRequest, http_request: Request, credentials: tuple[
     allowed = is_career_chat_allowed(request.message)
     context = results['context'] + (market_context(results) if allowed else '')
     tools = assistant_tools(http_request, results, request.lang) if allowed else None
+    if allowed:
+        track(http_request, user, 'assistant_message', detail='own_key')
 
     def generate():
         try:

@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import optional_user, require_user
 from api.dependencies import get_course_finder, get_recommendation_service
+from api.routes.usage import track
 from api.schemas.requests import CourseFilterPreferencesRequest, CourseFilterRequest, RoadmapProgressRequest, StudentProfile
 from api.schemas.responses import (
     CoursesResponse, DeletedResponse, FiltersResponse, HistoryResponse, ProgressResponse,
@@ -63,6 +64,7 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
         timings['total'] = (perf_counter() - t_total) * 1000.0
         response.headers['Server-Timing'] = format_server_timing(timings)
         log_recommend_timing(timings, persistent=result['persistent'])
+        track(request, user, 'recommendation', detail=result['top_profession'])
         return result
     except (HTTPException, SQLAlchemyError, ServiceError):
         raise

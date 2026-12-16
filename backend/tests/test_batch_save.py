@@ -113,7 +113,7 @@ def test_batch_save_matches_legacy_row_by_row_output_and_executes_at_most_five_i
     executed_inserts: list[str] = []
 
     def count_sql(_conn, _cursor, statement, _params, _context, _executemany):
-        if statement.lstrip().upper().startswith('INSERT'):
+        if statement.lstrip().upper().startswith('INSERT') and 'usage_events' not in statement:  # usage events are written on their own thread
             executed_inserts.append(statement)
 
     sa.event.listen(isolated_db, 'before_cursor_execute', count_sql)
@@ -153,7 +153,7 @@ def test_signed_in_live_recommendation_preserves_history_state_and_progress_upda
 
     def count_inserts(_conn, _cursor, statement, _params, _context, _executemany):
         nonlocal insert_statements
-        if statement.lstrip().upper().startswith('INSERT'):
+        if statement.lstrip().upper().startswith('INSERT') and 'usage_events' not in statement:  # usage events are written on their own thread
             insert_statements += 1
 
     # Ensure user exists first so only POST /recommend inserts are counted (1 ensure_user upsert + <= 5 save inserts).
