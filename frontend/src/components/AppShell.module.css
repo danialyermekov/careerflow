@@ -4,10 +4,9 @@
   min-height: 100dvh;
   background: var(--bg);
 }
-/* On wide screens the sidebar sits next to the content instead of at the window edge. */
+/* On wide screens the content starts right after the sidebar and takes the width, instead of floating in the middle. */
 @media (min-width: 1440px) {
-  .shell { max-width: calc(var(--sidebar-width) + var(--workspace-width)); margin: 0 auto; }
-  .sidebar { border-left: 1px solid var(--border); }
+  .topbar .topbarInner { margin-left: 0; }
 }
 
 /* ─── Sidebar ─────────────────────────────────────────────── */
