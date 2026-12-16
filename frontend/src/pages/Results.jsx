@@ -6,6 +6,7 @@ import Feedback from '../components/Feedback'
 import styles from './Results.module.css'
 import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatNumber, formatDate } from '../utils/scoring'
 import { isDemoSession } from '../utils/demoProfile'
+import { readGuestProfile, rememberGuestProgress } from '../utils/guestResults'
 import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
 import { ButtonSpinner } from '../components/Skeleton'
 import { updatePageMetadata } from '../utils/seo'
@@ -26,6 +27,7 @@ import { formatDay } from '../components/MarketChart'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 import {
   clearRecommendationHistory,
+  getProgressImpact,
   getRecommendationHistory,
   getRecommendationState,
   saveCourseFilterPreferences,
@@ -746,6 +748,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [courseFilters, setCourseFilters] = useState(COURSE_FILTER_DEFAULTS)
   const [filteredRoadmap, setFilteredRoadmap] = useState(null)   // ← overrides rawRoadmap courses when filters are active
   const [filterLoading,  setFilterLoading]  = useState(false)
+  const [progressImpact, setProgressImpact] = useState({ loading: false, data: null })
 
   const aiCtaInfo = useMemo(() => {
     if (llmProvider === 'anthropic') {
@@ -949,7 +952,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
       getRecommendationState(results.session_id)
         .then(state => {
           if (cancelled) return
-          const progress = state.progress || {}
+          const serverProgress = state.progress || {}
+          const guestFallback = !user ? readGuestProfile(results.session_id)?.progress : null
+          const hasServerProgress = (Array.isArray(serverProgress.doneSkills) && serverProgress.doneSkills.length > 0)
+            || Boolean(serverProgress.selectedProfession)
+          const progress = hasServerProgress ? serverProgress : (guestFallback || serverProgress)
           if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set(progress.doneSkills))
           if (Array.isArray(progress.categoryOrder) && progress.categoryOrder.length) setCategoryOrder(progress.categoryOrder)
           if (progress.skillOrders) setSkillOrders(progress.skillOrders)
@@ -968,13 +975,17 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
   useEffect(() => {
     if (!results.session_id || !stateLoaded) return
+    const payload = {
+      doneSkills: Array.from(doneSkills),
+      categoryOrder,
+      skillOrders,
+      selectedProfession: activeProfName,
+    }
+    if (!user || results._isDemo || isDemoSession(results.session_id)) {
+      rememberGuestProgress(results.session_id, payload)
+    }
     const timer = setTimeout(() => {
-      saveRoadmapProgress(results.session_id, {
-        doneSkills: Array.from(doneSkills),
-        categoryOrder,
-        skillOrders,
-        selectedProfession: activeProfName,
-      }).catch(() => setPersistenceError(true))
+      saveRoadmapProgress(results.session_id, payload).catch(() => setPersistenceError(true))
     }, 350)
     return () => clearTimeout(timer)
   }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded])
@@ -1624,11 +1635,47 @@ export default function Results({ results: initialResults, formData, onBack, onR
       : null)
   const missingSkills = gapData ? flattenRoadmapSkills(gapData) : null
   const profile = results._formData || formData || {}
+  const profileSkillsKey = JSON.stringify(profile.skills || [])
+  const doneSkillsKey = JSON.stringify(Array.from(doneSkills).sort())
+
+  useEffect(() => {
+    if (!activeProfName || doneSkills.size === 0) {
+      setProgressImpact({ loading: false, data: null })
+      return undefined
+    }
+    const controller = new AbortController()
+    setProgressImpact(prev => ({ loading: true, data: prev.data?.profession === activeProfName ? prev.data : null }))
+    Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { signal: controller.signal }))
+      .then(data => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: data || null }) })
+      .catch(() => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: null }) })
+    return () => controller.abort()
+  }, [activeProfName, profileSkillsKey, doneSkillsKey])
 
   const matches = useVacancyMatches(activeProfName, profile.skills || [])
   const market = useMarket(activeProfName)
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
+
+  const previousVisit = useMemo(() => {
+    if (!user || !activeProfName || !Array.isArray(history) || !history.length) return null
+    const previous = history.find(item => {
+      const itemSessionId = item.results?.session_id || item.id
+      if (!itemSessionId || itemSessionId === results.session_id) return false
+      return Boolean(item.results?.roadmaps_by_profession?.[activeProfName] || item.results?.demand_scores?.[activeProfName])
+    })
+    if (!previous) return null
+    const prevCoverage = getProfessionSkillCoverage(previous.results, activeProfName)
+    const nowCoverage = activeProf?.skillCoverage
+    return {
+      date: previous.createdAt,
+      knownBefore: prevCoverage?.known.length ?? null,
+      totalBefore: prevCoverage?.total ?? null,
+      knownNow: nowCoverage?.known.length ?? null,
+      totalNow: nowCoverage?.total ?? null,
+      vacanciesBefore: previous.results?.demand_scores?.[activeProfName]?.vacancies ?? null,
+      vacanciesNow: activeProf?.vacancy_count ?? matches?.data?.total ?? null,
+    }
+  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total])
 
   const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
@@ -1716,6 +1763,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
               matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
+              progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit}
               incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
               vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} />}

@@ -132,6 +132,17 @@ export async function saveRoadmapProgress(sessionId, progress) {
   return res.json()
 }
 
+export async function getProgressImpact(profession, skills, doneSkills, { country = 'KZ', signal } = {}) {
+  const res = await fetch(`${BASE}/recommendation/progress-impact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profession, skills, done_skills: doneSkills, country }),
+    signal,
+  })
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res.json()
+}
+
 export async function saveCourseFilterPreferences(sessionId, filters) {
   const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/course-filters`, {
     method: 'PUT',

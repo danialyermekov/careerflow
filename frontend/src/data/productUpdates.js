@@ -2,6 +2,12 @@
 export const productUpdates = [{
   date: '2026-12-16',
   dateLabel: 'availabilityVerified',
+  commit: '022d52bb086ec8c4aa8c78ba0a321141a7545131',
+  title: 'progressRelease',
+  changes: 'progressChanges',
+}, {
+  date: '2026-12-16',
+  dateLabel: 'availabilityVerified',
   commit: 'e532fdbdf04b1d2cbaf593bfae83dd1519be0319',
   title: 'practiceRelease',
   changes: 'practiceChanges',
@@ -35,7 +41,7 @@ export const productUpdates = [{
 // in productI18n.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
   inProgress: [],
-  planned: ['return-visit'],
-  completed: ['python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
+  planned: [],
+  completed: ['return-visit', 'python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
   exploring: ['more-sources', 'kazakh-materials', 'recommendation-quality'],
 }

@@ -7,9 +7,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.auth import optional_user, require_user
 from api.dependencies import get_course_finder, get_recommendation_service
 from api.routes.usage import track
-from api.schemas.requests import CourseFilterPreferencesRequest, CourseFilterRequest, RoadmapProgressRequest, StudentProfile
+from api.schemas.requests import (
+    CourseFilterPreferencesRequest, CourseFilterRequest, ProgressImpactRequest, RoadmapProgressRequest, StudentProfile,
+)
 from api.schemas.responses import (
-    CoursesResponse, DeletedResponse, FiltersResponse, HistoryResponse, ProgressResponse,
+    CoursesResponse, DeletedResponse, FiltersResponse, HistoryResponse, ProgressImpactResponse, ProgressResponse,
     RecommendationResponse, RecommendationStateResponse, ResumeResponse,
 )
 from application.recommendations import RecommendationService
@@ -77,6 +79,25 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
 def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_finder)):
     return {'courses_by_skills': courses.update_courses_by_filters(
         skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)}
+
+
+@router.post('/recommendation/progress-impact', response_model=ProgressImpactResponse)
+def recommendation_progress_impact(
+    payload: ProgressImpactRequest,
+    service: RecommendationService = Depends(get_recommendation_service),
+):
+    try:
+        return service.evaluate_progress(
+            profession=payload.profession,
+            skills=payload.skills,
+            done_skills=payload.done_skills,
+            country=payload.country,
+        )
+    except (HTTPException, ServiceError):
+        raise
+    except Exception as error:
+        log_failure('Progress impact evaluation', error)
+        raise HTTPException(500, 'Could not recalculate progress impact.') from None
 
 
 @router.get('/recommendation/history', response_model=HistoryResponse, response_model_exclude_unset=True)

@@ -1,16 +1,49 @@
 """Recommendation orchestration, with plain data in and plain data out."""
+from collections.abc import Iterable
+from datetime import timedelta
 from time import monotonic, perf_counter
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from application import market_profiles
 from application.runtime import Runtime
-from application.vacancy_matches import canonical_skills
+from application.vacancy_matches import canonical_skills, match_vacancies
 from domain.ranking import (
     DEMAND_MARKET_SHARE_COEF, DEMAND_TREND_COEF, LIVE_MARKET_COEF, LIVE_SKILL_COEF, SKILL_MATCHER_COEF,
     get_top_profession,
 )
 from infrastructure import database
+
+
+def rank_live_profiles(
+    profiles: dict[str, market_profiles.ProfessionProfile],
+    known: set[str],
+) -> tuple[str, dict[str, float], list[str], dict[str, float], dict[str, dict[str, Any]]]:
+    """Rank live vacancy profiles for `known` canonical skills using the single live scoring formula."""
+    skill_scores = {name: market_profiles.fit(item, known) for name, item in profiles.items()}
+    demand_scores = market_profiles.demand(profiles)
+    top, final_scores, top_2 = get_top_profession(
+        skill_scores, demand_scores, LIVE_SKILL_COEF, 0, LIVE_MARKET_COEF,
+    )
+    return top, final_scores, top_2, skill_scores, demand_scores
+
+
+def extract_done_skill_names(done_skills: Iterable[str]) -> list[str]:
+    """Strip optional `category::` prefixes from roadmap progress keys."""
+    names: list[str] = []
+    seen: set[str] = set()
+    for raw in done_skills:
+        if not isinstance(raw, str):
+            continue
+        name = raw.split('::', 1)[1] if '::' in raw else raw
+        cleaned = name.strip()
+        key = cleaned.lower()
+        if cleaned and key not in seen:
+            seen.add(key)
+            names.append(cleaned)
+    return names
 
 
 class RecommendationService:
@@ -37,10 +70,8 @@ class RecommendationService:
         if profiles and len(profiles) >= 2:
             t_ranking = perf_counter()
             known = canonical_skills(skills)
-            skill_scores = {name: market_profiles.fit(item, known) for name, item in profiles.items()}
-            demand_scores = market_profiles.demand(profiles)
+            top, final_scores, top_2, skill_scores, demand_scores = rank_live_profiles(profiles, known)
             weights = {'skill_matcher': LIVE_SKILL_COEF, 'demand_market_share': LIVE_MARKET_COEF}
-            top, final_scores, top_2 = get_top_profession(skill_scores, demand_scores, LIVE_SKILL_COEF, 0, LIVE_MARKET_COEF)
             ranking_ms = (perf_counter() - t_ranking) * 1000.0
 
             t_courses = perf_counter()
@@ -90,6 +121,109 @@ class RecommendationService:
             'courses': courses_ms,
         }
         return result, timings
+
+    def evaluate_progress(
+        self,
+        profession: str,
+        skills: list[str],
+        done_skills: list[str],
+        country: str = market_profiles.COUNTRY,
+    ) -> dict[str, Any]:
+        """Recalculate coverage, vacancy readiness, and profession rank with marked roadmap skills added."""
+        done_names = extract_done_skill_names(done_skills)
+        base_known = canonical_skills(skills)
+        done_known = canonical_skills(done_names)
+        combined_known = base_known | done_known
+        combined_skills = [*skills, *done_names]
+        marked_count = len(done_known - base_known) or len(
+            {name.lower() for name in done_names} - {s.strip().lower() for s in skills}
+        )
+
+        profiles = self.runtime.get('market').get()
+        if profiles and len(profiles) >= 2 and profession in profiles:
+            _, scores_before, _, _, _ = rank_live_profiles(profiles, base_known)
+            _, scores_after, _, _, _ = rank_live_profiles(profiles, combined_known)
+            ranks_before = {name: index + 1 for index, name in enumerate(scores_before)}
+            ranks_after = {name: index + 1 for index, name in enumerate(scores_after)}
+
+            prof = profiles[profession]
+            plan_before = market_profiles.roadmap(prof, base_known)
+            plan_after = market_profiles.roadmap(prof, combined_known)
+            total_key = sum(len(group) for group in plan_before['full'].values())
+            key_before = total_key - sum(len(group) for group in plan_before['gap'].values())
+            key_after = total_key - sum(len(group) for group in plan_after['gap'].values())
+
+            total_weight = sum(prof.shares.values())
+            cov_before = round(sum(share for s, share in prof.shares.items() if s in base_known) / total_weight, 3) if total_weight else None
+            cov_after = round(sum(share for s, share in prof.shares.items() if s in combined_known) / total_weight, 3) if total_weight else None
+            ready_before: int | None = None
+            ready_after: int | None = None
+            try:
+                rows = database.list_recent_vacancies(
+                    profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS),
+                )
+                if rows:
+                    matched_before = match_vacancies(rows, skills, country)
+                    matched_after = match_vacancies(rows, combined_skills, country)
+                    ready_before = len(matched_before['ready'])
+                    ready_after = len(matched_after['ready'])
+                    if matched_before['market']['coverage'] is not None:
+                        cov_before = matched_before['market']['coverage']
+                        cov_after = matched_after['market']['coverage']
+            except (SQLAlchemyError, RuntimeError):
+                pass
+
+            return {
+                'profession': profession,
+                'marked_count': marked_count,
+                'key_skills_before': key_before,
+                'key_skills_after': key_after,
+                'key_skills_total': total_key,
+                'demand_coverage_before': cov_before,
+                'demand_coverage_after': cov_after,
+                'ready_vacancies_before': ready_before,
+                'ready_vacancies_after': ready_after,
+                'rank_before': ranks_before.get(profession),
+                'rank_after': ranks_after.get(profession),
+                'total_professions': len(scores_after),
+                'score_before': scores_before.get(profession),
+                'score_after': scores_after.get(profession),
+            }
+
+        # Fallback path when live market profiles are unavailable (built-in 2023 profiles).
+        matcher = self.runtime.get('skill_matcher')
+        demand = self.runtime.get('demand')
+        courses = self.runtime.get('course_finder')
+        demand_scores = demand.get_scores()
+        _, scores_before, _ = get_top_profession(matcher.get_scores(skills), demand_scores)
+        _, scores_after, _ = get_top_profession(matcher.get_scores(combined_skills), demand_scores)
+        ranks_before = {name: index + 1 for index, name in enumerate(scores_before)}
+        ranks_after = {name: index + 1 for index, name in enumerate(scores_after)}
+
+        gap_before, full = courses.get_roadmap_with_courses(profession=profession, student_skills=skills, lang='en')
+        gap_after, _ = courses.get_roadmap_with_courses(profession=profession, student_skills=combined_skills, lang='en')
+        total_key = sum(len(group) for group in full.values())
+        key_before = total_key - sum(len(group) for group in gap_before.values())
+        key_after = total_key - sum(len(group) for group in gap_after.values())
+        cov_before = round(key_before / total_key, 3) if total_key else None
+        cov_after = round(key_after / total_key, 3) if total_key else None
+
+        return {
+            'profession': profession,
+            'marked_count': marked_count,
+            'key_skills_before': key_before,
+            'key_skills_after': key_after,
+            'key_skills_total': total_key,
+            'demand_coverage_before': cov_before,
+            'demand_coverage_after': cov_after,
+            'ready_vacancies_before': None,
+            'ready_vacancies_after': None,
+            'rank_before': ranks_before.get(profession),
+            'rank_after': ranks_after.get(profession),
+            'total_professions': len(scores_after),
+            'score_before': scores_before.get(profession),
+            'score_after': scores_after.get(profession),
+        }
 
     def _live_roadmaps(self, profiles: dict, known: set[str], lang: str) -> dict[str, dict]:
         """Each offered profession's roadmap, reading precomputed courses from DB and filling misses lazily."""
