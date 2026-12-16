@@ -1645,7 +1645,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
         links={[{ href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
-          { href: '/learn', label: t.shell.practiceSql }]}
+          { href: '/learn', label: t.shell.practiceSql },
+          { href: '/learn/python', label: t.shell.practicePython }]}
         crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}

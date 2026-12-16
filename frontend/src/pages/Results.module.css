@@ -315,7 +315,7 @@
 .courses { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .courseWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
 .course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 36px; gap: 4px; padding: 4px 0 12px; background: none; border: 0; text-align: left; cursor: pointer; }
-.courseTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 500; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.courseTitle, .practiceTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 500; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
 .courseMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
 .coursePlatform, .courseRating, .courseReviews, .coursePrice { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; line-height: var(--leading-ui); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .courseDetailsLabel { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }

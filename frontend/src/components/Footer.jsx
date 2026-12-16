@@ -12,6 +12,7 @@ export default function Footer() {
           <li><a href="/about">{t.beta.about}</a></li>
           <li><a href="/market">{t.shell.nav.market}</a></li>
           <li><a href="/learn">{t.learn.title}</a></li>
+          <li><a href="/learn/python">{t.learn.python.title}</a></li>
           <li><a href="/changelog">{t.product.changelog}</a></li>
           <li><a href="/roadmap">{t.product.roadmap}</a></li>
         </ul></section>

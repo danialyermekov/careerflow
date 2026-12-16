@@ -37,6 +37,13 @@ export const productTranslations = {
     mvpChanges: ['Career recommendations combine profile, skill and historical market signals.', 'Results support career comparison and explain the ranking signals.', 'Skill gaps lead to learning roadmaps and course discovery.', 'Optional Claude/Gemini assistant uses your own API key.'],
     accountRelease: 'Accounts, guided demo and optional AI preview',
     accountChanges: ['Google/GitHub sign-in lets you save private recommendation history and learning progress.', 'A guided demo runs a sample profile through the recommendation flow and explains the results.', 'An optional Gemini preview offers up to three messages after consent, subject to availability and quota.', 'Public feedback supports moderated reviews, feature suggestions and signed-in voting. Bug reports stay private.'],
+    practiceRelease: 'SQL and Python practice in the browser',
+    practiceChanges: [
+      'Python practice (/learn/python) covers 12 ordered topics from core types and collections to files, classes and pandas, with curated free lessons and 20 coding tasks.',
+      'Python solutions run locally in your browser via Pyodide in a time-limited Web Worker, checking functions against multiple inputs and showing print() output.',
+      'SQL practice (/learn) runs queries in the browser on a training online shop database, with progress stored separately per skill.',
+      'Career overviews and learning plans link straight to SQL and Python practice whenever those skills are among your gaps.',
+    ],
     marketRelease: 'A live vacancy market',
     marketChanges: [
       'Every morning CareerFlow counts open IT vacancies available from Kazakhstan on freehire.me, Himalayas and Remote OK, and the skills they ask for.',
@@ -80,7 +87,7 @@ export const productTranslations = {
     roadmapDetails: {
       'sql-practice': 'Topics in order, free lessons and tasks you solve right in the browser, checked on a small training database.',
       'market-filters': 'Only vacancies in Kazakhstan or only remote ones, and a view for entry-level roles.',
-      'python-practice': 'The same format for Python: code runs in the browser, no installation needed.',
+      'python-practice': '12 ordered topics from basic types to CSV/JSON, classes and pandas, with free lessons and 20 coding tasks checked right in the browser.',
       'return-visit': 'How much closer you are to a profession and how its demand moved since your last result.',
       'more-sources': 'Add local sources so the market view covers more of the vacancies people actually apply to.',
       'kazakh-materials': 'Find good free learning materials in Kazakh for each practice topic.',
@@ -134,6 +141,13 @@ export const productTranslations = {
     mvpChanges: ['Рекомендации объединяют сигналы профиля, навыков и исторического рынка.', 'В результатах можно сравнивать профессии и разбирать сигналы рейтинга.', 'Пробелы в навыках связаны с учебными планами и поиском курсов.', 'Дополнительный ИИ-ассистент Claude/Gemini использует ваш API-ключ.'],
     accountRelease: 'Аккаунты, демо с подсказками и AI-предпросмотр',
     accountChanges: ['Вход через Google/GitHub позволяет сохранять личную историю рекомендаций и учебный прогресс.', 'Демо отправляет пример профиля в систему рекомендаций и объясняет результаты.', 'Необязательный Gemini-предпросмотр даёт до трёх сообщений после согласия, с учётом доступности и квоты.', 'Публичные отзывы включают модерацию, предложения функций и голосование после входа. Сообщения об ошибках остаются приватными.'],
+    practiceRelease: 'Практика по SQL и Python прямо в браузере',
+    practiceChanges: [
+      'Практика по Python (/learn/python) включает 12 тем по порядку: от базовых типов и коллекций до файлов, классов и pandas, с бесплатными материалами и 20 задачами.',
+      'Код Python выполняется локально в браузере через Pyodide в отдельном Web Worker с ограничением по времени, проверяется на нескольких наборах входных данных и показывает вывод print().',
+      'Практика по SQL (/learn) выполняет запросы в браузере на учебной базе интернет-магазина; прогресс хранится отдельно для каждого навыка.',
+      'Обзор профессии и план обучения ведут прямо к практике по SQL и Python, когда эти навыки входят в ваши пробелы.',
+    ],
     marketRelease: 'Живой рынок вакансий',
     marketChanges: [
       'Каждое утро CareerFlow считает открытые IT-вакансии, доступные из Казахстана, на freehire.me, Himalayas и Remote OK, и навыки, которые в них требуют.',
@@ -177,7 +191,7 @@ export const productTranslations = {
     roadmapDetails: {
       'sql-practice': 'Темы по порядку, бесплатные уроки и задачи, которые решаются прямо в браузере и проверяются на учебной базе.',
       'market-filters': 'Только вакансии в Казахстане или только удалённые, и отдельный срез для начинающих.',
-      'python-practice': 'Тот же формат для Python: код выполняется в браузере, ничего устанавливать не нужно.',
+      'python-practice': '12 тем по порядку от базовых типов до CSV/JSON, классов и pandas: бесплатные материалы и 20 задач, которые выполняются и проверяются прямо в браузере.',
       'return-visit': 'Насколько вы приблизились к профессии и как изменился спрос с момента прошлого результата.',
       'more-sources': 'Добавить местные источники, чтобы рынок охватывал больше вакансий, на которые реально откликаются.',
       'kazakh-materials': 'Найти хорошие бесплатные материалы на казахском для каждой темы практики.',
@@ -231,6 +245,13 @@ export const productTranslations = {
     mvpChanges: ['Ұсыныстар профиль, дағды және тарихи нарық көрсеткіштерін біріктіреді.', 'Нәтижелерде мамандықтарды салыстырып, рейтинг көрсеткіштерін қарауға болады.', 'Жетіспейтін дағдылар оқу жоспарларымен және курстарды іздеумен байланысады.', 'Қосымша Claude/Gemini AI-көмекшісі өз API кілтіңізді пайдаланады.'],
     accountRelease: 'Аккаунттар, нұсқаулы демо және AI алдын ала қарауы',
     accountChanges: ['Google/GitHub арқылы кіру жеке ұсыныстар тарихы мен оқу барысын сақтауға мүмкіндік береді.', 'Нұсқаулы демо үлгі профильді ұсыныс жүйесіне жіберіп, нәтижелерді түсіндіреді.', 'Қосымша Gemini алдын ала қарауы келісімнен кейін қолжетімділік пен квотаға сай үш хабарламаға дейін ұсынады.', 'Ашық пікірлер модерацияны, мүмкіндік ұсыныстарын және кіргеннен кейін дауыс беруді қолдайды. Қате хабарлары жабық қалады.'],
+    practiceRelease: 'Браузердегі SQL және Python практикасы',
+    practiceChanges: [
+      'Python практикасы (/learn/python) базалық типтер мен жиындардан бастап файлдар, кластар және pandas-қа дейінгі реттелген 12 тақырыпты, тегін сабақтарды және 20 тапсырманы қамтиды.',
+      'Python коды Pyodide және уақыты шектелген Web Worker арқылы тікелей браузерде орындалып, бірнеше кіріс деректерінде тексеріледі және print() шығысын көрсетеді.',
+      'SQL практикасы (/learn) интернет-дүкеннің оқу базасында сұраныстарды браузерде орындайды; әр дағдының прогресі бөлек сақталады.',
+      'Мамандық шолуы мен оқу жоспары жетіспейтін дағдылар қатарында SQL немесе Python болғанда тікелей практикаға сілтейді.',
+    ],
     marketRelease: 'Тірі бос орындар нарығы',
     marketChanges: [
       'CareerFlow күн сайын таңертең freehire.me, Himalayas және Remote OK сайттарындағы Қазақстаннан қолжетімді ашық IT бос орындарын және олар талап ететін дағдыларды санайды.',
@@ -274,7 +295,7 @@ export const productTranslations = {
     roadmapDetails: {
       'sql-practice': 'Ретімен тақырыптар, тегін сабақтар және браузерде шешіліп, оқу базасында тексерілетін тапсырмалар.',
       'market-filters': 'Тек Қазақстандағы немесе тек қашықтан бос орындар және бастаушыларға арналған бөлім.',
-      'python-practice': 'Python үшін де сол формат: код браузерде орындалады, ештеңе орнатудың қажеті жоқ.',
+      'python-practice': 'Базалық типтерден CSV/JSON, кластар және pandas-қа дейінгі 12 тақырып: тегін материалдар және тікелей браузерде тексерілетін 20 тапсырма.',
       'return-visit': 'Мамандыққа қаншалықты жақындағаныңыз және өткен нәтижеден бері сұраныс қалай өзгергені.',
       'more-sources': 'Нарық шын мәнінде өтінім берілетін бос орындарды көбірек қамтуы үшін жергілікті дереккөздер қосу.',
       'kazakh-materials': 'Практиканың әр тақырыбы үшін қазақ тіліндегі жақсы тегін материалдарды табу.',

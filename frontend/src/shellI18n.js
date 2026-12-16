@@ -23,7 +23,7 @@ export const shellTranslations = {
   en: {
     nav: { best: 'Overview', all: 'Professions', roadmap: 'Learning roadmap', history: 'History' },
     navLabel: 'Results sections',
-    siteLinks: 'More on CareerFlow', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice', practiceMeta: 'CareerFlow · 20 tasks in the browser · free', practiceOpen: 'Practise',
+    siteLinks: 'More on CareerFlow', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice', practicePython: 'Python practice', practiceMeta: 'CareerFlow · 20 tasks in the browser · free', practiceOpen: 'Practise',
     results: 'Results',
     myResults: 'My results',
     assistant: 'AI Assistant',
@@ -97,7 +97,7 @@ export const shellTranslations = {
   ru: {
     nav: { best: 'Обзор', all: 'Профессии', roadmap: 'План обучения', history: 'История' },
     navLabel: 'Разделы результатов',
-    siteLinks: 'Ещё на сайте', marketFor: name => `Вакансии: ${name}`, practiceSql: 'Практика по SQL', practiceMeta: 'CareerFlow · 20 задач в браузере · бесплатно', practiceOpen: 'Решать',
+    siteLinks: 'Ещё на сайте', marketFor: name => `Вакансии: ${name}`, practiceSql: 'Практика по SQL', practicePython: 'Практика по Python', practiceMeta: 'CareerFlow · 20 задач в браузере · бесплатно', practiceOpen: 'Решать',
     results: 'Результаты',
     myResults: 'Мои результаты',
     assistant: 'ИИ-ассистент',
@@ -171,7 +171,7 @@ export const shellTranslations = {
   kk: {
     nav: { best: 'Шолу', all: 'Мамандықтар', roadmap: 'Оқу жоспары', history: 'Тарих' },
     navLabel: 'Нәтиже бөлімдері',
-    siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practiceMeta: 'CareerFlow · браузерде 20 тапсырма · тегін', practiceOpen: 'Шешу',
+    siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practicePython: 'Python практикасы', practiceMeta: 'CareerFlow · браузерде 20 тапсырма · тегін', practiceOpen: 'Шешу',
     results: 'Нәтижелер',
     myResults: 'Менің нәтижелерім',
     assistant: 'AI-көмекші',

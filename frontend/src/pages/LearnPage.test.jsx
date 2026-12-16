@@ -4,15 +4,23 @@ import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
 import * as practice from '../utils/sqlPractice'
+import * as pyPractice from '../utils/pythonPractice'
 import LearnPage from './LearnPage'
 
 jest.mock('../utils/api')
 jest.mock('../utils/sqlPractice', () => ({ ...jest.requireActual('../utils/sqlPractice'), runQuery: jest.fn() }))
+jest.mock('../utils/pythonPractice', () => ({
+  ...jest.requireActual('../utils/pythonPractice'),
+  preloadPython: jest.fn(() => Promise.resolve(true)),
+  runPythonTask: jest.fn(),
+}))
 
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
+  window.history.replaceState({}, '', '/learn')
+  pyPractice.preloadPython.mockResolvedValue(true)
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
@@ -28,7 +36,35 @@ const plan = {
     { id: 'design', title: 'Keys', summary: 'Design.', materials: [{ title: 'Keys', url: 'https://example.org/keys', lang: 'en', kind: 'docs', source: 'Docs' }], tasks: [] },
   ],
 }
-const render = async (lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}><LearnPage /></AppProvider>))
+
+const pythonPlan = {
+  skill: 'python',
+  title: 'Python',
+  intro: 'Python intro from the plan.',
+  dataset: {
+    description: 'Sample files in folder.',
+    files: { 'orders.csv': 'order_id,city,amount\n1,Almaty,15000\n' },
+  },
+  topics: [
+    {
+      id: 'variables-and-types',
+      title: 'Variables and numbers',
+      summary: 'Work with int and float.',
+      materials: [{ title: 'Python Tutorial', url: 'https://docs.python.org/3/tutorial/introduction.html', lang: 'en', kind: 'docs', source: 'Python Docs' }],
+      tasks: [
+        {
+          id: 'types-total-with-vat',
+          prompt: 'Return price with VAT.',
+          function: 'total_with_vat',
+          starter: 'def total_with_vat(price, vat_percent=12):\n    pass\n',
+          cases: [{ args: [10000], expected: 11200 }, { args: [35000, 0], expected: 35000 }],
+        },
+      ],
+    },
+  ],
+}
+
+const render = async (lang = 'en', props = {}) => act(async () => root.render(<AppProvider initialLanguage={lang}><LearnPage {...props} /></AppProvider>))
 const button = label => [...container.querySelectorAll('button')].find(node => node.textContent.includes(label))
 const type = async (field, value) => act(async () => {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, value)
@@ -40,10 +76,11 @@ test('shows topics, materials in order and the schema without data', async () =>
   await render('ru')
   const text = translations.ru.learn
   expect(api.getLearningPlan).toHaveBeenCalledWith('sql', 'ru')
+  expect(pyPractice.preloadPython).not.toHaveBeenCalled()
   expect(container.querySelector('h1').textContent).toBe(text.title)
   expect(container.textContent).toContain(text.progress(0, 1))
   expect(container.querySelector('#learn-topic').textContent).toBe('1. SELECT')
-  const materials = [...container.querySelectorAll('ul li a')].map(link => link.getAttribute('href'))
+  const materials = [...container.querySelectorAll('article ul li a')].map(link => link.getAttribute('href'))
   expect(materials).toEqual(['https://stepik.org/lesson/1/step/1', 'https://www.postgresql.org/docs/current/queries.html'])
   expect(container.textContent).toContain(text.signup)
   expect(container.querySelector('details pre').textContent).toContain('CREATE TABLE customers')
@@ -84,4 +121,64 @@ test('reports a failed plan load and retries', async () => {
   expect(container.querySelector('[role="alert"]').textContent).toContain(translations.en.learn.loadError)
   await act(async () => container.querySelector('[role="alert"] button').click())
   expect(container.querySelector('#learn-topic')).not.toBeNull()
+})
+
+test('runs Python tasks, displays print output, handles timeouts, and isolates progress from SQL', async () => {
+  localStorage.setItem('careerflow-learn-sql', JSON.stringify({ solved: ['names'], topic: 'select', drafts: {} }))
+  api.getLearningPlan.mockImplementation(skill => Promise.resolve(skill === 'python' ? pythonPlan : plan))
+
+  await render('en')
+  const pyLink = [...container.querySelectorAll('nav a')].find(a => a.getAttribute('href') === '/learn/python')
+  await act(async () => pyLink.click())
+
+  expect(window.location.pathname).toBe('/learn/python')
+  expect(api.getLearningPlan).toHaveBeenCalledWith('python', 'en')
+  expect(pyPractice.preloadPython).toHaveBeenCalled()
+
+  const text = translations.en.learn
+  expect(container.querySelector('h1').textContent).toBe(text.python.title)
+  expect(container.textContent).toContain(text.progress(0, 1))
+  expect(container.querySelector('details').textContent).toContain('orders.csv')
+
+  const editor = container.querySelector('textarea')
+  expect(editor.value).toContain('def total_with_vat')
+
+  // Wrong answer + captured print() output
+  pyPractice.runPythonTask.mockResolvedValueOnce({
+    status: 'wrong',
+    verdict: 'mismatch',
+    passed: 1,
+    total: 2,
+    call: 'total_with_vat(35000, 0)',
+    got: '39200',
+    expected: '35000',
+    stdout: 'debug price=35000\n',
+  })
+  await type(editor, 'def total_with_vat(price, vat_percent=12):\n    print("debug")\n    return round(price * 1.12)\n')
+  await act(async () => button(text.run).click())
+  expect(container.textContent).toContain('Passed 1 of 2 checks')
+  expect(container.textContent).toContain('debug price=35000')
+
+  // Infinite loop timeout
+  pyPractice.runPythonTask.mockRejectedValueOnce(new Error('timeout'))
+  await act(async () => button(text.run).click())
+  expect(container.textContent).toContain(text.python.timeout(3))
+
+  // Correct solution saves to careerflow-learn-python without touching careerflow-learn-sql
+  pyPractice.runPythonTask.mockResolvedValueOnce({
+    status: 'correct',
+    verdict: 'correct',
+    passed: 2,
+    total: 2,
+    stdout: 'done\n',
+  })
+  await act(async () => editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })))
+  expect(container.textContent).toContain(text.correct)
+  expect(container.textContent).toContain(text.python.passedAll(2))
+  expect(container.textContent).toContain('done')
+
+  const pySaved = JSON.parse(localStorage.getItem('careerflow-learn-python'))
+  const sqlSaved = JSON.parse(localStorage.getItem('careerflow-learn-sql'))
+  expect(pySaved.solved).toEqual(['types-total-with-vat'])
+  expect(sqlSaved.solved).toEqual(['names'])
 })

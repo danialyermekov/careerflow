@@ -30,6 +30,10 @@
       "title": "SQL Practice with Free Lessons | CareerFlow",
       "description": "Learn SQL topic by topic with free lessons and practice tasks checked right in your browser on a small online shop database."
     },
+    "/learn/python": {
+      "title": "Python Practice with Free Lessons | CareerFlow",
+      "description": "Learn Python from core types and collections to files, classes and pandas with free lessons and 20 coding tasks checked right in your browser."
+    },
     "/privacy": {
       "title": "Privacy Policy | CareerFlow",
       "description": "Read how CareerFlow handles account information, recommendations, roadmap progress, feedback and optional AI provider keys."

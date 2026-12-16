@@ -2,6 +2,12 @@
 export const productUpdates = [{
   date: '2026-12-16',
   dateLabel: 'availabilityVerified',
+  commit: 'e532fdbdf04b1d2cbaf593bfae83dd1519be0319',
+  title: 'practiceRelease',
+  changes: 'practiceChanges',
+}, {
+  date: '2026-12-16',
+  dateLabel: 'availabilityVerified',
   commit: 'bdf99efe3c8328e3b799f59581fba7c5fec89c75',
   title: 'marketRelease',
   changes: 'marketChanges',
@@ -28,8 +34,8 @@ export const productUpdates = [{
 // Shown in this order; a group without items is hidden. Every key needs roadmapItems and roadmapDetails
 // in productI18n.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
-  inProgress: ['sql-practice', 'market-filters'],
-  planned: ['python-practice', 'return-visit'],
-  completed: ['live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
+  inProgress: [],
+  planned: ['return-visit'],
+  completed: ['python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
   exploring: ['more-sources', 'kazakh-materials', 'recommendation-quality'],
 }

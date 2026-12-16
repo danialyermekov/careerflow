@@ -8,7 +8,7 @@ from api.routes import site
 def built_client(tmp_path, monkeypatch):
     for page in site.PUBLIC_PAGES:
         directory = tmp_path / page
-        directory.mkdir(exist_ok=True)
+        directory.mkdir(parents=True, exist_ok=True)
         (directory / 'index.html').write_text(f'<html><h1>Public {page or "home"}</h1></html>', encoding='utf8')
     (tmp_path / 'app-shell.html').write_text('<meta name="robots" content="noindex, follow"><div id="root"></div>', encoding='utf8')
     (tmp_path / 'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: https://careerflow.live/sitemap.xml\n')
@@ -17,6 +17,8 @@ def built_client(tmp_path, monkeypatch):
     (tmp_path / 'static/js/main.123abc.js').write_text('console.log("public bundle")')
     (tmp_path / 'sqljs').mkdir()
     (tmp_path / 'sqljs/sql-wasm.wasm').write_bytes(b'\0asm')
+    (tmp_path / 'python').mkdir()
+    (tmp_path / 'python/worker.js').write_text('self.onmessage = () => {}', encoding='utf8')
     monkeypatch.setattr(site, 'FRONTEND_BUILD_DIR', tmp_path)
     with TestClient(main.app) as client:
         yield client
@@ -106,3 +108,6 @@ def test_practice_sql_engine_is_served_as_webassembly(built_client):
     assert response.status_code == 200
     assert response.headers['content-type'] == 'application/wasm'
     assert built_client.get('/sqljs/missing.js').status_code == 404
+    worker = built_client.get('/python/worker.js')
+    assert worker.status_code == 200
+    assert built_client.get('/python/missing.js').status_code == 404

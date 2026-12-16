@@ -1,0 +1,610 @@
+{
+  "skill": "python",
+  "title": {"en": "Python", "ru": "Python", "kk": "Python"},
+  "intro": {
+    "en": "Python is the primary language in data analytics, machine learning, data engineering, QA automation and many backend roles in Kazakhstan. The 12 topics move from basic types and collections to files, classes and pandas; code runs right in your browser and is checked on multiple test inputs.",
+    "ru": "Python — основной язык в аналитике данных, машинном обучении, дата-инжиниринге, автотестах и заметной части бэкенд-вакансий в Казахстане. 12 тем ведут от базовых типов и коллекций до файлов, классов и pandas; код выполняется прямо в браузере и проверяется на нескольких тестовых наборах.",
+    "kk": "Python — Қазақстандағы деректер аналитикасы, машиналық оқыту, деректер инжинирингі, автотесттер және көптеген бэкенд бос орындарындағы негізгі тіл. 12 тақырып базалық типтер мен жиындардан бастап файлдар, кластар және pandas-қа дейін қамтиды; код тікелей браузерде орындалып, бірнеше тест кірісінде тексеріледі."
+  },
+  "dataset": {
+    "description": {
+      "en": "Write the requested Python function or class; each run executes in a clean temporary folder containing orders.csv and services.json for file and pandas tasks. Any print() output is shown below the editor.",
+      "ru": "Напишите указанную в условии функцию или класс; каждый запуск выполняется в чистой временной папке, где уже лежат orders.csv и services.json для задач на файлы и pandas. Любой вывод print() показывается под редактором.",
+      "kk": "Шартта көрсетілген функцияны немесе класты жазыңыз; әр іске қосу orders.csv және services.json файлдары бар таза уақытша бумада орындалады. Кез келген print() шығысы редактордың астында көрсетіледі."
+    },
+    "files": {
+      "orders.csv": "order_id,city,status,amount\n101,Almaty,delivered,45000\n102,Astana,delivered,18000\n103,Almaty,cancelled,32000\n104,Shymkent,delivered,25000\n105,Astana,delivered,42000\n106,Almaty,delivered,15000\n107,Karaganda,new,12000\n",
+      "services.json": "{\n  \"services\": [\n    {\"name\": \"auth\", \"active\": true, \"latency_ms\": 45},\n    {\"name\": \"recommendations\", \"active\": true, \"latency_ms\": 180},\n    {\"name\": \"legacy-export\", \"active\": false, \"latency_ms\": 90},\n    {\"name\": \"heavy-report\", \"active\": true, \"latency_ms\": 420},\n    {\"name\": \"vacancies\", \"active\": true, \"latency_ms\": 110}\n  ]\n}\n"
+    }
+  },
+  "topics": [
+    {
+      "id": "variables-and-types",
+      "title": {
+        "en": "Variables, numbers and booleans",
+        "ru": "Переменные, числа и логический тип",
+        "kk": "Айнымалылар, сандар және логикалық тип"
+      },
+      "summary": {
+        "en": "Work with int, float and bool, arithmetic, rounding and boolean expressions.",
+        "ru": "Работа с int, float и bool, арифметика, округление и логические выражения.",
+        "kk": "int, float және bool типтерімен жұмыс, арифметика, дөңгелектеу және логикалық өрнектер."
+      },
+      "materials": [
+        {"title": "Енгізу, шығару және сандар — Python тілі 2.0", "url": "https://stepik.org/lesson/793596/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Команды print() и input(), переменные — Поколение Python", "url": "https://stepik.org/lesson/265077/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Числовые типы данных: int, float — Поколение Python", "url": "https://stepik.org/lesson/265105/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Тип данных bool — Поколение Python", "url": "https://stepik.org/lesson/440563/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "An Informal Introduction to Python", "url": "https://docs.python.org/3/tutorial/introduction.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Variables and Types", "url": "https://www.learnpython.org/en/Variables_and_Types", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "types-total-with-vat",
+          "prompt": {
+            "en": "Write total_with_vat(price, vat_percent=12) that returns the price including VAT rounded to the nearest whole tenge with round().",
+            "ru": "Напишите функцию total_with_vat(price, vat_percent=12), которая возвращает цену с учётом НДС, округлённую до целых тенге через round().",
+            "kk": "ҚҚС қосылған бағаны round() арқылы бүтін теңгеге дейін дөңгелектеп қайтаратын total_with_vat(price, vat_percent=12) функциясын жазыңыз."
+          },
+          "function": "total_with_vat",
+          "starter": "def total_with_vat(price, vat_percent=12):\n    pass\n",
+          "solution": "def total_with_vat(price, vat_percent=12):\n    return round(price * (1 + vat_percent / 100))\n",
+          "cases": [
+            {"args": [10000]},
+            {"args": [35000, 0]},
+            {"args": [1999, 12]},
+            {"args": [2500, 16]}
+          ]
+        },
+        {
+          "id": "types-free-delivery",
+          "prompt": {
+            "en": "Write is_free_delivery(order_total, city) that returns True if order_total is at least 15000, or if city is 'Almaty' and order_total is at least 10000; otherwise return False.",
+            "ru": "Напишите функцию is_free_delivery(order_total, city), которая возвращает True, если order_total не меньше 15000 либо если city равен 'Almaty' и order_total не меньше 10000; иначе False.",
+            "kk": "order_total кемінде 15000 болса немесе city мәні 'Almaty' болып, order_total кемінде 10000 болса True, әйтпесе False қайтаратын is_free_delivery(order_total, city) функциясын жазыңыз."
+          },
+          "function": "is_free_delivery",
+          "starter": "def is_free_delivery(order_total, city):\n    pass\n",
+          "solution": "def is_free_delivery(order_total, city):\n    return bool(order_total >= 15000 or (city == 'Almaty' and order_total >= 10000))\n",
+          "cases": [
+            {"args": [12000, "Almaty"]},
+            {"args": [12000, "Astana"]},
+            {"args": [15000, "Shymkent"]},
+            {"args": [9999, "Almaty"]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strings",
+      "title": {
+        "en": "Strings, slicing and methods",
+        "ru": "Строки, срезы и методы",
+        "kk": "Жолдар, кесінділер және әдістер"
+      },
+      "summary": {
+        "en": "Clean text with strip, lower/upper, split/join, slicing and f-strings.",
+        "ru": "Очистка текста через strip, lower/upper, split/join, срезы и f-строки.",
+        "kk": "strip, lower/upper, split/join, кесінділер және f-жолдар арқылы мәтінді өңдеу."
+      },
+      "materials": [
+        {"title": "Жолдар (str) — Python тілі 2.0", "url": "https://stepik.org/lesson/795739/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Срезы — Поколение Python", "url": "https://stepik.org/lesson/302627/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Методы строк. Часть 1 — Поколение Python", "url": "https://stepik.org/lesson/296416/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Text Sequence Type — str", "url": "https://docs.python.org/3/library/stdtypes.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Basic String Operations", "url": "https://www.learnpython.org/en/Basic_String_Operations", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "strings-normalize-email",
+          "prompt": {
+            "en": "Write normalize_email(raw) that trims spaces and lowercases the address. If there is not exactly one '@' with non-empty text on both sides, return None.",
+            "ru": "Напишите функцию normalize_email(raw), которая убирает пробелы по краям и приводит адрес к нижнему регистру. Если в строке не ровно один символ '@' с непустыми частями слева и справа, верните None.",
+            "kk": "Шеткі бос орындарды алып тастап, адресті кіші әріпке келтіретін normalize_email(raw) функциясын жазыңыз. Егер жолда екі жағы да бос емес дәл бір '@' таңбасы болмаса, None қайтарыңыз."
+          },
+          "function": "normalize_email",
+          "starter": "def normalize_email(raw):\n    pass\n",
+          "solution": "def normalize_email(raw):\n    cleaned = raw.strip().lower()\n    parts = cleaned.split('@')\n    if len(parts) != 2 or not parts[0] or not parts[1]:\n        return None\n    return cleaned\n",
+          "cases": [
+            {"args": ["  Aigerim@Example.KZ  "]},
+            {"args": ["invalid-email"]},
+            {"args": ["@example.kz"]},
+            {"args": ["user@sub@example.kz"]}
+          ]
+        },
+        {
+          "id": "strings-parse-sku",
+          "prompt": {
+            "en": "Write parse_sku(code) that trims spaces, uppercases a hyphen-separated code like ' el-4500-kz ' and returns its first two parts joined by ':' (for example, 'EL:4500').",
+            "ru": "Напишите функцию parse_sku(code), которая убирает пробелы по краям, переводит код вида ' el-4500-kz ' в верхний регистр и возвращает первые две части через ':' (например, 'EL:4500').",
+            "kk": "Шеткі бос орындарды өшіріп, ' el-4500-kz ' сияқты дефиспен бөлінген кодты бас әріпке ауыстырып, алғашқы екі бөлігін ':' арқылы қосып қайтаратын parse_sku(code) функциясын жазыңыз (мысалы, 'EL:4500')."
+          },
+          "function": "parse_sku",
+          "starter": "def parse_sku(code):\n    pass\n",
+          "solution": "def parse_sku(code):\n    parts = code.strip().upper().split('-')\n    return f'{parts[0]}:{parts[1]}'\n",
+          "cases": [
+            {"args": ["  el-4500-kz "]},
+            {"args": ["fn-0092-alm-warehouse"]},
+            {"args": ["st-15"]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lists-and-tuples",
+      "title": {
+        "en": "Lists, tuples and sorting",
+        "ru": "Списки, кортежи и сортировка",
+        "kk": "Тізімдер, кортеждер және сұрыптау"
+      },
+      "summary": {
+        "en": "Index, slice, deduplicate and sort sequences without unintended in-place side effects.",
+        "ru": "Индексация, срезы, удаление дубликатов и сортировка последовательностей без нежелательной мутации исходных данных.",
+        "kk": "Бастапқы деректерді бүлдірмей тізбектерді индекстеу, кесу, телнұсқаларды жою және сұрыптау."
+      },
+      "materials": [
+        {"title": "Тізбектер (Lists) — Python тілі 2.0", "url": "https://stepik.org/lesson/795741/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Введение в списки — Поколение Python", "url": "https://stepik.org/lesson/324750/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Сортировка списков — Поколение Python", "url": "https://stepik.org/lesson/310445/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Введение в кортежи — Поколение Python", "url": "https://stepik.org/lesson/443989/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Data Structures — Lists and Tuples", "url": "https://docs.python.org/3/tutorial/datastructures.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Lists", "url": "https://www.learnpython.org/en/Lists", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "lists-top-prices",
+          "prompt": {
+            "en": "Write top_unique_prices(prices, n=3) that returns up to n highest distinct prices in descending order.",
+            "ru": "Напишите функцию top_unique_prices(prices, n=3), которая возвращает не более n самых высоких уникальных цен по убыванию.",
+            "kk": "Ең жоғары бірегей бағалардың кемімелі ретпен n-ге дейінгі тізімін қайтаратын top_unique_prices(prices, n=3) функциясын жазыңыз."
+          },
+          "function": "top_unique_prices",
+          "starter": "def top_unique_prices(prices, n=3):\n    pass\n",
+          "solution": "def top_unique_prices(prices, n=3):\n    return sorted(set(prices), reverse=True)[:n]\n",
+          "cases": [
+            {"args": [[60000, 450000, 120000, 450000, 35000, 85000]]},
+            {"args": [[1500, 1500], 3]},
+            {"args": [[10, 50, 30, 20], 2]},
+            {"args": [[]]}
+          ]
+        },
+        {
+          "id": "lists-daily-changes",
+          "prompt": {
+            "en": "Write daily_changes(counts) that returns a list of day-to-day differences counts[i] - counts[i - 1] for consecutive elements (an empty list if counts has fewer than 2 items).",
+            "ru": "Напишите функцию daily_changes(counts), которая возвращает список изменений между соседними днями counts[i] - counts[i - 1] (пустой список, если элементов меньше двух).",
+            "kk": "Көршілес күндер арасындағы counts[i] - counts[i - 1] айырмаларының тізімін қайтаратын daily_changes(counts) функциясын жазыңыз (элемент саны екіден аз болса, бос тізім)."
+          },
+          "function": "daily_changes",
+          "starter": "def daily_changes(counts):\n    pass\n",
+          "solution": "def daily_changes(counts):\n    return [counts[i] - counts[i - 1] for i in range(1, len(counts))]\n",
+          "cases": [
+            {"args": [[120, 135, 130, 142]]},
+            {"args": [[50]]},
+            {"args": [[]]},
+            {"args": [[10, 10, 7]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dicts-and-sets",
+      "title": {
+        "en": "Dictionaries and sets",
+        "ru": "Словари и множества",
+        "kk": "Сөздіктер және жиындар"
+      },
+      "summary": {
+        "en": "Count and merge key-value records with dict.get and compute fast set differences.",
+        "ru": "Агрегация и объединение записей через словари (dict.get) и быстрые операции над множествами.",
+        "kk": "Сөздіктер (dict.get) арқылы жазбаларды біріктіру және жиындармен жылдам операциялар."
+      },
+      "materials": [
+        {"title": "Сөздіктер (Dictionaries) — Python тілі 2.0", "url": "https://stepik.org/lesson/795745/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Введение в словари в Python — Поколение Python", "url": "https://stepik.org/lesson/488832/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Методы словарей — Поколение Python", "url": "https://stepik.org/lesson/446696/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Введение в множества в Python — Поколение Python", "url": "https://stepik.org/lesson/481524/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Dictionaries", "url": "https://www.learnpython.org/en/Dictionaries", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "dicts-merge-stock",
+          "prompt": {
+            "en": "Write merge_stock(first, second) that combines two {sku: quantity} dicts by summing quantities per SKU and keeps only SKUs whose total quantity is greater than 0.",
+            "ru": "Напишите функцию merge_stock(first, second), которая объединяет два словаря {sku: quantity}, суммируя остатки по каждому артикулу, и оставляет только артикулы с итоговым количеством больше 0.",
+            "kk": "Екі {sku: quantity} сөздігін әр артикул бойынша қосындылап біріктіретін және қорытынды саны 0-ден үлкен артикулдарды ғана қалдыратын merge_stock(first, second) функциясын жазыңыз."
+          },
+          "function": "merge_stock",
+          "starter": "def merge_stock(first, second):\n    pass\n",
+          "solution": "def merge_stock(first, second):\n    merged = dict(first)\n    for sku, qty in second.items():\n        merged[sku] = merged.get(sku, 0) + qty\n    return {sku: qty for sku, qty in merged.items() if qty > 0}\n",
+          "cases": [
+            {"args": [{"laptop": 3, "desk": 0}, {"laptop": 2, "chair": 5}]},
+            {"args": [{"pen": 4}, {"pen": -4, "notebook": 10}]},
+            {"args": [{}, {}]}
+          ]
+        },
+        {
+          "id": "dicts-missing-skills",
+          "prompt": {
+            "en": "Write missing_skills(required, known) that compares skill names case-insensitively and returns a sorted list of unique lowercase required skills missing from known.",
+            "ru": "Напишите функцию missing_skills(required, known), которая сравнивает названия навыков без учёта регистра и возвращает отсортированный список уникальных требуемых навыков в нижнем регистре, которых нет в known.",
+            "kk": "Дағды атауларын регистрді ескермей салыстырып, known ішінде жоқ бірегей талап етілетін дағдыларды кіші әріппен сұрыпталған тізім ретінде қайтаратын missing_skills(required, known) функциясын жазыңыз."
+          },
+          "function": "missing_skills",
+          "starter": "def missing_skills(required, known):\n    pass\n",
+          "solution": "def missing_skills(required, known):\n    have = {s.strip().lower() for s in known}\n    need = {s.strip().lower() for s in required}\n    return sorted(need - have)\n",
+          "cases": [
+            {"args": [["Python", "SQL", "Docker", "SQL"], ["python"]]},
+            {"args": [["FastAPI", "PostgreSQL"], ["fastapi", "postgresql", "git"]]},
+            {"args": [[], ["python"]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conditions-and-loops",
+      "title": {
+        "en": "Conditions and loops",
+        "ru": "Условия и циклы",
+        "kk": "Шарттар және циклдер"
+      },
+      "summary": {
+        "en": "Branch with if/elif/else and scan sequences in a single pass with for and while.",
+        "ru": "Ветвление через if/elif/else и однопроходная обработка последовательностей циклами for и while.",
+        "kk": "if/elif/else арқылы тармақталу және for мен while циклдері арқылы тізбектерді өңдеу."
+      },
+      "materials": [
+        {"title": "Шартты операторлар — Python тілі 2.0", "url": "https://stepik.org/lesson/795601/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "For циклі — Python тілі 2.0", "url": "https://stepik.org/lesson/795738/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Выбор из двух — Поколение Python", "url": "https://stepik.org/lesson/265081/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Цикл for — Поколение Python", "url": "https://stepik.org/lesson/265118/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "More Control Flow Tools", "url": "https://docs.python.org/3/tutorial/controlflow.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Loops", "url": "https://www.learnpython.org/en/Loops", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "loops-price-band",
+          "prompt": {
+            "en": "Write price_band(price) that returns 'budget' for prices below 20000, 'mid' from 20000 to 100000 inclusive, and 'premium' above 100000.",
+            "ru": "Напишите функцию price_band(price), которая возвращает 'budget' при цене меньше 20000, 'mid' от 20000 до 100000 включительно и 'premium' выше 100000.",
+            "kk": "Баға 20000-нан төмен болса 'budget', 20000-нан 100000-ға дейін (қоса алғанда) 'mid', ал 100000-нан жоғары болса 'premium' қайтаратын price_band(price) функциясын жазыңыз."
+          },
+          "function": "price_band",
+          "starter": "def price_band(price):\n    pass\n",
+          "solution": "def price_band(price):\n    if price < 20000:\n        return 'budget'\n    if price <= 100000:\n        return 'mid'\n    return 'premium'\n",
+          "cases": [
+            {"args": [18000]},
+            {"args": [20000]},
+            {"args": [100000]},
+            {"args": [450000]}
+          ]
+        },
+        {
+          "id": "loops-positive-streak",
+          "prompt": {
+            "en": "Write longest_positive_streak(values) that returns the length of the longest consecutive run of numbers strictly greater than 0.",
+            "ru": "Напишите функцию longest_positive_streak(values), которая возвращает длину самой длинной непрерывной серии чисел строго больше 0.",
+            "kk": "0-ден қатаң үлкен сандардың ең ұзын үздіксіз тізбегінің ұзындығын қайтаратын longest_positive_streak(values) функциясын жазыңыз."
+          },
+          "function": "longest_positive_streak",
+          "starter": "def longest_positive_streak(values):\n    pass\n",
+          "solution": "def longest_positive_streak(values):\n    best = current = 0\n    for v in values:\n        if v > 0:\n            current += 1\n            if current > best:\n                best = current\n        else:\n            current = 0\n    return best\n",
+          "cases": [
+            {"args": [[3, 5, 0, 2, 4, 1, -1, 8]]},
+            {"args": [[0, -2, 0]]},
+            {"args": [[]]},
+            {"args": [[1, 2, 3, 4]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "functions",
+      "title": {
+        "en": "Functions, defaults and sorting keys",
+        "ru": "Функции, аргументы и ключи сортировки",
+        "kk": "Функциялар, аргументтер және сұрыптау кілттері"
+      },
+      "summary": {
+        "en": "Design reusable functions with default parameters, return values and custom sort keys.",
+        "ru": "Чистые функции со значениями по умолчанию, возвратом результата и составными ключами сортировки.",
+        "kk": "Әдепкі мәндері, қайтарылатын нәтижесі және құрама сұрыптау кілттері бар функциялар."
+      },
+      "materials": [
+        {"title": "Функция және рекурсия — Python тілі 2.0", "url": "https://stepik.org/lesson/795742/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
+        {"title": "Функции с возвратом значения. Часть 1 — Поколение Python", "url": "https://stepik.org/lesson/331754/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Позиционные и именованные аргументы — Поколение Python", "url": "https://stepik.org/lesson/503029/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Defining Functions", "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Functions", "url": "https://www.learnpython.org/en/Functions", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "functions-order-total",
+          "prompt": {
+            "en": "Write checkout_total(items, discount_percent=0, delivery_fee=1500) where items is a list of [price, qty] pairs. Return 0 for an empty list; otherwise subtract discount_percent from the subtotal, round() to whole tenge, and add delivery_fee only if the discounted subtotal is below 20000.",
+            "ru": "Напишите функцию checkout_total(items, discount_percent=0, delivery_fee=1500), где items — список пар [price, qty]. Для пустого списка верните 0; иначе вычтите скидку discount_percent из суммы товаров, округлите через round() и добавьте delivery_fee, только если сумма после скидки меньше 20000.",
+            "kk": "items [price, qty] жұптарының тізімі болатын checkout_total(items, discount_percent=0, delivery_fee=1500) функциясын жазыңыз. Тізім бос болса 0 қайтарыңыз; әйтпесе тауар сомасынан discount_percent жеңілдігін шегеріп, round() арқылы дөңгелектеп, жеңілдіктен кейінгі сома 20000-нан аз болғанда ғана delivery_fee қосыңыз."
+          },
+          "function": "checkout_total",
+          "starter": "def checkout_total(items, discount_percent=0, delivery_fee=1500):\n    pass\n",
+          "solution": "def checkout_total(items, discount_percent=0, delivery_fee=1500):\n    if not items:\n        return 0\n    subtotal = sum(price * qty for price, qty in items)\n    discounted = round(subtotal * (1 - discount_percent / 100))\n    return discounted + (delivery_fee if discounted < 20000 else 0)\n",
+          "cases": [
+            {"args": [[[5000, 2], [3000, 1]]]},
+            {"args": [[[12000, 2]], 10]},
+            {"args": [[[10000, 2]], 10, 2000]},
+            {"args": [[]]}
+          ]
+        },
+        {
+          "id": "functions-rank-vacancies",
+          "prompt": {
+            "en": "Write rank_vacancies(vacancies) that takes a list of {'title': str, 'salary': int} dicts and returns the list of titles sorted by salary descending, breaking ties by title alphabetically.",
+            "ru": "Напишите функцию rank_vacancies(vacancies), которая принимает список словарей {'title': str, 'salary': int} и возвращает список названий title по убыванию salary, а при равной зарплате — по алфавиту title.",
+            "kk": "{'title': str, 'salary': int} сөздіктер тізімін қабылдап, salary кему ретімен (тең болғанда title әліпби ретімен) сұрыпталған title атаулар тізімін қайтаратын rank_vacancies(vacancies) функциясын жазыңыз."
+          },
+          "function": "rank_vacancies",
+          "starter": "def rank_vacancies(vacancies):\n    pass\n",
+          "solution": "def rank_vacancies(vacancies):\n    ordered = sorted(vacancies, key=lambda item: (-item['salary'], item['title']))\n    return [item['title'] for item in ordered]\n",
+          "cases": [
+            {"args": [[{"title": "QA Engineer", "salary": 450000}, {"title": "Data Analyst", "salary": 550000}, {"title": "Backend Developer", "salary": 550000}]]},
+            {"args": [[]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comprehensions",
+      "title": {
+        "en": "List, set and dict comprehensions",
+        "ru": "Списочные и словарные включения",
+        "kk": "Тізімдік және сөздіктік өрнектер"
+      },
+      "summary": {
+        "en": "Transform and filter collections concisely with list, set and dictionary comprehensions.",
+        "ru": "Компактное преобразование и фильтрация коллекций с помощью list, set и dict comprehensions.",
+        "kk": "list, set және dict comprehensions көмегімен жиындарды ықшам түрлендіру және сүзу."
+      },
+      "materials": [
+        {"title": "Списочные выражения — Поколение Python", "url": "https://stepik.org/lesson/326725/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Вложенные словари и генераторы словарей — Поколение Python", "url": "https://stepik.org/lesson/446698/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "List Comprehensions", "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "List Comprehensions Tutorial", "url": "https://www.learnpython.org/en/List_Comprehensions", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "comp-invert-emails",
+          "prompt": {
+            "en": "Write invert_emails(users) that takes {user_id: email_or_none} and returns {cleaned_email: user_id} with trimmed lowercase emails, skipping None and blank strings.",
+            "ru": "Напишите функцию invert_emails(users), которая по словарю {user_id: email_or_none} строит словарь {cleaned_email: user_id} с email в нижнем регистре без крайних пробелов, пропуская None и пустые строки.",
+            "kk": "{user_id: email_or_none} сөздігінен None және бос жолдарды өткізіп жіберіп, кіші әріптегі тазартылған email арқылы {cleaned_email: user_id} сөздігін құратын invert_emails(users) функциясын жазыңыз."
+          },
+          "function": "invert_emails",
+          "starter": "def invert_emails(users):\n    pass\n",
+          "solution": "def invert_emails(users):\n    return {email.strip().lower(): uid for uid, email in users.items() if isinstance(email, str) and email.strip()}\n",
+          "cases": [
+            {"args": [{"u1": " Aigerim@Example.kz ", "u2": null, "u3": "   ", "u4": "daniyar@example.kz"}]},
+            {"args": [{}]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": {
+        "en": "Handling errors with try and except",
+        "ru": "Обработка ошибок: try и except",
+        "kk": "Қателерді өңдеу: try және except"
+      },
+      "summary": {
+        "en": "Catch specific exceptions like ValueError and KeyError without hiding real bugs.",
+        "ru": "Перехват конкретных исключений (ValueError, KeyError) при разборе грязных входных данных без маскировки багов.",
+        "kk": "Нақты ерекше жағдайларды (ValueError, KeyError) ұстау және кіріс деректерін қауіпсіз талдау."
+      },
+      "materials": [
+        {"title": "Ошибки и исключения — Python: основы и применение", "url": "https://stepik.org/lesson/24463/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Errors and Exceptions", "url": "https://docs.python.org/3/tutorial/errors.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Built-in Exceptions", "url": "https://docs.python.org/3/library/exceptions.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "Exception Handling", "url": "https://www.learnpython.org/en/Exception_Handling", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+      ],
+      "tasks": [
+        {
+          "id": "exceptions-parse-amounts",
+          "prompt": {
+            "en": "Write parse_amounts(raw_items) that converts valid non-negative integer strings in raw_items to int, skipping malformed values (such as 'n/a' or '12.5') and numbers below 0.",
+            "ru": "Напишите функцию parse_amounts(raw_items), которая преобразует корректные неотрицательные целые числа из списка строк raw_items в int, пропуская некорректные записи (например, 'n/a' или '12.5') и отрицательные значения.",
+            "kk": "raw_items жолдар тізіміндегі жарамды теріс емес бүтін сандарды int типіне айналдыратын, ал қате жазбаларды ('n/a', '12.5') және теріс мәндерді өткізіп жіберетін parse_amounts(raw_items) функциясын жазыңыз."
+          },
+          "function": "parse_amounts",
+          "starter": "def parse_amounts(raw_items):\n    pass\n",
+          "solution": "def parse_amounts(raw_items):\n    out = []\n    for item in raw_items:\n        try:\n            val = int(str(item).strip())\n        except (ValueError, TypeError):\n            continue\n        if val >= 0:\n            out.append(val)\n    return out\n",
+          "cases": [
+            {"args": [[" 1500 ", "n/a", "-20", "0", "4200", "12.5", ""]]},
+            {"args": [["bad", "-1"]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "files-csv-json",
+      "title": {
+        "en": "Files, CSV and JSON",
+        "ru": "Файлы, CSV и JSON",
+        "kk": "Файлдар, CSV және JSON"
+      },
+      "summary": {
+        "en": "Read text files safely with context managers (with open) and standard csv and json modules.",
+        "ru": "Чтение файлов через контекстный менеджер with open и стандартные модули csv и json.",
+        "kk": "with open контекстік менеджері және стандартты csv мен json модульдері арқылы файлдарды оқу."
+      },
+      "materials": [
+        {"title": "Файловый ввод и вывод — Поколение Python", "url": "https://stepik.org/lesson/519124/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Распространённые форматы текстовых файлов: CSV, JSON — Python: основы и применение", "url": "https://stepik.org/lesson/24473/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "csv — CSV File Reading and Writing", "url": "https://docs.python.org/3/library/csv.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "json — JSON encoder and decoder", "url": "https://docs.python.org/3/library/json.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+      ],
+      "tasks": [
+        {
+          "id": "files-csv-revenue",
+          "prompt": {
+            "en": "Write delivered_revenue_by_city(csv_path='orders.csv') that reads a CSV file with columns order_id,city,status,amount and returns a dict {city: total_amount} summed over rows where status == 'delivered'.",
+            "ru": "Напишите функцию delivered_revenue_by_city(csv_path='orders.csv'), которая читает CSV-файл со столбцами order_id,city,status,amount и возвращает словарь {city: total_amount} с суммой amount по строкам со статусом 'delivered'.",
+            "kk": "order_id,city,status,amount бағандары бар CSV файлын оқып, status == 'delivered' жолдары бойынша amount қосындысынан {city: total_amount} сөздігін қайтаратын delivered_revenue_by_city(csv_path='orders.csv') функциясын жазыңыз."
+          },
+          "function": "delivered_revenue_by_city",
+          "starter": "import csv\n\ndef delivered_revenue_by_city(csv_path='orders.csv'):\n    pass\n",
+          "solution": "import csv\n\ndef delivered_revenue_by_city(csv_path='orders.csv'):\n    totals = {}\n    with open(csv_path, encoding='utf-8', newline='') as handle:\n        for row in csv.DictReader(handle):\n            if row['status'] == 'delivered':\n                city = row['city']\n                totals[city] = totals.get(city, 0) + int(row['amount'])\n    return totals\n",
+          "files": {
+            "march_orders.csv": "order_id,city,status,amount\n1,Astana,delivered,9000\n2,Astana,cancelled,5000\n3,Karaganda,delivered,14000\n"
+          },
+          "cases": [
+            {"args": ["orders.csv"]},
+            {"args": ["march_orders.csv"]}
+          ]
+        },
+        {
+          "id": "files-json-services",
+          "prompt": {
+            "en": "Write fast_active_services(json_path='services.json', max_latency=200) that reads a JSON file with a 'services' list and returns sorted names of services where active is True and latency_ms <= max_latency.",
+            "ru": "Напишите функцию fast_active_services(json_path='services.json', max_latency=200), которая читает JSON-файл со списком 'services' и возвращает отсортированный список имён name активных сервисов (active == True) с latency_ms <= max_latency.",
+            "kk": "'services' тізімі бар JSON файлын оқып, active == True және latency_ms <= max_latency шартын қанағаттандыратын сервистердің сұрыпталған name тізімін қайтаратын fast_active_services(json_path='services.json', max_latency=200) функциясын жазыңыз."
+          },
+          "function": "fast_active_services",
+          "starter": "import json\n\ndef fast_active_services(json_path='services.json', max_latency=200):\n    pass\n",
+          "solution": "import json\n\ndef fast_active_services(json_path='services.json', max_latency=200):\n    with open(json_path, encoding='utf-8') as handle:\n        payload = json.load(handle)\n    return sorted(\n        item['name'] for item in payload.get('services', [])\n        if item.get('active') and item.get('latency_ms', 0) <= max_latency\n    )\n",
+          "cases": [
+            {"args": ["services.json"]},
+            {"args": ["services.json", 120]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "collections-and-itertools",
+      "title": {
+        "en": "collections and itertools",
+        "ru": "Модули collections и itertools",
+        "kk": "collections және itertools модульдері"
+      },
+      "summary": {
+        "en": "Count frequencies with Counter, group items with defaultdict and chain iterators cleanly.",
+        "ru": "Подсчёт частот через Counter, группировка через defaultdict и работа с итераторами.",
+        "kk": "Counter арқылы жиілікті санау, defaultdict арқылы топтау және итераторлармен жұмыс."
+      },
+      "materials": [
+        {"title": "Итераторы и генераторы — Python: основы и применение", "url": "https://stepik.org/lesson/24464/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "collections — Container datatypes", "url": "https://docs.python.org/3/library/collections.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "itertools — Functions creating iterators", "url": "https://docs.python.org/3/library/itertools.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+      ],
+      "tasks": [
+        {
+          "id": "collections-top-skills",
+          "prompt": {
+            "en": "Write top_vacancy_skills(postings, limit=3) where postings is a list of skill lists. Count in how many postings each skill appears (a skill repeated inside one posting counts once) and return up to limit pairs [skill, count] sorted by count descending, then skill alphabetically.",
+            "ru": "Напишите функцию top_vacancy_skills(postings, limit=3), где postings — список списков навыков по вакансиям. Посчитайте, в скольких вакансиях встречается каждый навык (повтор внутри одной вакансии считается один раз), и верните до limit пар [skill, count] по убыванию count, а при равенстве — по алфавиту skill.",
+            "kk": "postings бос орындар бойынша дағды тізімдерінің тізімі болатын top_vacancy_skills(postings, limit=3) функциясын жазыңыз. Әр дағды қанша бос орында кездесетінін санап (бір бос орын ішіндегі қайталану бір рет есептеледі), count кемуімен, тең болса skill әліпбиімен сұрыпталған limit-ке дейінгі [skill, count] жұптарын қайтарыңыз."
+          },
+          "function": "top_vacancy_skills",
+          "starter": "from collections import Counter\n\ndef top_vacancy_skills(postings, limit=3):\n    pass\n",
+          "solution": "from collections import Counter\n\ndef top_vacancy_skills(postings, limit=3):\n    counts = Counter(skill for skills in postings for skill in set(skills))\n    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]\n    return [[skill, count] for skill, count in ordered]\n",
+          "cases": [
+            {"args": [[["python", "sql", "python"], ["sql", "docker"], ["python", "sql", "git"], ["docker", "git"]], 3]},
+            {"args": [[], 3]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "classes",
+      "title": {
+        "en": "Classes and state",
+        "ru": "Классы и состояние объекта",
+        "kk": "Кластар және объект күйі"
+      },
+      "summary": {
+        "en": "Encapsulate data and invariants in classes with __init__, methods and dataclasses.",
+        "ru": "Инкапсуляция данных и инвариантов в классах: __init__, методы экземпляра и dataclasses.",
+        "kk": "Кластарда деректер мен инварианттарды инкапсуляциялау: __init__, әдістер және dataclasses."
+      },
+      "materials": [
+        {"title": "Введение в классы — Python: основы и применение", "url": "https://stepik.org/lesson/24461/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
+        {"title": "Конструктор __init__ — ООП Python: Часть 1", "url": "https://stepik.org/lesson/1993919/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Classes", "url": "https://docs.python.org/3/tutorial/classes.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
+        {"title": "dataclasses — Data Classes", "url": "https://docs.python.org/3/library/dataclasses.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+      ],
+      "tasks": [
+        {
+          "id": "classes-wallet",
+          "prompt": {
+            "en": "Write a class Wallet with __init__(self, balance=0), deposit(self, amount) that adds amount to self.balance and returns the new balance, and spend(self, amount) that subtracts amount and returns True when amount <= self.balance, or leaves balance unchanged and returns False.",
+            "ru": "Напишите класс Wallet с конструктором __init__(self, balance=0), методом deposit(self, amount), который увеличивает self.balance на amount и возвращает новый баланс, и методом spend(self, amount), который списывает сумму и возвращает True при amount <= self.balance, иначе не меняет баланс и возвращает False.",
+            "kk": "__init__(self, balance=0) конструкторы, self.balance мәнін amount-қа арттырып жаңа теңгерімді қайтаратын deposit(self, amount) әдісі және amount <= self.balance болғанда соманы шегеріп True, әйтпесе теңгерімді өзгертпей False қайтаратын spend(self, amount) әдісі бар Wallet класын жазыңыз."
+          },
+          "function": "Wallet",
+          "starter": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        pass\n\n    def spend(self, amount):\n        pass\n",
+          "solution": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n        return self.balance\n\n    def spend(self, amount):\n        if amount <= self.balance:\n            self.balance -= amount\n            return True\n        return False\n",
+          "cases": [
+            {"args": [1000], "methods": [["deposit", [2500]], ["spend", [3000]], ["spend", [1000]], ["deposit", [0]]]},
+            {"args": [], "methods": [["spend", [1]], ["deposit", [500]], ["spend", [500]], ["deposit", [0]]]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pandas-basics",
+      "title": {
+        "en": "pandas essentials",
+        "ru": "Основы pandas",
+        "kk": "pandas негіздері"
+      },
+      "summary": {
+        "en": "Filter DataFrames, handle missing values and aggregate with groupby right in the browser via Pyodide.",
+        "ru": "Фильтрация DataFrame, заполнение пропусков и группировка через groupby прямо в браузере.",
+        "kk": "Тікелей браузерде DataFrame сүзу, бос мәндерді толтыру және groupby арқылы топтау."
+      },
+      "materials": [
+        {"title": "Объект DataFrame — Pandas для анализа данных", "url": "https://stepik.org/lesson/2235108/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Фильтрация строк — Pandas для анализа данных", "url": "https://stepik.org/lesson/2235722/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "Метод GroupBy — Pandas для анализа данных", "url": "https://stepik.org/lesson/2236882/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
+        {"title": "10 minutes to pandas", "url": "https://pandas.pydata.org/docs/user_guide/10min.html", "lang": "en", "kind": "docs", "source": "pandas"},
+        {"title": "How to calculate summary statistics", "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/06_calculate_statistics.html", "lang": "en", "kind": "docs", "source": "pandas"}
+      ],
+      "tasks": [
+        {
+          "id": "pandas-city-summary",
+          "prompt": {
+            "en": "Write city_delivery_summary(csv_path='orders.csv') using pandas: read the CSV, keep rows with status == 'delivered', group by city and return a DataFrame with columns ['city', 'orders', 'revenue'] (order count and total amount), sorted by revenue descending.",
+            "ru": "Напишите функцию city_delivery_summary(csv_path='orders.csv') с использованием pandas: прочитайте CSV, оставьте строки со status == 'delivered', сгруппируйте по city и верните DataFrame со столбцами ['city', 'orders', 'revenue'] (число заказов и сумма amount), отсортированный по убыванию revenue.",
+            "kk": "pandas көмегімен city_delivery_summary(csv_path='orders.csv') функциясын жазыңыз: CSV оқып, status == 'delivered' жолдарын қалдырып, city бойынша топтап, revenue кемуімен сұрыпталған ['city', 'orders', 'revenue'] бағандары бар DataFrame қайтарыңыз."
+          },
+          "function": "city_delivery_summary",
+          "packages": ["pandas"],
+          "starter": "import pandas as pd\n\ndef city_delivery_summary(csv_path='orders.csv'):\n    pass\n",
+          "solution": "import pandas as pd\n\ndef city_delivery_summary(csv_path='orders.csv'):\n    df = pd.read_csv(csv_path)\n    delivered = df[df['status'] == 'delivered']\n    summary = delivered.groupby('city', as_index=False).agg(orders=('order_id', 'count'), revenue=('amount', 'sum'))\n    return summary.sort_values(['revenue', 'city'], ascending=[False, True]).reset_index(drop=True)\n",
+          "files": {
+            "q2_orders.csv": "order_id,city,status,amount\n1,Astana,delivered,50000\n2,Almaty,delivered,20000\n3,Astana,delivered,30000\n4,Almaty,cancelled,90000\n"
+          },
+          "cases": [
+            {"args": ["orders.csv"]},
+            {"args": ["q2_orders.csv"]}
+          ]
+        },
+        {
+          "id": "pandas-fill-salaries",
+          "prompt": {
+            "en": "Write impute_salaries_by_role(rows) using pandas: given a list of {'profession': str, 'salary': number_or_none} dicts, fill missing salaries with the median salary of that profession and return all salaries rounded to int as a list.",
+            "ru": "Напишите функцию impute_salaries_by_role(rows) с использованием pandas: по списку словарей {'profession': str, 'salary': number_or_none} заполните пропуски в salary медианой по соответствующей профессии и верните список всех зарплат, округлённых до int.",
+            "kk": "pandas көмегімен impute_salaries_by_role(rows) функциясын жазыңыз: {'profession': str, 'salary': number_or_none} сөздіктер тізіміндегі бос salary мәндерін сол мамандықтың медианасымен толтырып, int-ке дейін дөңгелектелген барлық жалақылар тізімін қайтарыңыз."
+          },
+          "function": "impute_salaries_by_role",
+          "packages": ["pandas"],
+          "starter": "import pandas as pd\n\ndef impute_salaries_by_role(rows):\n    pass\n",
+          "solution": "import pandas as pd\n\ndef impute_salaries_by_role(rows):\n    df = pd.DataFrame(rows)\n    medians = df.groupby('profession')['salary'].transform('median')\n    filled = df['salary'].fillna(medians)\n    return filled.round().astype(int).tolist()\n",
+          "cases": [
+            {"args": [[{"profession": "DA", "salary": 400000}, {"profession": "DA", "salary": 600000}, {"profession": "DA", "salary": null}, {"profession": "BE", "salary": 700000}, {"profession": "BE", "salary": null}]]},
+            {"args": [[{"profession": "QA", "salary": 300000}, {"profession": "QA", "salary": 400000}, {"profession": "QA", "salary": 800000}, {"profession": "QA", "salary": null}]]}
+          ]
+        }
+      ]
+    }
+  ]
+}
