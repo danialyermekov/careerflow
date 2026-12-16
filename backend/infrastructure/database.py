@@ -172,6 +172,40 @@ def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
     with get_engine().connect() as conn:
         return [dict(row._mapping) for row in conn.execute(query)]
 
+def list_market(country: str, profession: str | None, since) -> tuple[list[dict], list[dict], dict]:
+    """Market history from `since` (a date) for the market page: per-profession daily totals, per-skill daily open
+    counts (summed over professions) and a snapshot of the vacancies open on the latest collected day."""
+    totals_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.profession, vacancy_daily.c.open_vacancies,
+                             vacancy_daily.c.new_vacancies, vacancy_daily.c.reconstructed).where(
+        vacancy_daily.c.country == country, vacancy_daily.c.skill == '', vacancy_daily.c.day >= since)
+    skills_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.skill,
+                             sa.func.sum(vacancy_daily.c.open_vacancies).label('open_vacancies')).where(
+        vacancy_daily.c.country == country, vacancy_daily.c.skill != '', vacancy_daily.c.day >= since)
+    open_vacancies = [_open_to(country)]
+    if profession:
+        totals_query = totals_query.where(vacancy_daily.c.profession == profession)
+        skills_query = skills_query.where(vacancy_daily.c.profession == profession)
+        open_vacancies.append(vacancies.c.profession == profession)
+    skills_query = skills_query.group_by(vacancy_daily.c.day, vacancy_daily.c.skill)
+    with get_engine().connect() as conn:
+        totals = [dict(row._mapping) for row in conn.execute(totals_query)]
+        skills = [dict(row._mapping) for row in conn.execute(skills_query)]
+        latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(*open_vacancies))
+        snapshot = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
+        if latest is not None:
+            start = datetime(latest.year, latest.month, latest.day, tzinfo=timezone.utc)
+            in_country = (vacancies.c.location_country == country).label('in_country')
+            rows = conn.execute(sa.select(in_country, vacancies.c.source, sa.func.count().label('n'))
+                                .where(*open_vacancies, vacancies.c.last_seen_at >= start).group_by(in_country, vacancies.c.source))
+            for row in rows:
+                snapshot['open'] += row.n
+                snapshot['country' if row.in_country else 'remote'] += row.n
+                snapshot['sources'][row.source] = snapshot['sources'].get(row.source, 0) + row.n
+    for row in totals + skills:
+        if isinstance(row['day'], datetime):
+            row['day'] = row['day'].date()
+    return totals, skills, snapshot
+
 @contextmanager
 def get_connection():
     with get_engine().begin() as conn:

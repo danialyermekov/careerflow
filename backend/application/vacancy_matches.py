@@ -7,6 +7,10 @@ A vacancy is `ready` when the user lacks at most one of its required skills and 
 or three are missing; nice-to-have skills never count as missing, and the market shares count
 required skills only. Vacancies with fewer than two recognised skills are left out: they cannot support
 either claim.
+
+For each skill of the market profile the response also counts the vacancies that require it and, for skills
+the user lacks, the vacancies where it is the only missing skill: learning it makes them `ready`. The
+breakdown counts the vacancies by seniority, by place (in the country or remote) and by source.
 """
 from collections import Counter
 from collections.abc import Iterable
@@ -24,6 +28,9 @@ MARKET_MIN_SHARE = 0.10  # skills in fewer jobs than this are noise
 MARKET_TOP = 12
 # Entry and mid-level first: most CareerFlow users are students and career changers.
 SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'senior': 3}
+# Seniority labels from the sources, grouped into the levels the page shows; a missing label is 'unknown'.
+SENIORITY_LEVEL = {'intern': 'junior', 'entry-level': 'junior', 'mid-level': 'middle', 'senior': 'senior',
+                   'manager': 'lead', 'director': 'lead'}
 PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'seniority', 'salary_min', 'salary_max',
                  'salary_currency', 'salary_period', 'worldwide', 'is_remote', 'location_country', 'published_at')
 
@@ -42,18 +49,27 @@ def canonical_skills(user_skills: Iterable[str]) -> set[str]:
     return canonical
 
 
-def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str]) -> dict:
+def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: str = 'KZ') -> dict:
     known = canonical_skills(user_skills)
     ready, almost = [], []
     total = 0
     mentions: Counter[str] = Counter()
+    unlocks: Counter[str] = Counter()
+    seniority: Counter[str] = Counter()
+    place: Counter[str] = Counter()
+    sources: Counter[str] = Counter()
     for row in rows:
         total += 1
+        seniority[SENIORITY_LEVEL.get((row.get('seniority') or '').lower(), 'unknown')] += 1
+        place['country' if row.get('location_country') == country else 'remote'] += 1
+        sources[row.get('source') or 'unknown'] += 1
         job_skills = list(dict.fromkeys(row.get('skills') or []))
         mentions.update(job_skills)
         if len(job_skills) < MIN_JOB_SKILLS:
             continue
         missing = [skill for skill in job_skills if skill not in known]
+        if len(missing) == 1:
+            unlocks[missing[0]] += 1
         if len(missing) > ALMOST_MAX_MISSING:
             continue
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
@@ -61,11 +77,16 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str]) -> dict:
         item['missing_skills'] = missing
         item['nice_skills'] = [skill for skill in dict.fromkeys(row.get('nice_skills') or []) if skill not in job_skills]
         (ready if len(missing) <= READY_MAX_MISSING else almost).append(item)
-    return {'total': total, 'ready': _best(ready), 'almost': _best(almost), 'market': market_profile(mentions, total, known)}
+    return {'total': total, 'ready': _best(ready), 'almost': _best(almost),
+            'market': market_profile(mentions, total, known, unlocks),
+            'breakdown': {'seniority': dict(seniority), 'place': dict(place), 'sources': dict(sources)}}
 
 
-def market_profile(mentions: Counter[str], total: int, known: set[str]) -> dict:
-    """Skills asked in at least MARKET_MIN_SHARE of the vacancies and the user's weighted coverage of them."""
+def market_profile(mentions: Counter[str], total: int, known: set[str], unlocks: Counter[str] | None = None) -> dict:
+    """Skills asked in at least MARKET_MIN_SHARE of the vacancies and the user's weighted coverage of them.
+
+    `vacancies` is how many vacancies require the skill; `unlocks`, for a missing skill, how many lack only it."""
+    unlocks = unlocks or Counter()
     shares = {skill: count / total for skill, count in mentions.items()} if total else {}
     significant = sorted(((skill, share) for skill, share in shares.items() if share >= MARKET_MIN_SHARE),
                          key=lambda item: (-item[1], item[0]))
@@ -75,7 +96,8 @@ def market_profile(mentions: Counter[str], total: int, known: set[str]) -> dict:
         'sample': total,
         'reliable': total >= MARKET_MIN_SAMPLE,
         'coverage': round(covered / weight, 3) if weight else None,
-        'skills': [{'skill': skill, 'share': round(share, 3), 'known': skill in known}
+        'skills': [{'skill': skill, 'share': round(share, 3), 'known': skill in known, 'vacancies': mentions[skill],
+                    'unlocks': 0 if skill in known else unlocks[skill]}
                    for skill, share in significant[:MARKET_TOP]],
     }
 

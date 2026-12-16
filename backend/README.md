@@ -139,6 +139,14 @@ uv run --locked python -m pyright
 ### `GET /ai/preview` and `POST /ai/preview`
 *   **Description**: Reads the server-managed Gemini allowance or submits a consented preview question about an owned recommendation. Both endpoints require a verified Supabase access token (HTTP 401 for guests). Lifetime account allowances are tracked in PostgreSQL and shared with Guided Demo.
 
+### `POST /vacancies/matches`
+*   **Description**: Vacancies of one profession seen in the last 30 days that a resident of Kazakhstan can apply to, matched against the user's skills: `ready` (at most one required skill missing) and `almost` (two or three).
+*   **Also returns**: `market`, the profession's most requested skills with their share of vacancies, the number of vacancies requiring each (`vacancies`) and, for skills the user lacks, the vacancies where it is the only missing one (`unlocks`); and `breakdown`, the same vacancies counted by seniority (`junior`, `middle`, `senior`, `lead`, `unknown`), by place (`country`, `remote`) and by source.
+
+### `GET /market`
+*   **Description**: Daily history of the open vacancies a resident of Kazakhstan can apply to, read from `careerflow.vacancy_daily`. Query: optional `profession`, `days` from 7 to 30 (default 30).
+*   **Response**: `series` (open and new vacancies per day; `reconstructed` marks days filled in from stored vacancies, whose counts are low and whose `new` is not meaningful), `counted_since` (first day counted on the day itself), `professions` (open on the last day, change since the first day, daily series), `skills` (share of open vacancies requiring each skill on the last day and its change) and `snapshot` (vacancies open on the latest collected day, split into located in the country and remote, and by source). Cached for 30 minutes per query.
+
 See the root [API endpoint table](../README.md#api-endpoints) for streaming, resume parsing, courses, history, progress, accounts, public feedback and roadmap routes.
 
 ---
