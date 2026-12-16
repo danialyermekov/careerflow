@@ -106,24 +106,26 @@ class RecommendationService:
         now_mono = monotonic()
         retry_at = getattr(self.runtime, 'skill_courses_retry_at', 0.0)
         stored = database.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
-        if stored is None:
-            if now_mono >= retry_at:
-                self.runtime.skill_courses_retry_at = now_mono + 60.0
-            courses = self.runtime.get('course_finder')
-            found = {skill: courses.find_courses(skill, lang) for skill in missing_skills}
-        else:
-            found = dict(stored)
-            unmatched = [skill for skill in missing_skills if skill not in found]
-            if unmatched:
-                courses = self.runtime.get('course_finder')
-                computed = {skill: courses.find_courses(skill, lang) for skill in unmatched}
+        if stored is None and now_mono >= retry_at:
+            self.runtime.skill_courses_retry_at = now_mono + 60.0
+        found = dict(stored or {})
+        unmatched = [skill for skill in missing_skills if skill not in found]
+        if unmatched:
+            # The course catalog is loaded only on demand. When it is already in memory a lookup is quick;
+            # otherwise answer now without these courses and find them in the background.
+            finder = self.runtime.instances.get('course_finder')
+            if finder is not None:
+                computed = {skill: finder.find_courses(skill, lang) for skill in unmatched}
                 found.update(computed)
-                database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched])
+                if stored is not None:
+                    database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched])
+            else:
+                self.runtime.fill_courses_in_background(unmatched, lang, store=stored is not None)
 
         summaries = {}
         for name, plan in plans.items():
             with_courses = {
-                category: {skill: {'courses': found[skill]} for skill in missing}
+                category: {skill: {'courses': found.get(skill, [])} for skill in missing}
                 for category, missing in plan['gap'].items()
             }
             summaries[name] = {**plan, 'roadmap_with_courses': with_courses}

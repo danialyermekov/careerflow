@@ -1,7 +1,10 @@
 """Per-application lazy runtime dependencies, with per-service serialized first loading."""
+import logging
 from importlib import import_module
 from threading import Lock, Thread
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class Runtime:
@@ -11,6 +14,7 @@ class Runtime:
         self._service_locks: dict[str, Lock] = {}
         self._warm_up_thread: Thread | None = None
         self.skill_courses_retry_at: float = 0.0
+        self._pending_courses: set[tuple[str, str]] = set()
 
     def get(self, name: str) -> Any:
         if name in self.instances:
@@ -31,6 +35,34 @@ class Runtime:
             if name not in self.instances:
                 self.instances[name] = getattr(import_module(module), class_name)()
             return self.instances[name]
+
+    def fill_courses_in_background(self, skills: list[str], lang: str, store: bool) -> Thread | None:
+        """Find courses for `skills` off the request path; loading the course catalog takes a minute on a small host.
+
+        With `store`, the courses are written to careerflow.skill_courses so later requests read them. Skills already
+        being filled are skipped. Returns the thread, or None when there was nothing new to fill."""
+        with self._lock:
+            todo = [skill for skill in dict.fromkeys(skills) if (skill, lang) not in self._pending_courses]
+            self._pending_courses.update((skill, lang) for skill in todo)
+        if not todo:
+            return None
+
+        def fill() -> None:
+            try:
+                finder = self.get('course_finder')
+                found = [(skill, lang, finder.find_courses(skill, lang)) for skill in todo]
+                if store:
+                    from infrastructure import database
+                    database.upsert_skill_courses(found)
+            except Exception:
+                logger.exception('Background course lookup failed')
+            finally:
+                with self._lock:
+                    self._pending_courses.difference_update((skill, lang) for skill in todo)
+
+        thread = Thread(target=fill, name='course-fill', daemon=True)
+        thread.start()
+        return thread
 
     def warm_up_in_background(self) -> Thread:
         """Prime live market profiles off the request path; legacy 2023 models and course catalog stay lazy."""
