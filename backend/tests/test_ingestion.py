@@ -291,3 +291,21 @@ def test_history_rewrites_today_and_reconstructs_only_missing_days():
     connection = Connection()
     history.record(connection, ['KZ'], datetime(2026, 12, 16, 3, tzinfo=timezone.utc))  # type: ignore[arg-type]
     assert sorted(set(connection.written)) == [(date(2026, 12, 13), True), (date(2026, 12, 15), True), (date(2026, 12, 16), False)]
+
+
+def test_russian_bonus_lines_spring_microservices_and_oracle():
+    from ingestion.classify import extract_skill_sections, extract_skills
+    required, nice = extract_skill_sections('Backend разработчик', (
+        '<ul><li>программировать на Go больше 3 лет</li><li>понимать микросервисную архитектуру</li>'
+        '<li>бонусом будет знание Python (Django/FastApi)</li><li>опыт с Kafka приветствуется</li></ul>'))
+    assert set(required) == {'go', 'microservices'} and set(nice) == {'python', 'django', 'fastapi', 'kafka'}
+    assert set(extract_skills('Опыт работы с фреймворком Spring; Spring / Vert.x')) == {'spring'}
+    assert extract_skills('Spring 2027 internship, spring semester, Spring Break') == ()
+    assert set(extract_skills('PostgreSQL / Oracle, SQL')) == {'postgresql', 'oracle', 'sql'}
+    assert set(extract_skills('СУБД – ORACLE, MSSQL Server')) == {'oracle'}
+    assert 'oracle' not in extract_skills('Linux (RHEL/Oracle Linux), Oracle Cloud Infrastructure')
+
+
+def test_freehire_tags_with_hyphens_map_to_our_skills():
+    assert set(freehire._canonical(['ci-cd', 'csharp', 'cpp', 'windows-server', 'machine-learning', 'plsql'])) == {
+        'ci/cd', 'c#', 'c++', 'windows server', 'machine learning', 'oracle'}
