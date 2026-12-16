@@ -150,7 +150,7 @@
   --shadow-lg: 0 24px 64px rgba(0,0,0,.45);
 }
 
-/* Wide screens: a step larger type and a wider workspace; the app shell is centred as one block. */
+/* Wide screens: a step larger type. */
 @media (min-width: 1440px) {
   :root {
     --text-h2: 1.375rem;
@@ -160,8 +160,6 @@
     --text-caption: 0.8125rem;
     --text-metric: 1.625rem;
     --text-metric-lg: 2.25rem;
-    --workspace-width: 1600px;
-    --content-width: 1280px;
   }
 }
 
