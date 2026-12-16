@@ -20,6 +20,13 @@ const MoonIcon = () => (
   </svg>
 )
 
+const UserIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </svg>
+)
+
 // Application frame: a sidebar whose brand row shares one line with the 56px top bar.
 // `nav` goes into the sidebar, `crumbs` and `actions` into the top bar, `profile` above the settings.
 export default function AppShell({ nav, links = [], crumbs = [], actions, profile, onHome, children }) {
@@ -49,8 +56,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
           </section>}
           <a className={styles.footLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
             if (!user && !['#login', '#account'].includes(window.location.hash)) sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-          }}>{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
-          <a className={styles.footLink} href="/feedback">{t.product.feedbackNav}</a>
+          }}><UserIcon />{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <div className={styles.settings}>
             <button type="button" className={styles.themeButton} onClick={toggleTheme} aria-pressed={theme === 'dark'}
               title={`${text.theme}: ${theme === 'dark' ? text.themeDark : text.themeLight}`}
