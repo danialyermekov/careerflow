@@ -275,34 +275,75 @@ def _owned(conn, session_id, user_id, lock=False):
     return conn.execute(query.with_for_update() if lock else query).mappings().first()
 
 def save_recommendation_session(*, session_id, user_id, profile, result_payload, context, roadmaps_by_profession, roadmap_with_courses):
+    top_profession = result_payload['top_profession']
+    demand_by_prof = result_payload.get('demand_scores', {})
+    skills_by_prof = result_payload.get('skill_scores', {})
+    score_rows = [
+        {
+            'session_id': session_id,
+            'profession': profession,
+            'final_score': score,
+            'skill_score': skills_by_prof.get(profession),
+            'classification_score': None,
+            'trend_score': demand.get('trend_score'),
+            'market_share': demand.get('market_share'),
+            'predicted_vacancies': demand.get('vacancies', demand.get('predicted_vacancies')),
+        }
+        for profession, score in result_payload.get('final_scores', {}).items()
+        for demand in (demand_by_prof.get(profession, {}),)
+    ]
+    gap_rows = []
+    for profession, summary in roadmaps_by_profession.items():
+        missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
+        for category, skills in summary.get('full', {}).items():
+            for skill in dict.fromkeys(skills):
+                gap_rows.append({
+                    'session_id': session_id,
+                    'profession': profession,
+                    'category': category,
+                    'skill': skill,
+                    'is_missing': (category, skill) in missing,
+                })
+    roadmap_rows = []
+    course_rows = []
+    for category_position, (category, skills) in enumerate(roadmap_with_courses.items()):
+        for position, (skill, data) in enumerate(skills.items()):
+            courses = data.get('courses', [])
+            roadmap_rows.append({
+                'session_id': session_id,
+                'profession': top_profession,
+                'category': category,
+                'skill': skill,
+                'category_position': category_position,
+                'position': position,
+                'is_done': False,
+                'courses_json': courses,
+            })
+            seen = set()
+            for course in courses:
+                key = (course.get('title', ''), course.get('platform') or '')
+                if key in seen:
+                    continue
+                seen.add(key)
+                course_rows.append({
+                    'session_id': session_id,
+                    'category': category,
+                    'skill': skill,
+                    'course_title': key[0],
+                    'platform': key[1],
+                    'course_url': course.get('course_url'),
+                    'is_started': False,
+                    'is_completed': False,
+                })
+    stamp = now()
     with get_connection() as conn:
-        conn.execute(sessions.insert().values(id=session_id, user_id=user_id, top_profession=result_payload['top_profession'],
-            alternative_profession=result_payload.get('alternative_profession'), profile_json=profile, result_json=result_payload,
-            context=context, progress_json={}, created_at=now(), updated_at=now()))
-        for profession, score in result_payload.get('final_scores', {}).items():
-            demand = result_payload.get('demand_scores', {}).get(profession, {})
-            conn.execute(scores.insert().values(session_id=session_id, profession=profession, final_score=score,
-                skill_score=result_payload.get('skill_scores', {}).get(profession), trend_score=demand.get('trend_score'),
-                market_share=demand.get('market_share'),
-                predicted_vacancies=demand.get('vacancies', demand.get('predicted_vacancies'))))
-        for profession, summary in roadmaps_by_profession.items():
-            missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
-            for category, skills in summary.get('full', {}).items():
-                for skill in dict.fromkeys(skills):
-                    conn.execute(gaps.insert().values(session_id=session_id, profession=profession, category=category, skill=skill, is_missing=(category, skill) in missing))
-        for category_position, (category, skills) in enumerate(roadmap_with_courses.items()):
-            for position, (skill, data) in enumerate(skills.items()):
-                courses = data.get('courses', [])
-                conn.execute(roadmap.insert().values(session_id=session_id, profession=result_payload['top_profession'], category=category,
-                    skill=skill, category_position=category_position, position=position, is_done=False, courses_json=courses))
-                seen = set()
-                for course in courses:
-                    key = (course.get('title', ''), course.get('platform') or '')
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    conn.execute(course_progress.insert().values(session_id=session_id, category=category, skill=skill,
-                        course_title=key[0], platform=key[1], course_url=course.get('course_url'), is_started=False, is_completed=False))
+        conn.execute(sessions.insert().values(
+            id=session_id, user_id=user_id, top_profession=top_profession,
+            alternative_profession=result_payload.get('alternative_profession'), profile_json=profile,
+            result_json=result_payload, context=context, progress_json={}, created_at=stamp, updated_at=stamp))
+        for table, rows in ((scores, score_rows), (gaps, gap_rows), (roadmap, roadmap_rows), (course_progress, course_rows)):
+            if rows:
+                conn.execute(table.insert(), rows)
 
 def list_recommendation_history(user_id, limit=12):
     with get_connection() as conn:
