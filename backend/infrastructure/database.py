@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from core.config import DATABASE_URL
+from domain.postings import STALE_AFTER, distinct_postings
 
 metadata = sa.MetaData(schema='careerflow')
 uuid_type = sa.Uuid(as_uuid=False)
@@ -167,18 +168,28 @@ def _open_to(country: str):
     return sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
                   sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
 
+def _fresh(at: datetime):
+    """Postings no older than STALE_AFTER at `at`; see domain.postings."""
+    return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= at - STALE_AFTER
+
 def list_recent_vacancies(profession: str, country: str, since: datetime) -> list[dict]:
-    """Vacancies of a profession seen since `since` that a resident of `country` can apply to."""
-    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since, _open_to(country))
+    """Current postings of a profession seen since `since` that a resident of `country` can apply to.
+
+    Stale postings are left out and reposts of one company and title count once (domain.postings)."""
+    query = (sa.select(vacancies).where(vacancies.c.profession == profession, vacancies.c.last_seen_at >= since,
+                                        _fresh(now()), _open_to(country))
              .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000))
     with get_engine().connect() as conn:
-        return [dict(row._mapping) for row in conn.execute(query)]
+        return distinct_postings(dict(row._mapping) for row in conn.execute(query))
 
 def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
-    """Profession and required skills of every vacancy seen since `since` that a resident of `country` can apply to."""
-    query = sa.select(vacancies.c.profession, vacancies.c.skills).where(vacancies.c.last_seen_at >= since, _open_to(country))
+    """Profession and required skills of every current posting seen since `since` that a resident of `country` can apply to."""
+    query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
+                      vacancies.c.published_at, vacancies.c.first_seen_at).where(
+        vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country))
     with get_engine().connect() as conn:
-        return [dict(row._mapping) for row in conn.execute(query)]
+        return [{'profession': row['profession'], 'skills': row['skills']}
+                for row in distinct_postings(dict(row._mapping) for row in conn.execute(query))]
 
 
 def get_skill_courses(skills: list[str] | set[str] | tuple[str, ...], lang: str) -> dict[str, list] | None:
@@ -240,13 +251,14 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
         snapshot = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
         if latest is not None:
             start = datetime(latest.year, latest.month, latest.day, tzinfo=timezone.utc)
-            in_country = (vacancies.c.location_country == country).label('in_country')
-            rows = conn.execute(sa.select(in_country, vacancies.c.source, sa.func.count().label('n'))
-                                .where(*open_vacancies, vacancies.c.last_seen_at >= start).group_by(in_country, vacancies.c.source))
-            for row in rows:
-                snapshot['open'] += row.n
-                snapshot['country' if row.in_country else 'remote'] += row.n
-                snapshot['sources'][row.source] = snapshot['sources'].get(row.source, 0) + row.n
+            rows = conn.execute(sa.select(vacancies.c.location_country, vacancies.c.source, vacancies.c.profession,
+                                          vacancies.c.company, vacancies.c.title, vacancies.c.published_at,
+                                          vacancies.c.first_seen_at)
+                                .where(*open_vacancies, vacancies.c.last_seen_at >= start, _fresh(latest)))
+            for row in distinct_postings(dict(row._mapping) for row in rows):
+                snapshot['open'] += 1
+                snapshot['country' if row['location_country'] == country else 'remote'] += 1
+                snapshot['sources'][row['source']] = snapshot['sources'].get(row['source'], 0) + 1
     for row in totals + skills:
         if isinstance(row['day'], datetime):
             row['day'] = row['day'].date()

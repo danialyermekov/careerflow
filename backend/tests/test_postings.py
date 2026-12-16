@@ -1,0 +1,88 @@
+"""Stale postings and reposts are left out of demand counts, the market snapshot and vacancy lists."""
+from datetime import date, datetime, timedelta, timezone
+
+import sqlalchemy as sa
+
+from domain.postings import STALE_AFTER, distinct_postings, is_fresh
+from infrastructure import database
+from ingestion import history
+
+NOW = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+
+
+def row(source_id, company='Acme', title='Data Analyst', published=NOW - timedelta(days=5), **extra):
+    return {'source': 'freehire', 'source_id': source_id, 'title': title, 'company': company,
+            'url': f'https://example.com/{source_id}', 'profession': 'Data Analyst', 'skills': ['sql'],
+            'is_remote': True, 'worldwide': True, 'eligible_countries': [], 'published_at': published,
+            'first_seen_at': NOW - timedelta(days=1), 'last_seen_at': NOW, **extra}
+
+
+def test_reposts_of_one_company_and_title_count_once_as_the_newest_copy():
+    old = row('1', published=NOW - timedelta(days=20))
+    new = row('2', company=' acme ', title='Data  ANALYST', published=NOW - timedelta(days=2))
+    other_title = row('3', title='Senior Data Analyst')
+    no_company_a = row('4', company=None)
+    no_company_b = row('5', company='')
+    kept = distinct_postings([old, new, other_title, no_company_a, no_company_b])
+    assert [item['source_id'] for item in kept] == ['2', '3', '4', '5']
+
+
+def test_age_comes_from_publication_or_first_sighting():
+    assert is_fresh(row('1', published=NOW - STALE_AFTER), NOW)
+    assert not is_fresh(row('1', published=NOW - STALE_AFTER - timedelta(days=1)), NOW)
+    undated = row('1', published=None, first_seen_at=NOW - STALE_AFTER - timedelta(days=1))
+    assert not is_fresh(undated, NOW)
+
+
+def test_daily_history_skips_stale_postings_and_reposts():
+    day = NOW.date()
+    rows = [row('fresh'), row('repost', published=NOW - timedelta(days=1)),
+            row('stale', company='Old Corp', published=NOW - timedelta(days=200))]
+    assert history.daily_counts(rows, day)[('Data Analyst', history.TOTAL)] == (1, 0)
+    # The posting was still young on an earlier day, so that day counts it.
+    young_then = row('then', company='Old Corp', published=datetime(2026, 9, 1, tzinfo=timezone.utc),
+                     first_seen_at=datetime(2026, 9, 2, tzinfo=timezone.utc))
+    assert history.daily_counts([young_then], date(2026, 9, 10))[('Data Analyst', history.TOTAL)] == (1, 0)
+    assert history.daily_counts([young_then], day) == {}
+
+
+def test_queries_leave_out_stale_postings_and_reposts(isolated_db):
+    now = database.now()
+    rows = [row('fresh', published=now - timedelta(days=3), first_seen_at=now, last_seen_at=now),
+            row('repost', published=now - timedelta(days=30), first_seen_at=now, last_seen_at=now),
+            row('stale', company='Evergreen', published=now - timedelta(days=200), first_seen_at=now, last_seen_at=now),
+            row('other', company='Beta', first_seen_at=now, last_seen_at=now)]
+    with isolated_db.begin() as connection:
+        connection.execute(sa.insert(database.vacancies), rows)
+
+    since = now - timedelta(days=30)
+    listed = database.list_recent_vacancies('Data Analyst', 'KZ', since)
+    assert sorted(item['source_id'] for item in listed) == ['fresh', 'other']
+    assert database.list_vacancy_skills('KZ', since) == [{'profession': 'Data Analyst', 'skills': ['sql']}] * 2
+    _, _, snapshot = database.list_market('KZ', None, now.date() - timedelta(days=7))
+    assert snapshot['open'] == 2
+
+
+def test_rebuild_recounts_stored_days(isolated_db):
+    now = database.now()
+    yesterday = now.date() - timedelta(days=1)
+    with isolated_db.begin() as connection:
+        connection.execute(sa.insert(database.vacancies), [
+            row('a', published=now - timedelta(days=2), first_seen_at=now - timedelta(days=1), last_seen_at=now),
+            row('b', company='Evergreen', published=now - timedelta(days=300),
+                first_seen_at=now - timedelta(days=1), last_seen_at=now)])
+        connection.execute(sa.insert(database.vacancy_daily), {
+            'day': yesterday, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+            'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False})
+
+    def stored():
+        with isolated_db.connect() as connection:
+            return connection.scalar(sa.select(database.vacancy_daily.c.open_vacancies).where(
+                database.vacancy_daily.c.day == yesterday, database.vacancy_daily.c.skill == ''))
+
+    with isolated_db.begin() as connection:
+        history.record(connection, ['KZ'], now)
+    assert stored() == 2  # stored days are kept by a normal run
+    with isolated_db.begin() as connection:
+        history.record(connection, ['KZ'], now, rebuild=True)
+    assert stored() == 1
