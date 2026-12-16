@@ -56,4 +56,3 @@ backend/data/*.sqlite3-wal
 backend/data/legacy-backups/
 backend/feedback-*.csv
 backend/data/combined_courses.csv
-backend/data/courses_combined.csv
