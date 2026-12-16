@@ -5,6 +5,8 @@ import Feedback from '../components/Feedback'
 import styles from './Results.module.css'
 import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatNumber, formatDate } from '../utils/scoring'
 import { isDemoSession } from '../utils/demoProfile'
+import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
+import { ButtonSpinner } from '../components/Skeleton'
 import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
 import FreePreview from '../components/FreePreview'
@@ -740,6 +742,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [skillOrders, setSkillOrders] = useState({})
   const [dragItem, setDragItem] = useState(null)
   const [history, setHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(false)
   const [savedCurrent, setSavedCurrent] = useState(false)
   const [listening, setListening] = useState(false)
   const [voiceNotice, setVoiceNotice] = useState('')
@@ -987,10 +990,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [courseFilters, results.session_id, stateLoaded])
 
   useEffect(() => {
-    if (!user) { setHistory([]); return }
+    if (!user) { setHistory([]); setHistoryLoading(false); return }
     let active = true
+    setHistoryLoading(true)
     getRecommendationHistory().then(data => { if (active) setHistory(data.items || []) })
       .catch(() => { if (active) setHistory([]) })
+      .finally(() => { if (active) setHistoryLoading(false) })
     return () => { active = false }
   }, [user])
 
@@ -1354,6 +1359,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const clearHistory = () => {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
     setHistory([])
+    clearLastResult()
+    notifyHistoryCleared()
     clearRecommendationHistory().catch(() => {})
   }
 
@@ -1625,11 +1632,21 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
+  const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
+  const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
+  const shellCrumbs = tab === 'roadmap'
+    ? [backToOverview, <button type="button" onClick={() => setTab('best')}>{profLabel(activeProfName)}</button>, t.shell.nav.roadmap]
+    : tab === 'all'
+      ? [backToOverview, t.shell.nav.all]
+      : tab === 'history'
+        ? [backToOverview, t.shell.nav.history]
+        : [activeProfName !== top_profession ? <button type="button" onClick={() => setSelectedProf(null)}>{t.shell.results}</button> : resultsHomeLink, profLabel(activeProfName)]
+
   return (
     <div className={layoutClass} style={{ '--chat-w': `${chatSize.width}px` }}>
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
-        crumbs={[t.shell.results, tab === 'history' ? t.shell.nav.history : profLabel(activeProfName)]}
+        crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
           <button type="button" className={styles.barButton} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
@@ -1651,15 +1668,15 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {copied === 'roadmap' ? <CheckIcon size={12}/> : <CopyIcon size={12}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
           </button>
-          <button className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading}>
+          <button className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading} aria-busy={pdfLoading || undefined}>
             {pdfLoading
-              ? <span className={styles.spinner}/>
+              ? <ButtonSpinner />
               : <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
             }
-            {pdfLoading ? '...' : t.results.downloadPdf}
+            {t.results.downloadPdf}
           </button>
           <button className={styles.actionBtnNew} onClick={() => { onNewAnalysis?.(); onRetry ? onRetry() : onBack?.() }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1690,7 +1707,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>
 
           {/* ─ BEST MATCH ─ */}
-          {tab === 'history' && <HistoryFeedbackPanel results={results} profession={activeProfName} history={history} user={user} t={t} lang={lang} profLabel={profLabel}
+          {tab === 'history' && <HistoryFeedbackPanel results={results} profession={activeProfName} history={history} loading={historyLoading} user={user} t={t} lang={lang} profLabel={profLabel}
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
@@ -1823,7 +1840,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         </div>
 
         <AdvisorComposer className={styles.chatBottom} sendClassName={styles.chatSend} textareaRef={textareaRef}
-          onSend={() => sendMessage()} sendLabel={t.results.chatSend} sendDisabled={!llmProvider || chatLoading || !input.trim()}
+          onSend={() => sendMessage()} sendBusy={chatLoading} sendLabel={t.results.chatSend} sendDisabled={!llmProvider || chatLoading || !input.trim()}
           toolbar={<div className={styles.chatToolbar}>
             <DeepModeBtn active={deepMode} disabled={!llmProvider} onClick={() => setDeepMode(v => !v)} lang={lang} t={t}/>
             <button

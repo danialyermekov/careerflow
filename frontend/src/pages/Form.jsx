@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
 import { parseResume } from '../utils/api'
+import { ButtonSpinner } from '../components/Skeleton'
 import styles from './Form.module.css'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 
@@ -341,8 +342,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
               <p className={styles.hint}>{t.form.resume.hint}</p>
               <input ref={resumeRef} className={styles.resumeInput} type="file" aria-label={t.form.resume.upload}
                 accept=".pdf,.txt,.doc,.docx,text/plain,application/pdf" onChange={e => handleResumeUpload(e.target.files?.[0])} />
-              <button type="button" className={styles.resumeUploadBtn} disabled={resumeLoading} onClick={() => resumeRef.current?.click()}>
-                {resumeLoading && <span className={styles.spinner} />}
+              <button type="button" className={styles.resumeUploadBtn} disabled={resumeLoading} aria-busy={resumeLoading || undefined} onClick={() => resumeRef.current?.click()}>
+                {resumeLoading && <ButtonSpinner />}
                 {resumeLoading ? t.form.submitting : (parsedResume.fileName || t.form.resume.upload)}
               </button>
               {(parsedResume.skills.length > 0 || parsedResume.role || resumeNotice) && <div className={styles.resumeParsed} role="status">
@@ -357,7 +358,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
             <div className={styles.actions}>
             <button type="button" className={styles.resetButton} disabled={loading || resumeLoading} onClick={() => { setForm(DEFAULT); setIsDemo(false); setErrors({}); setSkillInput(''); setAcVisible(false); setAcIndex(-1); clearParsedResume() }}>{t.form.reset}</button>
             <button type="submit" className={styles.submit} disabled={loading} aria-busy={loading}>
-              {loading && <span className={styles.spinner}/>}
+              {loading && <ButtonSpinner />}
               {loading ? t.form.submitting : t.form.submit}
             </button>
             </div>

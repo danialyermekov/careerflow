@@ -1,9 +1,12 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
-import { AuthProvider, useAuth } from '../context/AuthContext'
+import { AuthProvider } from '../context/AuthContext'
 import { translations } from '../i18n'
-import { Login } from './Account'
+import Account, { Login } from './Account'
+import * as api from '../utils/api'
+
+jest.mock('../utils/api')
 
 jest.mock('../utils/supabase', () => {
   const actual = jest.requireActual('../utils/supabase')
@@ -104,6 +107,35 @@ test('unconfigured authentication explains why sign-in buttons are disabled', as
     expect(container.querySelector('.loginGithubBtn').disabled).toBe(true)
     expect(container.querySelector('.loginAlert').textContent).toContain(translations.en.beta.authUnavailable)
     expect(container.querySelector('.loginAlert').textContent).not.toContain(translations.en.beta.authError)
+  } finally {
+    mock.mockRestore()
+  }
+})
+
+test('Account shows aria-busy skeleton while loading and renders links to saved results', async () => {
+  const auth = require('../context/AuthContext')
+  const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({
+    user: { id: 'u1', email: 'danial@example.com', user_metadata: { full_name: 'Danial' } },
+    signOut: jest.fn(),
+  })
+  let resolveHistory
+  api.getRecommendationHistory.mockReturnValue(new Promise(resolve => { resolveHistory = resolve }))
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage="ru"><Account /></AppProvider>))
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull()
+
+    await act(async () => resolveHistory({
+      items: [{
+        id: 'h1',
+        selectedProfession: 'Data Engineer',
+        results: { session_id: 'saved-de-1' },
+        progress: { done: ['programming::sql'] },
+      }],
+    }))
+    const link = container.querySelector('a[href="/#results/saved-de-1"]')
+    expect(link).not.toBeNull()
+    expect(link.textContent).toBe(translations.ru.professions['Data Engineer'])
   } finally {
     mock.mockRestore()
   }

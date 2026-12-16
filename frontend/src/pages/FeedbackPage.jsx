@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
+import { ButtonSpinner, SkeletonCards } from '../components/Skeleton'
 import { getPublicFeedback, voteFeedback } from '../utils/api'
 
 export default function FeedbackPage() {
@@ -58,7 +59,7 @@ export default function FeedbackPage() {
         onClick={() => setType(kind)}>{kind === 'review' ? text.reviews : text.features}</button>)}
     </div>
     <section id="feedback-list" role="tabpanel" aria-labelledby={`tab-${type}`} aria-busy={status === 'loading'}>
-      {status === 'loading' && <p role="status">{t.beta.loading}</p>}
+      {status === 'loading' && <SkeletonCards count={4} rows={3} grid label={t.beta.loading} />}
       {status === 'error' && <p role="alert">{text.loadError} <button onClick={() => setRevision(value => value + 1)}>{text.retry}</button></p>}
       {status === 'ready' && !items.length && <p className="publicEmpty">{type === 'review' ? text.noReviews : text.noFeatures}</p>}
       <div className="feedbackGrid">{items.map(item => <article className="feedbackCard" key={item.id}>
@@ -73,7 +74,7 @@ export default function FeedbackPage() {
         </div>}
       </article>)}</div>
       {voteError && <p role="alert">{text.voteError}</p>}
-      {hasMore && <button disabled={busy !== null} onClick={more}>{text.more}</button>}
+      {hasMore && <button disabled={busy !== null} aria-busy={busy === 'more' || undefined} onClick={more}>{busy === 'more' && <ButtonSpinner />}{text.more}</button>}
     </section>
     <p>{t.experience.contact} <a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
     <dialog ref={dialog} className="feedbackDialog" aria-labelledby="feedback-dialog-title">

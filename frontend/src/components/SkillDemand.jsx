@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { skillLabel } from './VacancyMatches'
+import { SkeletonLines } from './Skeleton'
 import styles from './SkillDemand.module.css'
 
 const VISIBLE = 8
@@ -12,7 +13,7 @@ export default function SkillDemand({ matches }) {
   const text = t.shell
   const [expanded, setExpanded] = useState(false)
   const market = matches?.data?.market
-  if (matches?.status === 'loading') return <section className={styles.card} aria-busy="true"><h2>{text.skillDemand}</h2><p className={styles.note}>{text.loading}</p></section>
+  if (matches?.status === 'loading') return <section className={styles.card} aria-busy="true"><h2>{text.skillDemand}</h2><SkeletonLines lines={6} label={text.loading} /></section>
   if (!market?.skills?.length) return null
   const skills = expanded ? market.skills : market.skills.slice(0, VISIBLE)
   const percent = value => Math.round(value * 100)

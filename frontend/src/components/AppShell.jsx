@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
+import { SkeletonPill } from './Skeleton'
 import styles from './AppShell.module.css'
 
 const LANGUAGES = [['ru', 'RU'], ['en', 'EN'], ['kk', 'KZ']]
@@ -28,9 +29,9 @@ export default function AppShell({ nav, crumbs = [], actions, profile, onHome, c
             <h2>{text.profile}</h2>
             {profile}
           </section>}
-          <a className={styles.footLink} href={user ? '/#account' : '/#login'} onClick={() => {
+          <a className={styles.footLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
             if (!user && !['#login', '#account'].includes(window.location.hash)) sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-          }}>{loading ? t.beta.loading : user ? t.beta.account : t.beta.login}</a>
+          }}>{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <a className={styles.footLink} href="/feedback">{t.product.feedbackNav}</a>
           <div className={styles.settings}>
             <button type="button" className={styles.themeButton} onClick={toggleTheme} aria-pressed={theme === 'dark'}

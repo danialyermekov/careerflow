@@ -2899,7 +2899,7 @@
 
 /* ─── v3 frame: the shell provides the sidebar and top bar ─────────── */
 .layout, .layout.layoutRightClosed { display: block; min-height: 100dvh; padding-top: 0; background: var(--bg); }
-.main { width: min(1200px, 100%); margin: 0 auto; padding: 28px 32px 80px; }
+.main { width: min(var(--content-width), 100%); margin: 0; padding: 28px 32px 80px; }
 .tabs { display: flex; flex-direction: column; gap: 2px; padding: 0; background: none; border: 0; border-radius: 0; }
 .tab {
   display: flex;

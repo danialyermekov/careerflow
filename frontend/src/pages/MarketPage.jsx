@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import { useMarket } from '../utils/useMarketData'
+import { SkeletonCards } from '../components/Skeleton'
 import { skillLabel } from '../components/VacancyMatches'
 import styles from './MarketPage.module.css'
 
@@ -50,7 +51,7 @@ export default function MarketPage() {
     </div>
 
     {current.status === 'error' && <p className={styles.error} role="alert">{text.error}</p>}
-    {current.status === 'loading' && <p className={styles.muted} role="status">{t.shell.loading}</p>}
+    {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
 
     {data && <>
       <dl className={styles.stats}>

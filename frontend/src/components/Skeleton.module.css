@@ -1,0 +1,59 @@
+.stack, .cardStack { display: grid; gap: 12px; min-width: 0; }
+.cardGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.lines { display: grid; gap: 10px; }
+.card { display: grid; gap: 10px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+
+.bar, .pill {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--bg-tertiary) 0%, color-mix(in srgb, var(--border-hover) 32%, var(--bg-tertiary)) 50%, var(--bg-tertiary) 100%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s ease-in-out infinite;
+}
+.barTitle { height: 18px; width: 42%; margin-bottom: 4px; }
+.pillWrap { display: inline-flex; align-items: center; }
+.pill { display: inline-block; height: 14px; border-radius: var(--radius-full); }
+
+.page {
+  width: min(var(--content-width), 100%);
+  margin: 0 auto;
+  padding: 120px clamp(20px, 3vw, 48px) 64px;
+  display: grid;
+  gap: 20px;
+}
+.pageHeader { display: grid; gap: 10px; max-width: 520px; }
+.pageHeading { height: 32px; width: 68%; }
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 1.75px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: skeletonSpin .75s linear infinite;
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes skeletonSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .cardGrid { grid-template-columns: 1fr; }
+  .card { padding: 16px; }
+  .page { padding-top: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar, .pill { animation: none; background: var(--bg-tertiary); }
+  .spinner { animation: none; border-right-color: currentColor; opacity: .65; }
+}
