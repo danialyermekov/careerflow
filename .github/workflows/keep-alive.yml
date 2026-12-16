@@ -1,0 +1,19 @@
+name: Keep Render warm
+on:
+  schedule:
+    - cron: '*/10 * * * *'  # fallback ping every 10 minutes; GitHub schedule can lag and pauses after 60 idle repo days
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: keep-alive
+  cancel-in-progress: true
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: |
+          curl -fsS --max-time 30 --retry 2 --retry-delay 5 --retry-all-errors \
+            -A "CareerFlow keep-alive (+https://github.com/danialyermekov/careerflow)" \
+            https://careerflow.live/health
