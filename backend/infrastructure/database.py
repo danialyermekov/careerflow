@@ -229,6 +229,16 @@ def upsert_skill_courses(entries: list[tuple[str, str, list]], connection: sa.Co
     except (SQLAlchemyError, RuntimeError):
         return 0
 
+def list_market_postings(country: str, since: datetime) -> list[dict]:
+    """Every stored posting listed since `since` that a resident of `country` can apply to, with the fields the
+    market page filters and counts by. Stale postings are kept: whether one counts depends on the day."""
+    query = sa.select(vacancies.c.source, vacancies.c.profession, vacancies.c.skills, vacancies.c.company,
+                      vacancies.c.title, vacancies.c.seniority, vacancies.c.location_country, vacancies.c.published_at,
+                      vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
+        vacancies.c.last_seen_at >= since, _open_to(country))
+    with get_engine().connect() as conn:
+        return [dict(row._mapping) for row in conn.execute(query)]
+
 def list_market(country: str, profession: str | None, since) -> tuple[list[dict], list[dict], dict]:
     """Market history from `since` (a date) for the market page: per-profession daily totals, per-skill daily open
     counts (summed over professions) and a snapshot of the vacancies open on the latest collected day."""

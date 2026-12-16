@@ -1,5 +1,6 @@
 """Collected vacancies matched against a user's skills, and the daily history of the market."""
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,8 +15,11 @@ from infrastructure import database
 router = APIRouter()
 WINDOW = timedelta(days=30)
 COUNTRY = 'KZ'
-market_history = MarketHistory(lambda profession, since: database.list_market(COUNTRY, profession, since),
-                               lambda: database.now().date())
+market_history = MarketHistory(
+    lambda profession, since: database.list_market(COUNTRY, profession, since),
+    lambda: database.now().date(),
+    load_postings=lambda since: database.list_market_postings(COUNTRY, datetime.combine(since, time.min, timezone.utc)),
+    country=COUNTRY)
 
 
 @router.post('/vacancies/matches', response_model=VacancyMatchesResponse)
@@ -29,10 +33,15 @@ def vacancy_matches(request: VacancyMatchRequest):
 
 
 @router.get('/market/history', response_model=MarketResponse)
-def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30)):
-    """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill."""
+def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30),
+           place: Literal['country', 'remote'] | None = None, level: Literal['junior'] | None = None):
+    """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill.
+
+    `place` keeps postings located in Kazakhstan (`country`) or only remote ones; `level=junior` keeps postings
+    open to juniors."""
     try:
-        return {'country': COUNTRY, 'profession': profession, **market_history.get(profession, days)}
+        return {'country': COUNTRY, 'profession': profession, 'place': place, 'level': level,
+                **market_history.get(profession, days, place, level)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market history', error)
         raise HTTPException(503, 'Market data is unavailable right now.') from None

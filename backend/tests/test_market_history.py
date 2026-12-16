@@ -116,3 +116,57 @@ def test_market_endpoint_validates_and_reports_outage(client, monkeypatch):
         raise sa.exc.OperationalError('select', {}, Exception('down'))
     monkeypatch.setattr(vacancy_routes, 'market_history', MarketHistory(fail, lambda: D3))
     assert client.get('/market/history').status_code == 503
+
+
+def test_market_filters_by_place_and_junior_level(client, isolated_db, monkeypatch):
+    history = MarketHistory(
+        lambda profession, since: database.list_market('KZ', profession, since),
+        lambda: database.now().date(),
+        load_postings=lambda since: database.list_market_postings(
+            'KZ', datetime.combine(since, datetime.min.time(), timezone.utc)),
+        country='KZ')
+    monkeypatch.setattr(vacancy_routes, 'market_history', history)
+    today = database.now().date()
+    noon = datetime.combine(today, datetime.min.time(), timezone.utc) + timedelta(hours=12)
+    yesterday_noon = noon - timedelta(days=1)
+    add_vacancy(isolated_db, 'kz-junior', noon, location_country='KZ', worldwide=False, eligible_countries=['KZ'],
+                seniority='Entry-level', skills=['sql', 'python'], first_seen_at=yesterday_noon, published_at=yesterday_noon)
+    add_vacancy(isolated_db, 'kz-senior', noon, location_country='KZ', worldwide=False, eligible_countries=['KZ'],
+                seniority='Senior', title='Senior Data Analyst', published_at=noon)
+    add_vacancy(isolated_db, 'remote-junior-title', noon, source='himalayas', title='Junior Data Analyst',
+                published_at=noon)
+    add_vacancy(isolated_db, 'remote-unlabelled', noon, published_at=noon)
+    add_vacancy(isolated_db, 'remote-stale-junior', noon, title='Data Analyst Intern',
+                published_at=noon - timedelta(days=120))
+
+    local = client.get('/market/history', params={'place': 'country'}).json()
+    assert (local['place'], local['level']) == ('country', None)
+    assert local['snapshot'] == {'open': 2, 'country': 2, 'remote': 0, 'sources': {'freehire': 2}}
+    assert [(point['open'], point['new']) for point in local['series']] == [(1, 1), (2, 1)]
+
+    junior = client.get('/market/history', params={'level': 'junior'}).json()
+    assert junior['snapshot'] == {'open': 2, 'country': 1, 'remote': 1, 'sources': {'freehire': 1, 'himalayas': 1}}
+    assert [(row['profession'], row['open']) for row in junior['professions']] == [('Data Analyst', 2)]
+    assert {row['skill']: row['open'] for row in junior['skills']} == {'sql': 2, 'python': 1}
+
+    both = client.get('/market/history', params={'place': 'remote', 'level': 'junior', 'profession': 'Data Analyst'})
+    assert both.json()['snapshot']['open'] == 1
+    assert client.get('/market/history', params={'place': 'moon'}).status_code == 422
+
+
+def test_counted_tables_match_the_daily_history_rule():
+    from application.market_history import counted_tables
+    from ingestion import history as daily
+
+    day = date(2026, 12, 16)
+    seen = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+    rows = [{'source': 'freehire', 'profession': 'QA Engineer', 'skills': ['python'], 'company': name, 'title': 'QA',
+             'seniority': None, 'location_country': 'KZ', 'published_at': seen,
+             'first_seen_at': seen - timedelta(days=offset), 'last_seen_at': seen}
+            for offset, name in ((0, 'A'), (1, 'B'))]
+    totals, skills, snapshot = counted_tables(rows, 'KZ', day - timedelta(days=1), day)
+    expected = daily.daily_counts(rows, day)
+    assert [(row['open_vacancies'], row['new_vacancies']) for row in totals if row['day'] == day] == [
+        expected[('QA Engineer', daily.TOTAL)]]
+    assert [row['open_vacancies'] for row in skills if row['day'] == day] == [expected[('QA Engineer', 'python')][0]]
+    assert snapshot['open'] == 2
