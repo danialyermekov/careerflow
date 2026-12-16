@@ -5,6 +5,9 @@ from core.settings import get_settings
 from infrastructure import llm_agent
 
 PREVIEW_MAX_STEPS = 2  # tool rounds per free-preview answer: it runs on the maintainer's key
+# Asked in turn when the configured preview model is overloaded; all are free-tier flash-lite models.
+PREVIEW_FALLBACKS = ('gemini-2.5-flash-lite', 'gemini-3.1-flash-lite')
+RETRYABLE = {429, 500, 502, 503, 504}
 
 
 class LLMError(RuntimeError):
@@ -61,25 +64,40 @@ class GeminiProvider:
         ] + [types.Content(role="user", parts=[types.Part(text=message)])]
 
     def chat_preview(self, api_key, model, system, history, message, tools=None):
-        """Answer text and the actions the model proposed. At most PREVIEW_MAX_STEPS tool rounds."""
+        """Answer text and the actions the model proposed. At most PREVIEW_MAX_STEPS tool rounds.
+
+        Flash-lite models are often briefly overloaded (503). The preview then asks the next model in
+        PREVIEW_FALLBACKS instead of failing the visitor's question; a rejected key or request is not retried.
+        """
         from google import genai
         from google.genai import types
 
         logging.getLogger("google_genai._api_client").setLevel(logging.WARNING)
-        thinking = (types.ThinkingConfig(thinking_budget=0) if model.startswith('gemini-2.5-')
-                    else types.ThinkingConfig(thinking_level='minimal'))
         for name in ('httpx', 'httpcore'):
             logging.getLogger(name).setLevel(logging.WARNING)
         api_key = api_key.strip().strip('\'"')
+        models = [model] + [fallback for fallback in PREVIEW_FALLBACKS if fallback != model]
         with genai.Client(api_key=api_key, vertexai=False, http_options=types.HttpOptions(
             base_url=get_settings().gemini_base_url, timeout=20000,
             retry_options=types.HttpRetryOptions(attempts=1))) as client:
-            config = types.GenerateContentConfig(system_instruction=system, max_output_tokens=600, thinking_config=thinking)
-            rounds = llm_agent.GeminiRounds(client, model, self._contents(history, message), config, tools)
-            text, actions = llm_agent.collect(llm_agent.run(rounds, tools, PREVIEW_MAX_STEPS))
-            if not text.strip() and not actions:
-                raise LLMError(503, 'trial_provider_failed', 'Free AI preview could not answer.')
-            return text, actions
+            for attempt, name in enumerate(models):
+                thinking = (types.ThinkingConfig(thinking_budget=0) if name.startswith('gemini-2.5-')
+                            else types.ThinkingConfig(thinking_level='minimal'))
+                config = types.GenerateContentConfig(system_instruction=system, max_output_tokens=600, thinking_config=thinking)
+                rounds = llm_agent.GeminiRounds(client, name, self._contents(history, message), config, tools)
+                try:
+                    text, actions = llm_agent.collect(llm_agent.run(rounds, tools, PREVIEW_MAX_STEPS))
+                except Exception as error:
+                    status = getattr(error, "code", None) or getattr(error, "status_code", None)
+                    if status not in RETRYABLE or attempt == len(models) - 1:
+                        raise
+                    logging.getLogger(__name__).warning('Preview model %s unavailable (%s), trying the next one', name, status)
+                    if tools is not None:
+                        tools.take_actions()  # drop what the failed attempt proposed
+                    continue
+                if text.strip() or actions:
+                    return text, actions
+            raise LLMError(503, 'trial_provider_failed', 'Free AI preview could not answer.')
 
     def chat(self, api_key: str, system: str, history: list[dict[str, str]], message: str) -> str:
         from google.genai import types

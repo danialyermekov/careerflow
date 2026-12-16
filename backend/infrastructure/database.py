@@ -85,8 +85,10 @@ feedback_votes = sa.Table('feedback_votes', metadata,
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.UniqueConstraint('feedback_id', 'user_id', name='uq_feedback_vote_user'))
 sa.Index('ix_feedback_votes_user', feedback_votes.c.user_id)
-ROADMAP_KEYS = {'career-ranking', 'skill-gaps', 'learning-roadmaps', 'career-comparison', 'course-discovery',
-                'private-accounts', 'community-feedback', 'market-refresh', 'more-careers', 'recommendation-quality'}
+# Items of the public roadmap (frontend/src/data/productUpdates.js) that feedback can be linked to.
+ROADMAP_KEYS = {'sql-practice', 'market-filters', 'python-practice', 'return-visit', 'live-market', 'career-ranking',
+                'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo',
+                'community-feedback', 'more-sources', 'kazakh-materials', 'recommendation-quality'}
 
 ai_trial_usage = sa.Table('ai_trial_usage', metadata,
     sa.Column('identity', sa.String(64), primary_key=True),

@@ -112,9 +112,9 @@ def test_maintainer_cli_status_link_export_and_no_web_admin(client, tmp_path, ca
     assert id in capsys.readouterr().out
     feedback_manage.main(['approve', id, '--origin', 'community', '--note', 'Reviewed an independent suggestion.'])
     feedback_manage.main(['status', id, 'planned', '--note', 'Maintainer verified scope; no promised delivery date.'])
-    feedback_manage.main(['link', id, 'market-refresh'])
+    feedback_manage.main(['link', id, 'more-sources'])
     item = client.get('/api/roadmap').json()['items'][0]
-    assert item['roadmap_key'] == 'market-refresh' and item['development_status'] == 'planned'
+    assert item['roadmap_key'] == 'more-sources' and item['development_status'] == 'planned'
     feedback_manage.main(['export', str(tmp_path / 'feedback-private.csv')])
     assert (tmp_path / 'feedback-private.csv').exists()
     feedback_manage.main(['reject', id])

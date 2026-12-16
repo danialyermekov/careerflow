@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppContext'
 
-const technologies = ['Python', 'FastAPI', 'React', 'PostgreSQL', 'Supabase Auth', 'LightGBM', 'scikit-learn', 'Docker']
+const technologies = ['Python', 'FastAPI', 'React', 'PostgreSQL', 'Supabase Auth', 'scikit-learn', 'Docker']
 export default function About({ onExploreAdvisor }) {
   const { t } = useApp()
   const text = t.product

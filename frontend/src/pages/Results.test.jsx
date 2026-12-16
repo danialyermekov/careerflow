@@ -258,7 +258,7 @@ describe('editorial results navigation and Best Match', () => {
     const onEditProfile = jest.fn()
     await act(async () => root.render(<AppProvider><Results results={edited} onEditProfile={onEditProfile} /></AppProvider>))
     const gap = container.querySelector('.gapAssessment')
-    expect(gap.textContent).toContain(translations.en.review.coverageCount(known, 3))
+    expect(gap.querySelector('summary').textContent).toBe(translations.en.review.skillGapsToggle)
     expect(gap.querySelectorAll('.gapChips span')).toHaveLength(3)
     expect(gap.querySelector('svg,.methodTable')).toBeNull()
     if (!known) {
@@ -454,11 +454,11 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 3')
     const categories = () => [...container.querySelectorAll('.roadmap .catName')].map(el => el.textContent)
-    expect(categories()).toEqual(['Libraries', 'Cloud services'])
+    expect(categories()).toEqual(['Data & ML', 'Cloud services'])
     const [libraries, cloud] = container.querySelectorAll('.roadmapCat')
     await act(async () => Simulate.dragStart(cloud))
     await act(async () => Simulate.drop(libraries))
-    expect(categories()).toEqual(['Cloud services', 'Libraries'])
+    expect(categories()).toEqual(['Cloud services', 'Data & ML'])
     await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
     expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('editorial-saved', expect.objectContaining({
       categoryOrder: ['cloud', 'libraries'], doneSkills: ['libraries::numpy'], selectedProfession: 'Data Scientist',
@@ -514,7 +514,7 @@ describe('editorial All Professions master-detail', () => {
       expect(row.querySelector('.careerScore strong').textContent).toBe(`${(result.final_scores[row.dataset.profession] * 100).toFixed(1)} / 100`)
       if (sort === 'market') expect(row.querySelector('.careerRowMeta').textContent).toBe(`${translations.en.review.demandShare}: ${translations.en.review.marketPercentage(result.demand_scores[row.dataset.profession].market_share)}`)
       else if (sort !== 'score') expect(row.querySelector('.careerRowMeta').textContent).toContain(translations.en.review.index)
-      else expect(row.querySelector('.careerRowMeta').textContent).toContain('roadmap skills listed')
+      else expect(row.querySelector('.careerRowMeta').textContent).toContain(translations.en.review.skillGaps)
     }
     expect(control.getAttribute('aria-pressed')).toBe('true')
     expect(document.activeElement).toBe(control)
@@ -542,7 +542,7 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
     expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
-    expect(container.querySelector('.gapAssessment').textContent).toContain('2 of 3')
+    expect(container.querySelector('.bestName').parentElement.textContent).toContain('2 of the 3')
     expect(container.querySelector('.gapAssessment').textContent).toContain('SQL')
     expect(container.querySelector('.gapAssessment').textContent).toContain('Skill-1')
     expect(api.sendChatStream).not.toHaveBeenCalled(); expect(api.sendTrialMessage).not.toHaveBeenCalled()

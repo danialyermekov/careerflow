@@ -62,7 +62,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
       <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
       <p className={styles.lede}>{coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
       <details className={styles.gapAssessment} aria-label={t.review.skillGaps}>
-        <summary>{coverage ? t.review.coverageCount(known, coverage.total) : t.review.skillGaps}</summary>
+        <summary>{t.review.skillGapsToggle}</summary>
         {missingSkills == null ? <p className={styles.note}>{t.review.gapUnavailable}</p> : <div className={styles.skillGroups}>
           <div><h3>{t.review.knownSkills}</h3>
             {coverage?.known.length ? <div className={styles.gapChips}>{coverage.known.map(({ cat, skill }) => <span key={`${cat}-${skill}`}>{formatSkill(skill)}</span>)}</div> : <p className={styles.note}>{t.review.noSkills}</p>}</div>
