@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getVacancyMatches } from './api'
+import { getMarket, getMarketSalaries, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -34,4 +34,10 @@ export function useMarket(profession, days = 30, { place = '', level = '' } = {}
   return useLoad(() => getMarket(profession || null, days, { place, level }),
     profession == null ? null : `${profession}\u0001${days}\u0001${place}\u0001${level}`,
     data => !!data && Array.isArray(data.series))
+}
+
+// Salaries stated in a profession's open postings. Pass profession null to skip loading.
+export function useMarketSalaries(profession) {
+  return useLoad(() => getMarketSalaries(profession), profession == null ? null : profession,
+    data => !!data && Array.isArray(data.groups))
 }

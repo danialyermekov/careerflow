@@ -1,0 +1,11 @@
+.breadcrumb { color: var(--text-3); font-size: var(--text-caption); margin-bottom: -12px; }
+.breadcrumb a { color: var(--text-2); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.salary + .salary { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--border); }
+.salary p { margin: 0 0 6px; color: var(--text-2); font-size: var(--text-ui); }
+.median { color: var(--text) !important; font-size: var(--text-h2) !important; font-weight: 650; font-variant-numeric: tabular-nums; }
+.median span { color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
+.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.index li { display: flex; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.index a { color: var(--text); font-weight: 550; }
+.index span { color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; }

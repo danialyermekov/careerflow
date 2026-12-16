@@ -47,6 +47,8 @@ const components = {
   '/learn': require('../src/pages/LearnPage.jsx').default,
   '/learn/python': require('../src/pages/LearnPage.jsx').default,
 }
+const ProfessionPage = require('../src/pages/ProfessionPage.jsx').default
+for (const route of Object.keys(seo.pages)) if (route === '/professions' || route.startsWith('/professions/')) components[route] = ProfessionPage
 const PublicPage = require('../src/pages/PublicPage.jsx').default
 const templateDOM = new JSDOM(fs.readFileSync(path.join(build, 'index.html'), 'utf8'))
 templateDOM.window.document.getElementById('root').replaceChildren()

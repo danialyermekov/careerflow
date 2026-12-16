@@ -1,0 +1,31 @@
+// Every profession the vacancy classifier assigns (backend/ingestion/classify.py) has a public page at
+// /professions/<slug>. backend/tests/test_profession_pages.py checks this list and the slug rule against the
+// backend's, and seo.json holds each page's English title and description.
+export const PROFESSION_NAMES = [
+  'Machine Learning Engineer',
+  'Data Scientist',
+  'Data Engineer',
+  'Business Analyst',
+  'Data Analyst',
+  'Product Manager',
+  'Project Manager',
+  'UI/UX Designer',
+  'QA Engineer',
+  'Mobile Developer',
+  'Frontend Developer',
+  'Full-stack Developer',
+  'Backend Developer',
+  '1C Developer',
+  'Cloud Engineer',
+  'Security Engineer',
+  'System Administrator',
+  'IT Support Specialist',
+  'Solutions Architect',
+  'Software Engineer',
+]
+
+// 'UI/UX Designer' -> 'ui-ux-designer'; the same rule as application/profession_pages.py.
+export const professionSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+export const professionPath = name => `/professions/${professionSlug(name)}`
+export const PROFESSION_PAGES = PROFESSION_NAMES.map(name => `professions/${professionSlug(name)}`)
+export const professionFromPage = page => PROFESSION_NAMES.find(name => `professions/${professionSlug(name)}` === page) || null

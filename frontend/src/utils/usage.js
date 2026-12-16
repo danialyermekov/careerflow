@@ -16,5 +16,6 @@ export function track(name, page, detail) {
 export function pageName(page) {
   if (page === 'hero') return 'landing'
   if (page === 'learn/python') return 'learn'
+  if (page.startsWith('professions')) return 'professions'
   return ['form', 'results', 'account', 'login', 'market', 'learn', 'feedback', 'about'].includes(page) ? page : 'other'
 }
