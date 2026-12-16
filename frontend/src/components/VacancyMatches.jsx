@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useVacancyMatches } from '../utils/useMarketData'
 import styles from './VacancyMatches.module.css'
+
+export const PAGE_SIZE = 10
 
 const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const SKILL_LABELS = {
@@ -55,25 +57,67 @@ function VacancyCard({ job, lang, t }) {
   </li>
 }
 
+function pageItems(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1)
+  if (current <= 4) return [1, 2, 3, 4, 5, 'ellipsis-end', total]
+  if (current >= total - 3) return [1, 'ellipsis-start', total - 4, total - 3, total - 2, total - 1, total]
+  return [1, 'ellipsis-start', current - 1, current, current + 1, 'ellipsis-end', total]
+}
+
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
 export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
   const { lang, t } = useApp()
   const text = t.vacancies
+  const pagText = t.shell.vacanciesPagination
   const own = useVacancyMatches(matches ? null : profession, skills)
   const state = matches || own
   const [view, setView] = useState('ready')
+  const [page, setPage] = useState(1)
+  const listRef = useRef(null)
+  const focusPending = useRef(false)
   const data = state.data
   useEffect(() => {
-    if (data) setView(data.ready.length || !data.almost.length ? 'ready' : 'almost')
+    if (data) {
+      setView(data.ready.length || !data.almost.length ? 'ready' : 'almost')
+      setPage(1)
+    }
   }, [data])
 
+  const switchView = next => {
+    setView(next)
+    setPage(1)
+  }
+
   const jobs = data ? data[view] : []
+  const totalPages = Math.max(1, Math.ceil(jobs.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * PAGE_SIZE
+  const visibleJobs = jobs.slice(start, start + PAGE_SIZE)
+  const locale = lang === 'kk' ? 'kk-KZ' : lang
+  const fmt = n => n.toLocaleString(locale)
+
+  const goToPage = nextPage => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage))
+    if (clamped === currentPage) return
+    focusPending.current = true
+    setPage(clamped)
+  }
+
+  useEffect(() => {
+    if (!focusPending.current) return
+    focusPending.current = false
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    listRef.current?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    listRef.current?.focus({ preventScroll: true })
+  }, [currentPage])
+
   return <section className={styles.panel} aria-labelledby="vacancy-matches-title" aria-busy={state.status === 'loading'}>
     <header className={styles.head}>
       <h2 id="vacancy-matches-title">{text.title}</h2>
       {data && !!data.total && <div className={styles.toggle} role="group" aria-label={text.title}>
-        <button type="button" aria-pressed={view === 'ready'} onClick={() => setView('ready')}>{text.ready(data.ready.length)}</button>
-        <button type="button" aria-pressed={view === 'almost'} onClick={() => setView('almost')}>{text.almost(data.almost.length)}</button>
+        <button type="button" aria-pressed={view === 'ready'} onClick={() => switchView('ready')}>{text.ready(data.ready.length)}</button>
+        <button type="button" aria-pressed={view === 'almost'} onClick={() => switchView('almost')}>{text.almost(data.almost.length)}</button>
       </div>}
     </header>
     {state.status === 'loading' && <p className={styles.note}>{text.loading}</p>}
@@ -82,7 +126,21 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     {data && !!data.total && <>
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
       {jobs.length
-        ? <ul className={styles.list}>{jobs.map(job => <VacancyCard key={job.url} job={job} lang={lang} t={text} />)}</ul>
+        ? <>
+          <ul ref={listRef} tabIndex={-1} className={styles.list}>
+            {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} />)}
+          </ul>
+          {totalPages > 1 && <div className={styles.paginationBar}>
+            <p className={styles.pageRange} aria-live="polite">{pagText.showing(fmt(start + 1), fmt(start + visibleJobs.length), fmt(jobs.length))}</p>
+            <nav className={styles.pagination} aria-label={pagText.nav}>
+              <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label={pagText.prev}>←</button>
+              {pageItems(currentPage, totalPages).map(item => typeof item === 'number'
+                ? <button type="button" key={item} onClick={() => goToPage(item)} aria-current={item === currentPage ? 'page' : undefined} aria-label={pagText.page(item)}>{item}</button>
+                : <span key={item} className={styles.ellipsis} aria-hidden="true">…</span>)}
+              <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label={pagText.next}>→</button>
+            </nav>
+          </div>}
+        </>
         : <p className={styles.note}>{view === 'ready' ? text.readyEmpty : text.almostEmpty}</p>}
     </>}
     <p className={styles.sourceNote}>{text.sourceNote}</p>

@@ -17,6 +17,9 @@ MAX_FIELD = 80
 
 
 def result_skills(result: dict) -> list[str]:
+    form = result.get('_formData') or {}
+    if form.get('skills'):
+        return [str(skill) for skill in form['skills'] if skill]
     return [item['skill'] for item in result.get('user_skills_ranked') or [] if item.get('skill')]
 
 

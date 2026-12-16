@@ -22,7 +22,6 @@ class RecommendationService:
         llm = self.runtime.get('llm')
         skills = profile['skills']
         lang = profile['lang']
-        ranked_skills = matcher.get_user_skills_ranked(skills)
         profiles = self.runtime.get('market').get()
         if profiles and len(profiles) >= 2:
             known = canonical_skills(skills)
@@ -49,7 +48,7 @@ class RecommendationService:
             'top_profession': top, 'session_id': str(uuid4()), 'alternative_profession': top_2[1],
             'final_scores': final_scores, 'skill_scores': skill_scores, 'demand_scores': demand_scores,
             'scoring_weights': weights,
-            'user_skills_ranked': ranked_skills, 'roadmap_with_courses': roadmap,
+            'roadmap_with_courses': roadmap,
             'full_roadmap': full, 'roadmaps_by_profession': summaries, 'context': context,
             '_formData': profile,
         }

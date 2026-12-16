@@ -22,11 +22,10 @@ from ingestion.classify import SKILL_PATTERNS, extract_skills
 READY_MAX_MISSING = 1
 ALMOST_MAX_MISSING = 3
 MIN_JOB_SKILLS = 2
-LIMIT = 6
 MARKET_MIN_SAMPLE = 30  # fewer vacancies than this give noisy shares, so the profile is marked unreliable
 MARKET_MIN_SHARE = 0.10  # skills in fewer jobs than this are noise
 MARKET_TOP = 12
-# Entry and mid-level first: most CareerFlow users are students and career changers.
+# Entry and mid-level first: early-career and career-switch roles surface ahead of senior postings.
 SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'senior': 3}
 # Seniority labels from the sources, grouped into the levels the page shows; a missing label is 'unknown'.
 SENIORITY_LEVEL = {'intern': 'junior', 'entry-level': 'junior', 'mid-level': 'middle', 'senior': 'senior',
@@ -108,4 +107,4 @@ def _best(items: list[dict]) -> list[dict]:
         published = item.get('published_at')
         recency = -published.timestamp() if isinstance(published, datetime) else 0
         return (len(item['missing_skills']), seniority, -len(item['matched_skills']), recency)
-    return sorted(items, key=key)[:LIMIT]
+    return sorted(items, key=key)

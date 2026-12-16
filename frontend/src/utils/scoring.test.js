@@ -1,4 +1,13 @@
-import { getScoreBreakdown, formatMatchScore, formatRawValue, formatMatchPoints, formatNumber, formatDate } from './scoring'
+import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatRawValue, formatMatchPoints, formatNumber, formatDate } from './scoring'
+
+test('isLiveScoring identifies live two-factor weights and treats trend or classifier results as legacy', () => {
+  expect(isLiveScoring({ scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 } })).toBe(true)
+  expect(isLiveScoring({ scoring_weights: { skill_matcher: 0.85, demand_trend: null, demand_market_share: 0.15 } })).toBe(true)
+  expect(isLiveScoring({ weights: { skill_matcher: 0.85, demand_market_share: 0.15 } })).toBe(true)
+  expect(isLiveScoring({ scoring_weights: { skill_matcher: 0.7, demand_trend: 0.2, demand_market_share: 0.1 } })).toBe(false)
+  expect(isLiveScoring({ scoring_weights: { classifier: 0.38, skill_matcher: 0.35, demand_trend: 0.2, demand_market_share: 0.07 } })).toBe(false)
+  expect(isLiveScoring({})).toBe(false)
+})
 
 test.each([[0, '0'], [0.9865577206853644, '0.986558'], [0.29306611424689877, '0.293066'], [1e-10, '1e-10'], [Number.MIN_VALUE, '5e-324']])('raw display keeps six significant digits and nonzero values: %s', (value, expected) => {
   expect(formatRawValue(value)).toBe(expected)

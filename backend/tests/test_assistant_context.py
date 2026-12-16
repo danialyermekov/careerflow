@@ -38,3 +38,9 @@ def test_posting_text_is_flattened_and_clipped(monkeypatch):
     monkeypatch.setattr(database, 'list_recent_vacancies', lambda *args: [job(long_title, ['python', 'sql'])])
     line = next(item for item in market_context(RESULT).splitlines() if item.startswith('- '))
     assert '\n' not in line and len(line.split(' at ')[0]) <= 82
+
+
+def test_context_reads_skills_from_form_data_without_ranked_skills(monkeypatch):
+    monkeypatch.setattr(database, 'list_recent_vacancies', lambda *args: [job('ETL Engineer', ['python', 'sql', 'airflow'])])
+    text = market_context({'top_profession': 'Data Engineer', '_formData': {'skills': ['Python', 'SQL']}})
+    assert 'python 100% (has)' in text and 'airflow 100% (missing)' in text
