@@ -178,6 +178,8 @@ class MarketSnapshot(BaseModel):
 class MarketResponse(BaseModel):
     country: str
     profession: str | None = None
+    place: str | None = None  # 'country' or 'remote' when filtered by place
+    level: str | None = None  # 'junior' when only postings open to juniors are counted
     days: int
     updated: date | None = None
     counted_since: date | None = None  # first day counted on the day itself; earlier days are reconstructed
