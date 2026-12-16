@@ -774,6 +774,47 @@ describe('editorial Learning Roadmap', () => {
     expect(prevCard.textContent).toContain('55')
   })
 
+  test('previous visit card names the day in words and skips a result from the same day', async () => {
+    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    const older = createdAt => ({ id: `older-${createdAt}`, createdAt, top_profession: 'Data Analyst', selectedProfession: 'Data Analyst', progress: {},
+      results: { ...result, session_id: `older-${createdAt}`, demand_scores: { ...result.demand_scores, 'Data Analyst': { market_share: 0.12, vacancies: 40 } },
+        roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python', 'sql', 'r'] }, gap: { programming: ['python', 'sql', 'r'] }, roadmap_with_courses: {} } } } })
+    const current = { ...result, session_id: 'current-same-day', demand_scores: { ...result.demand_scores, 'Data Analyst': { market_share: 0.14, vacancies: 55 } },
+      roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python', 'sql', 'r'] }, gap: { programming: ['r'] }, roadmap_with_courses: roadmap } } }
+    api.getRecommendationHistory.mockResolvedValueOnce({ items: [older(new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())] })
+    await render(current)
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('[data-previous-visit]')).toBeNull()
+
+    act(() => root.unmount()); root = createRoot(container)
+    api.getRecommendationHistory.mockResolvedValueOnce({ items: [older('2026-11-20T10:00:00Z')] })
+    await render({ ...current, session_id: 'current-later' })
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('#previous-visit-title').textContent).toContain('November 20')
+  })
+
+  test('PDF lists matching vacancies, the market for the profession and marked skills', async () => {
+    api.getVacancyMatches.mockResolvedValue({
+      total: 82, ready: [{ title: 'Junior Data Analyst', company: 'Kaspi', seniority: 'junior', url: 'https://example.com/a', matched_skills: ['sql'], missing_skills: [], source: 'freehire' }],
+      almost: [{ title: 'BI Analyst', company: 'Halyk', url: 'https://example.com/b', matched_skills: ['sql'], missing_skills: ['tableau'], source: 'freehire' }],
+      breakdown: { place: { country: 29, remote: 53 }, seniority: { junior: 7, unknown: 35 }, sources: {} },
+    })
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'pdf-session' }); await openRoadmap()
+    await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
+    const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
+    jest.spyOn(window, 'open').mockReturnValue(printWindow)
+    await act(async () => [...container.querySelectorAll('button')].find(item => item.textContent.includes('Download PDF')).click())
+    const html = printWindow.document.write.mock.calls[0][0]
+    expect(html).toContain('Junior Data Analyst')
+    expect(html).toContain('href="https://example.com/a"')
+    expect(html).toContain('BI Analyst')
+    expect(html).toContain('Tableau')
+    expect(html).toContain('In Kazakhstan')
+    expect(html).toContain('☑')
+    expect(html).toContain('/learn/python')
+  })
+
   test('dependency cards expose real missing and profile-satisfied prerequisites without imposing course gates', () => {
     const pandas = container.querySelector('.dependencyNode[data-skill="pandas"]')
     expect(pandas.textContent).toContain('Python'); expect(pandas.textContent).toContain('Missing')

@@ -692,6 +692,9 @@ function ScoringFormulaHeader({ results, profession, t }) {
 }
 
 /* ─── Main Component ─────────────────────────────────────────── */
+// Practice pages linked from the learning plan and the PDF.
+const PRACTICE_PAGES = { sql: '/learn', python: '/learn/python' }
+
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider } = useApp()
   const { user } = useAuth()
@@ -1537,9 +1540,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <span class="rm-count">${skillWord(skills.length)}</span>
       </div>
       ${skills.map(s => `<div class="rm-skill">
-        <span class="rm-check">□</span>
+        <span class="rm-check">${doneSkills.has(`${cat}::${s.skill}`) ? '☑' : '□'}</span>
         <div class="rm-skill-body">
           <span class="rm-skill-name">${esc(cap(s.skill))}</span>
+          ${PRACTICE_PAGES[String(s.skill).toLowerCase()] ? `<a class="rm-practice" href="${window.location.origin}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}">${esc(t.results.pdfPractice)}: ${window.location.host}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}</a>` : ''}
           ${s.courses.map(c => {
             const rating = c.rating && !isNaN(parseFloat(c.rating))
               ? `<span class="rm-rating">★ ${formatNumber(c.rating, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>`
@@ -1560,15 +1564,52 @@ export default function Results({ results: initialResults, formData, onBack, onR
   ).join('')
 
 
+  // Vacancies, market and marked-progress sections mirror the overview; each is left out while its data is missing.
+  const attr = str => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  const txt = str => String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const vt = t.vacancies
+  const jobData = matches?.data
+  const jobRows = (list, missing) => list.slice(0, 5).map(job => `<div class="job">
+      <div class="job-title">${txt(job.title)}</div>
+      <div class="job-meta">${txt([job.company, vt.seniority?.[job.seniority] || job.seniority].filter(Boolean).join(' · '))}</div>
+      ${missing && job.missing_skills?.length ? `<div class="job-gap">${txt(vt.learn)}: ${txt(job.missing_skills.map(cap).join(', '))}</div>`
+        : job.matched_skills?.length ? `<div class="job-meta">${txt(vt.have)}: ${txt(job.matched_skills.map(cap).join(', '))}</div>` : ''}
+      <a href="${attr(job.url)}">${txt(job.url)}</a>
+    </div>`).join('') + (list.length > 5 ? `<p class="muted">${txt(t.results.pdfMore(list.length - 5))}</p>` : '')
+  const jobsSection = jobData && (jobData.ready?.length || jobData.almost?.length) ? `
+      <div class="section-title">${txt(vt.title)}</div>
+      ${jobData.ready?.length ? `<div class="sub-title">${txt(vt.ready(jobData.ready.length))}</div>${jobRows(jobData.ready, false)}` : ''}
+      ${jobData.almost?.length ? `<div class="sub-title">${txt(vt.almost(jobData.almost.length))}</div>${jobRows(jobData.almost, true)}` : ''}` : ''
+  const breakdown = jobData?.breakdown
+  const marketRows = jobData?.total ? [
+    [t.results.pdfOpen30, formatNumber(jobData.total, lang)],
+    ...(breakdown?.place ? ['country', 'remote'].map(key => [t.shell.place[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
+    ...['junior', 'middle', 'senior', 'lead', 'unknown'].filter(key => breakdown?.seniority?.[key])
+      .map(key => [t.shell.seniority[key], formatNumber(breakdown.seniority[key], lang)]),
+  ] : []
+  const marketSection = marketRows.length ? `<div class="section-title">${txt(t.results.pdfMarket)}</div>
+      <div class="all-scores">${marketRows.map(([label, value]) => `<div class="all-score-row"><span>${txt(label)}</span><span>${value}</span></div>`).join('')}</div>` : ''
+  const impact = progressImpact?.data
+  const c = t.shell.closer
+  const pct = value => value == null ? null : `${Math.round(value * 100)}%`
+  const closerRows = impact ? [
+    [c.keySkills, `${impact.key_skills_before}/${impact.key_skills_total} → ${impact.key_skills_after}/${impact.key_skills_total}`],
+    impact.demand_coverage_before != null && [c.demandCoverage, `${pct(impact.demand_coverage_before)} → ${pct(impact.demand_coverage_after)}`],
+    impact.ready_vacancies_before != null && [c.readyVacancies, `${impact.ready_vacancies_before} → ${impact.ready_vacancies_after}`],
+    impact.rank_before != null && [c.rank(impact.total_professions), impact.rank_before === impact.rank_after ? c.rankSame(impact.rank_after) : c.rankChange(impact.rank_before, impact.rank_after)],
+  ].filter(Boolean) : []
+  const closerSection = closerRows.length ? `<div class="section-title">${txt(c.title)}</div>
+      <div class="all-scores">${closerRows.map(([label, value]) => `<div class="all-score-row"><span>${txt(label)}</span><span>${txt(value)}</span></div>`).join('')}</div>
+      <p>${txt(c.note)}</p>` : ''
+
   // Username from formData
   const userName = formData?.name || formData?.fullName || ''
-  const headerSub = userName
-    ? `${t.results.pdfFor} ${userName} · ${formatDate(new Date(), lang)}`
-    : formatDate(new Date(), lang)
+  const dataDate = market.data?.updated ? t.shell.dataOn(formatDay(market.data.updated, lang)) : ''
+  const headerSub = [userName && `${t.results.pdfFor} ${userName}`, formatDate(new Date(), lang), dataDate].filter(Boolean).join(', ')
 
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8">
   <title>${t.results.pdfRoadmap}: ${esc(profLabel(activeProfName))}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&amp;display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#20262c;background:white;font-size:11pt;line-height:1.55}
@@ -1595,6 +1636,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
     .rm-title{font-weight:500}
     .rm-rating,.rm-reviews{margin-left:2mm}
     a{color:#405d73;text-underline-offset:2px;font-size:10pt}
+    .sub-title{font-weight:650;font-size:11pt;margin:4mm 0 1mm;break-after:avoid}
+    .job{padding:2.5mm 0;border-bottom:1px solid #e1e4e6;break-inside:avoid}
+    .job-title{font-weight:600}
+    .job-meta,.muted{color:#55595d;font-size:10pt}
+    .job-gap{color:#9a5b00;font-size:10pt}
+    .job a,.rm-practice{display:block;overflow-wrap:anywhere}
+    .rm-practice{margin-top:1mm}
     .footer{margin-top:8mm;padding-top:3mm;border-top:1px solid #b9c0c5}
     @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:14mm 16mm}}
   </style></head>
@@ -1612,8 +1660,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
       <div class="section-title">${t.results.pdfSkillGap}</div>
       <div class="gap-summary">${gapRows}</div><p>${esc(t.review.coverageNote)}</p>
+      ${marketSection}
+      ${jobsSection}
       <div class="section-title">${t.results.pdfProgress}</div>
       <div class="progress-line"><span>${esc(t.results.roadmapProgress(doneRoadmapSteps, totalRoadmapSteps))}</span><p>${esc(t.review.manualProgress)}</p></div>
+      ${closerSection}
       <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p><p>${esc(t.results.courseCatalogNote)}</p>
       ${roadmapSections}
       <div class="footer">${t.results.pdfGenerated}</div>
@@ -1666,6 +1717,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const previous = history.find(item => {
       const itemSessionId = item.results?.session_id || item.id
       if (!itemSessionId || itemSessionId === results.session_id) return false
+      // A result from the same day says nothing about progress; compare with one at least a day old.
+      const age = Date.now() - new Date(item.createdAt).getTime()
+      if (!(age >= 24 * 60 * 60 * 1000)) return false
       return Boolean(item.results?.roadmaps_by_profession?.[activeProfName] || item.results?.demand_scores?.[activeProfName])
     })
     if (!previous) return null
