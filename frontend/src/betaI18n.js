@@ -18,7 +18,7 @@ export const betaTranslations = {
     deleteError: 'Deletion could not be completed. Retry, or contact contact@careerflow.live. Server configuration may be required.',
     loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: 'completed steps', fullPrivacy: 'Read the full Privacy Policy',
     aboutText: [
-      'CareerFlow helps IT students and people exploring IT careers compare IT professions found in current vacancies. Enter your profile and skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
+      'CareerFlow helps people exploring or switching into technical roles compare IT professions found in current vacancies. Enter your skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
       'Recommendations compare your skills with what vacancies collected every day ask for in each profession, weigh in each profession’s share of those vacancies, and build rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional advisors using your own API key.',
       'CareerFlow v1.1 is a Public Beta, developed and maintained by Danial Yermekov. Original project contributors: Danial Yermekov, Nurbek Seiilbek and Turan Tastan.',
     ],
@@ -63,7 +63,7 @@ export const betaTranslations = {
     deleteError: 'Не удалось завершить удаление. Повторите попытку или напишите contact@careerflow.live. Может потребоваться настройка сервера.',
     loadError: 'Не удалось загрузить историю аккаунта. Повторите попытку.', emptyHistory: 'Сохранённых рекомендаций пока нет.', savedProgress: 'шагов выполнено', fullPrivacy: 'Читать полную политику конфиденциальности',
     aboutText: [
-      'CareerFlow помогает студентам IT и тем, кто выбирает IT-профессию, сравнить IT-профессии из текущих вакансий. Заполните профиль и навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
+      'CareerFlow помогает тем, кто выбирает направление в IT или меняет специализацию, сравнить IT-профессии из текущих вакансий. Укажите навыки, сравните сигналы соответствия, изучите объяснения и получите учебный план с курсами.',
       'Рекомендации сравнивают ваши навыки с тем, что просят ежедневно собираемые вакансии каждой профессии, учитывают долю профессии среди этих вакансий и строят учебные планы по правилам. Приложение использует FastAPI и React; Supabase предоставляет PostgreSQL и аутентификацию. Claude и Gemini — необязательные советники, работающие с вашим API-ключом.',
       'CareerFlow v1.1 находится в публичной бете. Разработку и поддержку осуществляет Danial Yermekov. Авторы первоначального проекта: Danial Yermekov, Nurbek Seiilbek и Turan Tastan.',
     ],
@@ -107,7 +107,7 @@ export const betaTranslations = {
     deleteError: 'Жою аяқталмады. Қайталаңыз немесе contact@careerflow.live мекенжайына жазыңыз. Серверді баптау қажет болуы мүмкін.',
     loadError: 'Аккаунт тарихын жүктеу мүмкін болмады. Қайталаңыз.', emptyHistory: 'Сақталған ұсыныстар әзірге жоқ.', savedProgress: 'қадам орындалды', fullPrivacy: 'Толық құпиялық саясатын оқу',
     aboutText: [
-      'CareerFlow IT студенттеріне және IT мамандығын таңдаушыларға ағымдағы вакансиялардағы IT мамандықтарын салыстыруға көмектеседі. Профиль мен дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
+      'CareerFlow IT саласында бағыт таңдап жүргендерге немесе мамандығын ауыстыратындарға ағымдағы вакансиялардағы IT мамандықтарын салыстыруға көмектеседі. Дағдыларды енгізіп, сәйкестік көрсеткіштерін салыстырыңыз, түсіндірмелерді қарап, курстары бар оқу жоспарын алыңыз.',
       'Ұсыныстар дағдыларыңызды күн сайын жиналатын вакансиялардың әр мамандықтағы талаптарымен салыстырады, мамандықтың сол вакансиялардағы үлесін ескереді және ережелер бойынша оқу жоспарын құрады. Қолданба FastAPI мен React пайдаланады; Supabase PostgreSQL мен аутентификацияны қамтамасыз етеді. Claude және Gemini — өз API кілтіңізбен жұмыс істейтін қосымша кеңесшілер.',
       'CareerFlow v1.1 ашық бета нұсқасында. Әзірлеу мен қолдауды Danial Yermekov жүзеге асырады. Бастапқы жоба авторлары: Danial Yermekov, Nurbek Seiilbek және Turan Tastan.',
     ],

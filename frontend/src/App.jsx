@@ -160,7 +160,7 @@ function AppInner() {
 
       {page === 'resultUnavailable' && <main className="betaPage productPage"><section className="betaCard" role="alert">
         <h1>{t.review.resultUnavailableTitle}</h1><p>{t.review.resultUnavailableNote}</p>
-        <button type="button" onClick={handleStart}>{t.results.newAnalysis}</button>
+        <button type="button" className="v3PrimaryBtn" onClick={handleStart}>{t.results.newAnalysis}</button>
       </section></main>}
       <AnimatePresence mode="wait">
         {page === 'hero' && (
