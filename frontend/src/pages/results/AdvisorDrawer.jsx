@@ -36,7 +36,7 @@ export default function AdvisorDrawer({ open, onClose, title, closeLabel, provid
 
   return <dialog ref={dialog} className={styles.advisorModal} aria-modal="true" aria-labelledby="advisor-title" onCancel={event => { event.preventDefault(); onClose() }}>
     <button type="button" className={styles.advisorBackdrop} tabIndex={-1} aria-label={closeLabel} onClick={onClose} />
-    {visited.current && <aside className={styles.chatSidebar} style={{ width }}>
+    {visited.current && <aside className={styles.chatSidebar} style={{ width }} aria-label={title}>
       <div className={styles.chatHeader}>
         <div><h2 id="advisor-title" className={styles.chatTitle}>{title}</h2><p className={styles.advisorProvider}>{provider}</p></div>
         <button type="button" className={styles.chatCloseBtn} aria-label={closeLabel} title={closeLabel} onClick={onClose}>×</button>
