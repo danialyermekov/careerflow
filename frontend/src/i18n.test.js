@@ -41,9 +41,9 @@ test.each(['en', 'ru', 'kk'])('%s supplies the complete four-step editorial land
   }
 })
 
-test.each(['en', 'ru', 'kk'])('%s translates the complete walkthrough and preview', lang => {
+test.each(['en', 'ru', 'kk'])('%s translates the demo and the free preview', lang => {
   expect(Object.keys(translations[lang].experience).sort()).toEqual(Object.keys(translations.en.experience).sort())
-  expect(translations[lang].experience.steps).toHaveLength(5)
+  expect(translations[lang].experience.steps).toBeUndefined()
   expect(translations[lang].experience.suggestions).toHaveLength(3)
   expect(translations[lang].experience.remaining(2, 3)).toContain('2')
 })

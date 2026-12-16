@@ -57,7 +57,6 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
   }
 
   return <div className={styles.bestPanel}>
-    <div data-tour-slot="recommendation" />
     <header className={styles.head}>
       <p className={styles.bestRank}>{isTop ? text.bestEyebrow(total) : text.selectedEyebrow(rank, total)}</p>
       <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
@@ -75,7 +74,6 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
     </header>
     {incompleteProfile}
 
-    <div data-tour-slot="explanation" />
     <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
       <div className={styles.stat} data-main="true">
         <strong>{coverage ? text.coverageOf(known, coverage.total) : '—'}</strong>
@@ -97,7 +95,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} />
       </div>
     </section>
-    <details className={`${styles.card} ${styles.formula}`} ref={formula} data-tour-detail="explanation">
+    <details className={`${styles.card} ${styles.formula}`} ref={formula}>
       <summary>{text.howCalculated}</summary>
       <p className={styles.note}>{text.rankIndexNote}</p>
       {scoring}

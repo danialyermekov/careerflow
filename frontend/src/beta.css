@@ -62,13 +62,8 @@
 .maintenancePage li { overflow-wrap: anywhere; }
 .roadmapGroup li { scroll-margin-top: 160px; }
 .advisorFlowNote { position: relative; top: 110px; width: min(800px, calc(100% - 32px)); margin: 0 auto 24px; color: var(--text-2); line-height: 1.6; }
-.guidedTour { padding: 16px; margin: 0 0 20px; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--panel); color: var(--text-1); font-size: .85rem; line-height: 1.5; }
-.guidedTour h2 { font-size: 1rem; margin: 4px 0; }
-.guidedTour p { margin: 8px 0; }
-.guidedTour:focus-visible, [data-tour-highlight] { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: var(--radius-sm); }
-[data-tour-slot] { scroll-margin-top: 100px; }
-.tourControls, .advisorModes { display: flex; flex-wrap: wrap; gap: 8px; }
-.tourControls button, .tourControls a, .advisorModes button, .freePreview button { padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text-1); font: inherit; cursor: pointer; }
+.advisorModes { display: flex; flex-wrap: wrap; gap: 8px; }
+.advisorModes button, .freePreview button { padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text-1); font: inherit; cursor: pointer; }
 .advisorModes { padding: 12px; }
 .advisorModes button { flex: 1; font-size: .8rem; }
 .advisorModes [aria-pressed="true"] { border-color: var(--accent); }

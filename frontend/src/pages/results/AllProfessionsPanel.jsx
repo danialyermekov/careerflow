@@ -16,7 +16,6 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
       : `${sortLabel} · ${t.review.index}: ${formatNumber(signal.value * 100, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 100`
   }
   return <section className={styles.allPanel} aria-label={t.results.tabs.all}>
-    <div data-tour-slot="comparison" />
     <header className={styles.careerHeading}>
       <h2>{t.review.rankingTitle}</h2><p>{t.review.rankingIntro}</p>
     </header>

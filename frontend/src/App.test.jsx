@@ -28,7 +28,6 @@ const addSkill = async value => {
   await act(async () => Simulate.change(skillInput(), { target: { value } }))
   await act(async () => Simulate.keyDown(skillInput(), { key: 'Enter' }))
 }
-const tourButton = text => [...container.querySelectorAll('.guidedTour button')].find(el => el.textContent === text)
 
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
@@ -89,24 +88,14 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(container.textContent).not.toContain('Profile match')
   expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
   expect(container.querySelectorAll('main')).toHaveLength(1)
-  expect(container.querySelector('.guidedTour').textContent).toContain('Your Recommendation')
-  await act(async () => button('Next').click())
-  expect(container.querySelector('.guidedTour').textContent).toContain('Why This Career?')
-  await act(async () => tourButton('Back').click())
-  expect(container.querySelector('.guidedTour').textContent).toContain('Your Recommendation')
-  await act(async () => button('Next').click())
-  await act(async () => button('Next').click())
-  expect(container.querySelector('.guidedTour').textContent).toContain('Compare Career Paths')
-  await act(async () => button('Next').click())
+  // The demo opens straight on the result: no walkthrough overlay.
+  expect(container.querySelector('.guidedTour,[data-tour-slot]')).toBeNull()
+  expect(document.activeElement).toBe(container.querySelector('h1'))
+  await act(async () => button('Learning roadmap').click())
   expect(container.textContent).toContain('Tableau')
   expect(container.textContent).toContain('Completed 0 of 1 steps')
   await act(async () => Simulate.change(container.querySelector('input[type="checkbox"][aria-label="Tableau"]'), { target: { checked: true } }))
   expect(container.textContent).toContain('Completed 1 of 1 steps')
-  await act(async () => button('Next').click())
-  expect(container.querySelector('.guidedTour').textContent).toContain('Continue Your Journey')
-  expect(container.querySelector('.guidedTour a').getAttribute('href')).toBe('/#login')
-  await act(async () => button('Skip Tour').click())
-  expect(container.querySelector('.guidedTour')).toBeNull()
   await act(async () => button('History').click())
   expect(container.textContent).toContain('Your account history is private')
   expect(api.sendChatStream).not.toHaveBeenCalled()
@@ -168,7 +157,7 @@ test.each(['success', 'failure'])('changing language keeps the pending demo and 
   if (outcome === 'success') {
     await act(async () => resolveDemo(result))
     expect(window.location.hash).toBe('#results/review-test-session')
-    expect(container.querySelector('.guidedTour')).not.toBeNull()
+    expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.ru.results.title)
   } else {
     await act(async () => rejectDemo(new Error('Request failed')))
     expect(container.querySelector('[role="alert"]').textContent).toBe(require('./i18n').translations.ru.experience.demoFailed)
@@ -186,8 +175,6 @@ test.each([500, 429])('failed demo (%s) restores all actions and Retry can succe
   expect([...container.querySelectorAll('button[aria-label="Try the demo"]')].every(el => !el.disabled)).toBe(true)
   await act(async () => button('Try again').click())
   expect(window.location.hash).toBe('#results/review-test-session')
-  expect(container.querySelector('.guidedTour')).not.toBeNull()
-  await act(async () => button('Skip Tour').click())
   expect(document.activeElement).toBe(container.querySelector('h1'))
 })
 
@@ -326,12 +313,11 @@ test('profile resume import merges reviewed skills into a skills-only payload', 
   expect(api.getRecommendation.mock.calls[0][1]).toEqual({ demo: false })
 })
 
-test('keyboard Escape skips the demo without calling an AI provider', async () => {
+test('the demo shows no walkthrough and calls no AI provider', async () => {
   await act(async () => root.render(<App />))
   await act(async () => button('Try the demo').click())
-  expect(document.activeElement).toBe(container.querySelector('.guidedTour'))
-  await act(async () => Simulate.keyDown(container.querySelector('.guidedTour'), { key: 'Escape' }))
   expect(container.querySelector('.guidedTour')).toBeNull()
+  expect(document.activeElement).toBe(container.querySelector('h1'))
   expect(api.sendTrialMessage).not.toHaveBeenCalled()
 })
 
