@@ -49,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--dry-run', action='store_true', help='do not write to the database')
     parser.add_argument('--sources', default='himalayas,remoteok,freehire', help='comma-separated source names')
+    parser.add_argument('--rebuild-history', action='store_true',
+                        help='recount every stored day of market history from the stored vacancies')
     args = parser.parse_args(argv)
 
     with httpx.Client(timeout=30, headers={'User-Agent': USER_AGENT}, follow_redirects=True) as client:
@@ -71,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         from sqlalchemy.exc import SQLAlchemyError
 
         with get_connection() as connection:  # its own transaction: a failure here keeps the vacancies stored
-            print(f'market history: {history.record(connection, COUNTRIES, now)} daily rows written')
+            print(f'market history: {history.record(connection, COUNTRIES, now, rebuild=args.rebuild_history)} daily rows written')
         try:
             with get_connection() as connection:  # skips cleanly if 0007_skill_courses is not migrated yet
                 print(f'skill courses: {ingestion_courses.refresh(connection, COUNTRIES, now)} rows written')

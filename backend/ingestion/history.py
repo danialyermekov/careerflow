@@ -1,7 +1,8 @@
 """Daily market history: how many vacancies were open and new on each day, per profession and skill.
 
 Vacancies are deleted 90 days after they stop appearing, so without this table the history of demand
-would be lost. Each run writes today's counts, overwriting an earlier run of the same day. Days before
+would be lost. Only current postings count (domain.postings): a posting is open on a day while it is listed
+and at most STALE_AFTER old, and reposts of one company and title count once. Each run writes today's counts, overwriting an earlier run of the same day. Days before
 the table existed are reconstructed once from the vacancies still stored: a vacancy counts as open on
 every day from its first to its last sighting. Those rows are marked `reconstructed` and undercount
 vacancies already purged. A stored day is never rewritten, except today's; a day the job missed is
@@ -14,6 +15,7 @@ from datetime import date, datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
+from domain.postings import STALE_AFTER, distinct_postings, posted_at
 from infrastructure.database import _open_to, vacancies, vacancy_daily
 
 TOTAL = ''  # the skill value of a profession's own row
@@ -24,10 +26,10 @@ def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
     """(open, new) per (profession, skill) and per (profession, TOTAL) for one day."""
     open_count: Counter = Counter()
     new_count: Counter = Counter()
-    for row in rows:
-        first, last = row['first_seen_at'].date(), row['last_seen_at'].date()
-        if not first <= day <= last:
-            continue
+    listed = [row for row in rows if row['first_seen_at'].date() <= day <= row['last_seen_at'].date()
+              and posted_at(row).date() >= day - STALE_AFTER]
+    for row in distinct_postings(listed):
+        first = row['first_seen_at'].date()
         keys = [(row['profession'], TOTAL)] + [(row['profession'], skill) for skill in dict.fromkeys(row['skills'] or ())]
         open_count.update(keys)
         if first == day:
@@ -35,13 +37,17 @@ def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
     return {key: (count, new_count[key]) for key, count in open_count.items()}
 
 
-def record(connection: sa.Connection, countries: Iterable[str], now: datetime) -> int:
-    """Write today's counts for every country and reconstruct missing earlier days. Returns rows written."""
+def record(connection: sa.Connection, countries: Iterable[str], now: datetime, rebuild: bool = False) -> int:
+    """Write today's counts for every country and reconstruct missing earlier days. Returns rows written.
+
+    With `rebuild`, every day back to the oldest stored vacancy is recounted, e.g. after the counting rules change.
+    Days older than the stored vacancies keep their rows."""
     today = now.date()
     written = 0
     for country in countries:
         rows = [dict(row._mapping) for row in connection.execute(
-            sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.first_seen_at, vacancies.c.last_seen_at)
+            sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
+                      vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at)
             .where(_open_to(country)))]
         if not rows:
             continue
@@ -50,7 +56,7 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime) -
         start = min(row['first_seen_at'].date() for row in rows)
         days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
         for day in days:
-            if day != today and day in stored:
+            if day != today and day in stored and not rebuild:
                 continue
             counts = daily_counts(rows, day)
             written += _write(connection, country, day, counts, reconstructed=day != today)

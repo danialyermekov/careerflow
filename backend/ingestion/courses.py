@@ -9,7 +9,7 @@ from typing import Any
 import sqlalchemy as sa
 
 from application.market_profiles import WINDOW_DAYS, build_profiles
-from infrastructure.database import _open_to, get_connection, upsert_skill_courses, vacancies
+from infrastructure.database import _fresh, _open_to, get_connection, upsert_skill_courses, vacancies
 
 LANGUAGES = ('en', 'ru', 'kk')
 
@@ -27,7 +27,7 @@ def refresh(connection: sa.Connection, countries: Iterable[str], now: datetime, 
     for country in countries:
         rows = [dict(row._mapping) for row in connection.execute(
             sa.select(vacancies.c.profession, vacancies.c.skills)
-            .where(vacancies.c.last_seen_at >= since, _open_to(country)))]
+            .where(vacancies.c.last_seen_at >= since, _fresh(now), _open_to(country)))]
         skills.update(market_skills_from_rows(rows))
     if not skills:
         return 0
