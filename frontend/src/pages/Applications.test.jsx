@@ -177,6 +177,10 @@ test.each(['en', 'ru', 'kk'])('Telegram reminders connect through the bot and di
   expect(tab.location.href).toBe('https://t.me/careerflow_bot?start=link-code')
   expect(tab.opener).toBeNull()
   expect(telegramCard().textContent).toContain(text.waiting)
+  // Without a Start button in Telegram, the same command can be sent by hand.
+  expect(telegramCard().textContent).toContain(text.manual)
+  expect(telegramCard().querySelector('code').textContent).toBe('/start link-code')
+  expect(telegramCard().querySelector('a[href="https://t.me/careerflow_bot?start=link-code"]').textContent).toBe(text.openBot)
 
   await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.check).click())
   expect(telegramCard().textContent).toContain(text.notYet)

@@ -52,6 +52,9 @@ export default function Applications() {
 function TelegramReminders({ text }) {
   const [link, setLink] = useState(null)
   const [phase, setPhase] = useState('idle')
+  // The bot link and the same command typed by hand: Telegram shows no Start button in a chat already started.
+  const [manual, setManual] = useState(null)
+  const [copied, setCopied] = useState(false)
   const check = async () => {
     try {
       const next = await getTelegramLink()
@@ -73,6 +76,9 @@ function TelegramReminders({ text }) {
     setPhase('opening')
     try {
       const { url } = await startTelegramLink()
+      const start = new URL(url).searchParams.get('start')
+      setManual(start ? { url, command: `/start ${start}` } : null)
+      setCopied(false)
       if (tab) { tab.opener = null; tab.location.href = url } else window.location.href = url
       setPhase('waiting')
     } catch { tab?.close(); setPhase('error') }
@@ -100,6 +106,15 @@ function TelegramReminders({ text }) {
                   {phase === 'opening' ? text.connecting : text.connect}</button>}
             {(phase === 'waiting' || phase === 'notYet') && <p className={styles.muted} role="status">{phase === 'waiting' ? text.waiting : text.notYet}</p>}
           </div>
+          {manual && (phase === 'waiting' || phase === 'notYet') && <div className={styles.telegramManual}>
+            <p className={styles.muted}>{text.manual}</p>
+            <div className={styles.telegramRow}>
+              <code>{manual.command}</code>
+              <button type="button" className={styles.secondary} onClick={() => navigator.clipboard?.writeText(manual.command)
+                .then(() => setCopied(true)).catch(() => {})}>{copied ? text.copied : text.copy}</button>
+              <a href={manual.url} target="_blank" rel="noopener noreferrer">{text.openBot}</a>
+            </div>
+          </div>}
         </>}
     {phase === 'error' && <p className={styles.error} role="alert">{text.error}</p>}
   </section>

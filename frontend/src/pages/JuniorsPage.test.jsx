@@ -93,3 +93,15 @@ test('initializes 1-3 years toggle from ?experience=1-3 in the address', async (
   const buttons = [...container.querySelectorAll('[role="group"] button')]
   expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
 })
+
+test('long lists show their top rows first and the rest on request', async () => {
+  const professions = Array.from({ length: 12 }, (_, i) => ({ profession: `Role ${i}`, junior: 12 - i, open: 100, share: (12 - i) / 100 }))
+  api.getMarketJuniors.mockResolvedValue(summary({ professions }))
+  await render()
+  const card = container.querySelector('[aria-labelledby="juniors-professions"]')
+  expect(card.querySelectorAll('tbody tr')).toHaveLength(8)
+  const more = [...card.querySelectorAll('button')].find(button => button.textContent === 'Show 4 more')
+  await act(async () => more.click())
+  expect(card.querySelectorAll('tbody tr')).toHaveLength(12)
+  expect([...card.querySelectorAll('button')].some(button => button.textContent.startsWith('Show'))).toBe(false)
+})
