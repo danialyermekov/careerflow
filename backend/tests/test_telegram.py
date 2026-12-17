@@ -348,3 +348,91 @@ def test_juniors_subscribers_get_the_junior_week():
     counts = telegram_digest.send_digests(telegram, subscriptions, week_of, 'https://careerflow.live',  # type: ignore[arg-type]
                                           lambda chat: None, lambda chat: None, sleep=lambda seconds: None)
     assert counts['sent'] == 1 and asked == [JUNIORS]
+
+
+def test_new_sources_detection_is_generic_and_expires_next_week():
+    series = [{'day': date(2026, 12, 15)}, {'day': date(2026, 12, 21)}]
+    first_seen = {
+        'freehire': datetime(2026, 12, 15, 21, tzinfo=timezone.utc),
+        'himalayas': datetime(2026, 12, 15, 18, tzinfo=timezone.utc),
+        'hh': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
+        'superjob': datetime(2026, 12, 19, 8, tzinfo=timezone.utc),
+    }
+    assert telegram_digest.new_sources(first_seen, series, date(2026, 12, 15), date(2026, 12, 21)) == ['hh', 'superjob']
+    next_series = [{'day': date(2026, 12, 22)}, {'day': date(2026, 12, 28)}]
+    assert telegram_digest.new_sources(first_seen, next_series, date(2026, 12, 22), date(2026, 12, 28)) == []
+
+
+def test_new_source_hides_weekly_deltas_in_text_and_card_in_all_languages():
+    market = {**card_market(), 'new_sources': ['hh']}
+    _, postings = week()
+    expected = {
+        'ru': ('Открыто сейчас: 112', 'С этой недели учитываем hh.kz', '+12 за 7 дней', 'Растут за неделю', 'п.п.'),
+        'en': ('Open now: 112', 'Starting this week we include hh.kz', '+12 in 7 days', 'Rising this week', 'pp'),
+        'kk': ('Қазір ашық: 112', 'Осы аптадан бастап hh.kz есепке алынады', '7 күнде +12', 'Осы аптада өсуде', 'п.п.'),
+    }
+    for lang, (open_line, note, delta_label, rising_label, points_label) in expected.items():
+        text = digest_text('Data Analyst', lang, market, postings, 'https://careerflow.live')
+        assert open_line in text and note in text
+        assert delta_label not in text and rising_label not in text
+        card = digest_card.card_html('Data Analyst', lang, market, 7)
+        assert note in card and 'skills no-change' in card
+        assert delta_label not in card and f' {points_label}' not in card and '<small ' not in card
+    junior_text = digest_text(JUNIORS, 'ru', {k: v for k, v in market.items() if k != 'junior_open'}, postings, 'https://careerflow.live')
+    assert 'С этой недели учитываем hh.kz' in junior_text and 'за 7 дней' not in junior_text and 'Растут за неделю' not in junior_text
+    generic = digest_text('Data Analyst', 'en', {**market, 'new_sources': ['hh', 'customboard']}, postings, 'https://careerflow.live')
+    assert 'Starting this week we include hh.kz, customboard' in generic
+
+
+def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, monkeypatch):
+    import sqlalchemy as sa
+
+    monkeypatch.setattr(database, 'now', lambda: NOW)
+    with isolated_db.begin() as conn:
+        conn.execute(sa.insert(database.vacancies), [
+            {'source': 'freehire', 'source_id': '1', 'profession': 'Data Analyst', 'title': 'Junior Data Analyst',
+             'company': 'Acme', 'skills': ['sql', 'python'], 'seniority': 'Entry-level', 'experience': None,
+             'location_country': 'KZ', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['KZ'],
+             'url': 'https://freehire.me/jobs/1', 'published_at': datetime(2026, 12, 14, 10, tzinfo=timezone.utc),
+             'first_seen_at': datetime(2026, 12, 15, 6, tzinfo=timezone.utc),
+             'last_seen_at': datetime(2026, 12, 21, 4, tzinfo=timezone.utc)},
+            {'source': 'hh', 'source_id': '2', 'profession': 'Data Analyst', 'title': 'Аналитик данных',
+             'company': 'Kaspi', 'skills': ['sql'], 'seniority': 'Entry-level', 'experience': 'none',
+             'location_country': 'KZ', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['KZ'],
+             'url': 'https://hh.kz/vacancy/2', 'published_at': datetime(2026, 12, 17, 10, tzinfo=timezone.utc),
+             'first_seen_at': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
+             'last_seen_at': datetime(2026, 12, 21, 4, tzinfo=timezone.utc)},
+        ])
+        conn.execute(sa.insert(database.vacancy_daily), [
+            {'day': date(2026, 12, 15), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+             'open_vacancies': 1, 'new_vacancies': 1, 'reconstructed': False},
+            {'day': date(2026, 12, 21), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+             'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
+            {'day': date(2026, 12, 15), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': 'sql',
+             'open_vacancies': 1, 'new_vacancies': 0, 'reconstructed': False},
+            {'day': date(2026, 12, 21), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': 'sql',
+             'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
+        ])
+    prof_market, prof_postings = telegram_digest.market_week('Data Analyst', NOW)
+    assert prof_market['new_sources'] == ['hh']
+    prof_text = digest_text('Data Analyst', 'ru', prof_market, prof_postings, 'https://careerflow.live')
+    assert 'С этой недели учитываем hh.kz' in prof_text and 'за 7 дней' not in prof_text and 'hh.kz/vacancy/2' not in prof_text
+
+    junior_market, junior_postings = telegram_digest.junior_week(NOW)
+    assert junior_market['new_sources'] == ['hh']
+    junior_text = digest_text(JUNIORS, 'ru', junior_market, junior_postings, 'https://careerflow.live')
+    assert 'С этой недели учитываем hh.kz' in junior_text and 'за 7 дней' not in junior_text and 'hh.kz/vacancy/2' not in junior_text
+
+    later = NOW + timedelta(days=7)
+    monkeypatch.setattr(database, 'now', lambda: later)
+    with isolated_db.begin() as conn:
+        conn.execute(sa.update(database.vacancies).values(last_seen_at=later))
+        conn.execute(sa.insert(database.vacancy_daily), [
+            {'day': date(2026, 12, 22), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+             'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
+            {'day': date(2026, 12, 28), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+             'open_vacancies': 3, 'new_vacancies': 1, 'reconstructed': False},
+        ])
+    next_prof, _ = telegram_digest.market_week('Data Analyst', later)
+    next_junior, _ = telegram_digest.junior_week(later)
+    assert next_prof['new_sources'] == [] and next_junior['new_sources'] == []

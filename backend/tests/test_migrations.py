@@ -22,10 +22,10 @@ def test_public_feedback_migration_preserves_private_rows_and_secures_votes():
     assert 'CREATE TABLE careerflow.feedback_votes' in sql
     assert 'CONSTRAINT uq_feedback_vote_user UNIQUE (feedback_id, user_id)' in sql
     assert 'ADD COLUMN public_consent BOOLEAN DEFAULT false NOT NULL' in sql
-    assert sql.count('ENABLE ROW LEVEL SECURITY') == 21
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 22
     for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily', 'skill_courses',
                  'usage_events', 'telegram_subscriptions', 'job_applications', 'job_application_events',
-                 'telegram_links', 'telegram_link_codes'):
+                 'telegram_links', 'telegram_link_codes', 'og_images'):
         assert f'CREATE TABLE careerflow.{name}' in sql
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP TABLE' not in sql
@@ -61,4 +61,15 @@ def test_vacancy_experience_migration_only_adds_a_column():
     command.upgrade(config, '0011_telegram_links:0012_vacancy_experience', sql=True)
     sql = output.getvalue()
     assert 'ALTER TABLE careerflow.vacancies ADD COLUMN experience VARCHAR(10)' in sql
+    assert 'DROP' not in sql
+
+
+def test_og_images_migration_is_additive_and_locked_down():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0012_vacancy_experience:0013_og_images', sql=True)
+    sql = output.getvalue()
+    assert 'CREATE TABLE careerflow.og_images' in sql
+    assert 'ENABLE ROW LEVEL SECURITY' in sql
+    assert 'REVOKE ALL ON TABLE careerflow.og_images FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP' not in sql

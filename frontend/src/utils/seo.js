@@ -22,8 +22,10 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   }
   meta('name', 'description', description)
   meta('name', 'robots', publicPage ? 'index, follow' : 'noindex, follow')
+  const image = (publicPage && metadata.image) || seo.image
   for (const attribute of ['og:title', 'twitter:title']) meta(attribute.startsWith('og:') ? 'property' : 'name', attribute, document.title)
   for (const attribute of ['og:description', 'twitter:description']) meta(attribute.startsWith('og:') ? 'property' : 'name', attribute, description)
+  for (const attribute of ['og:image', 'twitter:image']) meta(attribute.startsWith('og:') ? 'property' : 'name', attribute, image)
   let canonical = document.head.querySelector('link[rel="canonical"]')
   if (publicPage) {
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical) }
