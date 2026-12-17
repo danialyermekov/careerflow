@@ -36,3 +36,10 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      # Refresh 1200x630 Open Graph preview PNGs for /juniors and every /professions/<slug> page.
+      - name: Refresh Open Graph preview cards
+        if: ${{ !inputs.webhook_only }}
+        run: uv run --locked --no-dev --extra digest python -m ingestion.og_cards
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

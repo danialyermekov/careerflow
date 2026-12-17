@@ -25,6 +25,8 @@ test.each(Object.entries(seo.pages))('public metadata is specific and canonical 
   expect(document.querySelector('meta[property="og:url"]').content).toBe(seo.origin + path)
   expect(document.querySelector('meta[property="og:title"]').content).toBe(expected.title)
   expect(document.querySelector('meta[name="twitter:description"]').content).toBe(expected.description)
+  expect(document.querySelector('meta[property="og:image"]').content).toBe(expected.image || seo.image)
+  expect(document.querySelector('meta[name="twitter:image"]').content).toBe(expected.image || seo.image)
   expect(document.querySelector('meta[name="robots"]').content).toBe('index, follow')
 })
 test.each(['form', 'results', 'login', 'account'])('private %s view removes public canonical/schema and is noindex', page => {

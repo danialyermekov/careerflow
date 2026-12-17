@@ -210,6 +210,12 @@ telegram_link_codes = sa.Table('telegram_link_codes', metadata,
     sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False))
 
+# Pre-rendered 1200x630 Open Graph preview PNGs for /juniors and /professions/<slug>.
+og_images = sa.Table('og_images', metadata,
+    sa.Column('slug', sa.String(100), primary_key=True),
+    sa.Column('png', sa.LargeBinary, nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -307,6 +313,33 @@ def upsert_skill_courses(entries: list[tuple[str, str, list]], connection: sa.Co
         return len(rows)
     except (SQLAlchemyError, RuntimeError):
         return 0
+
+def get_og_image(slug: str) -> bytes | None:
+    """Stored 1200x630 OG PNG for `slug`, or None when missing or the table is not migrated."""
+    query = sa.select(og_images.c.png).where(og_images.c.slug == slug)
+    try:
+        with get_engine().connect() as conn:
+            data = conn.scalar(query)
+        return bytes(data) if data is not None else None
+    except (SQLAlchemyError, RuntimeError):
+        return None
+
+
+def upsert_og_images(entries: list[tuple[str, bytes]], updated_at: datetime | None = None) -> int:
+    """Store `(slug, png)` preview images, updating existing rows. Returns rows written."""
+    if not entries:
+        return 0
+    stamp = updated_at or now()
+    rows = [{'slug': slug, 'png': png, 'updated_at': stamp} for slug, png in entries]
+    stmt = insert(og_images)
+    upsert_stmt = stmt.on_conflict_do_update(
+        index_elements=[og_images.c.slug],
+        set_={'png': stmt.excluded.png, 'updated_at': stmt.excluded.updated_at},
+    )
+    with get_connection() as conn:
+        conn.execute(upsert_stmt, rows)
+    return len(rows)
+
 
 def list_source_first_seen(country: str) -> dict[str, datetime]:
     """Earliest first_seen_at per source among postings open to `country`."""
