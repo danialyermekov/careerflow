@@ -24,11 +24,15 @@ def from_vacancy(vacancy: dict) -> dict:
             'profession': vacancy.get('profession'), 'skills': list(dict.fromkeys(vacancy.get('skills') or []))}
 
 
-def from_entry(title: str, company: str | None, url: str | None) -> dict:
-    """A posting the user typed in (any site): skills and profession are read from the title."""
+def from_entry(title: str, company: str | None, url: str | None, description: str | None = None,
+               skills: Iterable[str] = ()) -> dict:
+    """A posting the user typed in or added by its link (any site): skills are read from the title, the
+    description and the skills the posting lists; the profession from the title."""
     title = _clip(title, 300)
+    description = (description or '').strip() or None
     return {'source': None, 'source_id': None, 'title': title, 'company': _clip(company, 200) or None,
-            'url': url or None, 'profession': profession_for_title(title), 'skills': list(extract_skills(title))}
+            'url': url or None, 'profession': profession_for_title(title), 'description': description,
+            'skills': list(extract_skills(title, description, ', '.join(skills)))}
 
 
 def summary(applications: Iterable[dict], user_skills: Iterable[str]) -> dict:

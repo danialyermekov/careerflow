@@ -73,3 +73,13 @@ def test_og_images_migration_is_additive_and_locked_down():
     assert 'ENABLE ROW LEVEL SECURITY' in sql
     assert 'REVOKE ALL ON TABLE careerflow.og_images FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP' not in sql
+
+
+def test_application_details_migration_only_adds_columns():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0013_og_images:0014_application_details', sql=True)
+    sql = output.getvalue()
+    assert 'ALTER TABLE careerflow.job_applications ADD COLUMN description TEXT' in sql
+    assert 'ALTER TABLE careerflow.job_applications ADD COLUMN published_at TIMESTAMP WITH TIME ZONE' in sql
+    assert 'DROP' not in sql

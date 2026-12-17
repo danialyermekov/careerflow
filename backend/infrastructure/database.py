@@ -184,6 +184,8 @@ job_applications = sa.Table('job_applications', metadata,
     sa.Column('status', sa.String(20), nullable=False),
     sa.Column('reason', sa.String(20)),
     sa.Column('note', sa.String(2000)),
+    sa.Column('description', sa.Text),  # the posting's text, when it was added by its link
+    sa.Column('published_at', sa.DateTime(timezone=True)),  # when the posting went up, where the site says
     sa.Column('applied_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
@@ -658,6 +660,17 @@ def get_vacancy(source: str, source_id: str) -> dict | None:
     return dict(row) if row else None
 
 
+def find_vacancy(url: str, hh_id: str | None = None) -> dict | None:
+    """A collected posting by its link, with or without the query string, or by its hh id."""
+    base = url.split('#')[0].split('?')[0]
+    match = sa.or_(vacancies.c.url == url, vacancies.c.url == base, vacancies.c.url.startswith(base + '?', autoescape=True))
+    if hh_id:
+        match = sa.or_(match, sa.and_(vacancies.c.source == 'hh', vacancies.c.source_id == hh_id))
+    with get_connection() as conn:
+        row = conn.execute(sa.select(vacancies).where(match).limit(1)).mappings().first()
+    return dict(row) if row else None
+
+
 def latest_profile_skills(user_id: str) -> list[str]:
     """Skills of the user's most recent analysis, as entered."""
     with get_connection() as conn:
@@ -671,6 +684,7 @@ def _application_out(row, events: list[dict]) -> dict:
     data.pop('user_id', None)
     for key in ('applied_at', 'created_at', 'updated_at'):
         data[key] = data[key].isoformat()
+    data['published_at'] = data['published_at'].isoformat() if data.get('published_at') else None
     data.pop('reminded_at', None)
     data['skills'] = list(data['skills'] or [])
     data['history'] = [{'status': event['status'], 'at': event['created_at'].isoformat()} for event in events]

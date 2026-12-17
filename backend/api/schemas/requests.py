@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import Optional, Literal, Annotated, Any
+from datetime import datetime
 from uuid import UUID
 
 class StudentProfile(BaseModel):
@@ -120,6 +121,15 @@ class JobApplicationCreate(BaseModel):
     url: Optional[str] = Field(default=None, max_length=2000, pattern=r'^https?://\S+$')
     status: ApplicationStatus = 'applied'
     note: Optional[str] = Field(default=None, max_length=2000)
+    # Read from the vacancy's link (POST /applications/import) and checked by the user.
+    description: Optional[str] = Field(default=None, max_length=8000)
+    published_at: Optional[datetime] = None
+    skills: Optional[list[Annotated[str, Field(max_length=60)]]] = Field(default=None, max_length=40)
+
+
+class VacancyImport(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    url: str = Field(max_length=2000, pattern=r'^https?://\S+$')
 
 
 class JobApplicationUpdate(BaseModel):
