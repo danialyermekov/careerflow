@@ -75,7 +75,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
     countries = [code.upper() for code in job.get('countries') or []]
     searched = job.get('_searched_country')
     remote = job.get('work_mode') == 'remote' or job.get('remote') is True
-    skills, nice_skills = extract_skill_sections(title, job.get('description'))
+    skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('company'))
     if len(skills) < 2:
         # Short postings (Telegram channels, some hh.ru ads) say little; freehire's own tags fill in.
         tagged = tuple(skill for skill in _canonical(job.get('skills') or []) if skill not in skills)

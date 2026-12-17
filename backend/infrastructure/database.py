@@ -253,8 +253,9 @@ def _open_to(country: str):
                   sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
 
 def _fresh(at: datetime):
-    """Postings no older than STALE_AFTER at `at`; see domain.postings."""
-    return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= at - STALE_AFTER
+    """Postings that still count on the day of `at`: published at most STALE_AFTER days before it (domain.postings)."""
+    day = datetime(at.year, at.month, at.day, tzinfo=at.tzinfo or timezone.utc)
+    return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= day - STALE_AFTER
 
 def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[dict]:
     """Current postings of a profession (every profession for None) seen since `since` that a resident of
@@ -294,15 +295,21 @@ def get_skill_courses(skills: list[str] | set[str] | tuple[str, ...], lang: str)
 
 
 def upsert_skill_courses(entries: list[tuple[str, str, list]], connection: sa.Connection | None = None,
-                         updated_at: datetime | None = None) -> int:
-    """Store `(skill, lang, courses)` rows, updating existing ones. Returns rows written."""
+                         updated_at: datetime | None = None, keep_existing: bool = False) -> int:
+    """Store `(skill, lang, courses)` rows, updating existing ones. Returns rows written.
+
+    With `keep_existing`, a row already stored is left as it is: fills of missing skills (at request time from
+    the older catalog, or the daily backfill) must never replace the weekly free-course choice, as they did on
+    17 December 2026 when nine English rows (Power BI, Tableau, Excel...) were overwritten with empty lists."""
     if not entries:
         return 0
     stamp = updated_at or now()
     rows = [{'skill': skill, 'lang': lang, 'courses_json': courses, 'updated_at': stamp}
             for skill, lang, courses in entries]
     stmt = insert(skill_courses)
-    upsert_stmt = stmt.on_conflict_do_update(
+    upsert_stmt = stmt.on_conflict_do_nothing(
+        index_elements=[skill_courses.c.skill, skill_courses.c.lang],
+    ) if keep_existing else stmt.on_conflict_do_update(
         index_elements=[skill_courses.c.skill, skill_courses.c.lang],
         set_={'courses_json': stmt.excluded.courses_json, 'updated_at': stmt.excluded.updated_at},
     )

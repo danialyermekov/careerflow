@@ -252,7 +252,7 @@ class RecommendationService:
                 computed = {skill: finder.find_courses(skill, lang) for skill in unmatched}
                 found.update(computed)
                 if stored is not None:
-                    database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched])
+                    database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched], keep_existing=True)
             else:
                 self.runtime.fill_courses_in_background(unmatched, lang, store=stored is not None)
 

@@ -41,6 +41,8 @@ STEPIK_QUERIES: dict[str, str] = {
 TITLE_LEADS = re.compile(r'^(?:an? )?(?:introduction to|intro to|get started with|getting started with|fundamentals of|'
                          r'learn|основы|введение в|начало работы с|знакомство с|начните работу с)\s+', re.I)
 ARCHIVED = re.compile(r'\[\s*(?:архив|archive)', re.I)  # authors mark retired courses in the title
+# A word mixing Latin and Cyrillic letters ("аnd" with a Cyrillic "а") marks a careless or copied title.
+MIXED_SCRIPT = re.compile(r'\b(?=\w*[a-z])(?=\w*[а-яё])\w+\b', re.I)
 STEPIK_LEVELS = {'easy': 'Beginner', 'normal': 'Intermediate', 'hard': 'Advanced'}
 # A Stepik course is offered when learners rate it well enough or many people finish it.
 STEPIK_MIN_RATING = 4.3
@@ -354,7 +356,7 @@ def choose(pools: list[dict[str, list[dict]]], lang: str, limit: int = COURSES_P
         return {course['course_url'], PART_SUFFIX.sub('', course['title']).strip().lower()}
 
     def take(course: dict) -> bool:
-        if keys(course) & seen or len(chosen) >= limit:
+        if keys(course) & seen or len(chosen) >= limit or MIXED_SCRIPT.search(course['title']):
             return False
         seen.update(keys(course))
         chosen.append(course)

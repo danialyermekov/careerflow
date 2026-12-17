@@ -22,6 +22,11 @@ const SKILL_LABELS = {
   'ruby on rails': 'Ruby on Rails', 'react native': 'React Native', 'power bi': 'Power BI', sql_server: 'SQL Server',
   'sql server': 'SQL Server', 'ms sql': 'MS SQL', mysql: 'MySQL', 'tableau': 'Tableau', 'excel': 'Excel',
   dwh: 'DWH', bi: 'BI', crm: 'CRM', erp: 'ERP', vpn: 'VPN', jira: 'Jira',
+  bpmn: 'BPMN', uml: 'UML', siem: 'SIEM', soc: 'SOC', iam: 'IAM', owasp: 'OWASP', 'iso 27001': 'ISO 27001', '1c': '1C',
+  xml: 'XML', soap: 'SOAP', sap: 'SAP', itil: 'ITIL', pmp: 'PMP', jmeter: 'JMeter', vmware: 'VMware', 'ms project': 'MS Project',
+  'adobe photoshop': 'Adobe Photoshop', 'adobe illustrator': 'Adobe Illustrator', 'adobe after effects': 'Adobe After Effects',
+  'adobe indesign': 'Adobe InDesign', 'active directory': 'Active Directory', 'windows server': 'Windows Server',
+  'microsoft 365': 'Microsoft 365', 'ux research': 'UX research', requirements: 'Requirements analysis',
 }
 export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
 

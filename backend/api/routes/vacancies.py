@@ -22,7 +22,8 @@ market_history = MarketHistory(
     lambda profession, since: database.list_market(COUNTRY, profession, since),
     lambda: database.now().date(),
     load_postings=lambda since: database.list_market_postings(COUNTRY, datetime.combine(since, time.min, timezone.utc)),
-    country=COUNTRY)
+    country=COUNTRY,
+    load_sources=lambda: {source: seen.date() for source, seen in database.list_source_first_seen(COUNTRY).items()})
 market_vacancies = MarketVacancies(
     lambda profession: database.list_recent_vacancies(profession, COUNTRY, database.now() - WINDOW), COUNTRY)
 
