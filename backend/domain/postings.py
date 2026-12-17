@@ -13,8 +13,9 @@ from datetime import datetime, timedelta
 
 STALE_AFTER = timedelta(days=60)
 
-# A posting is open to juniors when the source labels it intern or entry level, or, without a senior label,
-# when its title says so. About half of the postings carry no label at all; they are not counted as junior.
+# A posting is open to juniors when it asks for no experience (hh.kz), when the source labels it intern or entry
+# level, or, without a senior label, when its title says so. About half of the postings carry no label at all;
+# they are not counted as junior. hh's "1-3 years" is not junior by itself: it is shown separately.
 JUNIOR_LABELS = {'intern', 'entry-level'}
 SENIOR_LABELS = {'senior', 'manager', 'director'}
 JUNIOR_TITLE = re.compile(r'\b(junior|jr\.?|intern(ship)?|trainee|graduate|entry[- ]level)\b|джун|джуниор|стаж[её]р|младш|начинающ',
@@ -41,6 +42,8 @@ def is_fresh(row: dict, at: datetime) -> bool:
 
 
 def is_junior(row: dict) -> bool:
+    if row.get('experience') == 'none':
+        return True
     label = (row.get('seniority') or '').lower()
     if label in JUNIOR_LABELS:
         return True

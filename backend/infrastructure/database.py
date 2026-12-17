@@ -122,6 +122,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('worldwide', sa.Boolean, nullable=False),
     sa.Column('eligible_countries', sa.JSON, nullable=False),
     sa.Column('seniority', sa.String(30)),
+    sa.Column('experience', sa.String(10)),  # 'none', '1-3', '3-6', '6+' where the source states it (hh)
     sa.Column('salary_min', sa.Integer),
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
@@ -311,7 +312,7 @@ def list_market_postings(country: str, since: datetime) -> list[dict]:
     """Every stored posting listed since `since` that a resident of `country` can apply to, with the fields the
     market page filters and counts by. Stale postings are kept: whether one counts depends on the day."""
     query = sa.select(vacancies.c.source, vacancies.c.profession, vacancies.c.skills, vacancies.c.company,
-                      vacancies.c.title, vacancies.c.seniority, vacancies.c.location_country, vacancies.c.published_at,
+                      vacancies.c.title, vacancies.c.seniority, vacancies.c.experience, vacancies.c.location_country, vacancies.c.published_at,
                       vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
         vacancies.c.last_seen_at >= since, _open_to(country))
     with get_engine().connect() as conn:

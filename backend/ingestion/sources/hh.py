@@ -36,6 +36,7 @@ ROLES = ('96', '160', '156', '165', '164', '10', '150', '148', '124', '113', '11
          '73', '34')
 EXPERIENCE = ('noExperience', 'between1And3', 'between3And6', 'moreThan6')
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
+YEARS = {'noExperience': 'none', 'between1And3': '1-3', 'between3And6': '3-6', 'moreThan6': '6+'}
 PERIODS = {'MONTH': 'month', 'HOUR': 'hour'}
 CURRENCIES = {'RUR': 'RUB'}
 
@@ -134,6 +135,7 @@ def parse(item: dict) -> Vacancy | None:
         location_country=None if remote else 'KZ',
         eligible_countries=('KZ',),
         seniority=SENIORITY.get((item.get('experience') or {}).get('id') or ''),
+        experience=YEARS.get((item.get('experience') or {}).get('id') or ''),
         salary_min=_int(salary.get('from')),
         salary_max=_int(salary.get('to')),
         salary_currency=CURRENCIES.get(currency, currency)[:3] or None,

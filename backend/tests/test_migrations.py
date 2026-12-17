@@ -53,3 +53,12 @@ def test_telegram_links_migration_is_private_and_cascades_with_the_user():
     assert 'ALTER TABLE careerflow.job_applications ADD COLUMN reminded_at TIMESTAMP WITH TIME ZONE' in sql
     assert sql.count('ENABLE ROW LEVEL SECURITY') == 2
     assert 'DROP TABLE' not in sql
+
+
+def test_vacancy_experience_migration_only_adds_a_column():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0011_telegram_links:0012_vacancy_experience', sql=True)
+    sql = output.getvalue()
+    assert 'ALTER TABLE careerflow.vacancies ADD COLUMN experience VARCHAR(10)' in sql
+    assert 'DROP' not in sql

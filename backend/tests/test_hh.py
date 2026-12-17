@@ -79,7 +79,7 @@ def test_parse_maps_place_salary_level_and_link():
     assert remote is not None
     assert (remote.source, remote.source_id, remote.url) == ('hh', '7', 'https://hh.kz/vacancy/7')
     assert (remote.profession, remote.company, remote.is_remote, remote.location_country) == ('Data Analyst', 'Kaspi.kz', True, None)
-    assert remote.eligible_countries == ('KZ',) and remote.seniority == 'Senior'
+    assert remote.eligible_countries == ('KZ',) and (remote.seniority, remote.experience) == ('Senior', '6+')
     assert (remote.salary_min, remote.salary_max, remote.salary_currency, remote.salary_period) == (600000, 900000, 'KZT', 'month')
     assert remote.published_at == datetime(2026, 12, 16, 5, tzinfo=timezone.utc)
     office = hh.parse({**item('8'), 'salary': {'from': 1000, 'currency': 'RUR'}, '_skills': ((), ())})
@@ -87,6 +87,8 @@ def test_parse_maps_place_salary_level_and_link():
     assert (office.salary_currency, office.salary_period) == ('RUB', 'month')
     hourly = hh.parse({**item('9'), 'salary_range': {'from': 5000, 'currency': 'KZT', 'mode': {'id': 'HOUR'}}, '_skills': ((), ())})
     assert hourly is not None and hourly.salary_period == 'hour'
+    middle = hh.parse({**item('12'), 'experience': {'id': 'between1And3'}, '_skills': ((), ())})
+    assert middle is not None and (middle.seniority, middle.experience) == (None, '1-3')
     assert hh.parse({**item('10', 'Бухгалтер'), '_skills': ((), ())}) is None
     assert hh.parse({**item('11'), 'archived': True, '_skills': ((), ())}) is None
 
@@ -145,3 +147,10 @@ def test_hh_postings_are_counted_but_never_sent_to_telegram_or_the_assistant():
     tools = assistant_tools.AssistantTools(result, None, None, 'en', list_vacancies=lambda profession: rows)
     found = json.dumps(tools.find_vacancies('Data Analyst'), ensure_ascii=False)
     assert 'Free match' in found and 'HH match' not in found and '"open_vacancies": 2' in found
+
+
+def test_no_experience_counts_as_junior_and_one_to_three_years_does_not():
+    from domain.postings import is_junior
+    assert is_junior({'title': 'Аналитик данных', 'seniority': None, 'experience': 'none'})
+    assert not is_junior({'title': 'Аналитик данных', 'seniority': None, 'experience': '1-3'})
+    assert is_junior({'title': 'Junior аналитик', 'seniority': None, 'experience': '1-3'})  # the title still says so
