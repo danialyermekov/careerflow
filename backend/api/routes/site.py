@@ -20,6 +20,7 @@ PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
     'favicon-48x48.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'careerflow-og.png', 'manifest.json',
 }
+OG_SLUGS = frozenset({'juniors', *PROFESSIONS_BY_SLUG})
 health_router = APIRouter()
 frontend_router = APIRouter()
 
@@ -35,7 +36,7 @@ async def indexing_and_canonical_host(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path.strip('/')
     public = path in PUBLIC_PAGES and request.method in {'GET', 'HEAD'}
-    asset = path.startswith(('static/', 'branding/')) or path in PUBLIC_ASSETS
+    asset = path.startswith(('static/', 'branding/', 'og/')) or path in PUBLIC_ASSETS
     if (not public and not asset) or response.status_code >= 400 or {'code', 'error'} & request.query_params.keys():
         response.headers['X-Robots-Tag'] = 'noindex, follow'
         response.headers['Cache-Control'] = 'no-store'
@@ -90,6 +91,20 @@ def _public_frontend(page: str, request: Request):
 @frontend_router.api_route('/', methods=['GET', 'HEAD'], include_in_schema=False)
 def serve_frontend(request: Request):
     return _public_frontend('', request)
+
+
+@frontend_router.api_route('/og/{slug}.png', methods=['GET', 'HEAD'], include_in_schema=False)
+def serve_og_image(slug: str, request: Request):
+    if slug not in OG_SLUGS:
+        raise HTTPException(404, 'Preview image not found.')
+    png = database.get_og_image(slug)
+    if png is not None:
+        return Response(content=b'' if request.method == 'HEAD' else png, media_type='image/png',
+                        headers={'Cache-Control': 'public, max-age=3600', 'Content-Length': str(len(png))})
+    fallback = _get_frontend_asset('careerflow-og.png')
+    if fallback:
+        return FileResponse(fallback, media_type='image/png', headers={'Cache-Control': 'public, max-age=300'})
+    raise HTTPException(404, 'Preview image not found.')
 
 
 @frontend_router.api_route('/{full_path:path}', methods=['GET', 'HEAD'], include_in_schema=False)
