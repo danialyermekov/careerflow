@@ -18,6 +18,29 @@ TEXT: dict[str, dict[str, object]] = {
         'picker_placeholder': 'Type name or alias (da, ml, qa, 1c)...',
         'match_vac_btn': 'Vacancies: {role} (v)',
         'match_vac_btn_default': 'View vacancies (v)',
+        'match_btn': 'Match',
+        'login_btn': 'Sign in to CareerFlow (u)',
+        'logout_btn': 'Sign out',
+        'login_title': 'SIGN IN TO CAREERFLOW',
+        'login_connecting': 'Requesting one-time device code...',
+        'login_prompt': 'Confirm this code in your browser to link this terminal:',
+        'login_waiting': 'Waiting for browser confirmation...',
+        'login_open_browser': 'Open browser',
+        'login_cancel': 'Cancel (Esc)',
+        'login_unavailable': 'CLI sign-in endpoint is not enabled on this server yet (deploy PR #115 or pass --api-url).',
+        'zones': {
+            'professions': 'PROFESSIONS',
+            'skills': 'TOP SKILLS',
+            'sources': 'SOURCES & SALARIES',
+            'juniors_prof': 'WHERE ENTRY IS EASIER',
+            'juniors_skills': 'JUNIOR SKILLS',
+            'juniors_meta': 'SALARIES & EMPLOYERS',
+            'vac_detail': 'POSTING INSPECTOR',
+            'match_rank': 'RANKED PROFESSIONS',
+            'match_gap': 'SKILL GAP & FREE COURSES',
+            'apps_list': 'APPLICATIONS',
+            'apps_detail': 'APPLICATION INSPECTOR',
+        },
         'sort_date': 'Sort: Date', 'sort_salary': 'Sort: Salary', 'sort_match': 'Sort: Match',
         'prof_placeholder': 'Filter professions... (Esc to leave)',
         'vac_placeholder': 'Filter loaded postings... (Esc to leave)',
@@ -43,6 +66,7 @@ TEXT: dict[str, dict[str, object]] = {
             '  v                 Open vacancies for selected role (Match/Market/Juniors)\n'
             '  p                 Filter vacancies by profession (on Vacancies)\n'
             '  a                 Add selected vacancy to Applications (on Vacancies)\n'
+            '  u                 Sign in to CareerFlow account (or open Apps)\n'
             '  e / t             1-3 yrs toggle / Telegram digest (on Juniors)\n'
             '  l / r / ? / q     Language / Refresh / Help / Quit\n\n'
             'CLI commands:\n'
@@ -68,6 +92,29 @@ TEXT: dict[str, dict[str, object]] = {
         'picker_placeholder': 'Название или сокращение (da, ml, qa, 1c)...',
         'match_vac_btn': 'Вакансии: {role} (v)',
         'match_vac_btn_default': 'Показать вакансии (v)',
+        'match_btn': 'Подбор',
+        'login_btn': 'Войти в CareerFlow (u)',
+        'logout_btn': 'Выйти',
+        'login_title': 'ВХОД В CAREERFLOW',
+        'login_connecting': 'Запрашиваем одноразовый код устройства...',
+        'login_prompt': 'Подтвердите этот код в браузере, чтобы подключить терминал:',
+        'login_waiting': 'Ждём подтверждения в браузере...',
+        'login_open_browser': 'Открыть браузер',
+        'login_cancel': 'Отмена (Esc)',
+        'login_unavailable': 'Вход из CLI ещё не развёрнут на этом сервере (нужен деплой PR #115 или --api-url).',
+        'zones': {
+            'professions': 'ПРОФЕССИИ',
+            'skills': 'ТОП НАВЫКОВ',
+            'sources': 'ИСТОЧНИКИ И ЗАРПЛАТЫ',
+            'juniors_prof': 'ГДЕ ПРОЩЕ ВОЙТИ',
+            'juniors_skills': 'НАВЫКИ ДЛЯ ДЖУНИОРОВ',
+            'juniors_meta': 'ЗАРПЛАТЫ И РАБОТОДАТЕЛИ',
+            'vac_detail': 'КАРТОЧКА ВАКАНСИИ',
+            'match_rank': 'ПОДХОДЯЩИЕ ПРОФЕССИИ',
+            'match_gap': 'ПРОБЕЛЫ И БЕСПЛАТНЫЕ КУРСЫ',
+            'apps_list': 'ОТКЛИКИ',
+            'apps_detail': 'КАРТОЧКА ОТКЛИКА',
+        },
         'sort_date': 'Сорт.: Дата', 'sort_salary': 'Сорт.: Зарплата', 'sort_match': 'Сорт.: Навыки',
         'prof_placeholder': 'Фильтр профессий... (Esc — назад)',
         'vac_placeholder': 'Поиск по загруженным... (Esc — назад)',
@@ -93,6 +140,7 @@ TEXT: dict[str, dict[str, object]] = {
             '  v                 Вакансии по выбранной профессии (Подбор/Рынок/Джуниоры)\n'
             '  p                 Выбрать профессию для фильтра (на вкладке Вакансии)\n'
             '  a                 Добавить выбранную вакансию в отклики (Вакансии)\n'
+            '  u                 Войти в аккаунт CareerFlow (или открыть Отклики)\n'
             '  e / t             Опыт 1-3 года / Telegram-дайджест (Джуниоры)\n'
             '  l / r / ? / q     Язык / Обновить / Справка / Выход\n\n'
             'Команды CLI:\n'
@@ -118,6 +166,29 @@ TEXT: dict[str, dict[str, object]] = {
         'picker_placeholder': 'Атауы немесе қысқарту (da, ml, qa, 1c)...',
         'match_vac_btn': 'Бос орындар: {role} (v)',
         'match_vac_btn_default': 'Бос орындарды көру (v)',
+        'match_btn': 'Іріктеу',
+        'login_btn': 'CareerFlow-ға кіру (u)',
+        'logout_btn': 'Шығу',
+        'login_title': 'CAREERFLOW ЖҮЙЕСІНЕ КІРУ',
+        'login_connecting': 'Бір реттік құрылғы коды сұралуда...',
+        'login_prompt': 'Терминалды байланыстыру үшін осы кодты браузерде растаңыз:',
+        'login_waiting': 'Браузерде растауды күтудеміз...',
+        'login_open_browser': 'Браузерді ашу',
+        'login_cancel': 'Бас тарту (Esc)',
+        'login_unavailable': 'Бұл серверде CLI кіруі әлі іске қосылмаған (PR #115 деплойы немесе --api-url қажет).',
+        'zones': {
+            'professions': 'МАМАНДЫҚТАР',
+            'skills': 'НЕГІЗГІ ДАҒДЫЛАР',
+            'sources': 'ДЕРЕККӨЗДЕР МЕН ЖАЛАҚЫ',
+            'juniors_prof': 'КІРУ ОҢАЙ БАҒЫТТАР',
+            'juniors_skills': 'ДЖУНИОР ДАҒДЫЛАРЫ',
+            'juniors_meta': 'ЖАЛАҚЫ ЖӘНЕ ЖҰМЫС БЕРУШІЛЕР',
+            'vac_detail': 'БОС ОРЫН КАРТОЧКАСЫ',
+            'match_rank': 'СӘЙКЕС МАМАНДЫҚТАР',
+            'match_gap': 'ЖЕТІСПЕЙТІН ДАҒДЫЛАР ЖӘНЕ КУРСТАР',
+            'apps_list': 'ӨТІНІМДЕР',
+            'apps_detail': 'ӨТІНІМ КАРТОЧКАСЫ',
+        },
         'sort_date': 'Сұр.: Күні', 'sort_salary': 'Сұр.: Жалақы', 'sort_match': 'Сұр.: Дағды',
         'prof_placeholder': 'Мамандық іздеу... (Esc — артқа)',
         'vac_placeholder': 'Жүктелгеннен іздеу... (Esc — артқа)',
@@ -143,6 +214,7 @@ TEXT: dict[str, dict[str, object]] = {
             '  v                 Таңдалған мамандықтың бос орындары (Іріктеу/Нарық)\n'
             '  p                 Мамандық бойынша сүзу (Бос орындар)\n'
             '  a                 Бос орынды өтінімдерге қосу (Бос орындар)\n'
+            '  u                 CareerFlow аккаунтына кіру (немесе Өтінімдер)\n'
             '  e / t             1-3 жыл тәжірибе / Telegram дайджесті (Джуниорлар)\n'
             '  l / r / ? / q     Тіл / Жаңарту / Анықтама / Шығу\n\n'
             'CLI командалары:\n'

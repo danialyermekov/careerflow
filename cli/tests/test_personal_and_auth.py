@@ -186,6 +186,7 @@ def test_personal_subcommands_end_to_end(monkeypatch: pytest.MonkeyPatch, capsys
     apps_list = [dict(SAMPLE_APP)]
 
     monkeypatch.setattr('careerflow_cli.personal.clear_token', lambda _url: True)
+    monkeypatch.setattr('careerflow_cli.main.load_config', lambda: UserConfig(lang='en'))
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content.decode()) if request.content else None
@@ -434,5 +435,94 @@ async def test_tui_vacancies_profession_picker_and_jump_from_match(
         await pilot.click('#vf-sort-btn')
         await pilot.pause(0.15)
         assert str(sort_btn.label) == 'Sort: Match'
+
+    await client.aclose()
+
+
+async def test_tui_picker_alias_priority_and_in_tui_login_modal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    saved_tokens: list[str] = []
+    monkeypatch.setattr('careerflow_cli.app.save_token', lambda tok, _url: (saved_tokens.append(tok) or 'keyring'))
+    monkeypatch.setattr('careerflow_cli.app.clear_token', lambda _url: True)
+    monkeypatch.setattr('careerflow_cli.app.webbrowser.open', lambda _url: True)
+
+    # Make Data Engineer have MORE open vacancies than Data Analyst to verify exact alias `da` still wins.
+    hist_with_de = {
+        **SAMPLE_HISTORY,
+        'professions': [
+            {'profession': 'Data Engineer', 'open': 400, 'change': 20},
+            {'profession': 'Data Analyst', 'open': 95, 'change': 5},
+        ],
+    }
+    poll_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal poll_calls
+        p = request.url.path
+        if p == '/market/history':
+            return httpx.Response(200, json=hist_with_de)
+        if p == '/market/juniors':
+            return httpx.Response(200, json=SAMPLE_JUNIORS)
+        if p == '/market/vacancies':
+            return httpx.Response(200, json=SAMPLE_VACANCIES)
+        if p == '/cli/auth/start':
+            return httpx.Response(200, json={
+                'device_code': 'tui-dev-code-1234567890',
+                'user_code': 'WXYZ-2345',
+                'verification_uri_complete': 'https://careerflow.live/cli?code=WXYZ-2345',
+                'expires_in': 600,
+                'interval': 1,
+            })
+        if p == '/cli/auth/poll':
+            poll_calls += 1
+            return httpx.Response(200, json={'status': 'approved', 'token': 'cf_cli_tui_login_ok_999', 'token_id': 't9'})
+        if p == '/applications':
+            return httpx.Response(200, json={
+                'items': [SAMPLE_APP],
+                'summary': {'total': 1, 'reached': {'interview': 0, 'offer': 0}, 'answer_rate': 0.0, 'missing_in_rejections': []},
+            })
+        if p == '/recommendation/history':
+            return httpx.Response(200, json={'items': []})
+        if p == '/cli/auth/logout':
+            return httpx.Response(200, json={'revoked': True})
+        return httpx.Response(404)
+
+    client = CareerFlowClient(transport=httpx.MockTransport(handler), retries=0)
+    app = CareerFlowApp(client=client, show_splash=False, config=UserConfig(lang='ru'))
+    async with app.run_test(size=(120, 32)) as pilot:
+        await pilot.pause(0.25)
+
+        # Exact alias `da` picks Data Analyst even though Data Engineer has more vacancies
+        await pilot.press('3')
+        await pilot.pause(0.15)
+        await pilot.press('p')
+        await pilot.pause(0.15)
+        await pilot.press('d', 'a', 'enter')
+        await pilot.pause(0.2)
+        assert app._vac_profession == 'Data Analyst'
+
+        # Signed-out Applications tab hides status buttons and shows Login button
+        await pilot.press('5')
+        await pilot.pause(0.15)
+        from textual.widgets import Button
+
+        assert '-hidden' not in app.query_one('#apps-login-btn', Button).classes
+        assert '-hidden' in app.query_one('#apps-open-btn', Button).classes
+
+        # Click Login -> opens LoginScreen -> polls (interval=1s) -> signs in & loads Applications
+        await pilot.click('#apps-login-btn')
+        await pilot.pause(1.3)
+        assert client.is_authenticated is True
+        assert saved_tokens == ['cf_cli_tui_login_ok_999']
+        assert app.query_one('#apps-table', DataTable).row_count == 1
+        assert '-hidden' in app.query_one('#apps-login-btn', Button).classes
+        assert '-hidden' not in app.query_one('#apps-logout-btn', Button).classes
+
+        # Sign out inside TUI
+        await pilot.click('#apps-logout-btn')
+        await pilot.pause(0.2)
+        assert client.is_authenticated is False
+        assert '-hidden' not in app.query_one('#apps-login-btn', Button).classes
 
     await client.aclose()
