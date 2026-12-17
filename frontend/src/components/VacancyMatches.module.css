@@ -33,6 +33,8 @@
 @media (max-width: 760px) {
   .panel { padding: 16px; }
   .list { grid-template-columns: 1fr; }
-  .row { grid-template-columns: 1fr; gap: 6px; }
-  .actions { justify-items: start; }
+  .row { grid-template-columns: 1fr; gap: 4px; padding: 12px 0; }
+  /* No dash rows on a phone: an empty place or "nothing to learn" just leaves its line out. */
+  .place[data-empty], .gaps[data-empty] { display: none; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 4px; }
 }

@@ -1060,7 +1060,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
   
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // 'end' keeps the newest message and its action buttons just above the composer.
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages])
 
   useEffect(() => {
@@ -1799,9 +1800,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
       knownNow: nowCoverage?.known.length ?? null,
       totalNow: nowCoverage?.total ?? null,
       vacanciesBefore: previous.results?.demand_scores?.[activeProfName]?.vacancies ?? null,
-      vacanciesNow: activeProf?.vacancy_count ?? matches?.data?.total ?? null,
+      vacanciesNow: market?.data?.snapshot?.open ?? matches?.data?.total ?? activeProf?.vacancy_count ?? null,
     }
-  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total])
+  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
 
   const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>

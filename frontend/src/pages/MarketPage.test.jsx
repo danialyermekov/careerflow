@@ -173,3 +173,15 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 1, limit: 20 })
   expect([...list.querySelectorAll('li a')].map(a => a.textContent)).toEqual(['Junior Analyst', 'Intern'])
 })
+
+test('long lists are cut to five rows on a phone until the reader opens them', async () => {
+  const skills = ['sql', 'python', 'git', 'docker', 'excel', 'tableau', 'java'].map((skill, index) => ({ skill, open: 100 - index, share: .1, change: 0 }))
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)], { skills }))
+  await render(<MarketPage />)
+  const card = container.querySelector('[aria-labelledby="market-skills"]')
+  expect(card.querySelector('table').hasAttribute('data-collapsed')).toBe(true)
+  const more = [...card.querySelectorAll('button')].find(button => button.textContent === translations.en.shell.marketPage.showMore(2))
+  await act(async () => more.click())
+  expect(card.querySelector('table').hasAttribute('data-collapsed')).toBe(false)
+  expect([...card.querySelectorAll('button')].some(button => button.textContent.startsWith('Show'))).toBe(false)
+})

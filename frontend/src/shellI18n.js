@@ -84,7 +84,7 @@ export const shellTranslations = {
       page: n => `Page ${n}`,
     },
     scoring: {
-      liveIntro: 'Two factors from open vacancies collected over the last 30 days, each scaled to 100 against the strongest profession.',
+      liveIntro: 'Two factors from the vacancies open now, each scaled to 100 against the strongest profession.',
       columns: { factor: 'Factor', normalized: 'Normalized', weight: 'Weight', points: 'Points' },
       skillMatch: 'Skill match with vacancies',
       skillMatchNote: 'Coverage of required skills weighted by vacancy share and share of your skills used',
@@ -174,7 +174,7 @@ export const shellTranslations = {
       page: n => `Страница ${n}`,
     },
     scoring: {
-      liveIntro: 'Два фактора по открытым вакансиям за последние 30 дней; каждый нормируется до 100 относительно максимума среди профессий.',
+      liveIntro: 'Два фактора по вакансиям, открытым сейчас; каждый нормируется до 100 относительно максимума среди профессий.',
       columns: { factor: 'Фактор', normalized: 'По профессии', weight: 'Вес', points: 'Вклад, баллы' },
       skillMatch: 'Совпадение навыков с вакансиями',
       skillMatchNote: 'Покрытие частых требований вакансий и доля ваших навыков, востребованных в профессии',
@@ -264,7 +264,7 @@ export const shellTranslations = {
       page: n => `${n}-бет`,
     },
     scoring: {
-      liveIntro: 'Соңғы 30 күндегі ашық бос орындар бойынша екі фактор; әрқайсысы мамандықтар арасындағы ең жоғары мәнге қатысты 100-ге дейін нормаланады.',
+      liveIntro: 'Қазір ашық бос орындар бойынша екі фактор; әрқайсысы мамандықтар арасындағы ең жоғары мәнге қатысты 100-ге дейін нормаланады.',
       columns: { factor: 'Фактор', normalized: 'Мамандық бойынша', weight: 'Салмағы', points: 'Үлесі, ұпай' },
       skillMatch: 'Дағдылардың бос орындармен сәйкестігі',
       skillMatchNote: 'Жиі сұралатын талаптарды қамту және мамандықта қолданылатын дағдыларыңыздың үлесі',
