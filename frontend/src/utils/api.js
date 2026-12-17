@@ -282,6 +282,13 @@ export async function getLearningPlan(skill, lang) {
   return res.json()
 }
 
+// Reference solution for one practice task, fetched only when the learner asks after an attempt.
+export async function getLearningTaskSolution(skill, taskId) {
+  const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}/tasks/${encodeURIComponent(taskId)}/solution`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 // One anonymous usage event; see utils/usage.js.
 export async function sendUsageEvent(event) {
   await fetch(`${BASE}/events`, {

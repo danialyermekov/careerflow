@@ -182,3 +182,69 @@ test('runs Python tasks, displays print output, handles timeouts, and isolates p
   expect(pySaved.solved).toEqual(['types-total-with-vat'])
   expect(sqlSaved.solved).toEqual(['names'])
 })
+
+test('shows table schema beside SQL tasks, toggles hints, and unlocks Show solution after one attempt', async () => {
+  const planWithHint = {
+    ...plan,
+    topics: [
+      { ...plan.topics[0], tasks: [{ ...plan.topics[0].tasks[0], hint: 'Select name from customers.' }] },
+      plan.topics[1],
+    ],
+  }
+  api.getLearningPlan.mockResolvedValue(planWithHint)
+  api.getLearningTaskSolution.mockResolvedValue({ task_id: 'names', solution: 'SELECT name FROM customers;' })
+  await render('ru')
+  const text = translations.ru.learn
+
+  // Table schema is rendered inside the tasks section, open by default.
+  const tasksSection = container.querySelector('section[aria-labelledby="learn-tasks"]')
+  const schemaDetails = tasksSection.querySelector('details')
+  expect(schemaDetails).not.toBeNull()
+  expect(schemaDetails.open).toBe(true)
+  expect(schemaDetails.textContent).toContain('CREATE TABLE customers')
+
+  // Hint toggles open/closed.
+  const hintBtn = button(text.hint)
+  expect(container.textContent).not.toContain('Select name from customers.')
+  await act(async () => hintBtn.click())
+  expect(container.textContent).toContain('Select name from customers.')
+
+  // Show solution is locked before the first attempt.
+  const solBtn = button(text.showSolution)
+  expect(solBtn.disabled).toBe(true)
+  expect(api.getLearningTaskSolution).not.toHaveBeenCalled()
+
+  // One attempt unlocks Show solution and loads the reference solution on click.
+  practice.runQuery.mockResolvedValueOnce({ columns: ['name'], rows: [['Wrong']] })
+  await act(async () => button(text.run).click())
+  expect(solBtn.disabled).toBe(false)
+  await act(async () => solBtn.click())
+  expect(api.getLearningTaskSolution).toHaveBeenCalledWith('sql', 'names')
+  expect(container.textContent).toContain('SELECT name FROM customers;')
+})
+
+test('Python tasks support hints and unlock Show solution after one attempt', async () => {
+  const pyWithHint = {
+    ...pythonPlan,
+    topics: [{
+      ...pythonPlan.topics[0],
+      tasks: [{ ...pythonPlan.topics[0].tasks[0], hint: 'Multiply by (1 + vat_percent / 100).' }],
+    }],
+  }
+  api.getLearningPlan.mockResolvedValue(pyWithHint)
+  api.getLearningTaskSolution.mockResolvedValue({ task_id: 'types-total-with-vat', solution: 'def total_with_vat(price, vat_percent=12):\n    return round(price * (1 + vat_percent / 100))\n' })
+  await render('en', { skill: 'python' })
+  const text = translations.en.learn
+
+  await act(async () => button(text.hint).click())
+  expect(container.textContent).toContain('Multiply by (1 + vat_percent / 100).')
+
+  const solBtn = button(text.showSolution)
+  expect(solBtn.disabled).toBe(true)
+  pyPractice.runPythonTask.mockResolvedValueOnce({ status: 'wrong', verdict: 'mismatch', passed: 0, total: 2, call: 'total_with_vat(10000)', got: 'None', expected: '11200', stdout: '' })
+  await act(async () => button(text.run).click())
+  expect(solBtn.disabled).toBe(false)
+  await act(async () => solBtn.click())
+  expect(api.getLearningTaskSolution).toHaveBeenCalledWith('python', 'types-total-with-vat')
+  expect(container.textContent).toContain('return round(price * (1 + vat_percent / 100))')
+})
