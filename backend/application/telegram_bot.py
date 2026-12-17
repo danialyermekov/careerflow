@@ -10,12 +10,11 @@ postings with links, and the skills asked for most often. It is sent by ingestio
 import hashlib
 import hmac
 import html
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from ingestion.classify import PROFESSION_RULES
+from application.profession_pages import PROFESSIONS_BY_SLUG
 
 LANGS = ('ru', 'kk', 'en')
 NEW_SHOWN = 5
@@ -101,14 +100,6 @@ TEXT = {
         'empty': 'Бұл аптада мамандық бойынша ашық бос орын жоқ.',
     },
 }
-
-
-def profession_slug(name: str) -> str:
-    """'UI/UX Designer' -> 'ui-ux-designer'; the same rule as the site's profession addresses."""
-    return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
-
-
-PROFESSIONS_BY_SLUG = {profession_slug(name): name for name, _ in PROFESSION_RULES}
 
 
 def webhook_secret(token: str) -> str:

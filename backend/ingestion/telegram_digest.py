@@ -5,7 +5,9 @@ the workflow stays green until the bot is configured. Each run also (re)register
 <CANONICAL_ORIGIN>/telegram/webhook, so running the workflow once by hand after adding the token sets the bot up.
 
 A chat that blocked the bot or was deleted (Telegram answers 403) is unsubscribed. A 429 is waited out once, as
-Telegram asks. Each profession's numbers are computed once, however many chats follow it.
+Telegram asks. Each profession's numbers are computed once, however many chats follow it. A chat that got a digest
+in the last RESEND_AFTER is skipped, so running the job again after a failure does not send anyone a second copy;
+a network error fails that chat only.
 """
 import argparse
 import time
@@ -21,6 +23,7 @@ COUNTRY = 'KZ'
 DAYS = 7
 API = 'https://api.telegram.org'
 PAUSE = 0.05  # Telegram allows about 30 messages a second to different chats
+RESEND_AFTER = timedelta(days=6)
 
 
 class Telegram:
@@ -51,17 +54,25 @@ def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
 
 def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[str], tuple[dict, list[dict]]],
                  origin: str, unsubscribe: Callable[[int], object], mark_sent: Callable[[int], object],
-                 sleep: Callable[[float], None] = time.sleep) -> dict:
-    counts = {'sent': 0, 'unsubscribed': 0, 'failed': 0}
+                 sleep: Callable[[float], None] = time.sleep, now: datetime | None = None) -> dict:
+    counts = {'sent': 0, 'unsubscribed': 0, 'failed': 0, 'skipped': 0}
     weeks: dict[str, tuple[dict, list[dict]]] = {}
     for subscription in subscriptions:
+        last_sent = subscription.get('last_sent_at')
+        if now and last_sent and now - last_sent < RESEND_AFTER:
+            counts['skipped'] += 1
+            continue
         profession = subscription['profession']
         if profession not in weeks:
             weeks[profession] = week(profession)
         market, postings = weeks[profession]
         text = digest_text(profession, subscription['lang'], market, postings, origin)
-        response = telegram.call('sendMessage', {'chat_id': subscription['chat_id'], 'text': text, 'parse_mode': 'HTML',
-                                                 'link_preview_options': {'is_disabled': True}})
+        try:
+            response = telegram.call('sendMessage', {'chat_id': subscription['chat_id'], 'text': text, 'parse_mode': 'HTML',
+                                                     'link_preview_options': {'is_disabled': True}})
+        except httpx.HTTPError:
+            counts['failed'] += 1
+            continue
         if response.status_code == 200:
             mark_sent(subscription['chat_id'])
             counts['sent'] += 1
@@ -100,8 +111,9 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(timezone.utc)
         counts = send_digests(telegram, database.list_telegram_subscriptions(), lambda profession: market_week(profession, now),
                               settings.canonical_origin, database.delete_telegram_subscription,
-                              lambda chat_id: database.mark_telegram_sent(chat_id, now))
-    print(f"telegram digest: {counts['sent']} sent, {counts['unsubscribed']} unsubscribed, {counts['failed']} failed")
+                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now)
+    print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "
+          f"{counts['unsubscribed']} unsubscribed, {counts['failed']} failed")
     return 1 if counts['failed'] and not counts['sent'] else 0
 
 

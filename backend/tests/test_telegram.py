@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -110,8 +110,29 @@ def test_send_digests_computes_each_profession_once_and_drops_blocked_chats():
                      {'chat_id': 3, 'profession': 'QA Engineer', 'lang': 'kk'}]
     counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: weeks.append(profession) or week(),
                                           'https://careerflow.live', removed.append, marked.append, sleep=lambda _: None)
-    assert counts == {'sent': 2, 'unsubscribed': 1, 'failed': 0}
+    assert counts == {'sent': 2, 'unsubscribed': 1, 'failed': 0, 'skipped': 0}
     assert sent == [1, 2, 3] and removed == [2] and marked == [1, 3] and weeks == ['Data Analyst', 'QA Engineer']
+
+
+def test_a_rerun_skips_chats_sent_this_week_and_a_network_error_fails_one_chat():
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        chat = __import__('json').loads(request.content)['chat_id']
+        if chat == 2:
+            raise httpx.ConnectError('down', request=request)
+        sent.append(chat)
+        return httpx.Response(200, json={'ok': True})
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    subscriptions = [{'chat_id': 1, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': NOW - timedelta(hours=2)},
+                     {'chat_id': 2, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': None},
+                     {'chat_id': 3, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': NOW - timedelta(days=7)}]
+    marked = []
+    counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: week(), 'https://careerflow.live',
+                                          lambda chat: None, marked.append, sleep=lambda _: None, now=NOW)
+    assert counts == {'sent': 1, 'unsubscribed': 0, 'failed': 1, 'skipped': 1}
+    assert sent == [3] and marked == [3]
 
 
 def test_rate_limit_is_waited_out_once():
@@ -157,6 +178,17 @@ def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monk
     assert client.post('/telegram/webhook', json=message('hello'), headers=headers).content == b''
     client.post('/telegram/webhook', json=message('/stop'), headers=headers)
     assert database.get_telegram_subscription(42) is None
+
+
+def test_a_pressed_button_is_answered_so_its_spinner_stops(client, monkeypatch):
+    configure(monkeypatch, TOKEN)
+    answered = []
+    monkeypatch.setattr(route, 'answer_callback', lambda token, callback_id: answered.append((token, callback_id)))
+    callback = {'callback_query': {'id': '777', 'data': 'follow:qa-engineer', 'from': {'language_code': 'en'},
+                                   'message': {'message_id': 5, 'chat': {'id': 43, 'type': 'private'}}}}
+    response = client.post('/telegram/webhook', json=callback, headers={'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)})
+    assert response.json()['method'] == 'editMessageText' and answered == [(TOKEN, '777')]
+    assert database.get_telegram_subscription(43)['profession'] == 'QA Engineer'
 
 
 def test_webhook_is_not_limited_like_a_public_form(client, monkeypatch):
