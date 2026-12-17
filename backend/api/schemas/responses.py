@@ -210,6 +210,7 @@ class HistoryItem(BaseModel):
     updatedAt: str
     top_profession: str
     selectedProfession: str
+    skillsCount: int | None = None
     results: RecommendationResponse
     progress: dict[str, JsonValue]
 

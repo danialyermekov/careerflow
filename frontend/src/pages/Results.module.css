@@ -145,9 +145,9 @@
 .sessionNotice:empty { display: none; }
 .sessionNotice p { margin: 0; font-size: var(--text-ui); }
 .demoBadge { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-hover); border-radius: var(--radius-full); background: var(--accent-light); color: var(--accent); font-size: var(--text-caption); }
-.guestNotice { flex: 1; min-width: 0; }
-.guestNotice > summary { display: list-item; min-height: 36px; padding-block: 8px; cursor: pointer; font-size: var(--text-ui); }
-.guestNotice p { margin: 0 0 12px; max-width: var(--measure); }
+.guestNotice { flex: 1; min-width: 0; color: var(--text-2); }
+.guestSignIn { color: var(--text); font-weight: 550; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; white-space: nowrap; }
+.guestSignIn:hover { text-decoration-color: currentColor; }
 .profileNotice { margin: 0; padding: 16px 24px; border-top: 1px solid var(--border); color: var(--text-2); line-height: var(--leading-body); }
 .methodNote { max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); margin: 12px 0; }
 .featureDetails { width: 100%; border-top: 1px solid var(--border); margin-top: 12px; font-size: var(--text-ui); line-height: var(--leading-body); }

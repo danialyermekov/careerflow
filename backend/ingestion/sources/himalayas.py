@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from application.vacancy_import import text_of
 from ingestion.classify import extract_skill_sections, profession_for_title
 from ingestion.record import Vacancy
 
@@ -65,6 +66,7 @@ def parse(job: dict) -> Vacancy | None:
         salary_currency=job.get('currency') or None,
         salary_period=job.get('salaryPeriod') or None,
         published_at=datetime.fromtimestamp(published, timezone.utc) if published else None,
+        description=text_of(job.get('description')) or None,
     )
 
 

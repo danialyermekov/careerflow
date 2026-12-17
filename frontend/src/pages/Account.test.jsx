@@ -111,14 +111,17 @@ test('unconfigured authentication explains why sign-in buttons are disabled', as
   }
 })
 
-test('Account shows aria-busy skeleton while loading and renders links to saved results', async () => {
+test('Account shows aria-busy skeleton while loading, renders details, time, skills count, and single-item delete', async () => {
   const auth = require('../context/AuthContext')
   const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({
-    user: { id: 'u1', email: 'danial@example.com', user_metadata: { full_name: 'Danial' } },
+    user: { id: 'u1', email: 'danial@example.com', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'Danial' } },
     signOut: jest.fn(),
   })
+  const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   let resolveHistory
   api.getRecommendationHistory.mockReturnValue(new Promise(resolve => { resolveHistory = resolve }))
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
+  api.deleteRecommendationSession.mockResolvedValue({ deleted: true })
   try {
     await act(async () => root.render(<AppProvider initialLanguage="ru"><Account /></AppProvider>))
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
@@ -127,8 +130,9 @@ test('Account shows aria-busy skeleton while loading and renders links to saved 
     await act(async () => resolveHistory({
       items: [{
         id: 'h1',
-        createdAt: '2026-10-15T12:00:00Z',
+        createdAt: '2026-10-15T12:34:00Z',
         selectedProfession: 'Data Engineer',
+        skillsCount: 5,
         results: { session_id: 'saved-de-1', final_scores: { 'Data Engineer': 0.84 } },
         progress: { done: ['programming::sql'] },
       }],
@@ -136,8 +140,42 @@ test('Account shows aria-busy skeleton while loading and renders links to saved 
     const link = container.querySelector('.accountHistoryList a[href="/#results/saved-de-1"]')
     expect(link).not.toBeNull()
     expect(link.textContent).toBe(translations.ru.professions['Data Engineer'])
+    expect(container.querySelector('.accountHistoryMain time').textContent).toMatch(/:\d\d/)
+    expect(container.querySelector('.accountHistoryMeta').textContent).toContain('5 навыков')
     expect(container.querySelector('.accountHistoryMeta').textContent).toContain('84,0 / 100')
     expect(container.querySelectorAll('.v3PrimaryBtn')).toHaveLength(1)
+
+    const details = container.querySelector('.accountDetails')
+    expect(details.textContent).toContain('Google')
+    expect(details.textContent).toContain(translations.ru.beta.telegramNotLinked)
+    expect(details.textContent).toContain(translations.ru.beta.telegramConnect)
+
+    const delBtn = container.querySelector('.accountHistoryDelete')
+    await act(async () => delBtn.click())
+    expect(api.deleteRecommendationSession).not.toHaveBeenCalled()
+    await act(async () => delBtn.click())
+    expect(api.deleteRecommendationSession).toHaveBeenCalledWith('h1')
+    expect(container.querySelector('.accountHistoryRow')).toBeNull()
+  } finally {
+    confirmSpy.mockRestore()
+    mock.mockRestore()
+  }
+})
+
+test('Account shows Email sign-in fallback and Linked Telegram status', async () => {
+  const auth = require('../context/AuthContext')
+  const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({
+    user: { id: 'u2', email: 'person@example.com', app_metadata: { provider: 'email' }, user_metadata: {} },
+    signOut: jest.fn(),
+  })
+  api.getRecommendationHistory.mockResolvedValue({ items: [] })
+  api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    const details = container.querySelector('.accountDetails')
+    expect(details.textContent).toContain('Email')
+    expect(details.textContent).toContain(translations.en.beta.telegramLinked)
+    expect(details.querySelector('a[href="/#applications"]')).not.toBeNull()
   } finally {
     mock.mockRestore()
   }

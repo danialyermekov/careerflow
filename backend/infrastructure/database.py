@@ -127,6 +127,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
     sa.Column('salary_period', sa.String(10)),
+    sa.Column('description', sa.Text),  # cleaned posting text for the private application tracker; never sent to AI or Telegram
     sa.Column('published_at', sa.DateTime(timezone=True)),
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
@@ -276,7 +277,8 @@ def list_recent_vacancies(profession: str | None, country: str, since: datetime)
         conditions = _open_now(conn, country, since)
         if profession is not None:
             conditions.append(vacancies.c.profession == profession)
-        query = (sa.select(vacancies).where(*conditions)
+        columns = [column for column in vacancies.c if column.name != 'description']
+        query = (sa.select(*columns).where(*conditions)
                  .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
         return distinct_postings(dict(row._mapping) for row in conn.execute(query))
 
@@ -512,6 +514,7 @@ def list_recommendation_history(user_id, limit=12):
         rows = conn.execute(sa.select(sessions).where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit)).mappings().all()
     return [{'id': row['id'], 'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat(),
         'top_profession': row['top_profession'], 'selectedProfession': row['progress_json'].get('selectedProfession') or row['top_profession'],
+        'skillsCount': len((row['profile_json'] or {}).get('skills') or []),
         'results': row['result_json'], 'progress': {'done': row['progress_json'].get('doneSkills', []),
         'categoryOrder': row['progress_json'].get('categoryOrder', []), 'skillOrders': row['progress_json'].get('skillOrders', {})}} for row in rows]
 
@@ -553,6 +556,15 @@ def delete_recommendation_history(user_id):
     with get_connection() as conn:
         conn.execute(sessions.delete().where(sessions.c.user_id == user_id))
     return {'deleted': True}
+
+def delete_recommendation_session(session_id: str, user_id: str) -> bool:
+    try:
+        session_id = str(UUID(session_id))
+    except ValueError:
+        return False
+    with get_connection() as conn:
+        result = conn.execute(sessions.delete().where(sessions.c.id == session_id, sessions.c.user_id == user_id))
+    return bool(result.rowcount)
 
 def save_feedback(payload, user_id=None):
     from core.config import DEVELOPER_USER_IDS
