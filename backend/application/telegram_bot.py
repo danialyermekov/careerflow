@@ -50,7 +50,7 @@ SKILL_LABELS = {
     'sql': 'SQL', 'aws': 'AWS', 'gcp': 'GCP', 'llm': 'LLM', 'dbt': 'dbt', 'php': 'PHP', 'c#': 'C#', 'c++': 'C++',
     'powerbi': 'Power BI', 'power bi': 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'node.js': 'Node.js',
     'postgresql': 'PostgreSQL', 'javascript': 'JavaScript', 'typescript': 'TypeScript', 'ci/cd': 'CI/CD', 'ios': 'iOS',
-    'rest api': 'REST API', 'rag': 'RAG', 'api': 'API', 'ml': 'ML', 'ai': 'AI', 'nosql': 'NoSQL', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
+    'rest api': 'REST API', 'rag': 'RAG', 'numpy': 'NumPy', 'pytorch': 'PyTorch', 'tensorflow': 'TensorFlow', 'scikit-learn': 'scikit-learn', 'fastapi': 'FastAPI', 'graphql': 'GraphQL', 'api': 'API', 'ml': 'ML', 'ai': 'AI', 'nosql': 'NoSQL', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
 }
 
 TEXT = {

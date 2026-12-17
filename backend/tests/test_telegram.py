@@ -233,3 +233,39 @@ def test_summarise_counts_juniors_and_salaries_of_postings_open_now():
     assert extras['junior_open'] == 1 and [p['title'] for p in extras['junior_postings']] == ['Junior Analyst']
     assert extras['salary']['groups'][0]['count'] == 5
     assert [p['title'] for p in new_postings] == ['Junior Analyst']
+
+
+def test_picture_goes_first_and_a_failed_one_does_not_hold_the_text_back():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        method = request.url.path.rsplit('/', 1)[1]
+        body = request.content
+        chat = int(__import__('re').search(rb'name="chat_id"\r\n\r\n(\d+)', body).group(1)) if method == 'sendPhoto' \
+            else __import__('json').loads(body)['chat_id']
+        calls.append((method, chat))
+        if method == 'sendPhoto' and chat == 2:
+            return httpx.Response(403, json={'ok': False})
+        if method == 'sendPhoto' and chat == 3:
+            return httpx.Response(400, json={'ok': False})
+        return httpx.Response(200, json={'ok': True})
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    subscriptions = [{'chat_id': chat, 'profession': 'Data Analyst', 'lang': 'ru'} for chat in (1, 2, 3)]
+    drawn, removed = [], []
+    counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: week(), 'https://careerflow.live',
+                                          removed.append, lambda chat: None, sleep=lambda _: None,
+                                          picture=lambda profession, lang, market: drawn.append(lang) or b'png')
+    assert calls == [('sendPhoto', 1), ('sendMessage', 1), ('sendPhoto', 2), ('sendPhoto', 3), ('sendMessage', 3)]
+    assert counts == {'sent': 2, 'unsubscribed': 1, 'failed': 0, 'skipped': 0} and removed == [2] and drawn == ['ru']
+
+
+def test_chart_draws_a_png_with_or_without_enough_days_and_nothing_without_data():
+    from ingestion import digest_chart
+    skills = [{'skill': 'sql', 'share': 0.75, 'change': 0.05}, {'skill': 'power bi', 'share': 0.27, 'change': 0.0}]
+    month = [{'day': date(2026, 12, day), 'open': 100 + day, 'reconstructed': day < 3} for day in range(1, 22)]
+    for days, lang in ((month, 'ru'), (month[-2:], 'kk'), ([], 'en')):
+        picture = digest_chart.render('Data Analyst', lang, days, skills, date(2026, 12, 21))
+        assert picture is not None and picture.startswith(b'\x89PNG')
+    assert digest_chart.render('Data Analyst', 'en', month[-2:], []) is None
+    assert telegram_digest.chart('Data Analyst', 'ru', {'month': month, 'skills': skills, 'updated': date(2026, 12, 21)})

@@ -35,12 +35,19 @@ class Telegram:
         self._client = client
         self._sleep = sleep
 
-    def call(self, method: str, payload: dict) -> httpx.Response:
-        response = self._client.post(f'{self._url}/{method}', json=payload, timeout=30)
+    def call(self, method: str, payload: dict, files: dict | None = None) -> httpx.Response:
+        """A Bot API method: JSON, or a multipart form when `files` are uploaded (sendPhoto)."""
+        def post() -> httpx.Response:
+            if files:
+                return self._client.post(f'{self._url}/{method}', data={key: str(value) for key, value in payload.items()},
+                                         files=files, timeout=60)
+            return self._client.post(f'{self._url}/{method}', json=payload, timeout=30)
+
+        response = post()
         if response.status_code == 429:
             retry = (response.json().get('parameters') or {}).get('retry_after', 5)
             self._sleep(min(float(retry), 60))
-            response = self._client.post(f'{self._url}/{method}', json=payload, timeout=30)
+            response = post()
         return response
 
 
@@ -50,9 +57,22 @@ def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
     from infrastructure import database
 
     totals, skills, snapshot = database.list_market(COUNTRY, profession, (today - timedelta(days=DAYS - 1)).date())
+    month = build(*database.list_market(COUNTRY, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
+                  OPEN_WINDOW.days)
     rows = database.list_recent_vacancies(profession, COUNTRY, today - OPEN_WINDOW)
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    return {**build(totals, skills, snapshot, DAYS), **extras}, new_postings
+    return {**build(totals, skills, snapshot, DAYS), **extras, 'month': month['series']}, new_postings
+
+
+def chart(profession: str, lang: str, market: dict) -> bytes | None:
+    """The digest's picture (ingestion/digest_chart.py), or None when matplotlib is missing or drawing fails: the
+    text is sent either way."""
+    try:
+        from ingestion.digest_chart import render
+        return render(profession, lang, market.get('month') or [], market.get('skills') or [], market.get('updated'))
+    except Exception as error:  # a picture is optional, the digest text is not
+        print(f'telegram digest: chart for {profession} failed: {type(error).__name__}: {error}')
+        return None
 
 
 def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
@@ -74,9 +94,13 @@ def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
 
 def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[str], tuple[dict, list[dict]]],
                  origin: str, unsubscribe: Callable[[int], object], mark_sent: Callable[[int], object],
-                 sleep: Callable[[float], None] = time.sleep, now: datetime | None = None) -> dict:
+                 sleep: Callable[[float], None] = time.sleep, now: datetime | None = None,
+                 picture: Callable[[str, str, dict], bytes | None] | None = None) -> dict:
+    """Each chat gets the picture (when `picture` draws one) and then the text. A failed picture does not hold
+    the text back; a 403 on either unsubscribes the chat."""
     counts = {'sent': 0, 'unsubscribed': 0, 'failed': 0, 'skipped': 0}
     weeks: dict[str, tuple[dict, list[dict]]] = {}
+    pictures: dict[tuple[str, str], bytes | None] = {}
     for subscription in subscriptions:
         last_sent = subscription.get('last_sent_at')
         if now and last_sent and now - last_sent < RESEND_AFTER:
@@ -87,7 +111,17 @@ def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[
             weeks[profession] = week(profession)
         market, postings = weeks[profession]
         text = digest_text(profession, subscription['lang'], market, postings, origin)
+        key = (profession, subscription['lang'])
+        if picture and key not in pictures:
+            pictures[key] = picture(profession, subscription['lang'], market)
         try:
+            if pictures.get(key):
+                photo = telegram.call('sendPhoto', {'chat_id': subscription['chat_id']},
+                                      files={'photo': ('digest.png', pictures[key], 'image/png')})
+                if photo.status_code == 403:
+                    unsubscribe(subscription['chat_id'])
+                    counts['unsubscribed'] += 1
+                    continue
             response = telegram.call('sendMessage', {'chat_id': subscription['chat_id'], 'text': text, 'parse_mode': 'HTML',
                                                      'link_preview_options': {'is_disabled': True}})
         except httpx.HTTPError:
@@ -131,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(timezone.utc)
         counts = send_digests(telegram, database.list_telegram_subscriptions(), lambda profession: market_week(profession, now),
                               settings.canonical_origin, database.delete_telegram_subscription,
-                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now)
+                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=chart)
     print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "
           f"{counts['unsubscribed']} unsubscribed, {counts['failed']} failed")
     return 1 if counts['failed'] and not counts['sent'] else 0

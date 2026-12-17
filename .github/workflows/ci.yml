@@ -22,13 +22,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.12'
-      - run: uv sync --locked --extra dev --extra train
+      - run: uv sync --locked --extra dev --extra train --extra digest
         working-directory: backend
-      - run: uv run --locked --extra dev --extra train python -m pytest --ignore=tests/test_recommendations.py
+      - run: uv run --locked --extra dev --extra train --extra digest python -m pytest --ignore=tests/test_recommendations.py
         working-directory: backend
-      - run: uv run --locked --extra dev --extra train python -m ruff check .
+      - run: uv run --locked --extra dev --extra train --extra digest python -m ruff check .
         working-directory: backend
-      - run: uv run --locked --extra dev --extra train python -m pyright
+      - run: uv run --locked --extra dev --extra train --extra digest python -m pyright
         working-directory: backend
   frontend:
     runs-on: ubuntu-latest
