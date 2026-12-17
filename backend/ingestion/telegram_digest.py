@@ -12,7 +12,7 @@ a network error fails that chat only.
 import argparse
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
@@ -51,23 +51,36 @@ class Telegram:
         return response
 
 
+def new_sources(first_seen: dict[str, datetime], series: list[dict], since: date, until: date) -> list[str]:
+    """Sources whose earliest collected posting falls inside the digest window (after its first day):
+    their arrival inflates 7-day open and skill changes, so weekly deltas are hidden and these sources are noted."""
+    start = series[0]['day'] if series else since
+    end = series[-1]['day'] if series else until
+    added = [(seen, source) for source, seen in first_seen.items() if start < seen.date() <= end]
+    return [source for _, source in sorted(added)]
+
+
 def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
     """build() over the last DAYS days, with the juniors and salaries of the open postings, and the postings first
     seen in those days, newest first."""
     from infrastructure import database
 
-    totals, skills, snapshot = database.list_market(COUNTRY, profession, (today - timedelta(days=DAYS - 1)).date())
+    since = (today - timedelta(days=DAYS - 1)).date()
+    totals, skills, snapshot = database.list_market(COUNTRY, profession, since)
+    week = build(totals, skills, snapshot, DAYS)
     month = build(*database.list_market(COUNTRY, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
                   OPEN_WINDOW.days)
     rows = database.list_recent_vacancies(profession, COUNTRY, today - OPEN_WINDOW)
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    return {**build(totals, skills, snapshot, DAYS), **extras, 'month': month['series']}, new_postings
+    added = new_sources(database.list_source_first_seen(COUNTRY), week['series'], since, today.date())
+    return {**week, **extras, 'month': month['series'], 'new_sources': added}, new_postings
 
 
 def junior_week(today: datetime) -> tuple[dict, list[dict]]:
     """market_week() for JUNIORS: vacancies open to juniors in every profession, counted like /market?level=junior."""
     from infrastructure import database
 
+    since = (today - timedelta(days=DAYS - 1)).date()
     history = MarketHistory(lambda profession, since: database.list_market(COUNTRY, profession, since), lambda: today.date(),
                             load_postings=lambda since: database.list_market_postings(
                                 COUNTRY, datetime.combine(since, datetime.min.time(), timezone.utc)), country=COUNTRY)
@@ -75,8 +88,9 @@ def junior_week(today: datetime) -> tuple[dict, list[dict]]:
     month = history.get(None, OPEN_WINDOW.days, None, 'junior')
     rows = [row for row in database.list_recent_vacancies(None, COUNTRY, today - OPEN_WINDOW) if is_junior(row)]
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
+    added = new_sources(database.list_source_first_seen(COUNTRY), week['series'], since, today.date())
     # Every posting here is open to juniors: no separate junior line or list.
-    return {**week, 'salary': extras['salary'], 'month': month['series']}, new_postings
+    return {**week, 'salary': extras['salary'], 'month': month['series'], 'new_sources': added}, new_postings
 
 
 def card(profession: str, lang: str, market: dict, new_postings: list[dict]) -> bytes | None:
@@ -97,12 +111,14 @@ def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
     its source's publication date, and by when it was first collected only without one. Both lists are newest
     first."""
     def newest(row: dict) -> datetime:
-        return row.get('published_at') or row['first_seen_at']
+        stamp = row.get('published_at') or row['first_seen_at']
+        return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
 
+    cutoff = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
     latest = max((row['last_seen_at'].date() for row in rows), default=None)
     current = sorted((row for row in rows if row['last_seen_at'].date() == latest), key=newest, reverse=True)
     juniors = [row for row in current if is_junior(row)]
-    new_postings = [row for row in current if newest(row) >= since]
+    new_postings = [row for row in current if newest(row) >= cutoff]
     shown = [row for row in juniors if shareable(row)][:JUNIOR_SHOWN * 2]  # hh postings are counted, not sent
     return {'junior_open': len(juniors), 'junior_postings': shown,
             'salary': salary_summary(current)}, new_postings
