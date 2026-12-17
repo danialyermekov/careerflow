@@ -56,6 +56,17 @@ Signed-in users record the vacancies they applied to (`api/routes/applications.p
 - `GET /applications` returns the list and a summary: counts per status, how many reached an interview or an offer, the share that got an answer, and the skills rejected postings required that the latest analysis does not list (`application/job_applications.py`). Rejections put down to experience, English or another reason are left out of that comparison.
 - Rows belong to the user and are deleted with the account. Notes are never sent to the AI assistant or logged.
 
+### Reminders in Telegram
+
+A user links a Telegram chat from the tracker page (migration `0011_telegram_links`):
+
+1. `POST /telegram/link` returns a bot link with a one-time code. Only the code's SHA-256 is stored, and it expires after 15 minutes.
+2. In the bot, `/start link-<code>` links the chat. A chat belongs to one account, and an account to one chat. `/unlink` or `DELETE /telegram/link` removes the link.
+
+`.github/workflows/telegram-reminders.yml` runs `ingestion/telegram_reminders.py` daily. It asks about every application that has been `applied` or `interview` for a week with no change, once per status and at most 3 per chat a day (`application/application_reminders.py`). The buttons set the next status through the webhook, and only for applications of the account the chat is linked to. "Still waiting" changes nothing.
+
+A chat that blocked the bot is unlinked. The messages carry titles and companies, never notes; the job log prints counts only.
+
 ## Maintainer scripts
 
 Run from `backend/` with the server's database credentials, never browser credentials:

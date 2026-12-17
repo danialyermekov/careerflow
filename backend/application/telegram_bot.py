@@ -1,4 +1,4 @@
-"""The Telegram bot behind the weekly digest: following a profession, unfollowing and the digest text.
+"""The Telegram bot: the weekly digest of a profession, and reminders about the user's job applications.
 
 A chat follows one profession. The site's "Follow in Telegram" link opens the bot with /start <slug>; /start alone
 shows a keyboard of professions; /stop unfollows. Replies go back in the webhook's own response (Telegram calls
@@ -6,12 +6,19 @@ the method named in it), so answering a command needs no request from the server
 
 The digest describes the last 7 days for the followed profession: vacancies open now and their change, new
 postings with links, and the skills asked for most often. It is sent by ingestion/telegram_digest.py.
+
+Reminders need a chat linked to an account: the tracker page issues a one-time code, which arrives here as
+/start link-<code>. A week after an application or an interview with no update, ingestion/telegram_reminders.py
+asks how it went; a button press arrives here and changes the status, but only for an application of the account
+this chat is linked to. /unlink removes the link.
 """
 import hashlib
 import hmac
 import html
 from collections.abc import Callable
 from dataclasses import dataclass
+
+from application.application_reminders import NEXT
 
 from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
 from domain.postings import shareable
@@ -60,7 +67,7 @@ TEXT = {
         'following': '{name}: subscribed. The digest comes on Mondays. Another profession replaces this one; /stop unfollows.',
         'stopped': 'Unfollowed. No more digests; /start to follow a profession again.',
         'not_following': 'You do not follow a profession. /start to choose one.',
-        'help': '/start choose a profession\n/stop unfollow',
+        'help': '/start choose a profession\n/stop unfollow\n/unlink stop reminders about applications',
         'title': '<b>{name}</b>: the week on the market',
         'open': 'Open now: {open} ({change} in 7 days)',
         'open_short': 'Open now: {open}',
@@ -78,13 +85,25 @@ TEXT = {
         'more': 'All vacancies, skills and salaries: {url}',
         'footer': 'Unfollow: /stop',
         'empty': 'No open vacancies for this profession this week.',
+        'linked': 'Account linked. A week after an application or an interview with no update, I will ask how it went, and one button updates your tracker. /unlink turns this off.',
+        'link_expired': 'This link has expired. Open “My applications” on the site and press “Connect Telegram” again.',
+        'unlinked': 'Reminders about applications are off: this chat is no longer linked to your account.',
+        'not_linked': 'This chat is not linked to an account.',
+        'remind_applied': 'A week since you applied: <b>{title}</b>{company}. Any answer?',
+        'remind_interview': 'A week since the interview: <b>{title}</b>{company}. How did it go?',
+        'choices': {'interview': 'Invited to an interview', 'offer': 'Got an offer', 'rejected': 'Rejected', 'no_response': 'No answer, moving on', 'wait': 'Still waiting'},
+        'status_names': {'applied': 'Applied', 'interview': 'Interview', 'offer': 'Offer', 'rejected': 'Rejected', 'no_response': 'No answer'},
+        'updated': '<b>{title}</b>: {status}. All your applications: {url}',
+        'updated_rejected': '<b>{title}</b>: {status}. The reason can be noted on the site; it shows which skills rejections asked for: {url}',
+        'waiting': '<b>{title}</b>: still waiting. You can change the status any time: {url}',
+        'gone': 'This application is no longer in your tracker.',
     },
     'ru': {
         'choose': 'За какой профессией следить? Раз в неделю придут новые вакансии, доступные из Казахстана, и как изменились спрос и навыки.',
         'following': '{name}: подписка оформлена. Дайджест приходит по понедельникам. Другая профессия заменит эту; /stop отписаться.',
         'stopped': 'Подписка отменена, дайджестов больше не будет. /start, чтобы снова выбрать профессию.',
         'not_following': 'Вы ни за какой профессией не следите. /start, чтобы выбрать.',
-        'help': '/start выбрать профессию\n/stop отписаться',
+        'help': '/start выбрать профессию\n/stop отписаться\n/unlink выключить напоминания об откликах',
         'title': '<b>{name}</b>: неделя на рынке',
         'open': 'Открыто сейчас: {open} ({change} за 7 дней)',
         'open_short': 'Открыто сейчас: {open}',
@@ -102,13 +121,25 @@ TEXT = {
         'more': 'Все вакансии, навыки и зарплаты: {url}',
         'footer': 'Отписаться: /stop',
         'empty': 'На этой неделе открытых вакансий по профессии нет.',
+        'linked': 'Аккаунт подключён. Если через неделю после отклика или интервью статус не изменится, я спрошу, чем закончилось, и обновлю трекер одной кнопкой. /unlink выключает напоминания.',
+        'link_expired': 'Ссылка устарела. Откройте «Мои отклики» на сайте и нажмите «Подключить Telegram» ещё раз.',
+        'unlinked': 'Напоминания об откликах выключены: этот чат больше не связан с аккаунтом.',
+        'not_linked': 'Этот чат не связан с аккаунтом.',
+        'remind_applied': 'Неделя с отклика: <b>{title}</b>{company}. Ответили?',
+        'remind_interview': 'Неделя после интервью: <b>{title}</b>{company}. Чем закончилось?',
+        'choices': {'interview': 'Позвали на интервью', 'offer': 'Получил оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа, не жду', 'wait': 'Ещё жду'},
+        'status_names': {'applied': 'Отправлено', 'interview': 'Интервью', 'offer': 'Оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа'},
+        'updated': '<b>{title}</b>: {status}. Все отклики: {url}',
+        'updated_rejected': '<b>{title}</b>: {status}. Причину можно указать на сайте, тогда видно, каких навыков не хватало в отказах: {url}',
+        'waiting': '<b>{title}</b>: ждём. Статус можно поменять в любой момент: {url}',
+        'gone': 'Этого отклика больше нет в трекере.',
     },
     'kk': {
         'choose': 'Қай мамандықты бақылаймыз? Аптасына бір рет Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді.',
         'following': '{name}: жазылым рәсімделді. Дайджест дүйсенбі сайын келеді. Басқа мамандық мұны ауыстырады; /stop жазылымнан шығу.',
         'stopped': 'Жазылым тоқтатылды. /start арқылы мамандықты қайта таңдауға болады.',
         'not_following': 'Сіз ешбір мамандықты бақыламайсыз. Таңдау үшін /start.',
-        'help': '/start мамандық таңдау\n/stop жазылымнан шығу',
+        'help': '/start мамандық таңдау\n/stop жазылымнан шығу\n/unlink өтініштер туралы еске салуды өшіру',
         'title': '<b>{name}</b>: нарықтағы апта',
         'open': 'Қазір ашық: {open} (7 күнде {change})',
         'open_short': 'Қазір ашық: {open}',
@@ -126,6 +157,18 @@ TEXT = {
         'more': 'Барлық бос орындар, дағдылар және жалақы: {url}',
         'footer': 'Жазылымнан шығу: /stop',
         'empty': 'Бұл аптада мамандық бойынша ашық бос орын жоқ.',
+        'linked': 'Аккаунт қосылды. Өтініштен немесе сұхбаттан кейін бір апта ішінде мәртебе өзгермесе, нәтижесін сұраймын, ал трекер бір батырмамен жаңарады. /unlink еске салуды өшіреді.',
+        'link_expired': 'Сілтеменің мерзімі өтті. Сайттағы «Менің өтініштерім» бетін ашып, «Telegram қосу» батырмасын қайта басыңыз.',
+        'unlinked': 'Өтініштер туралы еске салу өшірілді: бұл чат енді аккаунтпен байланысты емес.',
+        'not_linked': 'Бұл чат аккаунтпен байланыспаған.',
+        'remind_applied': 'Өтініштен бері бір апта: <b>{title}</b>{company}. Жауап келді ме?',
+        'remind_interview': 'Сұхбаттан бері бір апта: <b>{title}</b>{company}. Немен аяқталды?',
+        'choices': {'interview': 'Сұхбатқа шақырды', 'offer': 'Ұсыныс алдым', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ, күтпеймін', 'wait': 'Әлі күтемін'},
+        'status_names': {'applied': 'Жіберілді', 'interview': 'Сұхбат', 'offer': 'Ұсыныс', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ'},
+        'updated': '<b>{title}</b>: {status}. Барлық өтініштер: {url}',
+        'updated_rejected': '<b>{title}</b>: {status}. Себебін сайтта көрсетуге болады, сонда бас тартуларда қай дағдылар жетпегені көрінеді: {url}',
+        'waiting': '<b>{title}</b>: күтеміз. Мәртебені кез келген уақытта өзгертуге болады: {url}',
+        'gone': 'Бұл өтініш трекерде енді жоқ.',
     },
 }
 
@@ -156,10 +199,24 @@ def keyboard(lang: str) -> dict:
     return {'inline_keyboard': [buttons[index:index + 2] for index in range(0, len(buttons), 2)]}
 
 
+LINK_PREFIX = 'link-'
+
+
+def link_code_hash(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
 @dataclass
 class Store:
     save: Callable[[int, str, str], None]
     delete: Callable[[int], bool]
+    # Account link (code hash, chat, language) -> linked; unlink (chat) -> was linked.
+    link: Callable[[str, int, str], bool] = lambda code_hash, chat_id, lang: False
+    unlink: Callable[[int], bool] = lambda chat_id: False
+    # (chat, application id, status or None to only read it) -> the application, or None when it is not the
+    # linked account's.
+    application: Callable[[int, str, str | None], dict | None] = lambda chat_id, application_id, status: None
+    origin: str = ''
 
 
 def handle_update(update: dict, store: Store) -> dict | None:
@@ -170,8 +227,13 @@ def handle_update(update: dict, store: Store) -> dict | None:
         message = callback.get('message') or {}
         chat = message.get('chat') or {}
         lang = language((callback.get('from') or {}).get('language_code'))
-        slug = str(callback.get('data') or '').removeprefix('follow:')
-        if chat.get('type') != 'private' or slug not in PROFESSIONS_BY_SLUG:
+        data = str(callback.get('data') or '')
+        if chat.get('type') != 'private':
+            return None
+        if data.startswith('app:'):
+            return _answer_reminder(chat['id'], message.get('message_id'), data, lang, store)
+        slug = data.removeprefix('follow:')
+        if slug not in PROFESSIONS_BY_SLUG:
             return None
         return _follow(chat['id'], PROFESSIONS_BY_SLUG[slug], lang, store, edit=message.get('message_id'))
     message = update.get('message') or {}
@@ -182,6 +244,11 @@ def handle_update(update: dict, store: Store) -> dict | None:
     lang = language((message.get('from') or {}).get('language_code'))
     command, _, argument = text.partition(' ')
     command = command.split('@', 1)[0].lower()
+    if command == '/start' and argument.strip().startswith(LINK_PREFIX):
+        linked = store.link(link_code_hash(argument.strip()[len(LINK_PREFIX):]), chat['id'], lang)
+        return _send(chat['id'], TEXT[lang]['linked' if linked else 'link_expired'])
+    if command == '/unlink':
+        return _send(chat['id'], TEXT[lang]['unlinked' if store.unlink(chat['id']) else 'not_linked'])
     if command == '/start':
         profession = PROFESSIONS_BY_SLUG.get(argument.strip().lower())
         if profession:
@@ -198,6 +265,32 @@ def _follow(chat_id: int, profession: str, lang: str, store: Store, edit: int | 
     if edit is not None:
         return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': edit, 'text': text}
     return _send(chat_id, text)
+
+
+def reminder_message(chat_id: int, item: dict, lang: str) -> dict:
+    """The sendMessage call that asks how an application went, with a button per possible next status."""
+    text = TEXT[lang]
+    company = f' · {html.escape(item["company"])}' if item.get('company') else ''
+    body = text[f'remind_{item["status"]}'].format(title=html.escape(item['title']), company=company)
+    buttons = [{'text': text['choices'][status], 'callback_data': f'app:{item["id"]}:{status}'}
+               for status in (*NEXT[item['status']], 'wait')]
+    return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button] for button in buttons]})
+
+
+def _answer_reminder(chat_id: int, message_id: int | None, data: str, lang: str, store: Store) -> dict | None:
+    _, application_id, status = (data.split(':', 2) + ['', ''])[:3]
+    if status != 'wait' and status not in {value for values in NEXT.values() for value in values}:
+        return None
+    text = TEXT[lang]
+    item = store.application(chat_id, application_id, None if status == 'wait' else status)
+    url = f'{store.origin}/#applications'
+    if item is None:
+        reply = text['gone']
+    else:
+        title = html.escape(item['title'])
+        key = 'waiting' if status == 'wait' else 'updated_rejected' if status == 'rejected' else 'updated'
+        reply = text[key].format(title=title, status=text['status_names'].get(status, ''), url=url)
+    return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': message_id, 'text': reply, 'parse_mode': 'HTML'}
 
 
 def _send(chat_id: int, text: str, **extra) -> dict:

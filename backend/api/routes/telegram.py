@@ -1,17 +1,24 @@
-"""Telegram webhook for the weekly digest bot. Without TELEGRAM_BOT_TOKEN the route answers 404."""
+"""Telegram webhook for the bot, and linking a chat to an account for application reminders.
+
+Without TELEGRAM_BOT_TOKEN the webhook answers 404 and a chat cannot be linked."""
 import hmac
+import secrets
+from dataclasses import replace
+from datetime import timedelta
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
-from application.telegram_bot import Store, handle_update, webhook_secret
+from api.auth import require_user
+from application.telegram_bot import LINK_PREFIX, Store, handle_update, link_code_hash, webhook_secret
 from core.logging import log_failure
 from core.settings import get_settings
 from infrastructure import database
 
 router = APIRouter()
+LINK_CODE_TTL = timedelta(minutes=15)
 
 
 def answer_callback(token: str, callback_id: str) -> None:
@@ -22,16 +29,71 @@ def answer_callback(token: str, callback_id: str) -> None:
                    timeout=5)
     except httpx.HTTPError:
         pass
+def linked_application(chat_id: int, application_id: str, status: str | None) -> dict | None:
+    """An application of the account linked to the chat, after setting `status` if one is given."""
+    user_id = database.telegram_link_user(chat_id)
+    if not user_id:
+        return None
+    if status:
+        return database.update_job_application(application_id, user_id, {'status': status})
+    return next((item for item in database.list_job_applications(user_id) if item['id'] == application_id), None)
+
+
 store = Store(save=lambda chat_id, profession, lang: database.save_telegram_subscription(chat_id, profession, lang),
-              delete=lambda chat_id: database.delete_telegram_subscription(chat_id))
+              delete=lambda chat_id: database.delete_telegram_subscription(chat_id),
+              link=lambda code_hash, chat_id, lang: database.redeem_telegram_link_code(code_hash, chat_id, lang) is not None,
+              unlink=lambda chat_id: database.delete_telegram_link(chat_id=chat_id),
+              application=linked_application)
+
+
+def _bot_username() -> str | None:
+    settings = get_settings()
+    configured = settings.telegram_bot_token.get_secret_value() and settings.telegram_bot_username
+    return settings.telegram_bot_username.lstrip('@') if configured else None
+
+
+def _unavailable(error: Exception) -> HTTPException:
+    log_failure('Telegram link', error)
+    return HTTPException(503, 'Telegram reminders are unavailable right now.')
+
+
+@router.get('/telegram/link')
+def telegram_link(user=Depends(require_user)):
+    """Whether the user's account has a Telegram chat for application reminders."""
+    try:
+        linked = database.get_telegram_link(user['id']) is not None
+    except (SQLAlchemyError, RuntimeError) as error:
+        raise _unavailable(error) from None
+    return {'linked': linked, 'available': _bot_username() is not None}
+
+
+@router.post('/telegram/link')
+def start_telegram_link(user=Depends(require_user)):
+    """A bot link with a one-time code; opening it and pressing Start links the chat. The code lasts 15 minutes."""
+    username = _bot_username()
+    if not username:
+        raise HTTPException(404, 'The Telegram bot is not configured.')
+    code = secrets.token_urlsafe(24)
+    try:
+        database.create_telegram_link_code(user['id'], link_code_hash(code), database.now() + LINK_CODE_TTL)
+    except (SQLAlchemyError, RuntimeError) as error:
+        raise _unavailable(error) from None
+    return {'url': f'https://t.me/{username}?start={LINK_PREFIX}{code}', 'expires_in': int(LINK_CODE_TTL.total_seconds())}
+
+
+@router.delete('/telegram/link', status_code=204)
+def delete_telegram_link(user=Depends(require_user)):
+    try:
+        database.delete_telegram_link(user_id=user['id'])
+    except (SQLAlchemyError, RuntimeError) as error:
+        raise _unavailable(error) from None
+    return Response(status_code=204)
 
 
 @router.get('/telegram/bot', include_in_schema=False)
 def telegram_bot():
     """The bot's username for the site's "Follow in Telegram" button; null while the bot is not configured."""
-    settings = get_settings()
-    configured = settings.telegram_bot_token.get_secret_value() and settings.telegram_bot_username
-    return {'username': settings.telegram_bot_username.lstrip('@') if configured else None}
+    return {'username': _bot_username()}
 
 
 @router.post('/telegram/webhook', include_in_schema=False)
@@ -49,7 +111,7 @@ async def telegram_webhook(request: Request, background: BackgroundTasks,
     if not isinstance(update, dict):
         return Response(status_code=200)
     try:
-        reply = handle_update(update, store)
+        reply = handle_update(update, replace(store, origin=getattr(get_settings(), 'canonical_origin', '')))
     except (SQLAlchemyError, RuntimeError) as error:
         # Telegram retries a failed delivery; a short outage should not lose the subscription.
         log_failure('Telegram webhook', error)
