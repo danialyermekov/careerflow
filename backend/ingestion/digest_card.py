@@ -140,9 +140,12 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     if change is not None:
         label, tone = _signed(change)
         week = f'<small class="{tone}">{esc(text["week"].format(change=label))}</small>'
-    stats = ''.join(f'<div><dt>{esc(title)}</dt><dd>{_count(value)}{extra}</dd></div>' for title, value, extra in (
-        (text['open'], snapshot.get('open', 0), week), (text['country'], snapshot.get('country', 0), ''),
-        (text['remote'], snapshot.get('remote', 0), ''), (text['junior'], market.get('junior_open', 0), '')))
+    tiles = [(text['open'], snapshot.get('open', 0), week), (text['country'], snapshot.get('country', 0), ''),
+             (text['remote'], snapshot.get('remote', 0), '')]
+    if 'junior_open' in market:  # left out of the juniors digest, where every vacancy is open to juniors
+        tiles.append((text['junior'], market['junior_open'], ''))
+    stats = ''.join(f'<div><dt>{esc(title)}</dt><dd>{_count(value)}{extra}</dd></div>' for title, value, extra in tiles)
+    columns = len(tiles)
 
     month = [point for point in market.get('month') or [] if not point.get('reconstructed')]
     trend = (f'<section class="card trend"><h2>{esc(text["trend"])}</h2>{_trend(month, lang)}</section>'
@@ -177,7 +180,7 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">'
             f'<style>{STYLE % {"width": WIDTH}}</style></head><body>'
             f'<div class="kicker">{esc(text["kicker"])}</div><h1>{esc(local_name(profession, lang))}</h1>'
-            f'<div class="scope">{scope}</div><dl class="stats">{stats}</dl>{trend}'
+            f'<div class="scope">{scope}</div><dl class="stats" style="grid-template-columns:repeat({columns}, 1fr)">{stats}</dl>{trend}'
             f'<div class="grid">{skills_card}{side}</div>'
             f'<div class="footer"><span>careerflow.live</span><span>{esc(_day(updated, lang)) if updated else ""}</span></div>'
             '</body></html>')

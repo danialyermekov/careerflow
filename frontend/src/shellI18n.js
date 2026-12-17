@@ -525,9 +525,12 @@ const juniorsPage = {
 }
 
 const telegram = {
-  en: { title: 'Follow this profession in Telegram', text: 'Once a week: new vacancies open to Kazakhstan and how demand and skills changed. /stop in the bot unsubscribes.', button: 'Follow in Telegram' },
-  ru: { title: 'Следить за профессией в Telegram', text: 'Раз в неделю: новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Отписаться можно командой /stop в боте.', button: 'Следить в Telegram' },
-  kk: { title: 'Мамандықты Telegram-да бақылау', text: 'Аптасына бір рет: Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі. Боттағы /stop жазылымды тоқтатады.', button: 'Telegram-да бақылау' },
+  en: { title: 'Follow this profession in Telegram', text: 'Once a week: new vacancies open to Kazakhstan and how demand and skills changed. /stop in the bot unsubscribes.', button: 'Follow in Telegram',
+    juniors: { title: 'Junior vacancies in Telegram', text: 'Once a week: new vacancies open to juniors in every profession, how many are open and what they ask for. /stop in the bot unsubscribes.' } },
+  ru: { title: 'Следить за профессией в Telegram', text: 'Раз в неделю: новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Отписаться можно командой /stop в боте.', button: 'Следить в Telegram',
+    juniors: { title: 'Вакансии для джуниоров в Telegram', text: 'Раз в неделю: новые вакансии для джуниоров во всех профессиях, сколько их открыто и что в них требуют. Отписаться можно командой /stop в боте.' } },
+  kk: { title: 'Мамандықты Telegram-да бақылау', text: 'Аптасына бір рет: Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі. Боттағы /stop жазылымды тоқтатады.', button: 'Telegram-да бақылау',
+    juniors: { title: 'Джуниорларға арналған бос орындар Telegram-да', text: 'Аптасына бір рет: барлық мамандықтағы джуниорларға арналған жаңа бос орындар, қаншасы ашық және не талап етіледі. Боттағы /stop жазылымды тоқтатады.' } },
 }
 
 for (const lang of Object.keys(shellTranslations)) {

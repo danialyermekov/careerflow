@@ -31,8 +31,15 @@ SKILLS_SHOWN = 5
 RISING_SHOWN = 3
 RISING_MIN = 0.01  # a skill counts as rising when its share grew by at least one percentage point
 
+# Following JUNIORS instead of a profession: the week's vacancies open to juniors in every profession (/juniors on
+# the site). Stored in place of a profession name; /start juniors follows it.
+JUNIORS = 'Juniors'
+JUNIORS_SLUG = 'juniors'
+
 LOCAL_NAMES = {
+    'en': {JUNIORS: 'IT vacancies for juniors'},
     'ru': {
+        JUNIORS: 'Вакансии для джуниоров',
         'Data Scientist': 'Специалист по Data Science', 'Data Analyst': 'Аналитик данных', 'Data Engineer': 'Инженер данных',
         'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML-инженер', 'Software Engineer': 'Инженер-программист',
         'Cloud Engineer': 'Облачный инженер', 'Backend Developer': 'Бэкенд-разработчик', 'Frontend Developer': 'Фронтенд-разработчик',
@@ -43,6 +50,7 @@ LOCAL_NAMES = {
         'UI/UX Designer': 'UI/UX-дизайнер',
     },
     'kk': {
+        JUNIORS: 'Джуниорларға арналған бос орындар',
         'Data Scientist': 'Data Science маманы', 'Data Analyst': 'Деректер аналитигі', 'Data Engineer': 'Деректер инженері',
         'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML инженері', 'Software Engineer': 'Бағдарламалық инженер',
         'Cloud Engineer': 'Бұлттық инженер', 'Backend Developer': 'Бэкенд-әзірлеуші', 'Frontend Developer': 'Фронтенд-әзірлеуші',
@@ -63,7 +71,7 @@ SKILL_LABELS = {
 
 TEXT = {
     'en': {
-        'choose': 'Which profession to follow? Once a week you get its new vacancies open to Kazakhstan and how its demand and skills changed.',
+        'choose': 'Which profession to follow? Once a week you get its new vacancies open to Kazakhstan and how its demand and skills changed. Just starting out? Follow vacancies for juniors across all professions.',
         'following': '{name}: subscribed. The digest comes on Mondays. Another profession replaces this one; /stop unfollows.',
         'stopped': 'Unfollowed. No more digests; /start to follow a profession again.',
         'not_following': 'You do not follow a profession. /start to choose one.',
@@ -99,7 +107,7 @@ TEXT = {
         'gone': 'This application is no longer in your tracker.',
     },
     'ru': {
-        'choose': 'За какой профессией следить? Раз в неделю придут новые вакансии, доступные из Казахстана, и как изменились спрос и навыки.',
+        'choose': 'За какой профессией следить? Раз в неделю придут новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Только начинаете? Следите за вакансиями для джуниоров во всех профессиях.',
         'following': '{name}: подписка оформлена. Дайджест приходит по понедельникам. Другая профессия заменит эту; /stop отписаться.',
         'stopped': 'Подписка отменена, дайджестов больше не будет. /start, чтобы снова выбрать профессию.',
         'not_following': 'Вы ни за какой профессией не следите. /start, чтобы выбрать.',
@@ -135,7 +143,7 @@ TEXT = {
         'gone': 'Этого отклика больше нет в трекере.',
     },
     'kk': {
-        'choose': 'Қай мамандықты бақылаймыз? Аптасына бір рет Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді.',
+        'choose': 'Қай мамандықты бақылаймыз? Аптасына бір рет Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді. Енді бастап жүрсіз бе? Барлық мамандықтағы джуниорларға арналған бос орындарды бақылаңыз.',
         'following': '{name}: жазылым рәсімделді. Дайджест дүйсенбі сайын келеді. Басқа мамандық мұны ауыстырады; /stop жазылымнан шығу.',
         'stopped': 'Жазылым тоқтатылды. /start арқылы мамандықты қайта таңдауға болады.',
         'not_following': 'Сіз ешбір мамандықты бақыламайсыз. Таңдау үшін /start.',
@@ -196,7 +204,18 @@ def skill_label(skill: str) -> str:
 def keyboard(lang: str) -> dict:
     names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang))
     buttons = [{'text': local_name(name, lang), 'callback_data': f'follow:{slug}'} for slug, name in names]
-    return {'inline_keyboard': [buttons[index:index + 2] for index in range(0, len(buttons), 2)]}
+    juniors = [{'text': local_name(JUNIORS, lang), 'callback_data': f'follow:{JUNIORS_SLUG}'}]
+    return {'inline_keyboard': [juniors, *(buttons[index:index + 2] for index in range(0, len(buttons), 2))]}
+
+
+def followable(slug: str) -> str | None:
+    """The profession (or JUNIORS) a /start argument or keyboard button names."""
+    slug = slug.strip().lower()
+    return JUNIORS if slug == JUNIORS_SLUG else PROFESSIONS_BY_SLUG.get(slug)
+
+
+def page_path(followed: str) -> str:
+    return '/juniors' if followed == JUNIORS else f'/professions/{profession_slug(followed)}'
 
 
 LINK_PREFIX = 'link-'
@@ -232,10 +251,10 @@ def handle_update(update: dict, store: Store) -> dict | None:
             return None
         if data.startswith('app:'):
             return _answer_reminder(chat['id'], message.get('message_id'), data, lang, store)
-        slug = data.removeprefix('follow:')
-        if slug not in PROFESSIONS_BY_SLUG:
+        followed = followable(data.removeprefix('follow:'))
+        if followed is None:
             return None
-        return _follow(chat['id'], PROFESSIONS_BY_SLUG[slug], lang, store, edit=message.get('message_id'))
+        return _follow(chat['id'], followed, lang, store, edit=message.get('message_id'))
     message = update.get('message') or {}
     chat = message.get('chat') or {}
     text = str(message.get('text') or '').strip()
@@ -250,7 +269,7 @@ def handle_update(update: dict, store: Store) -> dict | None:
     if command == '/unlink':
         return _send(chat['id'], TEXT[lang]['unlinked' if store.unlink(chat['id']) else 'not_linked'])
     if command == '/start':
-        profession = PROFESSIONS_BY_SLUG.get(argument.strip().lower())
+        profession = followable(argument)
         if profession:
             return _follow(chat['id'], profession, lang, store)
         return _send(chat['id'], TEXT[lang]['choose'], reply_markup=keyboard(lang))
@@ -352,7 +371,7 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
                    if posting.get('url') not in shown_urls and shareable(posting)]
         if juniors:
             lines += ['', text['juniors'], *(_posting(posting, text) for posting in juniors[:JUNIOR_SHOWN])]
-    lines += ['', text['more'].format(url=f'{origin}/professions/{profession_slug(profession)}'), text['footer']]
+    lines += ['', text['more'].format(url=f'{origin}{page_path(profession)}'), text['footer']]
     return '\n'.join(lines)
 
 

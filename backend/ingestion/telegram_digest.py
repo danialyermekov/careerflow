@@ -16,9 +16,9 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from application.market_history import build
+from application.market_history import MarketHistory, build
 from application.profession_pages import salary_summary
-from application.telegram_bot import JUNIOR_SHOWN, PROFILE, digest_text, webhook_secret
+from application.telegram_bot import JUNIOR_SHOWN, JUNIORS, PROFILE, digest_text, webhook_secret
 from domain.postings import is_junior, shareable
 
 COUNTRY = 'KZ'
@@ -62,6 +62,21 @@ def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
     rows = database.list_recent_vacancies(profession, COUNTRY, today - OPEN_WINDOW)
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
     return {**build(totals, skills, snapshot, DAYS), **extras, 'month': month['series']}, new_postings
+
+
+def junior_week(today: datetime) -> tuple[dict, list[dict]]:
+    """market_week() for JUNIORS: vacancies open to juniors in every profession, counted like /market?level=junior."""
+    from infrastructure import database
+
+    history = MarketHistory(lambda profession, since: database.list_market(COUNTRY, profession, since), lambda: today.date(),
+                            load_postings=lambda since: database.list_market_postings(
+                                COUNTRY, datetime.combine(since, datetime.min.time(), timezone.utc)), country=COUNTRY)
+    week = history.get(None, DAYS, None, 'junior')
+    month = history.get(None, OPEN_WINDOW.days, None, 'junior')
+    rows = [row for row in database.list_recent_vacancies(None, COUNTRY, today - OPEN_WINDOW) if is_junior(row)]
+    extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
+    # Every posting here is open to juniors: no separate junior line or list.
+    return {**week, 'salary': extras['salary'], 'month': month['series']}, new_postings
 
 
 def card(profession: str, lang: str, market: dict, new_postings: list[dict]) -> bytes | None:
@@ -188,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
             print('telegram digest: webhook registered')
             return 0
         now = datetime.now(timezone.utc)
-        counts = send_digests(telegram, database.list_telegram_subscriptions(), lambda profession: market_week(profession, now),
+        counts = send_digests(telegram, database.list_telegram_subscriptions(),
+                              lambda followed: junior_week(now) if followed == JUNIORS else market_week(followed, now),
                               settings.canonical_origin, database.delete_telegram_subscription,
                               lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=card)
     print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "
