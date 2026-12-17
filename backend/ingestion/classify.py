@@ -18,7 +18,8 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bmachine[\s-]+learning\b', r'\bml\b', r'\bmlops\b', r'\bai\s+(?:\w+\s+)?engineer', r'\bdeep\s+learning\b',
         r'\bcomputer\s+vision\b', r'\bnlp\b', r'\bllm\b', r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bprompt\s+engineer',
         r'\bai\s+(?:\w+\s+)?(?:developer|specialist|architect)', r'машинн\w+\s+обучени', r'\bml[\s-]инженер',
-        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени',
+        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени', r'\bai[\s-]инженер', r'инженер\s+(?:\w+\s+){0,2}ai\b',
+        r'\bai[\s-]интегратор', r'специалист\w*\s+по\s+ии\b',
     )),
     ('Data Scientist', (r'\bdata\s+scien', r'\bdata\s+science\b', r'дата[\s-]сайент', r'специалист\s+по\s+данным')),
     ('Data Engineer', (
@@ -32,6 +33,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Data Analyst', (
         r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|financial|business\s+intelligence)\s+analy',
         r'\banalytics\s+(?:specialist|manager|lead)', r'аналитик\s+данных', r'\bbi[\s-]аналитик', r'продуктов\w+\s+аналитик',
+        r'\bdata[\s-]?analyst', r'\bdata[\s-]аналитик', r'анализ\w*\s+данных',
     )),
     ('Product Manager', (
         r'\bproduct\s+(?:manager|owner|lead|director|management)\b', r'\bhead\s+of\s+product', r'продакт[\s-]менеджер',
@@ -40,6 +42,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Project Manager', (
         r'\bproject\s+(?:manager|lead|coordinator)', r'\bprogram(?:me)?\s+manager', r'\bdelivery\s+(?:manager|lead)',
         r'\bscrum\s+master', r'\bagile\s+coach', r'\bpmo\b', r'проджект', r'менеджер\s+проект', r'руководител\w+\s+проект', r'скрам',
+        r'менеджер\s+по\s+проектам', r'проектн\w+\s+менеджер',
     )),
     ('UI/UX Designer', (
         r'\bui\s*/\s*ux\b', r'\bux\b', r'\bux\s*/\s*ui\b',
@@ -49,7 +52,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('QA Engineer', (
         r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect)',
         r'\bquality\s+assurance\s+(?:engineer|analyst|specialist|lead)', r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\btest(?:er|ing)?\s+engineer',
-        r'\btester\b', r'\bsdet\b', r'тестировщик', r'qa[\s-]инженер', r'инженер\s+по\s+тестированию',
+        r'\btester\b', r'\bsdet\b', r'тестировщик', r'qa[\s-]инженер', r'инженер\s+по\s+тестированию', r'команд\w+\s+тестирования', r'\btest\s*ops\b',
     )),
     ('Mobile Developer', (
         r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead)\b',
@@ -71,24 +74,29 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('Security Engineer', (
         r'\bsecurity\b', r'\bcyber', r'\binfosec\b', r'\bsoc\b', r'\bpentest', r'\bpenetration', r'\bappsec\b', r'\biam\b',
-        r'безопасност', r'\bиб\b', r'пентест',
+        r'безопасност', r'\bиб\b', r'пентест', r'\bddos\b',
     )),
     ('System Administrator', (
         r'\bsys\s*admin', r'\bsystems?\s+administrator', r'\bdatabase\s+(?:administrator|engineer)', r'\bdba\b',
         r'\bnetwork\s+(?:engineer|administrator)', r'\bsystems?\s+engineer', r'\badministrator\b',
-        r'системн\w+\s+администратор', r'администратор', r'сетев\w+\s+инженер',
+        r'системн\w+\s+администратор', r'администратор', r'сетев\w+\s+инженер', r'системн\w+\s+инженер', r'\bsysops\b',
+        r'инженер\s+виртуализаци', r'администрировани\w+\s+баз\w*\s+данных', r'\bdatabase\s+specialist', r'ит[\s-]инфраструктур',
     )),
     ('IT Support Specialist', (
         r'\b(?:it|technical|desktop|application|service\s*desk|help\s*desk|cloud|software|l[123])\s+support\b', r'\bhelp\s*desk\b',
-        r'\bservice\s+desk\b', r'\bsupport\s+engineer\b', r'\bit\s+specialist\b', r'техническ\w+\s+поддержк', r'специалист\s+поддержк',
+        r'\bservice\s+desk\b', r'\bsupport\s+engineer\b', r'\bit\s+specialist\b', r'техническ\w+\s+поддержк',
+        # "Специалист (службы|отдела|по) поддержки", but not customer service ("поддержки клиентов").
+        r'специалист\w*\s+(?:\w+\s+){0,2}поддержк\w*(?!\w)(?!\s+клиент)', r'менеджер\s+поддержк',
+        r'\bit[\s-]specialist\b', r'\bit[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист',
+        r'компьютерн\w+\s+мастер', r'\bit[\s-]инженер', r'\bit\s+engineer', r'инженер\s+сопровождени',
     )),
     ('Solutions Architect', (
         r'\bsolutions?\s+(?:architect|engineer|consultant)', r'\b(?:software|enterprise|technical|system|integration|it|principal)\s+architect',
-        r'\barchitect\b', r'\bpre[\s-]?sales\s+engineer', r'архитектор',
+        r'\barchitect\b', r'\bpre[\s-]?sales?\s+(?:engineer|инженер)', r'архитектор',
     )),
     ('Software Engineer', (
         r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\bmobile\s+engineer', r'\bsdk\s+engineer', r'\bintegration\s+engineer',
-        r'\bdesarrollador', r'разработчик', r'программист',
+        r'\bdesarrollador', r'разработчик', r'программист', r'встраиваем\w+\s+систем', r'\bembedded\s+(?:linux|software|systems?|engineer)',
     )),
 )
 
