@@ -136,3 +136,16 @@ def test_changes_are_not_measured_across_the_day_the_rules_changed():
     before = build(totals[:2], [], {}, 7)
     assert before['compared_from'] == days[0] and week_change(before) == 5
     assert isinstance(RULES_SINCE, date)
+
+
+def test_nice_to_have_leaves_out_skills_the_user_has():
+    from application.vacancy_matches import match_vacancies
+    rows = [{'title': 'Data Analyst', 'skills': ['sql', 'python'], 'nice_skills': ['docker', 'tableau']}]
+    job = match_vacancies(rows, ['sql', 'python', 'docker'])['ready'][0]
+    assert job['nice_skills'] == ['tableau']
+
+
+def test_an_offer_counts_as_reaching_an_interview():
+    from application.job_applications import summary
+    data = summary([{'status': 'offer', 'history': [{'status': 'applied'}]}], [])
+    assert data['reached'] == {'interview': 1, 'offer': 1}

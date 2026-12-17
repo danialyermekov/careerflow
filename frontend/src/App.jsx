@@ -123,8 +123,9 @@ function AppInner() {
   }, [results, authLoading, user])
 
   useEffect(() => {
-    if (page !== 'results' || !results) updatePageMetadata(page, t, lang)
-  }, [page, results, t, lang])
+    // Editing an earlier profile is not "Create your profile".
+    if (page !== 'results' || !results) updatePageMetadata(page, t, lang, page === 'form' && profileDraft ? t.shell.editSkills : undefined)
+  }, [page, results, t, lang, profileDraft])
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
 

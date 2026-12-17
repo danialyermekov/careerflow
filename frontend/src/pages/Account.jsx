@@ -127,7 +127,7 @@ export default function Account() {
         {items.length > 0 && (
           <ul className="accountHistoryList">
             {items.map(item => {
-              const profession = item.selectedProfession || item.top_profession || item.results?.top_profession
+              const profession = item.top_profession || item.results?.top_profession || item.selectedProfession
               const score = item.results?.final_scores?.[profession]
               const doneCount = item.progress?.done?.length ?? 0
               const hasValidDate = item.createdAt && !Number.isNaN(new Date(item.createdAt).getTime())

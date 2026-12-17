@@ -23,6 +23,7 @@ import HistoryFeedbackPanel from './results/HistoryFeedbackPanel'
 import AdvisorDrawer from './results/AdvisorDrawer'
 import VacancyMatches, { skillLabel } from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
+import { professionPath } from '../data/professionPages'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
@@ -93,7 +94,7 @@ const formatCoursePrice = (course, t) => {
   const labels = t.results.courseFilters || {}
   const numeric = Number(course?.price)
   if (type === 'free' && course?.access === 'audit') return t.results.freeAudit
-  if (type === 'free') return labels.free || 'Free'
+  if (type === 'free') return labels.freeCourse || labels.free || 'Free'
   if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${t.review.pointsValue(numeric)} ${course.currency}`
   if (type === 'paid' || numeric > 0) return `${labels.paid || 'Paid'} · ${t.results.verifyPrice}`
   return ''
@@ -721,6 +722,23 @@ export default function Results({ results: initialResults, formData, onBack, onR
     updatePageMetadata('results', t, lang, titles[tab])
   }, [tab, t, lang])
   const feedbackDisclosure = useRef(null)
+  // The More menu is a <details>: it closes on a click outside it, on Escape, after a choice and on a tab change.
+  const moreMenu = useRef(null)
+  useEffect(() => {
+    const close = event => {
+      const menu = moreMenu.current
+      if (!menu?.open) return
+      if (event.type === 'keydown') {
+        if (event.key !== 'Escape') return
+        menu.open = false
+        menu.querySelector('summary')?.focus()
+      } else if (!menu.contains(event.target)) menu.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
+  }, [])
+  useEffect(() => { if (moreMenu.current) moreMenu.current.open = false }, [tab])
   const careerHeading = useRef(null)
   const detailFocusRequested = useRef(false)
   useEffect(() => {
@@ -1360,7 +1378,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [courseFilters, lang, gapSkillsList, rawRoadmap])
 
   const handleShare = () => {
-    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'} · CareerFlow · https://careerflow.live`
+    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'} · CareerFlow · https://careerflow.live${professionPath(activeProfName)}`
     if (navigator.share) {
       navigator.share({ title: 'CareerFlow', text }).catch(() => {})
     } else {
@@ -1604,7 +1622,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               <strong class="rm-title">${esc(c.title)}</strong>
               <span class="rm-meta">${esc(c.platform)} · ${esc(t.results.courseLanguages?.[c.language] || c.language)} · ${esc(t.results.courseFilters?.levels?.[c.level] || c.level)} · ${esc(formatCoursePrice(c, t))} ${rating}${reviews}</span>
               <span class="rm-meta">${esc(c.certificate ? t.results.courseFilters.withCertificate : t.results.courseFilters.withoutCertificate)}</span>
-              <a href="${getCourseProviderUrl(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${esc(c.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', c.platform || t.results.courseFilters.platform))}</a>
+              <a class="rm-practice" href="${getCourseProviderUrl(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${esc(c.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', c.platform || t.results.courseFilters.platform))}: ${getCourseProviderUrl(c).replace(/^https?:\/\//, '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>
             </div>`
           }).join('')}
         </div>
@@ -1706,7 +1724,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="section-title">${t.results.pdfAllScores}</div>
       <div class="all-scores">${allScoreLines}</div>
       <div class="section-title">${t.results.pdfScores}</div>
-      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
+      <div class="scores">${scoreLines}</div>
       <div class="section-title">${t.results.pdfSkillGap}</div>
       <div class="gap-summary">${gapRows}</div><p>${esc(t.review.coverageNote)}</p>
       ${marketSection}
@@ -1714,7 +1732,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="section-title">${t.results.pdfProgress}</div>
       <div class="progress-line"><span>${esc(t.results.roadmapProgress(doneRoadmapSteps, totalRoadmapSteps))}</span><p>${esc(t.review.manualProgress)}</p></div>
       ${closerSection}
-      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p><p>${esc(t.results.courseCatalogNote)}</p>
+      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p>
       ${roadmapSections}
       <div class="footer">${t.results.pdfGenerated}</div>
     </div>
@@ -1815,14 +1833,15 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button type="button" className={styles.barButton} onClick={handleShare}>
             {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
-          <details className={styles.actionsDisclosure}>
+          <details className={styles.actionsDisclosure} ref={moreMenu}>
           <summary>{t.shell.more}</summary>
-          <div className={styles.actionsMenu}>
+          <div className={styles.actionsMenu} onClick={event => { if (event.target.closest('button:not(:disabled)')) moreMenu.current.open = false }}>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
           <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
             <CheckIcon size={14}/>
             {savedCurrent ? t.results.savedResult : t.results.saveResult}
           </button>
+          <small className={styles.actionHint}>{user ? t.results.saveResultHint : t.results.saveResultGuest}</small>
           <button className={styles.actionBtn} onClick={handleCopyRoadmap}>
             {copied === 'roadmap' ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
@@ -1862,7 +1881,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>
 
           {/* ─ BEST MATCH ─ */}
-          {tab === 'history' && <HistoryFeedbackPanel results={results} profession={activeProfName} history={history} loading={historyLoading} user={user} t={t} lang={lang} profLabel={profLabel}
+          {tab === 'history' && <HistoryFeedbackPanel results={results} history={history} loading={historyLoading} user={user} t={t} lang={lang} profLabel={profLabel}
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}

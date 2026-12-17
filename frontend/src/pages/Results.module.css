@@ -683,3 +683,5 @@
   .scoringTable tfoot tr { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--border); }
   .scoringTable tfoot th, .scoringTable tfoot td { padding: 0; border: 0; }
 }
+
+.actionHint { display: block; max-width: 240px; padding: 0 10px 6px; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-tight); }
