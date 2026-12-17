@@ -32,6 +32,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 - **Closer to this role.** Skills you mark as learned are counted again with the same formula: key skills, covered demand, vacancies you could apply to and the profession's rank, before and after. Signed-in users also see what changed since their previous result.
 - **SQL and Python practice.** [`/learn`](https://careerflow.live/learn) and [`/learn/python`](https://careerflow.live/learn/python): 12 topics each, free lessons and 20 tasks checked right in the browser. SQL runs on [sql.js](https://sql.js.org), Python on [Pyodide](https://pyodide.org) in a web worker with a time limit; code never leaves the page.
 - **AI assistant (optional).** Three free Gemini questions after sign-in, or your own Claude or Gemini key kept in the browser. The assistant answers from your results and can look up vacancies and courses. Nothing else needs an AI key.
+- **Telegram digest.** "Follow in Telegram" on a profession's market view opens the bot; every Monday it sends that profession's open vacancies and their change, new postings with links and the skills asked for most. `/stop` unsubscribes. Off until `TELEGRAM_BOT_TOKEN` is set.
 - **Accounts.** Google or GitHub sign-in through Supabase saves history and progress. Guests get the same results without saving.
 
 | Results | Market | Learning plan |
@@ -44,6 +45,8 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 2. It keeps those a resident of Kazakhstan can apply to, assigns a profession from the title by rules and extracts required and nice-to-have skills with a pattern dictionary ([`backend/ingestion`](backend/ingestion)). Reposts of one company and title count once.
 3. Daily counts per profession and skill go to a history table, so the market page and trends survive the 90-day purge of raw vacancies.
 4. Profession profiles (the share of vacancies requiring each skill) are rebuilt from the last 30 days.
+
+The [weekly Telegram digest](.github/workflows/telegram-digest.yml) runs on Mondays after the collection; each run also registers the bot's webhook.
 
 Courses are refreshed weekly by a [separate job](.github/workflows/refresh-courses.yml): for each skill it picks up to three free courses, in the reader's language first, from a hand-picked list, Stepik, Microsoft Learn and Coursera, and drops dead links. Skills with no free course keep a course from the older catalog, marked with its price.
 
@@ -115,6 +118,7 @@ To fill the database with vacancies, run `uv run --locked python -m ingestion.ru
 | `SUPABASE_SECRET_KEY` | backend, optional | deleting a user's account |
 | `CORS_ORIGINS` | backend | e.g. `http://localhost:3000` |
 | `GEMINI_DEMO_ENABLED`, `GEMINI_DEMO_API_KEY`, `GEMINI_DEMO_MODEL` | backend, optional | free assistant preview |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | backend and the `telegram-digest` workflow, optional | weekly Telegram digest; the webhook secret is derived from the token |
 | `REACT_APP_API_URL` | frontend | backend URL for `npm start`; empty in the container |
 | `REACT_APP_SUPABASE_URL`, `REACT_APP_SUPABASE_PUBLISHABLE_KEY` | frontend | public Supabase values |
 
