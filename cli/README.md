@@ -66,6 +66,8 @@ Profession names are matched case-insensitively across English, Russian, Kazakh,
 - `/`: jump to the search / skills input
 - `Esc`: leave input back to the table (or close help/splash)
 - `o`: open selected posting, profession page, or top course in your browser
+- `p`: open searchable profession filter picker (on Vacancies tab)
+- `v`: jump straight to Vacancies for the selected profession (from Match, Market, or Juniors)
 - `a`: add the selected vacancy to your Applications tracker (on Vacancies tab)
 - `e`: toggle `Juniors only / Plus 1-3 yrs` (on Juniors tab)
 - `t`: open `@careerflow_live_bot?start=juniors` in Telegram (on Juniors tab)

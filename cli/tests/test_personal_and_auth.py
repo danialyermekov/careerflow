@@ -359,3 +359,58 @@ async def test_tui_applications_tab_and_track_hotkey() -> None:
         assert status_updates == [{'status': 'interview'}]
 
     await client.aclose()
+
+
+async def test_tui_vacancies_profession_picker_and_jump_from_match(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr('careerflow_cli.app.save_config', lambda cfg: tmp_path / 'config.toml')
+    vacancy_queries: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        p = request.url.path
+        if p == '/market/history':
+            return httpx.Response(200, json=SAMPLE_HISTORY)
+        if p == '/market/juniors':
+            return httpx.Response(200, json=SAMPLE_JUNIORS)
+        if p == '/market/vacancies':
+            vacancy_queries.append(dict(request.url.params))
+            return httpx.Response(200, json=SAMPLE_VACANCIES)
+        if p == '/recommend':
+            return httpx.Response(200, json=SAMPLE_REC_SESSION['results'])
+        return httpx.Response(404)
+
+    client = CareerFlowClient(transport=httpx.MockTransport(handler), retries=0)
+    app = CareerFlowApp(client=client, show_splash=False, config=UserConfig(lang='en'))
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause(0.25)
+
+        # 1. On Vacancies (3), press `p`, type alias `ml`, press Enter -> filters by Machine Learning Engineer
+        await pilot.press('3')
+        await pilot.pause(0.2)
+        await pilot.press('p')
+        await pilot.pause(0.15)
+        await pilot.press('m', 'l', 'enter')
+        await pilot.pause(0.25)
+        assert app._vac_profession == 'Machine Learning Engineer'
+        assert vacancy_queries[-1].get('profession') == 'Machine Learning Engineer'
+
+        # Reset filter via ✕ button (served from cache or fresh)
+        await pilot.click('#vf-prof-reset')
+        await pilot.pause(0.2)
+        assert app._vac_profession is None
+        assert 'ALL PROFESSIONS' in str(app.query_one('#vac-list-zone').border_title)
+
+        # 2. On Match (4), run preset Data -> press `v` -> jumps directly to Vacancies filtered by Data Analyst
+        await pilot.press('4')
+        await pilot.pause(0.15)
+        await pilot.click('#preset-data')
+        await pilot.pause(0.25)
+        assert app._match_selected_prof == 'Data Analyst'
+        await pilot.press('v')
+        await pilot.pause(0.25)
+        assert app.query_one('#switcher', ContentSwitcher).current == 'pane-vacancies'
+        assert app._vac_profession == 'Data Analyst'
+        assert vacancy_queries[-1].get('profession') == 'Data Analyst'
+
+    await client.aclose()

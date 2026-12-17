@@ -34,7 +34,7 @@ from careerflow_cli.charts import (
 from careerflow_cli.config import LANGS, UserConfig, load_config, save_config
 from careerflow_cli.i18n import fmt_short_day, tr
 from careerflow_cli.personal import STATUS_STYLES, extract_profile_skills
-from careerflow_cli.professions import local_profession, profession_slug
+from careerflow_cli.professions import ALIASES, PROFESSIONS, local_profession, profession_slug
 
 ALL_PROFESSIONS = '__all__'
 TELEGRAM_JUNIORS_URL = 'https://t.me/careerflow_live_bot?start=juniors'
@@ -127,6 +127,109 @@ class HelpScreen(ModalScreen[None]):
         self.dismiss(None)
 
 
+class ProfessionPickerScreen(ModalScreen[str | None]):
+    """Fast searchable profession picker modal for filtering Vacancies (`p`)."""
+
+    def __init__(
+        self,
+        professions: list[dict[str, Any]],
+        *,
+        current: str | None = None,
+        lang: str = 'en',
+    ) -> None:
+        super().__init__()
+        self._lang = lang
+        self._current = current
+        by_name = {str(row['profession']): int(row.get('open', 0)) for row in professions if row.get('profession')}
+        ordered = [str(row['profession']) for row in professions if row.get('profession')]
+        for name in PROFESSIONS:
+            if name not in by_name:
+                ordered.append(name)
+        self._entries: list[tuple[str, int]] = [(name, by_name.get(name, 0)) for name in ordered]
+        self._row_keys: list[str] = []
+
+    def compose(self) -> ComposeResult:
+        strings = tr(self._lang)
+        with Vertical(id='picker-box'):
+            yield Static(str(strings['picker_title']), id='picker-title')
+            yield Input(placeholder=str(strings['picker_placeholder']), id='picker-input')
+            yield DataTable(id='picker-table', cursor_type='row')
+            yield Static('Enter: select · ↑/↓: move · Esc: cancel', id='picker-hint')
+
+    def on_mount(self) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        table.add_columns('Profession', 'Open')
+        self._populate('')
+        self.query_one('#picker-input', Input).focus()
+
+    def _populate(self, query: str) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        table.clear()
+        self._row_keys = []
+        needle = query.strip().lower()
+        alias_target = ALIASES.get(needle)
+        all_label = str(tr(self._lang)['all_professions'])
+        total_open = sum(cnt for _, cnt in self._entries)
+        if not needle or all_label.lower().startswith(needle) or 'all'.startswith(needle):
+            table.add_row(all_label, fmt_count(total_open) if total_open else '—', key=ALL_PROFESSIONS)
+            self._row_keys.append(ALL_PROFESSIONS)
+        for canonical, count in self._entries:
+            display = local_profession(canonical, self._lang)
+            slug = profession_slug(canonical)
+            if needle and (
+                needle not in canonical.lower()
+                and needle not in display.lower()
+                and needle not in slug
+                and alias_target != canonical
+            ):
+                continue
+            marker = '● ' if canonical == self._current else ''
+            table.add_row(f'{marker}{display}', fmt_count(count) if count else '—', key=canonical)
+            self._row_keys.append(canonical)
+        if self._row_keys:
+            table.move_cursor(row=0)
+
+    def _select_highlighted(self) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        if not self._row_keys:
+            return
+        idx = max(0, min(table.cursor_row, len(self._row_keys) - 1))
+        self.dismiss(self._row_keys[idx])
+
+    @on(Input.Changed, '#picker-input')
+    def _on_filter(self, event: Input.Changed) -> None:
+        self._populate(event.value)
+
+    @on(Input.Submitted, '#picker-input')
+    def _on_submit(self) -> None:
+        self._select_highlighted()
+
+    @on(DataTable.RowSelected, '#picker-table')
+    def _on_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.row_key.value is not None:
+            self.dismiss(str(event.row_key.value))
+
+    def on_key(self, event: Key) -> None:
+        if event.key == 'escape':
+            event.stop()
+            self.dismiss(None)
+            return
+        table = self.query_one('#picker-table', DataTable)
+        if event.key == 'down':
+            event.stop()
+            table.action_cursor_down()
+        elif event.key == 'up':
+            event.stop()
+            table.action_cursor_up()
+        elif not isinstance(self.focused, Input):
+            if event.key == 'j':
+                event.stop()
+                table.action_cursor_down()
+            elif event.key == 'k':
+                event.stop()
+                table.action_cursor_up()
+
+
 class CareerFlowApp(App[None]):
     """Multi-zone CareerFlow terminal dashboard."""
 
@@ -142,6 +245,8 @@ class CareerFlowApp(App[None]):
         Binding('k', 'cursor_up', 'Up', show=False),
         Binding('slash', 'focus_search', 'Search'),
         Binding('o', 'open_selected', 'Open URL'),
+        Binding('p', 'pick_profession', 'Role'),
+        Binding('v', 'view_vacancies', 'Vacancies'),
         Binding('a', 'track_vacancy', 'Track'),
         Binding('e', 'toggle_experience', '1-3 yrs'),
         Binding('t', 'open_telegram', 'Telegram'),
@@ -190,6 +295,7 @@ class CareerFlowApp(App[None]):
 
         # Juniors tab state
         self._juniors_experience: str = ''
+        self._juniors_selected_prof: str | None = None
 
         # Vacancies tab state (decoupled from Market selection!)
         self._vac_profession: str | None = None
@@ -230,6 +336,18 @@ class CareerFlowApp(App[None]):
             except (NoMatches, IndexError):
                 return False
             return pane == 'pane-vacancies'
+        if action == 'pick_profession':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane == 'pane-vacancies'
+        if action == 'view_vacancies':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane in {'pane-match', 'pane-market', 'pane-juniors'}
         return True
 
     def compose(self) -> ComposeResult:
@@ -300,7 +418,8 @@ class CareerFlowApp(App[None]):
             with Container(id='pane-vacancies', classes='tab-pane'):
                 with Horizontal(classes='toolbar-input'):
                     yield Input(placeholder='Filter loaded postings... (Esc to leave)', id='vac-search')
-                    yield Button('All roles', id='vf-prof-clear', classes='pill pill-muted')
+                    yield Button('Role: All (p)', id='vf-prof-clear', classes='pill pill-muted')
+                    yield Button('✕', id='vf-prof-reset', classes='pill -hidden')
                     yield Button('Load more', id='vac-more-btn', classes='pill')
                 with Horizontal(classes='toolbar'):
                     yield Button('All', id='vf-place-all', classes='pill -active')
@@ -339,6 +458,7 @@ class CareerFlowApp(App[None]):
                     with VerticalScroll(id='match-gap-zone', classes='zone col-half-r') as mgap_zone:
                         mgap_zone.border_title = 'SKILL GAP & FREE COURSES'
                         yield Static(str(tr(self._lang)['match_hint']), id='match-gap-body')
+                        yield Button('View vacancies (v)', id='match-vac-btn', classes='action-btn action-btn-primary -hidden')
 
             # ─── TAB 5: APPLICATIONS ──────────────────────────────────
             with Container(id='pane-applications', classes='tab-pane'):
@@ -463,6 +583,7 @@ class CareerFlowApp(App[None]):
         self.query_one('#vac-track-btn', Button).label = str(strings['track_btn'])
         self.query_one('#vac-open-btn', Button).label = str(strings['open_btn'])
         self.query_one('#apps-open-btn', Button).label = str(strings['open_btn'])
+        self._update_match_vac_btn()
         for suffix, key in (
             ('all', 'apps_all'),
             ('applied', 'apps_applied'),
@@ -521,7 +642,7 @@ class CareerFlowApp(App[None]):
             self._active_table().focus()
 
     # ─── Navigation & global bindings ─────────────────────────────────
-    def action_switch_tab(self, pane_id: str) -> None:
+    def action_switch_tab(self, pane_id: str, *, skip_vac_autoload: bool = False) -> None:
         switcher = self.query_one('#switcher', ContentSwitcher)
         switcher.current = pane_id
         mapping = {
@@ -534,7 +655,7 @@ class CareerFlowApp(App[None]):
         for pid, btn_id in mapping.items():
             self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-active')
         self.refresh_bindings()
-        if pane_id == 'pane-vacancies' and not self._vac_items:
+        if pane_id == 'pane-vacancies' and not self._vac_items and not skip_vac_autoload:
             self._load_vacancies(reset=True)
         if pane_id == 'pane-match':
             if self._saved_skills and self._match_result is None:
@@ -610,6 +731,49 @@ class CareerFlowApp(App[None]):
             self.notify('Select a vacancy first.', severity='warning')
             return
         self._track_selected_vacancy(self._vac_selected)
+
+    def action_pick_profession(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        if self.query_one('#switcher', ContentSwitcher).current != 'pane-vacancies':
+            return
+        self._open_profession_picker()
+
+    def _open_profession_picker(self) -> None:
+        def _apply_choice(choice: str | None) -> None:
+            if choice is None:
+                return
+            self._vac_profession = None if choice == ALL_PROFESSIONS else choice
+            self._update_vac_prof_pill()
+            self._load_vacancies(reset=True)
+
+        self.push_screen(
+            ProfessionPickerScreen(self._all_professions, current=self._vac_profession, lang=self._lang),
+            callback=_apply_choice,
+        )
+
+    def _open_vacancies_for(self, profession: str | None, *, level: str | None = None) -> None:
+        self._vac_profession = profession
+        if level is not None:
+            self._vac_level = level
+            self.query_one('#vf-level-junior', Button).set_class(self._vac_level == 'junior', '-active')
+        self._update_vac_prof_pill()
+        self.action_switch_tab('pane-vacancies', skip_vac_autoload=True)
+        self._load_vacancies(reset=True)
+
+    def action_view_vacancies(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        pane = self.query_one('#switcher', ContentSwitcher).current
+        if pane == 'pane-match':
+            if not self._match_selected_prof:
+                self.notify('Run a skill match first.', severity='warning')
+                return
+            self._open_vacancies_for(self._match_selected_prof)
+        elif pane == 'pane-market':
+            self._open_vacancies_for(self._selected_profession)
+        elif pane == 'pane-juniors':
+            self._open_vacancies_for(self._juniors_selected_prof, level='junior')
 
     def action_toggle_experience(self) -> None:
         if self.query_one('#switcher', ContentSwitcher).current != 'pane-juniors':
@@ -861,12 +1025,15 @@ class CareerFlowApp(App[None]):
         max_name = 17 if self._narrow else 26
         bar_cells = 5 if self._narrow else 10
         for row in profs:
-            display = local_profession(str(row['profession']), self._lang)
+            canonical = str(row['profession'])
+            display = local_profession(canonical, self._lang)
             trimmed = display if len(display) <= max_name else display[:max_name - 1] + '…'
             share = float(row.get('share', 0.0))
             bars = max(1, round((share / top_share) * bar_cells))
             bar_text = Text('█' * bars + '░' * (bar_cells - bars) + f' {round(share * 100):>2}%', style=GREEN)
-            table.add_row(trimmed, fmt_count(row['junior']), fmt_count(row['open']), bar_text)
+            table.add_row(trimmed, fmt_count(row['junior']), fmt_count(row['open']), bar_text, key=canonical)
+        if profs and self._juniors_selected_prof is None:
+            self._juniors_selected_prof = str(profs[0]['profession'])
 
         skills = (data.get('skills') or [])[:10]
         skill_items = [
@@ -902,12 +1069,26 @@ class CareerFlowApp(App[None]):
     # ─── Vacancies tab ────────────────────────────────────────────────
     def _update_vac_prof_pill(self) -> None:
         btn = self.query_one('#vf-prof-clear', Button)
+        reset_btn = self.query_one('#vf-prof-reset', Button)
         if self._vac_profession:
-            btn.label = f'{local_profession(self._vac_profession, self._lang)} ✕'
+            btn.label = f'{local_profession(self._vac_profession, self._lang)} (p)'
             btn.add_class('-active')
+            reset_btn.remove_class('-hidden')
         else:
             btn.label = str(tr(self._lang)['clear_prof'])
             btn.remove_class('-active')
+            reset_btn.add_class('-hidden')
+
+    def _update_match_vac_btn(self) -> None:
+        btn = self.query_one('#match-vac-btn', Button)
+        strings = tr(self._lang)
+        if self._match_selected_prof:
+            role = local_profession(self._match_selected_prof, self._lang)
+            btn.label = str(strings['match_vac_btn']).format(role=role)
+            btn.remove_class('-hidden')
+        else:
+            btn.label = str(strings['match_vac_btn_default'])
+            btn.add_class('-hidden')
 
     def _update_vac_sort_pill(self) -> None:
         strings = tr(self._lang)
@@ -1144,6 +1325,7 @@ class CareerFlowApp(App[None]):
         else:
             out.append('You already cover all tracked core skills for this profession.', style=GREEN)
         self.query_one('#match-gap-body', Static).update(out)
+        self._update_match_vac_btn()
 
     @work(exclusive=True, group='profile-skills')
     async def _load_profile_skills_for_match(self) -> None:
@@ -1331,10 +1513,10 @@ class CareerFlowApp(App[None]):
         elif bid == 'jf-telegram':
             self.action_open_telegram()
         elif bid == 'vf-prof-clear':
-            if self._vac_profession:
-                self._vac_profession = None
-            elif self._selected_profession:
-                self._vac_profession = self._selected_profession
+            self._open_profession_picker()
+        elif bid == 'vf-prof-reset':
+            self._vac_profession = None
+            self._active_table().focus()
             self._update_vac_prof_pill()
             self._load_vacancies(reset=True)
         elif bid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
@@ -1372,6 +1554,9 @@ class CareerFlowApp(App[None]):
                 self._update_application_status(str(self._apps_selected['id']), bid[4:])
         elif bid == 'match-run-btn':
             self._run_match(self.query_one('#match-input', Input).value)
+        elif bid == 'match-vac-btn':
+            if self._match_selected_prof:
+                self._open_vacancies_for(self._match_selected_prof)
         elif bid in PRESETS:
             inp = self.query_one('#match-input', Input)
             inp.value = PRESETS[bid]
@@ -1409,6 +1594,13 @@ class CareerFlowApp(App[None]):
             return
         self._selected_profession = None if key == ALL_PROFESSIONS else str(key)
         self._schedule_market_load(immediate=True)
+
+    @on(DataTable.RowSelected, '#juniors-prof-table')
+    @on(DataTable.RowHighlighted, '#juniors-prof-table')
+    def _on_juniors_prof_pick(self, event: DataTable.RowSelected | DataTable.RowHighlighted) -> None:
+        key = event.row_key.value
+        if key is not None:
+            self._juniors_selected_prof = str(key)
 
     @on(DataTable.RowSelected, '#vac-table')
     @on(DataTable.RowHighlighted, '#vac-table')
