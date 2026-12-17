@@ -54,7 +54,8 @@ def market(profession: str | None = Query(None, min_length=1, max_length=100), d
 
 @router.get('/market/vacancies')
 def market_postings(profession: str | None = Query(None, min_length=1, max_length=100),
-                    place: Literal['country', 'remote'] | None = None, level: Literal['junior'] | None = None,
+                    place: Literal['country', 'remote'] | None = None,
+                    level: Literal['junior', 'junior-1-3'] | None = None,
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
     """The open postings counted on the market page, newest first, with links to the originals."""
     try:
@@ -65,10 +66,11 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
 
 
 @router.get('/market/juniors')
-def market_juniors():
+def market_juniors(experience: Literal['1-3'] | None = None):
     """Open vacancies a junior in Kazakhstan can apply to: by profession, skill, salary and employer."""
     try:
-        return {'country': COUNTRY, **junior_market(market_vacancies.open_postings(None), COUNTRY)}
+        return {'country': COUNTRY, 'experience_filter': experience,
+                **junior_market(market_vacancies.open_postings(None), COUNTRY, include_one_to_three=(experience == '1-3'))}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Junior market', error)
         raise HTTPException(503, 'Market data is unavailable right now.') from None

@@ -251,8 +251,9 @@ export async function getTelegramBot() {
 }
 
 // Monthly salaries stated in a profession's open postings: { open, with_salary, period, groups: [{ currency, count, median, p25, p75 }] }.
-export async function getMarketJuniors() {
-  const res = await fetch(`${BASE}/market/juniors`)
+export async function getMarketJuniors(experience = '') {
+  const query = experience ? `?${new URLSearchParams({ experience })}` : ''
+  const res = await fetch(`${BASE}/market/juniors${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }

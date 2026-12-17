@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { track } from '../utils/usage'
 import { formatCount, formatDay } from '../components/MarketChart'
 import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
@@ -12,6 +14,12 @@ import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
 
 const percent = share => `${Math.round(share * 100)}%`
+const MODES = ['', '1-3']
+
+function initialExperience() {
+  if (typeof window === 'undefined') return ''
+  return new URLSearchParams(window.location.search).get('experience') === '1-3' ? '1-3' : ''
+}
 
 // `scale` stretches small shares so the bars can be compared; the number shows the real share.
 function ShareCell({ share, scale = 1 }) {
@@ -23,23 +31,43 @@ export default function JuniorsPage() {
   const { t, lang } = useApp()
   const text = t.shell.juniorsPage
   const marketText = t.shell.marketPage
-  const market = useJuniorMarket()
+  const [experience, setExperienceState] = useState(initialExperience)
+  const includeOneToThree = experience === '1-3'
+  const market = useJuniorMarket(experience)
   const data = market.status === 'done' ? market.data : null
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
+  const setExperience = value => {
+    const next = value === '1-3' ? '1-3' : ''
+    const query = new URLSearchParams(window.location.search)
+    if (next) query.set('experience', next)
+    else query.delete('experience')
+    const search = query.toString()
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+    setExperienceState(next)
+    track('market_filtered', 'juniors', `experience:${next || 'junior'}`)
+  }
   return <main className={styles.page}>
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
+    <div className={styles.controls}>
+      <div className={styles.filter}><span>{text.scope}</span>
+        <div className={styles.periods} role="group" aria-label={text.scope}>
+          {MODES.map(mode => <button key={mode || 'junior'} type="button" aria-pressed={experience === mode}
+            onClick={() => setExperience(mode)}>{text.modes[mode || 'junior']}</button>)}
+        </div>
+      </div>
+    </div>
     {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
     {market.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
     {data && <>
       <dl className={styles.stats}>
-        <div><dt>{text.open}</dt><dd>{count(data.junior)}</dd></div>
+        <div><dt>{includeOneToThree ? text.openPlus : text.open}</dt><dd>{count(data.junior)}</dd></div>
         <div><dt>{marketText.country}</dt><dd>{count(data.in_country)}</dd></div>
         <div><dt>{marketText.remote}</dt><dd>{count(data.remote)}</dd></div>
       </dl>
       <p className={styles.muted}>
         {text.ofAll(count(data.junior), count(data.open))}
-        {data.experience.one_to_three > 0 && ` ${text.oneToThree(count(data.experience.one_to_three))}`}
+        {data.experience.one_to_three > 0 && ` ${(includeOneToThree ? text.includesOneToThree : text.oneToThree)(count(data.experience.one_to_three))}`}
         {data.updated && ` ${text.updated(formatDay(data.updated, lang))}`}
       </p>
       <div className={styles.grid}>
@@ -83,7 +111,7 @@ export default function JuniorsPage() {
           </table>
         </section>}
       </div>
-      <MarketVacancyList profession={null} place={null} level="junior" />
+      <MarketVacancyList profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} />
       <TelegramFollow juniors />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
