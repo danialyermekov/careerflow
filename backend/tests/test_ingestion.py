@@ -63,6 +63,8 @@ from ingestion.store import merge_duplicates
     ('Стажер по анализу данных и геоаналитике', 'Data Analyst'),
     ('AI-инженер / Forward Deployed Engineer', 'Machine Learning Engineer'),
     ('Pre-sale инженер', 'Solutions Architect'),
+    ('Senior Backend-разработчик (Node.js / TypeScript, интеграции и AI-агенты)', 'Backend Developer'),
+    ('Инженер по внедрению AI-агентов и CRM', 'Machine Learning Engineer'),
     ('Team Lead QA / Руководитель команды тестирования', 'QA Engineer'),
     ('Инженер встраиваемых систем (Embedded Linux / NVIDIA Jetson)', 'Software Engineer'),
     ('Специалист поддержки клиентов банка', None),

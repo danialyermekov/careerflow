@@ -18,7 +18,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bmachine[\s-]+learning\b', r'\bml\b', r'\bmlops\b', r'\bai\s+(?:\w+\s+)?engineer', r'\bdeep\s+learning\b',
         r'\bcomputer\s+vision\b', r'\bnlp\b', r'\bllm\b', r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bprompt\s+engineer',
         r'\bai\s+(?:\w+\s+)?(?:developer|specialist|architect)', r'машинн\w+\s+обучени', r'\bml[\s-]инженер',
-        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени', r'\bai[\s-]инженер', r'инженер\s+(?:\w+\s+){0,2}ai\b', r'\bai[\s-]агент',
+        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени', r'\bai[\s-]инженер', r'инженер\s+(?:\w+\s+){0,2}ai\b',
         r'\bai[\s-]интегратор', r'специалист\w*\s+по\s+ии\b',
     )),
     ('Data Scientist', (r'\bdata\s+scien', r'\bdata\s+science\b', r'дата[\s-]сайент', r'специалист\s+по\s+данным')),
