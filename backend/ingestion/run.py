@@ -24,7 +24,8 @@ USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
 
 def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = None,
-            hh_stored: dict | None = None) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
+            hh_stored: dict | None = None, hh_unmatched: Counter | None = None
+            ) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
     """Vacancies of every source in `sources`. hh is read only with `hh_api`; then freehire's copies of hh
     postings are skipped, since hh's own are more complete."""
     jobs: list[Vacancy] = []
@@ -34,7 +35,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
     with_hh = 'hh' in sources and hh_api is not None
     if with_hh and hh_api is not None:
         api = hh_api
-        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored)))
+        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched)))
     if 'himalayas' in sources:
         feeds += [(himalayas, himalayas.parse, lambda country=country: himalayas.fetch(client, country)) for country in COUNTRIES]
     if 'freehire' in sources:
@@ -80,13 +81,22 @@ def main(argv: list[str] | None = None) -> int:
             from infrastructure.database import get_connection
             with get_connection() as connection:
                 stored = stored_skills(connection, hh.NAME)
-        jobs, stats, failures = collect(client, sources, hh_api, stored)
+        unmatched: Counter = Counter()
+        jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched)
     hh_complete = hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
     for source, counter in stats.items():
         kept = sum(value for key, value in counter.items() if key != 'fetched')
         print(f"{source}: fetched {counter['fetched']}, kept {kept}: "
               + ', '.join(f'{name} {count}' for name, count in sorted(counter.items()) if name != 'fetched'))
     print(f'{len(jobs)} unique vacancies')
+    if unmatched:  # postings in hh's IT roles that fit no CareerFlow profession: candidates for new professions
+        roles: Counter = Counter()
+        for (role, _), count in unmatched.items():
+            roles[role] += count
+        print(f'hh: {sum(unmatched.values())} postings fit no profession; by hh role: '
+              + ', '.join(f'{role} {count}' for role, count in roles.most_common()))
+        print('hh: most frequent of their titles: '
+              + '; '.join(f'{title} ({role}) {count}' for (role, title), count in unmatched.most_common(40)))
     for source in sorted({job.source for job in jobs}):
         rows = [job for job in jobs if job.source == source]
         skills = Counter(skill for job in rows for skill in job.skills)

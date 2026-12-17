@@ -15,6 +15,7 @@ Search pages give only a snippet; skills come from the full posting (description
 posting's detail is read once, when it first appears, and its stored skills are reused on later runs.
 """
 import time
+from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import datetime
 
@@ -77,12 +78,19 @@ def search(api: Client) -> Iterator[dict]:
                 page += 1
 
 
-def fetch(api: Client, stored: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] | None = None) -> Iterator[dict]:
+def fetch(api: Client, stored: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] | None = None,
+          unmatched: Counter | None = None) -> Iterator[dict]:
     """Search results, each with the skills it needs: stored ones for postings seen before (`stored`: source_id ->
-    (skills, nice skills)), otherwise the full posting is read."""
+    (skills, nice skills)), otherwise the full posting is read. Titles no CareerFlow profession matches are counted
+    in `unmatched` as (hh role, title) and skipped."""
     stored = stored or {}
     for item in search(api):
-        if item.get('archived') or not profession_for_title(_title(item)):
+        if item.get('archived'):
+            continue
+        if not profession_for_title(_title(item)):
+            if unmatched is not None:
+                role = ((item.get('professional_roles') or [{}])[0]).get('name') or '?'
+                unmatched[(role, _title(item).lower())] += 1
             continue
         if item['id'] in stored:
             yield {**item, '_skills': stored[item['id']]}

@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from datetime import datetime, timezone
 
 import httpx
@@ -61,8 +62,10 @@ def test_fetch_reads_only_new_it_postings_in_full(monkeypatch):
                                          'key_skills': [{'name': 'PostgreSQL'}]})
 
     stored = {'1': (('python', 'sql'), ())}
-    fetched = list(hh.fetch(api_for(handler, calls), stored))
+    unmatched = Counter()
+    fetched = list(hh.fetch(api_for(handler, calls), stored, unmatched))
     assert [vacancy['id'] for vacancy in fetched] == ['1', '2']
+    assert unmatched == Counter({('?', 'бухгалтер'): 1})
     assert fetched[0]['_skills'] == (('python', 'sql'), ())
     assert [request.url.path for request in calls] == ['/vacancies', '/vacancies/2', '/vacancies/5']
     parsed = hh.parse(fetched[1])
@@ -94,7 +97,7 @@ FREEHIRE_HH = {'public_slug': 'python-kaspi-1', 'source': 'hh', 'title': 'Python
 
 def test_freehire_copies_of_hh_are_skipped_only_when_hh_is_read(monkeypatch):
     monkeypatch.setattr(freehire, 'fetch', lambda client, country: iter([FREEHIRE_HH]))
-    monkeypatch.setattr(hh, 'fetch', lambda api, stored: iter([]))
+    monkeypatch.setattr(hh, 'fetch', lambda api, stored, unmatched: iter([]))
     without_hh, _, _ = run.collect(None, {'freehire', 'hh'}, None)  # no token: hh is not read
     assert [job.source for job in without_hh] == ['freehire']
     api = hh.Client(httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))), TOKEN, 'x')
@@ -103,7 +106,7 @@ def test_freehire_copies_of_hh_are_skipped_only_when_hh_is_read(monkeypatch):
 
 
 def test_a_failed_hh_read_keeps_the_stored_postings(monkeypatch):
-    def broken(api, stored):
+    def broken(api, stored, unmatched):
         raise httpx.ConnectError('down')
         yield
     monkeypatch.setattr(hh, 'fetch', broken)
