@@ -138,7 +138,8 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
   const percent = coverage?.total ? Math.round(known / coverage.total * 100) : null
   const series = market?.data?.series || []
   const counted = series.filter(point => !point.reconstructed)
-  const openCount = profession.vacancy_count ?? matches?.data?.total ?? null
+  // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
+  const openCount = market?.data?.snapshot?.open ?? matches?.data?.total ?? profession.vacancy_count ?? null
   const showFormula = () => {
     formula.current.open = true
     formula.current.scrollIntoView({ behavior: 'smooth', block: 'start' })

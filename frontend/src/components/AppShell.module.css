@@ -142,3 +142,11 @@
   .crumbs li[aria-current="page"] { flex-shrink: 1; }
   .actions { margin-left: auto; }
 }
+
+@media (max-width: 640px) {
+  /* Only the current page: "Results / Data Scientist" cut in the middle of both words helped no one. */
+  .crumbs { flex-basis: 100%; }
+  .crumbs li:not([aria-current="page"]) { display: none; }
+  .crumbs li[aria-current="page"]::before { content: none; }
+  .crumbs li[aria-current="page"] { white-space: normal; overflow: visible; }
+}

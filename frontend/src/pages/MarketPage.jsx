@@ -12,6 +12,7 @@ import { professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
+const PHONE_ROWS = 5
 const PLACES = ['', 'country', 'remote']
 const LEVELS = ['', 'junior']
 
@@ -37,6 +38,11 @@ export default function MarketPage() {
   const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('profession') || '')
   const [place, setPlace] = useState(() => initialFilter('place', PLACES))
   const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
+  // On a phone the two lists show their first rows only (CSS), until the button opens them.
+  const [opened, setOpened] = useState(() => new Set())
+  const openList = list => setOpened(previous => new Set([...previous, list]))
+  const moreRows = (list, rows) => rows > PHONE_ROWS && !opened.has(list)
+    ? <button type="button" className={styles.phoneMore} onClick={() => openList(list)}>{text.showMore(rows - PHONE_ROWS)}</button> : null
   const filtered = !!(place || level)
   const overall = useMarket('', days)
   // The whole unfiltered market is already loaded for the profession list; other views load on their own.
@@ -117,7 +123,7 @@ export default function MarketPage() {
       <div className={styles.grid}>
         {!profession && <section className={styles.card} aria-labelledby="market-professions">
           <h2 id="market-professions">{text.professionsTitle}</h2>
-          <table className={styles.table}>
+          <table className={styles.table} data-collapsed={!opened.has('professions') || undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
@@ -125,11 +131,12 @@ export default function MarketPage() {
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>
           </table>
+          {moreRows('professions', data.professions.length)}
           {showProfessionChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>}
         <section className={styles.card} aria-labelledby="market-skills">
           <h2 id="market-skills">{text.skillsTitle}</h2>
-          <table className={styles.table}>
+          <table className={styles.table} data-collapsed={!opened.has('skills') || undefined}>
             <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share}</th>{showSkillChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.skills.map(row => <tr key={row.skill}>
               <th scope="row">{skillLabel(row.skill)}</th>
@@ -137,6 +144,7 @@ export default function MarketPage() {
               {showSkillChange && <td data-change={Math.sign(pointsOf(row.change))}>{text.points(pointsOf(row.change))}</td>}
             </tr>)}</tbody>
           </table>
+          {moreRows('skills', data.skills.length)}
           {showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>
       </div>

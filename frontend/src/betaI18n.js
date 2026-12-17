@@ -46,7 +46,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Match scores are ranking signals, not probabilities of career success. They compare your listed skills with job-posting skill profiles and do not predict real career outcomes.',
-      'Market figures come from vacancies collected in the last 30 days from a few job boards, not from the whole job market. Course availability, ratings and pricing may be outdated. Optional AI responses can be incorrect; verify important decisions independently.',
+      'Market figures come from the vacancies open now on a few job boards, not from the whole job market. Course availability, ratings and pricing may be outdated. Optional AI responses can be incorrect; verify important decisions independently.',
     ],
   },
   ru: {
@@ -95,7 +95,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Баллы соответствия — сигналы ранжирования, а не вероятности карьерного успеха. Они сравнивают указанные навыки с профилями навыков из вакансий и не предсказывают реальные карьерные результаты.',
-      'Рыночные показатели считаются по вакансиям нескольких сайтов за последние 30 дней, а не по всему рынку труда. Доступность, рейтинг и цены курсов могут устареть. Ответы AI могут быть ошибочными; самостоятельно проверяйте важные решения.',
+      'Рыночные показатели считаются по вакансиям, открытым сейчас на нескольких сайтах, а не по всему рынку труда. Доступность, рейтинг и цены курсов могут устареть. Ответы AI могут быть ошибочными; самостоятельно проверяйте важные решения.',
     ],
   },
   kk: {
@@ -144,7 +144,7 @@ export const betaTranslations = {
     ],
     disclaimerText: [
       'Сәйкестік балдары — ранжирлеу көрсеткіштері, мансап табысының ықтималдығы емес. Олар көрсетілген дағдыларды бос орындардағы дағды профильдерімен салыстырады және нақты мансап нәтижелерін болжамайды.',
-      'Нарық көрсеткіштері бүкіл еңбек нарығы емес, бірнеше сайттың соңғы 30 күндегі бос орындары бойынша есептеледі. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
+      'Нарық көрсеткіштері бүкіл еңбек нарығы емес, бірнеше сайтта қазір ашық бос орындар бойынша есептеледі. Курстардың қолжетімділігі, рейтингі мен бағасы ескіруі мүмкін. AI жауаптары қате болуы мүмкін; маңызды шешімдерді өзіңіз тексеріңіз.',
     ],
   },
 }

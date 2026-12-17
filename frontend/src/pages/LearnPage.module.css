@@ -67,3 +67,6 @@ button:disabled { opacity: .6; cursor: progress; }
   .task { padding: 16px; }
   .database { padding: 16px; }
 }
+
+/* Ctrl+Enter means nothing on a touch screen. */
+@media (hover: none) and (pointer: coarse) { .shortcut { display: none; } }

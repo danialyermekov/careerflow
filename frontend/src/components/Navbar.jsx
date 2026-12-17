@@ -99,6 +99,9 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
           {targetResultId && <a className={styles.resultsLink} href={`/#results/${targetResultId}`}>{t.shell.myResults}</a>}
           {user && <a className={styles.feedbackLink} href="/#applications">{t.applications.nav}</a>}
           <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
+          {/* The phone menu has room for these; on wider screens the bar would not, and the footer links them. */}
+          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href="/juniors">{t.shell.juniorsPage.nav}</a>
+          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href="/professions">{t.shell.professionPage.breadcrumb}</a>
           <a className={styles.feedbackLink} href="/learn">{t.learn.nav}</a>
           <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>
           <button className={styles.iconBtn} onClick={toggleTheme} title={t.nav.themeToggle || t.nav.theme} aria-label={t.nav.themeToggle || t.nav.theme} aria-pressed={theme === 'dark'}>

@@ -254,7 +254,7 @@ function SqlTask({ task, number, schema, solved, draft, onDraft, onSolved, text 
     <div className={styles.taskActions}>
       <button type="button" className={styles.primary} onClick={run} disabled={state.status === 'running'}>
         {state.status === 'running' ? text.running : text.run}</button>
-      <span id={`${id}-hint`} className={styles.muted}>{text.shortcut}</span>
+      <span id={`${id}-hint`} className={`${styles.muted} ${styles.shortcut}`}>{text.shortcut}</span>
     </div>
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct}</p>}
@@ -330,7 +330,7 @@ function PythonTask({ task, number, datasetFiles, solved, draft, onDraft, onSolv
     <div className={styles.taskActions}>
       <button type="button" className={styles.primary} onClick={run} disabled={busy}>{buttonLabel}</button>
       {code !== starter && <button type="button" onClick={reset} disabled={busy}>{pyText.reset}</button>}
-      <span id={`${id}-hint`} className={styles.muted}>{pyText.shortcut}</span>
+      <span id={`${id}-hint`} className={`${styles.muted} ${styles.shortcut}`}>{pyText.shortcut}</span>
     </div>
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct} {pyText.passedAll(state.result.total)}</p>}

@@ -9,6 +9,23 @@ import ApplyButton from './ApplyButton'
 import styles from './VacancyMatches.module.css'
 
 export const PAGE_SIZE = 10
+const PHONE_PAGE_SIZE = 5
+const PHONE = '(max-width: 760px)'
+
+// Five cards a page on a phone, where each takes most of the screen.
+const phoneQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE) : null)
+
+function usePageSize() {
+  const [phone, setPhone] = useState(() => !!phoneQuery()?.matches)
+  useEffect(() => {
+    const query = phoneQuery()
+    if (!query) return undefined
+    const update = () => setPhone(query.matches)
+    query.addEventListener?.('change', update)
+    return () => query.removeEventListener?.('change', update)
+  }, [])
+  return phone ? PHONE_PAGE_SIZE : PAGE_SIZE
+}
 
 const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const SKILL_LABELS = {
@@ -59,8 +76,8 @@ function VacancyCard({ job, lang, t }) {
       {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
       {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
     </div>
-    <span className={styles.place}>{workplace(job, t) || '—'}</span>
-    <div className={styles.gaps}>{job.missing_skills.length
+    <span className={styles.place} data-empty={!workplace(job, t) || undefined}>{workplace(job, t) || '—'}</span>
+    <div className={styles.gaps} data-empty={!job.missing_skills.length || undefined}>{job.missing_skills.length
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
       : <span className={styles.none}>—</span>}</div>
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
@@ -102,11 +119,12 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     setPage(1)
   }
 
+  const pageSize = usePageSize()
   const jobs = data ? data[view] : []
-  const totalPages = Math.max(1, Math.ceil(jobs.length / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(jobs.length / pageSize))
   const currentPage = Math.min(page, totalPages)
-  const start = (currentPage - 1) * PAGE_SIZE
-  const visibleJobs = jobs.slice(start, start + PAGE_SIZE)
+  const start = (currentPage - 1) * pageSize
+  const visibleJobs = jobs.slice(start, start + pageSize)
   const fmt = n => formatNumber(n, lang)
 
   const goToPage = nextPage => {
