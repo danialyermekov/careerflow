@@ -186,6 +186,7 @@ job_applications = sa.Table('job_applications', metadata,
     sa.Column('applied_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('reminded_at', sa.DateTime(timezone=True)),  # the last Telegram reminder about it
     sa.UniqueConstraint('user_id', 'source', 'source_id', name='uq_job_application_posting'))
 sa.Index('ix_job_applications_user', job_applications.c.user_id, job_applications.c.updated_at)
 job_application_events = sa.Table('job_application_events', metadata,
@@ -194,6 +195,19 @@ job_application_events = sa.Table('job_application_events', metadata,
     sa.Column('status', sa.String(20), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_job_application_events_application', job_application_events.c.application_id)
+
+# A Telegram chat linked to an account, for reminders about applications; one chat per user and per chat.
+telegram_links = sa.Table('telegram_links', metadata,
+    sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), primary_key=True),
+    sa.Column('chat_id', sa.BigInteger, nullable=False),
+    sa.Column('lang', sa.String(2), nullable=False),
+    sa.Column('linked_at', sa.DateTime(timezone=True), nullable=False),
+    sa.UniqueConstraint('chat_id', name='uq_telegram_link_chat'))
+# One-time codes that link a chat: only their SHA-256 is stored.
+telegram_link_codes = sa.Table('telegram_link_codes', metadata,
+    sa.Column('code_hash', sa.String(64), primary_key=True),
+    sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), nullable=False),
+    sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False))
 
 def now():
     return datetime.now(timezone.utc)
@@ -613,6 +627,7 @@ def _application_out(row, events: list[dict]) -> dict:
     data.pop('user_id', None)
     for key in ('applied_at', 'created_at', 'updated_at'):
         data[key] = data[key].isoformat()
+    data.pop('reminded_at', None)
     data['skills'] = list(data['skills'] or [])
     data['history'] = [{'status': event['status'], 'at': event['created_at'].isoformat()} for event in events]
     return data
@@ -686,6 +701,73 @@ def update_job_application(application_id: str, user_id: str, changes: dict) -> 
             changes = {**changes, 'reason': None}  # a reason belongs to a rejection only
         conn.execute(job_applications.update().where(job_applications.c.id == row['id']).values(updated_at=at, **changes))
         return _get_application(conn, row['id'])
+
+
+def create_telegram_link_code(user_id: str, code_hash: str, expires_at: datetime) -> None:
+    """A new code replaces the user's earlier ones."""
+    with get_connection() as conn:
+        conn.execute(telegram_link_codes.delete().where(telegram_link_codes.c.user_id == user_id))
+        conn.execute(telegram_link_codes.insert().values(code_hash=code_hash, user_id=user_id, expires_at=expires_at))
+
+
+def redeem_telegram_link_code(code_hash: str, chat_id: int, lang: str) -> str | None:
+    """Link the chat to the code's user and spend the code; the user id, or None for an unknown or expired code.
+    The chat leaves any account it was linked to before, and the user any chat."""
+    at = now()
+    with get_connection() as conn:
+        row = conn.execute(sa.select(telegram_link_codes).where(telegram_link_codes.c.code_hash == code_hash)).mappings().first()
+        conn.execute(telegram_link_codes.delete().where(sa.or_(telegram_link_codes.c.code_hash == code_hash,
+                                                               telegram_link_codes.c.expires_at <= at)))
+        if not row or _aware(row['expires_at']) <= at:
+            return None
+        conn.execute(telegram_links.delete().where(sa.or_(telegram_links.c.chat_id == chat_id,
+                                                          telegram_links.c.user_id == row['user_id'])))
+        conn.execute(telegram_links.insert().values(user_id=row['user_id'], chat_id=chat_id, lang=lang, linked_at=at))
+        return row['user_id']
+
+
+def get_telegram_link(user_id: str) -> dict | None:
+    with get_connection() as conn:
+        row = conn.execute(sa.select(telegram_links).where(telegram_links.c.user_id == user_id)).mappings().first()
+    return dict(row) if row else None
+
+
+def telegram_link_user(chat_id: int) -> str | None:
+    with get_connection() as conn:
+        return conn.scalar(sa.select(telegram_links.c.user_id).where(telegram_links.c.chat_id == chat_id))
+
+
+def list_telegram_links() -> list[dict]:
+    with get_connection() as conn:
+        return [dict(row) for row in conn.execute(sa.select(telegram_links).order_by(telegram_links.c.linked_at)).mappings()]
+
+
+def delete_telegram_link(user_id: str | None = None, chat_id: int | None = None) -> bool:
+    column, value = (telegram_links.c.user_id, user_id) if user_id is not None else (telegram_links.c.chat_id, chat_id)
+    with get_connection() as conn:
+        return conn.execute(telegram_links.delete().where(column == value)).rowcount > 0
+
+
+def mark_application_reminded(application_id: str, at: datetime) -> None:
+    with get_connection() as conn:
+        conn.execute(job_applications.update().where(job_applications.c.id == application_id).values(reminded_at=at))
+
+
+def list_applications_for_reminders(user_id: str) -> list[dict]:
+    """The user's applications with the time of their last reminder, which the site's list leaves out."""
+    reminded = dict(_reminded_at(user_id))
+    return [{**item, 'reminded_at': reminded.get(item['id'])} for item in list_job_applications(user_id)]
+
+
+def _reminded_at(user_id: str):
+    with get_connection() as conn:
+        for row in conn.execute(sa.select(job_applications.c.id, job_applications.c.reminded_at)
+                                .where(job_applications.c.user_id == user_id)):
+            yield row[0], _aware(row[1]) if row[1] else None
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)  # SQLite drops the zone
 
 
 def delete_job_application(application_id: str, user_id: str) -> bool:

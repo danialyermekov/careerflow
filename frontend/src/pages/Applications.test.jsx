@@ -159,3 +159,59 @@ test('the demo learning plan does not compare the rejections of the signed-in us
   expect(api.getApplications).not.toHaveBeenCalled()
   expect(container.querySelector('[aria-labelledby="learning-rejections-title"]')).toBeNull()
 })
+
+const telegramCard = () => container.querySelector('[aria-labelledby="applications-telegram"]')
+
+test.each(['en', 'ru', 'kk'])('Telegram reminders connect through the bot and disconnect (%s)', async lang => {
+  const text = translations[lang].applications.telegram
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary() })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
+  api.startTelegramLink.mockResolvedValue({ url: 'https://t.me/careerflow_bot?start=link-code', expires_in: 900 })
+  api.deleteTelegramLink.mockResolvedValue(null)
+  const tab = { location: { href: '' }, opener: {}, close: jest.fn() }
+  const open = jest.spyOn(window, 'open').mockReturnValue(tab)
+  await render(<Applications />, lang)
+  expect(telegramCard().textContent).toContain(text.privacy)
+  await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.connect).click())
+  expect(open).toHaveBeenCalledWith('', '_blank')
+  expect(tab.location.href).toBe('https://t.me/careerflow_bot?start=link-code')
+  expect(tab.opener).toBeNull()
+  expect(telegramCard().textContent).toContain(text.waiting)
+
+  await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.check).click())
+  expect(telegramCard().textContent).toContain(text.notYet)
+  api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  expect(telegramCard().textContent).toContain(text.linked)
+
+  await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.disconnect).click())
+  expect(api.deleteTelegramLink).toHaveBeenCalled()
+  expect(telegramCard().textContent).toContain(text.connect)
+  open.mockRestore()
+})
+
+test('the Telegram block stays hidden while the bot is not configured or there are no applications', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary() })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
+  await render(<Applications />)
+  expect(telegramCard()).toBeNull()
+  act(() => root.unmount()); resetApplications(); root = createRoot(container)
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0 }) })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
+  await render(<Applications />)
+  expect(telegramCard()).toBeNull()
+})
+
+test('a failed link request closes the opened tab and says so', async () => {
+  const text = translations.en.applications.telegram
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary() })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
+  api.startTelegramLink.mockRejectedValue(new Error('offline'))
+  const tab = { location: { href: '' }, close: jest.fn() }
+  const open = jest.spyOn(window, 'open').mockReturnValue(tab)
+  await render(<Applications />)
+  await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.connect).click())
+  expect(tab.close).toHaveBeenCalled()
+  expect(telegramCard().textContent).toContain(text.error)
+  open.mockRestore()
+})

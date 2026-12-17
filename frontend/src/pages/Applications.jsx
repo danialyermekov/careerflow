@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { EmptyState, ErrorState } from '../components/DataState'
@@ -6,6 +6,7 @@ import { SkeletonLines } from '../components/Skeleton'
 import { formatCount, formatDay } from '../components/MarketChart'
 import { skillLabel } from '../components/VacancyMatches'
 import { changeApplication, loadApplications, removeApplication, trackApplication, useApplications } from '../utils/useApplications'
+import { deleteTelegramLink, getTelegramLink, startTelegramLink } from '../utils/api'
 import { Login } from './Account'
 import styles from './Applications.module.css'
 
@@ -42,8 +43,66 @@ export default function Applications() {
       <h2 id="applications-list" className={styles.visuallyHidden}>{text.title}</h2>
       <ul className={styles.list}>{items.map(item => <ApplicationRow key={item.id} item={item} text={text} lang={lang} />)}</ul>
     </section>}
+    {!!items.length && <TelegramReminders text={text.telegram} />}
     <AddForm text={text} />
   </main>
+}
+
+// Links a Telegram chat to the account: the bot opens with a one-time code and the user presses Start there.
+function TelegramReminders({ text }) {
+  const [link, setLink] = useState(null)
+  const [phase, setPhase] = useState('idle')
+  const check = async () => {
+    try {
+      const next = await getTelegramLink()
+      setLink(next)
+      return next
+    } catch { return null }
+  }
+  useEffect(() => { check() }, [])
+  useEffect(() => {
+    if (phase !== 'waiting' && phase !== 'notYet') return undefined
+    const onFocus = () => check().then(next => next?.linked && setPhase('idle'))
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [phase])
+  if (!link?.available) return null
+  const connect = async () => {
+    // Opened before the request, so the browser treats it as the click's own window and does not block it.
+    const tab = window.open('', '_blank')
+    setPhase('opening')
+    try {
+      const { url } = await startTelegramLink()
+      if (tab) { tab.opener = null; tab.location.href = url } else window.location.href = url
+      setPhase('waiting')
+    } catch { tab?.close(); setPhase('error') }
+  }
+  const confirm = async () => {
+    const next = await check()
+    setPhase(next?.linked ? 'idle' : 'notYet')
+  }
+  const disconnect = async () => {
+    try { await deleteTelegramLink(); setLink({ ...link, linked: false }); setPhase('idle') } catch { setPhase('error') }
+  }
+  return <section className={styles.card} aria-labelledby="applications-telegram">
+    <h2 id="applications-telegram">{text.title}</h2>
+    {link.linked
+      ? <div className={styles.telegramRow}>
+          <p>{text.linked}</p>
+          <button type="button" className={styles.secondary} onClick={disconnect}>{text.disconnect}</button>
+        </div>
+      : <>
+          <p className={styles.muted}>{text.note} {text.privacy}</p>
+          <div className={styles.telegramRow}>
+            {phase === 'waiting' || phase === 'notYet'
+              ? <button type="button" className={styles.primary} onClick={confirm}>{text.check}</button>
+              : <button type="button" className={styles.primary} disabled={phase === 'opening'} onClick={connect}>
+                  {phase === 'opening' ? text.connecting : text.connect}</button>}
+            {(phase === 'waiting' || phase === 'notYet') && <p className={styles.muted} role="status">{phase === 'waiting' ? text.waiting : text.notYet}</p>}
+          </div>
+        </>}
+    {phase === 'error' && <p className={styles.error} role="alert">{text.error}</p>}
+  </section>
 }
 
 function MissingSkills({ summary, text }) {

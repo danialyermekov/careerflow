@@ -298,3 +298,13 @@ export const getApplications = () => applicationsRequest()
 export const addApplication = entry => applicationsRequest('', { method: 'POST', body: JSON.stringify(entry) })
 export const updateApplication = (id, changes) => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
 export const deleteApplication = id => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+// A Telegram chat linked to the account, for reminders about applications.
+async function telegramLinkRequest(method = 'GET') {
+  const res = await authorizedFetch(`${BASE}/telegram/link`, { method })
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.status === 204 ? null : res.json()
+}
+export const getTelegramLink = () => telegramLinkRequest()
+export const startTelegramLink = () => telegramLinkRequest('POST')
+export const deleteTelegramLink = () => telegramLinkRequest('DELETE')

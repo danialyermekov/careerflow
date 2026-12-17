@@ -1,0 +1,31 @@
+name: Telegram reminders
+on:
+  schedule:
+    - cron: '41 6 * * *'  # daily 06:41 UTC (12:41 in Almaty)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: telegram-reminders
+  cancel-in-progress: false
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --no-dev
+        working-directory: backend
+      # Asks about job applications with no update for a week, in chats linked from the tracker page.
+      # Without the TELEGRAM_BOT_TOKEN secret the script prints that there is nothing to do and exits successfully.
+      - name: Send reminders
+        run: uv run --locked --no-dev python -m ingestion.telegram_reminders
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

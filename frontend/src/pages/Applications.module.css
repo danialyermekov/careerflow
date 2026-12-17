@@ -7,6 +7,8 @@
 .stats dt { color: var(--text-3); font-size: var(--text-caption); }
 .stats dd { margin: 4px 0 0; font-size: var(--text-metric); font-weight: 650; line-height: var(--leading-tight); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.telegramRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.telegramRow p { margin: 0; }
 .card h2 { margin: 0 0 12px; font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); }
 .muted { margin: 0; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); }
 .error { margin: 8px 0 0; color: var(--color-error); font-size: var(--text-caption); }
