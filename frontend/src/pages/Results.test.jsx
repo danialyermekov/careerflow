@@ -6,6 +6,7 @@ import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import { clearLLMSettings, getLLMSettings, saveLLMSettings } from '../utils/llmSettings'
 import * as api from '../utils/api'
+import * as usage from '../utils/usage'
 import Results, { getCourseProviderUrl } from './Results'
 import * as auth from '../context/AuthContext'
 
@@ -948,19 +949,39 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 5')
   })
 
-  test('courses retain metadata, direct/search links, keyboard modal access and no automatic completion', async () => {
-    const course = container.querySelector('.courseWrap')
-    expect(course.textContent).toContain('4.5'); expect(course.textContent).toContain('32'); expect(course.textContent).toContain('English'); expect(course.textContent).toContain('Beginner'); expect(course.textContent).toContain('Paid · Check current price')
-    const link = course.querySelector('a')
+  test('courses prioritize one free primary course with an action button, hide extras behind more, and track course_opened everywhere', async () => {
+    const trackSpy = jest.spyOn(usage, 'track')
+    const pythonBlock = skill('python')
+    const courses = pythonBlock.querySelectorAll('.courseWrap')
+    // Free course comes first as the primary recommendation; the paid one is tucked inside the disclosure.
+    const primary = courses[0]
+    expect(primary.textContent).toContain('Python на русском')
+    expect(primary.textContent).toContain(translations.en.results.freeAudit)
+    expect(primary.textContent).toMatch(/Link checked 14 December|Link checked December 14/)
+    const primaryLink = primary.querySelector('a')
+    expect(primaryLink.className).toContain('courseOpenPrimary')
+    expect(primaryLink.href).toBe('https://www.coursera.org/search?query=Python%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC')
+    await act(async () => { primaryLink.click() })
+    expect(trackSpy).toHaveBeenCalledWith('course_opened', 'results', 'Coursera')
+
+    const more = pythonBlock.querySelector('details.moreCourses')
+    expect(more).not.toBeNull()
+    expect(more.open).toBe(false)
+    expect(more.querySelector('summary').textContent).toBe('1 more course')
+    const secondary = more.querySelector('.courseWrap')
+    expect(secondary.textContent).toContain('Python practice')
+    expect(secondary.textContent).toContain('4.5'); expect(secondary.textContent).toContain('32'); expect(secondary.textContent).toContain('English'); expect(secondary.textContent).toContain('Beginner'); expect(secondary.textContent).toContain('Paid · Check current price')
+    expect(secondary.textContent).not.toContain('Link checked')
+    const link = secondary.querySelector('a')
     expect(link.href).toBe('https://example.com/python'); expect(link.target).toBe('_blank'); expect(link.rel).toBe('noopener noreferrer')
-    const audited = container.querySelectorAll('.courseWrap')[1]
-    expect(audited.textContent).toContain(translations.en.results.freeAudit); expect(audited.textContent).toMatch(/Link checked 14 December|Link checked December 14/)
-    expect(course.textContent).not.toContain('Link checked')
-    expect(container.querySelectorAll('.courseWrap')[1].querySelector('a').href).toBe('https://www.coursera.org/search?query=Python%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC')
-    const details = course.querySelector('button.course')
+
+    const details = secondary.querySelector('button.course')
     await act(async () => { details.focus(); details.click() })
     expect(container.querySelector('[role="dialog"]').textContent).toContain('Practice Python.')
     const close = container.querySelector('.modalClose'), modalLink = container.querySelector('.modalLink')
+    trackSpy.mockClear()
+    await act(async () => { modalLink.click() })
+    expect(trackSpy).toHaveBeenCalledWith('course_opened', 'results', 'Udemy')
     expect(document.activeElement).toBe(close)
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })))
     expect(document.activeElement).toBe(modalLink)
@@ -970,10 +991,18 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(document.activeElement).toBe(details)
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 5')
+
+    const practice = pythonBlock.querySelector('a.practiceRow')
+    trackSpy.mockClear()
+    await act(async () => { practice.click() })
+    expect(trackSpy).toHaveBeenCalledWith('course_opened', 'results', 'CareerFlow')
+
     const missing = skill('r').querySelector('.courseWrap')
     expect(missing.textContent).toContain('Untitled course')
     expect(missing.textContent).not.toMatch(/Free|English|Mixed|NaN|undefined/)
+    expect(skill('r').querySelector('details.moreCourses')).toBeNull()
     expect(skill('pandas').textContent).toContain(translations.en.results.noCourses)
+    trackSpy.mockRestore()
   })
 
   test('course price shows a known currency and never guesses one for unknown catalog data', async () => {

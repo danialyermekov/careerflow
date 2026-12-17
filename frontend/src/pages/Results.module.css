@@ -323,7 +323,7 @@
 .roadmapDragging { opacity: .6; }
 .roadmapDropTarget { outline: 2px dashed var(--accent); outline-offset: -3px; }
 
-.courses { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.courses { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .courseWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
 .course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 36px; gap: 4px; padding: 4px 0 12px; background: none; border: 0; text-align: left; cursor: pointer; }
 .courseTitle, .practiceTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 550; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
@@ -334,6 +334,15 @@
 .course:hover .courseTitle { text-decoration: underline; text-underline-offset: 3px; }
 .courseOpen { color: var(--text); font-size: var(--text-ui); font-weight: 550; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
 .courseOpen:hover { text-decoration-color: currentColor; }
+.courseOpenPrimary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); white-space: nowrap; text-decoration: none; }
+.courseOpenPrimary:hover { background: var(--bg-tertiary); border-color: var(--text); }
+.moreCourses { border-top: 1px solid var(--border); padding-top: 4px; }
+.moreCoursesSummary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; cursor: pointer; list-style: none; }
+.moreCoursesSummary::-webkit-details-marker { display: none; }
+.moreCoursesSummary::before { content: '▸'; color: var(--text-3); }
+.moreCourses[open] > .moreCoursesSummary::before { content: '▾'; }
+.moreCoursesSummary:hover { color: var(--text); }
+.moreCoursesList { display: flex; flex-direction: column; margin-top: 4px; }
 .courseCopyBtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-sm); width: var(--control-sm); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-2); cursor: pointer; }
 .courseCopyBtn:hover { background: var(--bg-tertiary); color: var(--accent); border-color: var(--accent); }
 .courseFallback, .courseEmptyState { color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-body); margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
