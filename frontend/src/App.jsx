@@ -275,7 +275,7 @@ function AppInner() {
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
           >
             <Suspense fallback={resultsFallback}>
-              <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+              <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
             </Suspense>
           </motion.div>
         )}

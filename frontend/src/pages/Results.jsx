@@ -705,7 +705,7 @@ function ScoringFormulaHeader({ results, profession, t }) {
 // Practice pages linked from the learning plan and the PDF.
 const PRACTICE_PAGES = { sql: '/learn', python: '/learn/python' }
 
-export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
+export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider } = useApp()
   const { user } = useAuth()
   const [stateLoaded, setStateLoaded] = useState(false)
@@ -1226,8 +1226,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
       const current = Array.isArray(profile.skills) ? profile.skills : []
       const known = new Set(current.map(skillKey))
       const added = (action.skills || []).filter(skill => !known.has(skillKey(skill))).map(cap)
-      if (!added.length || !onEditProfile) return false
-      onEditProfile({ ...profile, skills: [...current, ...added] })
+      if (!added.length || !(onRecalculate || onEditProfile)) return false
+      // The button says "add and redo the analysis", so it runs the analysis; without that handler the form opens.
+      const next = { ...profile, skills: [...current, ...added] }
+      if (onRecalculate) onRecalculate({ ...next, lang })
+      else onEditProfile(next)
     } else if (action.action === 'track_application' && user && action.source && action.source_id) {
       return trackApplication({ source: action.source, source_id: action.source_id })
         .then(() => { track('application_added', 'assistant', action.source); return true })
