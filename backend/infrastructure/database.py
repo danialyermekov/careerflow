@@ -257,25 +257,34 @@ def _fresh(at: datetime):
     day = datetime(at.year, at.month, at.day, tzinfo=at.tzinfo or timezone.utc)
     return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= day - STALE_AFTER
 
+def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
+    """Conditions for the postings open now: listed on the latest collected day (and not before `since`) and not
+    stale on that day. The market snapshot, the history's last day, vacancy matches, profession pages and the
+    junior page all count this same set, so they show one number."""
+    latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
+    if latest is None:
+        return [sa.false()]
+    start = datetime(latest.year, latest.month, latest.day, tzinfo=latest.tzinfo or timezone.utc)
+    return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
+
 def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[dict]:
-    """Current postings of a profession (every profession for None) seen since `since` that a resident of
-    `country` can apply to.
+    """Postings of a profession (every profession for None) open now (`_open_now`) that a resident of `country`
+    can apply to.
 
     Stale postings are left out and reposts of one company and title count once (domain.postings)."""
-    conditions = [vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country)]
-    if profession is not None:
-        conditions.append(vacancies.c.profession == profession)
-    query = (sa.select(vacancies).where(*conditions)
-             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
     with get_engine().connect() as conn:
+        conditions = _open_now(conn, country, since)
+        if profession is not None:
+            conditions.append(vacancies.c.profession == profession)
+        query = (sa.select(vacancies).where(*conditions)
+                 .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
         return distinct_postings(dict(row._mapping) for row in conn.execute(query))
 
 def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
-    """Profession and required skills of every current posting seen since `since` that a resident of `country` can apply to."""
-    query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
-                      vacancies.c.published_at, vacancies.c.first_seen_at).where(
-        vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country))
+    """Profession and required skills of every posting open now (`_open_now`) that a resident of `country` can apply to."""
     with get_engine().connect() as conn:
+        query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
+                          vacancies.c.published_at, vacancies.c.first_seen_at).where(*_open_now(conn, country, since))
         return [{'profession': row['profession'], 'skills': row['skills']}
                 for row in distinct_postings(dict(row._mapping) for row in conn.execute(query))]
 
@@ -388,7 +397,7 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
     with get_engine().connect() as conn:
         totals = [dict(row._mapping) for row in conn.execute(totals_query)]
         skills = [dict(row._mapping) for row in conn.execute(skills_query)]
-        latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(*open_vacancies))
+        latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
         snapshot = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
         if latest is not None:
             start = datetime(latest.year, latest.month, latest.day, tzinfo=timezone.utc)
