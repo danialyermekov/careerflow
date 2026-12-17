@@ -8,6 +8,7 @@ import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
+import { professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -115,7 +116,7 @@ export default function MarketPage() {
           <table className={styles.table}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
-              <th scope="row"><button type="button" className={styles.rowLink} onClick={() => setProfession(row.profession)}>{name(row.profession)}</button></th>
+              <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
               <td>{count(row.open)}</td>
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>

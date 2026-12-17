@@ -79,10 +79,21 @@ test('hides changes until two days were counted, then measures them from the fir
   expect(container.querySelector('[aria-labelledby="market-skills"]').textContent).not.toContain(text.columns.change)
 })
 
+test('each profession in the table links to its own page', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  await render(<MarketPage />, 'ru')
+  const links = [...container.querySelectorAll('[aria-labelledby="market-professions"] tbody th a')]
+  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
+})
+
 test('choosing a profession loads its own history and the period can be changed', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   await render(<MarketPage />, 'ru')
-  await act(async () => container.querySelector('tbody th button').click())
+  const select = container.querySelector('select')
+  await act(async () => {
+    select.value = 'Data Analyst'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: '' })
   expect(container.querySelector('select').value).toBe('Data Analyst')
   expect(window.location.search).toBe('?profession=Data+Analyst')
