@@ -17,6 +17,7 @@
 .card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .card h2 { margin: 0 0 12px; font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-6); align-items: start; }
+.gridEven { align-items: stretch; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-ui); }
 .table th, .table td { padding: 12px 0; border-top: 1px solid var(--border); text-align: right; font-weight: 450; }
 .table th:first-child { text-align: left; font-weight: 550; }

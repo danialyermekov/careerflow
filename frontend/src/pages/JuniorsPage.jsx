@@ -13,6 +13,19 @@ import { money } from './ProfessionPage'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
 
+// Long lists show their top rows first so the cards side by side stay about the same height.
+const ROWS_SHOWN = 8
+const COMPANIES_SHOWN = 6
+
+function Rows({ rows, limit, more, children }) {
+  const [open, setOpen] = useState(false)
+  const shown = open ? rows : rows.slice(0, limit)
+  return <>
+    {children(shown)}
+    {!open && rows.length > limit && <button type="button" className={styles.more} onClick={() => setOpen(true)}>{more(rows.length - limit)}</button>}
+  </>
+}
+
 const percent = share => `${Math.round(share * 100)}%`
 const MODES = ['', '1-3']
 
@@ -70,31 +83,31 @@ export default function JuniorsPage() {
         {data.experience.one_to_three > 0 && ` ${(includeOneToThree ? text.includesOneToThree : text.oneToThree)(count(data.experience.one_to_three))}`}
         {data.updated && ` ${text.updated(formatDay(data.updated, lang))}`}
       </p>
-      <div className={styles.grid}>
+      <div className={`${styles.grid} ${styles.gridEven}`}>
         <section className={styles.card} aria-labelledby="juniors-professions">
           <h2 id="juniors-professions">{text.professionsTitle}</h2>
-          {data.professions.length ? <table className={styles.table}>
+          {data.professions.length ? <Rows rows={data.professions} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share}</th></tr></thead>
-            <tbody>{data.professions.map(row => <tr key={row.profession}>
+            <tbody>{rows.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
               <td>{count(row.junior)}</td>
               <ShareCell share={row.share} scale={data.professions[0].share} />
             </tr>)}</tbody>
-          </table> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
+          </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
           <p className={styles.muted}>{text.professionsNote}</p>
         </section>
         <section className={styles.card} aria-labelledby="juniors-skills">
           <h2 id="juniors-skills">{text.skillsTitle}</h2>
-          {data.skills.length ? <table className={styles.table}>
+          {data.skills.length ? <Rows rows={data.skills} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
-            <tbody>{data.skills.map(row => <tr key={row.skill}>
+            <tbody>{rows.map(row => <tr key={row.skill}>
               <th scope="row">{skillLabel(row.skill)}</th>
-              <ShareCell share={row.share} />
+              <ShareCell share={row.share} scale={data.skills[0].share} />
             </tr>)}</tbody>
-          </table> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
+          </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
         </section>
       </div>
-      <div className={styles.grid}>
+      <div className={`${styles.grid} ${styles.gridEven}`}>
         <section className={styles.card} aria-labelledby="juniors-salaries">
           <h2 id="juniors-salaries">{text.salaryTitle}</h2>
           {data.salary.groups.length ? data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
@@ -105,10 +118,10 @@ export default function JuniorsPage() {
         </section>
         {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
           <h2 id="juniors-companies">{text.companiesTitle}</h2>
-          <table className={styles.table}>
+          <Rows rows={data.companies} limit={COMPANIES_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
-            <tbody>{data.companies.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
-          </table>
+            <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
+          </table>}</Rows>
         </section>}
       </div>
       <MarketVacancyList profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} />
