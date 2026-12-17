@@ -22,10 +22,21 @@ def test_public_feedback_migration_preserves_private_rows_and_secures_votes():
     assert 'CREATE TABLE careerflow.feedback_votes' in sql
     assert 'CONSTRAINT uq_feedback_vote_user UNIQUE (feedback_id, user_id)' in sql
     assert 'ADD COLUMN public_consent BOOLEAN DEFAULT false NOT NULL' in sql
-    assert sql.count('ENABLE ROW LEVEL SECURITY') == 17
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 19
     for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily', 'skill_courses',
-                 'usage_events', 'telegram_subscriptions'):
+                 'usage_events', 'telegram_subscriptions', 'job_applications', 'job_application_events'):
         assert f'CREATE TABLE careerflow.{name}' in sql
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP TABLE' not in sql
     assert 'UPDATE careerflow.feedback SET updated_at = created_at' in sql
+
+
+def test_job_applications_migration_is_private_and_cascades_with_the_user():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0009_telegram_subscriptions:0010_job_applications', sql=True)
+    sql = output.getvalue()
+    assert 'REFERENCES careerflow.users (id) ON DELETE CASCADE' in sql
+    assert 'REFERENCES careerflow.job_applications (id) ON DELETE CASCADE' in sql
+    assert 'CONSTRAINT uq_job_application_posting UNIQUE (user_id, source, source_id)' in sql
+    assert 'DROP TABLE' not in sql

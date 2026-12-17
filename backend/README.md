@@ -47,6 +47,15 @@ Course filters on the site keep the stored free course when it passes them and u
 
 Learning plans with free materials and practice tasks live in `data/learning/<skill>.json` (SQL and Python). `scripts/learning_sources.py` checks that every link still answers.
 
+## Application tracker
+
+Signed-in users record the vacancies they applied to (`api/routes/applications.py`, tables from migration `0010_job_applications`).
+
+- `POST /applications` takes a collected posting (`source`, `source_id`) or one typed in (`title`, optional `company` and `url`). Title, company, link and required skills are copied, because postings leave `vacancies` once closed. Tracking the same posting twice returns the first entry.
+- `PATCH /applications/{id}` changes `status` (`applied`, `interview`, `offer`, `rejected`, `no_response`), the rejection `reason` (`skills`, `experience`, `english`, `other`, `unknown`) or the note; every new status is kept in `job_application_events`.
+- `GET /applications` returns the list and a summary: counts per status, how many reached an interview or an offer, the share that got an answer, and the skills rejected postings required that the latest analysis does not list (`application/job_applications.py`). Rejections put down to experience, English or another reason are left out of that comparison.
+- Rows belong to the user and are deleted with the account. Notes are never sent to the AI assistant or logged.
+
 ## Maintainer scripts
 
 Run from `backend/` with the server's database credentials, never browser credentials:

@@ -104,3 +104,26 @@ class FeedbackRequest(BaseModel):
 class FeedbackVoteRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     voted: bool = Field(strict=True)
+
+
+ApplicationStatus = Literal['applied', 'interview', 'offer', 'rejected', 'no_response']
+RejectionReason = Literal['skills', 'experience', 'english', 'other', 'unknown']
+
+
+class JobApplicationCreate(BaseModel):
+    """Either a collected posting (`source`, `source_id`) or one typed in (`title`, optional `company` and `url`)."""
+    model_config = ConfigDict(extra='forbid')
+    source: Optional[str] = Field(default=None, min_length=1, max_length=30)
+    source_id: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    title: Optional[str] = Field(default=None, min_length=1, max_length=300)
+    company: Optional[str] = Field(default=None, max_length=200)
+    url: Optional[str] = Field(default=None, max_length=2000, pattern=r'^https?://\S+$')
+    status: ApplicationStatus = 'applied'
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class JobApplicationUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    status: Optional[ApplicationStatus] = None
+    reason: Optional[RejectionReason] = None
+    note: Optional[str] = Field(default=None, max_length=2000)
