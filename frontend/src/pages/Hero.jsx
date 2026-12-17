@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
@@ -21,16 +21,14 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const market = useMarket('')
   const previewMarket = useMarket(PREVIEW_PROFESSION)
   const preview = useVacancyMatches(PREVIEW_PROFESSION, DEMO_PROFILE.skills)
-  const [demoSource, setDemoSource] = useState('hero')
-  const launchDemo = source => { setDemoSource(source); onDemo() }
-  const demoButton = source => <>
-    <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={() => launchDemo(source)} disabled={demoLoading}
+  const demoButton = <>
+    <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={onDemo} disabled={demoLoading}
       aria-busy={demoLoading || undefined}
       aria-label={demoLoading ? t.experience.preparingDemo : t.experience.liveDemo}>
       {demoLoading && <ButtonSpinner />}
       <span>{demoLoading ? t.experience.preparingDemo : t.experience.liveDemo}</span>
     </button>
-    {error && demoSource === source && <div className={styles.demoError}><p role="alert">{error}</p><button className={styles.secondaryCta} onClick={() => launchDemo(source)}>{t.product.retry}</button></div>}
+    {error && <div className={styles.demoError}><p role="alert">{error}</p><button className={styles.secondaryCta} onClick={onDemo}>{t.product.retry}</button></div>}
   </>
   useEffect(() => {
     const section = document.getElementById(window.location.hash.slice(1))
@@ -63,7 +61,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <p className={styles.subtitle}>{snapshot ? text.subtitle(count(snapshot.open), count(snapshot.country), count(snapshot.remote)) : text.subtitleFallback}</p>
       <div className={styles.ctaGroup}>
         <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
-        {demoButton('hero')}
+        {demoButton}
       </div>
       <p className={styles.ctaNote}>{text.ctaNote} · <a href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a></p>
     </section>
@@ -75,7 +73,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
           <span className={styles.label}>{text.previewProfile}</span>
           <ul className={styles.chips}>{DEMO_PROFILE.skills.map(skill => <li key={skill}>{skill}</li>)}</ul>
           <p className={styles.note}>{text.previewNote}</p>
-          {demoButton('preview')}
         </aside>
         <div className={styles.previewMain}>
           <div className={styles.previewHead}>
@@ -139,7 +136,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <h2>{t.review.ctaTitle}</h2><p>{t.review.ctaText}</p>
       <div className={styles.ctaGroup}>
         <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
-        {demoButton('closing')}
       </div>
       <p className={styles.ctaNote}>{text.ctaNote}</p>
     </section>
