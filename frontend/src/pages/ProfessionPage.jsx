@@ -10,7 +10,7 @@ import { PROFESSION_NAMES, professionFromPage, professionPath } from '../data/pr
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
 
-function money(value, currency, lang) {
+export function money(value, currency, lang) {
   try {
     return new Intl.NumberFormat(lang === 'kk' ? 'kk-KZ' : lang, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value)
   } catch { return `${formatCount(value, lang)} ${currency}` }

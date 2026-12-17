@@ -44,6 +44,7 @@ const components = {
   '/changelog': require('../src/pages/Changelog.jsx').default,
   '/roadmap': require('../src/pages/ProductRoadmap.jsx').default,
   '/market': require('../src/pages/MarketPage.jsx').default,
+  '/juniors': require('../src/pages/JuniorsPage.jsx').default,
   '/learn': require('../src/pages/LearnPage.jsx').default,
   '/learn/python': require('../src/pages/LearnPage.jsx').default,
 }

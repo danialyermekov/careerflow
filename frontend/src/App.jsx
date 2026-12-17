@@ -15,6 +15,7 @@ import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import PublicPage from './pages/PublicPage'
 import MarketPage from './pages/MarketPage'
+import JuniorsPage from './pages/JuniorsPage'
 import LearnPage from './pages/LearnPage'
 import ProfessionPage from './pages/ProfessionPage'
 import { PROFESSION_PAGES } from './data/professionPages'
@@ -28,7 +29,7 @@ import ProductRoadmap from './pages/ProductRoadmap'
 import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
 const resolvePathPage = pathname => {
   const path = String(pathname || '').replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
@@ -199,6 +200,7 @@ function AppInner() {
       {page === 'changelog' && <Changelog />}
       {page === 'roadmap' && <ProductRoadmap />}
       {page === 'market' && <MarketPage />}
+      {page === 'juniors' && <JuniorsPage />}
       {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} />}
       {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}

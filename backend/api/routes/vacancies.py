@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.schemas.requests import VacancyMatchRequest
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse
+from application.junior_market import junior_market
 from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
 from application.profession_pages import salary_summary
@@ -61,6 +62,16 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
+
+
+@router.get('/market/juniors')
+def market_juniors():
+    """Open vacancies a junior in Kazakhstan can apply to: by profession, skill, salary and employer."""
+    try:
+        return {'country': COUNTRY, **junior_market(market_vacancies.open_postings(None), COUNTRY)}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Junior market', error)
+        raise HTTPException(503, 'Market data is unavailable right now.') from None
 
 
 @router.get('/market/salaries')

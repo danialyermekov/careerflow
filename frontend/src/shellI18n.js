@@ -360,7 +360,7 @@ const marketPage = {
     show: 'Show',
     place: 'Where', places: { all: 'All', country: 'In Kazakhstan', remote: 'Remote' },
     level: 'Level', levels: { all: 'Any level', junior: 'Entry level' },
-    juniorNote: 'Only about half of the postings state a level. This view counts those marked junior or internship, or with it in the title.',
+    juniorNote: 'Only about half of the postings state a level. This view counts those asking for no experience (hh.kz), marked junior or internship, or with it in the title.',
     emptyFiltered: 'No open vacancies match these filters right now.',
     ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
     vacanciesTitle: 'Open vacancies', vacanciesCount: n => `${n} open now · newest first`, showMore: n => `Show ${n} more`,
@@ -380,7 +380,7 @@ const marketPage = {
     show: 'Показать',
     place: 'Где', places: { all: 'Все', country: 'В Казахстане', remote: 'Удалённо' },
     level: 'Уровень', levels: { all: 'Любой', junior: 'Для начинающих' },
-    juniorNote: 'Уровень указан примерно в половине вакансий. Здесь — те, где он отмечен как junior или стажировка либо указан в названии.',
+    juniorNote: 'Уровень указан примерно в половине вакансий. Здесь — вакансии «без опыта» (hh.kz), с уровнем junior или стажировка либо с этим в названии.',
     emptyFiltered: 'Сейчас нет открытых вакансий с такими фильтрами.',
     ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
     vacanciesTitle: 'Открытые вакансии', vacanciesCount: n => `${n} открыто сейчас · сначала новые`, showMore: n => `Показать ещё ${n}`,
@@ -400,7 +400,7 @@ const marketPage = {
     show: 'Көрсету',
     place: 'Қайда', places: { all: 'Барлығы', country: 'Қазақстанда', remote: 'Қашықтан' },
     level: 'Деңгей', levels: { all: 'Кез келген', junior: 'Бастаушыларға' },
-    juniorNote: 'Деңгей бос орындардың шамамен жартысында ғана көрсетілген. Мұнда junior немесе тағылымдама деп белгіленген не атауында көрсетілген бос орындар.',
+    juniorNote: 'Деңгей бос орындардың шамамен жартысында ғана көрсетілген. Мұнда тәжірибесіз (hh.kz), junior немесе тағылымдама деп белгіленген не атауында көрсетілген бос орындар.',
     emptyFiltered: 'Қазір бұл сүзгілерге сай ашық бос орын жоқ.',
     ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
     vacanciesTitle: 'Ашық бос орындар', vacanciesCount: n => `Қазір ${n} ашық · алдымен жаңалары`, showMore: n => `Тағы ${n} көрсету`,
@@ -467,6 +467,63 @@ const professionPage = {
   },
 }
 
+const juniorsPage = {
+  en: {
+    nav: 'For juniors',
+    title: 'IT vacancies for juniors in Kazakhstan',
+    intro: 'Open vacancies a beginner can apply to from Kazakhstan, in an office in Kazakhstan or remote: where entry is easier, what they ask for and who hires. Counted every day.',
+    open: 'open to juniors',
+    ofAll: (junior, open) => `${junior} of ${open} open IT vacancies.`,
+    oneToThree: n => `Another ${n} on hh.kz ask for 1–3 years of experience.`,
+    updated: date => `Updated ${date}.`,
+    professionsTitle: 'Where entry is easier',
+    professionsNote: 'Share of a profession’s open vacancies that are open to juniors. Professions with fewer than 10 open vacancies are left out.',
+    skillsTitle: 'What junior vacancies ask for',
+    salaryTitle: 'Junior salaries',
+    salaryNone: n => `Only ${n} junior vacancies state a salary, too few to show a fair figure.`,
+    companiesTitle: 'Who hires juniors most',
+    columns: { junior: 'Junior', share: 'Share', company: 'Company' },
+    method: 'A vacancy counts as junior when it asks for no experience (hh.kz), is marked junior, entry level or internship, or says so in the title. About half of the vacancies state no level; they are not counted here.',
+    marketLink: 'All vacancies on the market page',
+  },
+  ru: {
+    nav: 'Для джуниоров',
+    title: 'IT-вакансии для джуниоров в Казахстане',
+    intro: 'Открытые вакансии, на которые начинающий может откликнуться из Казахстана, в офисе или удалённо: где проще войти, что требуют и кто нанимает. Считаем каждый день.',
+    open: 'открыто для джуниоров',
+    ofAll: (junior, open) => `${junior} из ${open} открытых IT-вакансий.`,
+    oneToThree: n => `Ещё ${n} на hh.kz просят опыт 1–3 года.`,
+    updated: date => `Обновлено ${date}.`,
+    professionsTitle: 'Где проще войти',
+    professionsNote: 'Доля вакансий профессии, открытых для джуниоров. Профессии, где открыто меньше 10 вакансий, не показываем.',
+    skillsTitle: 'Что просят у джуниоров',
+    salaryTitle: 'Зарплаты джуниоров',
+    salaryNone: n => `Зарплату указывают только ${n} джуниорских вакансий — слишком мало для честной цифры.`,
+    companiesTitle: 'Кто чаще берёт джуниоров',
+    columns: { junior: 'Джуниор', share: 'Доля', company: 'Компания' },
+    method: 'Вакансия считается джуниорской, если в ней нужен опыт «без опыта» (hh.kz), уровень отмечен как junior, entry level или стажировка, либо это сказано в названии. Примерно в половине вакансий уровень не указан — здесь они не учитываются.',
+    marketLink: 'Все вакансии на странице рынка',
+  },
+  kk: {
+    nav: 'Джуниорларға',
+    title: 'Қазақстандағы джуниорларға арналған IT бос орындары',
+    intro: 'Бастаушы Қазақстаннан өтінім бере алатын ашық бос орындар, кеңседе немесе қашықтан: қай жерде кіру оңай, не талап етіледі және кім жұмысқа алады. Күн сайын саналады.',
+    open: 'джуниорларға ашық',
+    ofAll: (junior, open) => `${open} ашық IT бос орынның ${junior}-і.`,
+    oneToThree: n => `hh.kz-тегі тағы ${n} бос орын 1–3 жыл тәжірибе сұрайды.`,
+    updated: date => `Жаңартылды: ${date}.`,
+    professionsTitle: 'Қай жерде кіру оңай',
+    professionsNote: 'Мамандықтың джуниорларға ашық бос орындарының үлесі. Ашық бос орны 10-нан аз мамандықтар көрсетілмейді.',
+    skillsTitle: 'Джуниорлардан не сұралады',
+    salaryTitle: 'Джуниорлардың жалақысы',
+    salaryNone: n => `Жалақыны тек ${n} джуниор бос орны көрсетеді — әділ сан үшін тым аз.`,
+    companiesTitle: 'Джуниорларды кім жиі алады',
+    columns: { junior: 'Джуниор', share: 'Үлес', company: 'Компания' },
+    method: 'Бос орын тәжірибесіз болса (hh.kz), junior, entry level не тағылымдама деп белгіленсе немесе атауында көрсетілсе, джуниорлық саналады. Бос орындардың жартысына жуығында деңгей көрсетілмейді — олар мұнда есептелмейді.',
+    marketLink: 'Нарық бетіндегі барлық бос орындар',
+  },
+}
+
 const telegram = {
   en: { title: 'Follow this profession in Telegram', text: 'Once a week: new vacancies open to Kazakhstan and how demand and skills changed. /stop in the bot unsubscribes.', button: 'Follow in Telegram' },
   ru: { title: 'Следить за профессией в Telegram', text: 'Раз в неделю: новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Отписаться можно командой /stop в боте.', button: 'Следить в Telegram' },
@@ -474,6 +531,6 @@ const telegram = {
 }
 
 for (const lang of Object.keys(shellTranslations)) {
-  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang], professionPage: professionPage[lang], telegram: telegram[lang] })
+  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang], professionPage: professionPage[lang], telegram: telegram[lang], juniorsPage: juniorsPage[lang] })
   shellTranslations[lang].nav.market = { en: 'Market', ru: 'Рынок', kk: 'Нарық' }[lang]
 }

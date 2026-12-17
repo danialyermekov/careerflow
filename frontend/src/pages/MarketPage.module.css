@@ -26,6 +26,7 @@
 .rowLink { padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer; }
 .rowLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bar { display: inline-block; width: 64px; height: 4px; margin-right: 10px; vertical-align: middle; border-radius: 2px; background: var(--panel-strong); overflow: hidden; }
+.shareCell { white-space: nowrap; padding-left: 16px !important; }
 .bar i { display: block; height: 100%; background: var(--text-3); }
 .cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
 .cardHead h2 { margin: 0; }

@@ -10,9 +10,9 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const profession = professionFromPage(page)
   const professionName = profession && (t.professions[profession] || profession)
   const professionText = t.shell.professionPage
-  const title = viewTitle || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
+  const title = viewTitle || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'juniors' && t.shell.juniorsPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
   document.title = publicPage && lang === 'en' ? metadata.title : `${title} — CareerFlow`
-  const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
+  const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, juniors: t.shell.juniorsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
   const description = publicPage && lang === 'en' ? metadata.description
     : (profession && professionText.intro(professionName)) || (page === 'professions' && professionText.indexIntro) || descriptions[page] || t.product.whatText
   const meta = (attribute, key, value) => {
