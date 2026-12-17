@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock
 
-from domain.postings import distinct_postings, is_fresh, is_junior
+from domain.postings import distinct_postings, is_fresh, is_junior, is_junior_or_early
 from ingestion.history import TOTAL, daily_counts
 
 SKILLS_TOP = 15
@@ -25,15 +25,16 @@ CACHE_SECONDS = 1800
 
 
 PLACES = ('country', 'remote')
-LEVELS = ('junior',)
+LEVELS = ('junior', 'junior-1-3')
 
 
 def segment(rows: list[dict], country: str, profession: str | None, place: str | None, level: str | None) -> list[dict]:
     """Postings of one profession (or all), place and level; None keeps every posting for that filter."""
+    level_match = is_junior_or_early if level == 'junior-1-3' else is_junior
     return [row for row in rows
             if (profession is None or row['profession'] == profession)
             and (place is None or (row['location_country'] == country) == (place == 'country'))
-            and (level is None or is_junior(row))]
+            and (level is None or level_match(row))]
 
 
 def counted_tables(rows: list[dict], country: str, since: date, today: date) -> tuple[list[dict], list[dict], dict]:

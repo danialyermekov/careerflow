@@ -37,6 +37,30 @@ def test_empty_market():
 
 
 def test_route_returns_the_summary(client, monkeypatch):
-    monkeypatch.setattr(vacancy_routes.market_vacancies, 'open_postings', lambda profession: [posting(1, experience='none')])
+    monkeypatch.setattr(vacancy_routes.market_vacancies, 'open_postings', lambda profession: [
+        posting(1, experience='none'),
+        posting(2, experience='1-3', company='Halyk'),
+        posting(3, experience='1-3', seniority='Senior', company='Senior Co'),
+    ])
     body = client.get('/market/juniors').json()
-    assert (body['country'], body['junior'], body['experience']['none']) == ('KZ', 1, 1)
+    assert (body['country'], body['experience_filter'], body['junior'], body['experience']) == (
+        'KZ', None, 1, {'none': 1, 'one_to_three': 2})
+
+    plus = client.get('/market/juniors', params={'experience': '1-3'}).json()
+    assert (plus['country'], plus['experience_filter'], plus['junior'], plus['in_country']) == ('KZ', '1-3', 2, 2)
+    assert client.get('/market/juniors', params={'experience': '3-6'}).status_code == 422
+
+
+def test_include_one_to_three_adds_early_experience_postings_without_seniors():
+    rows = [posting(i) for i in range(8)]
+    rows += [
+        posting(10, experience='none', skills=['sql']),
+        posting(11, experience='1-3', skills=['sql', 'python']),
+        posting(12, experience='1-3', seniority='Senior', skills=['python']),
+        posting(13, experience='3-6', skills=['go']),
+    ]
+    strict = junior_market(rows, 'KZ')
+    expanded = junior_market(rows, 'KZ', include_one_to_three=True)
+    assert strict['junior'] == 1 and expanded['junior'] == 2
+    assert expanded['professions'] == [{'profession': 'Data Analyst', 'junior': 2, 'open': 12, 'share': 0.167}]
+    assert {row['skill'] for row in expanded['skills']} == {'sql', 'python'}

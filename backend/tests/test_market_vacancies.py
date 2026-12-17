@@ -32,9 +32,16 @@ def test_lists_postings_open_on_the_latest_day_newest_first_with_filters():
 
 def test_endpoint(client, monkeypatch):
     from api.routes import vacancies
-    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [posting('A', profession=profession or 'Data Analyst')])
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Junior A', profession=profession or 'Data Analyst', experience='none', days_ago=1),
+        posting('Early B', profession=profession or 'Data Analyst', experience='1-3', days_ago=2),
+        posting('Senior C', profession=profession or 'Data Analyst', seniority='Senior', experience='1-3', days_ago=3),
+    ])
     monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
-    body = client.get('/market/vacancies', params={'profession': 'Data Analyst', 'level': 'junior'}).json()
-    assert body == {'total': 0, 'offset': 0, 'items': []}
-    assert client.get('/market/vacancies').json()['total'] == 1
+    junior = client.get('/market/vacancies', params={'profession': 'Data Analyst', 'level': 'junior'}).json()
+    assert [item['title'] for item in junior['items']] == ['Junior A'] and junior['total'] == 1
+    early = client.get('/market/vacancies', params={'profession': 'Data Analyst', 'level': 'junior-1-3'}).json()
+    assert [item['title'] for item in early['items']] == ['Junior A', 'Early B'] and early['total'] == 2
+    assert client.get('/market/vacancies').json()['total'] == 3
+    assert client.get('/market/vacancies', params={'level': 'invalid'}).status_code == 422
     assert client.get('/market/vacancies', params={'limit': 500}).status_code == 422

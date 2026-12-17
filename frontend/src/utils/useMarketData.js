@@ -43,7 +43,7 @@ export function useMarketSalaries(profession) {
 }
 
 // The entry-level view of the market (backend application/junior_market.py).
-export function useJuniorMarket() {
-  return useLoad(() => getMarketJuniors(), 'juniors',
+export function useJuniorMarket(experience = '') {
+  return useLoad(() => getMarketJuniors(experience), `juniors\u0001${experience}`,
     data => !!data && Array.isArray(data.professions) && Array.isArray(data.skills) && !!data.salary)
 }

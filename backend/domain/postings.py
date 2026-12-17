@@ -52,6 +52,13 @@ def is_junior(row: dict) -> bool:
     return bool(JUNIOR_TITLE.search(row.get('title') or ''))
 
 
+def is_junior_or_early(row: dict) -> bool:
+    """Open to juniors, or asks for 1-3 years of experience (hh.kz) without a senior label."""
+    if is_junior(row):
+        return True
+    return row.get('experience') == '1-3' and (row.get('seniority') or '').lower() not in SENIOR_LABELS
+
+
 def posting_key(row: dict) -> tuple[str, str, str]:
     company = ' '.join((row.get('company') or '').lower().split())
     title = ' '.join((row.get('title') or '').lower().split())

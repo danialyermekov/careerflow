@@ -9,6 +9,7 @@ jest.mock('../utils/api')
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
+  window.history.replaceState(null, '', '/juniors')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
   api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
 })
@@ -59,4 +60,36 @@ test('offers the junior digest in Telegram when the bot is configured', async ()
   const link = container.querySelector('a[href="https://t.me/careerflow_live_bot?start=juniors"]')
   expect(link).toBeTruthy()
   expect(container.textContent).toContain('Вакансии для джуниоров в Telegram')
+})
+
+test('toggles 1-3 years experience, syncs URL query, reloads summary and vacancies, and explains 1-3 in method', async () => {
+  api.getMarketJuniors.mockImplementation(exp => Promise.resolve(summary(exp === '1-3' ? { junior: 540, in_country: 450, remote: 90 } : {})))
+  await render('ru')
+  expect(api.getMarketJuniors).toHaveBeenCalledWith('')
+  expect(container.textContent).toContain('Режим «1–3 года»')
+  const buttons = [...container.querySelectorAll('[role="group"] button')]
+  expect(buttons.map(button => button.textContent)).toEqual(['Только для джуниоров', 'Плюс опыт 1–3 года'])
+  expect(buttons[0].getAttribute('aria-pressed')).toBe('true')
+
+  await act(async () => { buttons[1].click() })
+  expect(window.location.search).toBe('?experience=1-3')
+  expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
+  expect(api.getMarketJuniors).toHaveBeenLastCalledWith('1-3')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ profession: null, level: 'junior-1-3' }))
+  expect(container.textContent).toContain('Включая 500 вакансий на hh.kz с опытом 1–3 года.')
+
+  await act(async () => { buttons[0].click() })
+  expect(window.location.search).toBe('')
+  expect(api.getMarketJuniors).toHaveBeenLastCalledWith('')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ profession: null, level: 'junior' }))
+})
+
+test('initializes 1-3 years toggle from ?experience=1-3 in the address', async () => {
+  window.history.replaceState(null, '', '/juniors?experience=1-3')
+  api.getMarketJuniors.mockResolvedValue(summary({ junior: 540 }))
+  await render('en')
+  expect(api.getMarketJuniors).toHaveBeenCalledWith('1-3')
+  expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ profession: null, level: 'junior-1-3' }))
+  const buttons = [...container.querySelectorAll('[role="group"] button')]
+  expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
 })
