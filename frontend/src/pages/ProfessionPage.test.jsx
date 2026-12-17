@@ -1,0 +1,68 @@
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppProvider } from '../context/AppContext'
+import { translations } from '../i18n'
+import * as api from '../utils/api'
+import ProfessionPage from './ProfessionPage'
+import { PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
+import seo from '../data/seo.json'
+
+jest.mock('../utils/api')
+
+let root, container
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
+})
+afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+
+const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
+const market = {
+  days: 30, updated: '2026-12-16', counted_since: '2026-12-15',
+  series: [{ day: '2026-12-15', open: 100, new: 3, reconstructed: false }, { day: '2026-12-16', open: 103, new: 4, reconstructed: false }],
+  professions: [{ profession: 'Data Analyst', open: 103, change: 3, series: [100, 103] }, { profession: 'QA Engineer', open: 199, change: 0, series: [199, 199] }],
+  skills: [{ skill: 'sql', open: 80, share: .78, change: 0 }],
+  snapshot: { open: 103, country: 20, remote: 83, sources: {} },
+}
+
+test('slugs are readable, unique and each page has search metadata', () => {
+  expect(professionSlug('UI/UX Designer')).toBe('ui-ux-designer')
+  expect(professionSlug('1C Developer')).toBe('1c-developer')
+  expect(professionFromPage('professions/data-analyst')).toBe('Data Analyst')
+  expect(professionFromPage('professions/unknown')).toBeNull()
+  const slugs = PROFESSION_NAMES.map(professionSlug)
+  expect(new Set(slugs).size).toBe(PROFESSION_NAMES.length)
+  for (const slug of slugs) expect(seo.pages[`/professions/${slug}`].title).toMatch(/CareerFlow$/)
+  expect(seo.pages['/professions']).toBeTruthy()
+})
+
+test('shows demand, skills, the salary median with its sample and the open vacancies', async () => {
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 12, period: 'month', groups: [{ currency: 'USD', count: 12, median: 2500, p25: 1800, p75: 3200 }] })
+  await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
+  const text = translations.ru.shell.professionPage
+  expect(container.querySelector('h1').textContent).toBe(text.title(translations.ru.professions['Data Analyst']))
+  expect(api.getMarket).toHaveBeenCalledWith('Data Analyst', 30, { place: '', level: '' })
+  expect(api.getMarketSalaries).toHaveBeenCalledWith('Data Analyst')
+  expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ profession: 'Data Analyst' }))
+  expect(container.querySelector('[aria-labelledby="profession-skills"]').textContent).toContain('78%')
+  const salaries = container.querySelector('[aria-labelledby="profession-salaries"]').textContent
+  expect(salaries).toContain(text.salarySample('12', '103'))
+  expect(salaries).toMatch(/2\s?500/)
+})
+
+test('says so when too few postings state a salary', async () => {
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 2, period: 'month', groups: [] })
+  await render(<ProfessionPage page="professions/data-analyst" />)
+  expect(container.textContent).toContain(translations.en.shell.professionPage.salaryNone)
+})
+
+test('the index links every profession, busiest first', async () => {
+  api.getMarket.mockResolvedValue(market)
+  await render(<ProfessionPage page="professions" />)
+  const links = [...container.querySelectorAll('main ul a')]
+  expect(links).toHaveLength(PROFESSION_NAMES.length)
+  expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
+})

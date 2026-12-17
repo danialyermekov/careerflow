@@ -6,14 +6,15 @@ from fastapi.responses import FileResponse, RedirectResponse
 from api import auth
 from api.schemas.responses import StatusResponse
 from application import ai_trial
+from application.profession_pages import PROFESSIONS_BY_SLUG
 from core.settings import get_settings
 from infrastructure import database
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 PUBLIC_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
-    'privacy', 'terms', 'contact', 'disclaimer',
-}
+    'privacy', 'terms', 'contact', 'disclaimer', 'professions',
+} | {f'professions/{slug}' for slug in PROFESSIONS_BY_SLUG}
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',

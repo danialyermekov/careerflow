@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', 'course_opened', 'market_filtered', 'task_solved', 'telegram_follow'}
 # Recorded by the server when the step succeeds.
 SERVER_EVENTS = {'recommendation', 'assistant_message'}
-PAGES = {'landing', 'form', 'results', 'market', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'other'}
+PAGES = {'landing', 'form', 'results', 'market', 'professions', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'other'}
 DETAIL = re.compile(r'^[A-Za-z0-9 ._:/+#-]{1,100}$')  # profession names, tab names, filter values
 FUNNEL = ('page_view', 'form_started', 'recommendation', 'plan_opened', 'vacancy_opened', 'course_opened',
           'assistant_message')

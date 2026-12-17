@@ -11,6 +11,7 @@ export default function Footer() {
         <section><h2>{t.product.footerProduct}</h2><ul>
           <li><a href="/about">{t.beta.about}</a></li>
           <li><a href="/market">{t.shell.nav.market}</a></li>
+          <li><a href="/professions">{t.shell.professionPage.breadcrumb}</a></li>
           <li><a href="/learn">{t.learn.title}</a></li>
           <li><a href="/learn/python">{t.learn.python.title}</a></li>
           <li><a href="/changelog">{t.product.changelog}</a></li>

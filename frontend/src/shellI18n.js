@@ -407,6 +407,66 @@ const marketPage = {
   },
 }
 
+const professionPage = {
+  en: {
+    indexTitle: 'IT professions in Kazakhstan',
+    indexIntro: 'Each profession on its own page: how many vacancies available from Kazakhstan are open, which skills they ask for and what salaries they state.',
+    title: name => `${name}: vacancies in Kazakhstan`,
+    intro: name => `Open ${name} vacancies a resident of Kazakhstan can apply to, in an office in Kazakhstan or remote. Counted every day from the last 30 days of postings.`,
+    breadcrumb: 'Professions',
+    trendTitle: 'Open vacancies by day',
+    skillsTitle: 'Skills these vacancies ask for',
+    salaryTitle: 'Salaries stated in postings',
+    salaryPerMonth: 'per month',
+    salaryMedian: 'median', salaryRange: 'middle half',
+    salarySample: (count, open) => `From ${count} of ${open} open postings that state a monthly or annual salary in this currency.`,
+    salaryNone: 'Too few open postings state a salary to show a fair figure.',
+    salaryNote: 'Annual salaries are divided by 12; hourly ones are left out. Most postings come from remote-first boards, so the figures lean towards remote pay.',
+    salaryError: 'Salaries could not be loaded right now.',
+    marketLink: 'Filter this profession on the market page',
+    allProfessions: 'All professions',
+    openCount: n => `${n} open`,
+  },
+  ru: {
+    indexTitle: 'IT-профессии в Казахстане',
+    indexIntro: 'Каждая профессия на отдельной странице: сколько открыто вакансий, доступных из Казахстана, какие навыки в них требуют и какие зарплаты указывают.',
+    title: name => `${name}: вакансии в Казахстане`,
+    intro: () => 'Открытые вакансии, на которые можно откликнуться из Казахстана: в офисе в Казахстане или удалённо. Считаем каждый день по вакансиям за последние 30 дней.',
+    breadcrumb: 'Профессии',
+    trendTitle: 'Открытые вакансии по дням',
+    skillsTitle: 'Какие навыки требуют',
+    salaryTitle: 'Зарплаты из вакансий',
+    salaryPerMonth: 'в месяц',
+    salaryMedian: 'медиана', salaryRange: 'средняя половина',
+    salarySample: (count, open) => `По ${count} из ${open} открытых вакансий, где указана месячная или годовая зарплата в этой валюте.`,
+    salaryNone: 'Зарплату указывают слишком мало открытых вакансий, чтобы показать честную цифру.',
+    salaryNote: 'Годовые зарплаты делим на 12, почасовые не учитываем. Большинство вакансий с площадок удалённой работы, поэтому цифры ближе к удалённым ставкам.',
+    salaryError: 'Не удалось загрузить зарплаты.',
+    marketLink: 'Открыть профессию на странице рынка',
+    allProfessions: 'Все профессии',
+    openCount: n => `${n} открыто`,
+  },
+  kk: {
+    indexTitle: 'Қазақстандағы IT мамандықтары',
+    indexIntro: 'Әр мамандық жеке бетте: Қазақстаннан қолжетімді қанша бос орын ашық, олар қандай дағдыларды талап етеді және қандай жалақы көрсетеді.',
+    title: name => `${name}: Қазақстандағы бос орындар`,
+    intro: () => 'Қазақстан тұрғыны өтінім бере алатын ашық бос орындар: Қазақстандағы кеңседе немесе қашықтан. Соңғы 30 күндегі бос орындар бойынша күн сайын саналады.',
+    breadcrumb: 'Мамандықтар',
+    trendTitle: 'Күн бойынша ашық бос орындар',
+    skillsTitle: 'Қандай дағдылар талап етіледі',
+    salaryTitle: 'Бос орындардағы жалақы',
+    salaryPerMonth: 'айына',
+    salaryMedian: 'медиана', salaryRange: 'ортаңғы жартысы',
+    salarySample: (count, open) => `Осы валютада айлық не жылдық жалақы көрсетілген ${open} ашық бос орынның ${count}-і бойынша.`,
+    salaryNone: 'Әділ сан көрсету үшін жалақыны көрсеткен ашық бос орындар тым аз.',
+    salaryNote: 'Жылдық жалақы 12-ге бөлінеді, сағаттық жалақы есептелмейді. Бос орындардың көбі қашықтан жұмыс сайттарынан, сондықтан сандар қашықтан төлемге жақын.',
+    salaryError: 'Жалақыны қазір жүктеу мүмкін болмады.',
+    marketLink: 'Мамандықты нарық бетінде ашу',
+    allProfessions: 'Барлық мамандықтар',
+    openCount: n => `${n} ашық`,
+  },
+}
+
 const telegram = {
   en: { title: 'Follow this profession in Telegram', text: 'Once a week: new vacancies open to Kazakhstan and how demand and skills changed. /stop in the bot unsubscribes.', button: 'Follow in Telegram' },
   ru: { title: 'Следить за профессией в Telegram', text: 'Раз в неделю: новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Отписаться можно командой /stop в боте.', button: 'Следить в Telegram' },
@@ -414,6 +474,6 @@ const telegram = {
 }
 
 for (const lang of Object.keys(shellTranslations)) {
-  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang], telegram: telegram[lang] })
+  Object.assign(shellTranslations[lang], { landing: landing[lang], marketPage: marketPage[lang], professionPage: professionPage[lang], telegram: telegram[lang] })
   shellTranslations[lang].nav.market = { en: 'Market', ru: 'Рынок', kk: 'Нарық' }[lang]
 }
