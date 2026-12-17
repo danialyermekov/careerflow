@@ -20,6 +20,7 @@ import ProfessionPage from './pages/ProfessionPage'
 import { PROFESSION_PAGES } from './data/professionPages'
 import { pageName, track } from './utils/usage'
 import Account, { Login } from './pages/Account'
+import Applications from './pages/Applications'
 import Footer from './components/Footer'
 import About from './pages/About'
 import Changelog from './pages/Changelog'
@@ -43,7 +44,7 @@ function AppInner() {
     const hash = window.location.hash.slice(1)
     if (publicPages.includes(hash)) return hash
     if (hash.startsWith('results/')) return 'results'
-    return ['profile', 'login', 'account'].includes(hash) ? 'hero' : resolvePathPage(window.location.pathname)
+    return ['profile', 'login', 'account', 'applications'].includes(hash) ? 'hero' : resolvePathPage(window.location.pathname)
   })
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState(null)
@@ -66,7 +67,7 @@ function AppInner() {
       const hash = window.location.hash
       if (authLoading) return
       const publicPage = hash.slice(1)
-      if ([...publicPages, 'login', 'account'].includes(publicPage)) { setPage(publicPage); return }
+      if ([...publicPages, 'login', 'account', 'applications'].includes(publicPage)) { setPage(publicPage); return }
       if (hash === '#profile') { setPage('form'); return }
       const sessionId = hash.match(/^#results\/([a-zA-Z0-9-]+)$/)?.[1]
       if (!sessionId) {
@@ -175,7 +176,7 @@ function AppInner() {
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
   const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
-  const waitingForPrivateRoute = authLoading && (['#account', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/'))
+  const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/'))
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
   const showPageSkeleton = (waitingForPrivateRoute || loadingResultRoute) && !isResultsTarget
@@ -202,6 +203,7 @@ function AppInner() {
       {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}
       {page === 'account' && <Account />}
+      {page === 'applications' && <Applications />}
 
       {page === 'notFound' && <main className="betaPage productPage">
         <header className="publicHeading">

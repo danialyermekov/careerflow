@@ -37,6 +37,7 @@
 .jobTitle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jobMeta, .jobSkills { margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
 .jobSkills { color: var(--text-3); }
+.jobSide { display: grid; justify-items: end; gap: 8px; flex-shrink: 0; }
 .jobSource { flex-shrink: 0; color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; }
 .more { margin-top: 12px; min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-ui); font-weight: 550; cursor: pointer; }
 .more:hover:not(:disabled) { background: var(--bg-tertiary); }
@@ -57,4 +58,5 @@
   .periods { flex-wrap: wrap; }
   .card { padding: 16px; }
   .jobs li { flex-direction: column; gap: 6px; }
+  .jobSide { justify-items: start; }
 }

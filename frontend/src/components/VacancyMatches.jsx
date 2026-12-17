@@ -5,6 +5,7 @@ import { track } from '../utils/usage'
 import { useVacancyMatches } from '../utils/useMarketData'
 import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
+import ApplyButton from './ApplyButton'
 import styles from './VacancyMatches.module.css'
 
 export const PAGE_SIZE = 10
@@ -20,6 +21,7 @@ const SKILL_LABELS = {
   rag: 'RAG', etl: 'ETL', 'a/b testing': 'A/B testing', bigquery: 'BigQuery', clickhouse: 'ClickHouse', rabbitmq: 'RabbitMQ',
   'ruby on rails': 'Ruby on Rails', 'react native': 'React Native', 'power bi': 'Power BI', sql_server: 'SQL Server',
   'sql server': 'SQL Server', 'ms sql': 'MS SQL', mysql: 'MySQL', 'tableau': 'Tableau', 'excel': 'Excel',
+  dwh: 'DWH', bi: 'BI', crm: 'CRM', erp: 'ERP', vpn: 'VPN', jira: 'Jira',
 }
 export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
 
@@ -57,7 +59,10 @@ function VacancyCard({ job, lang, t }) {
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
       : <span className={styles.none}>—</span>}</div>
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
-    <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{t.openOn(source)} ↗</a>
+    <div className={styles.actions}>
+      <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{t.openOn(source)} ↗</a>
+      <ApplyButton job={job} place="results" />
+    </div>
   </li>
 }
 

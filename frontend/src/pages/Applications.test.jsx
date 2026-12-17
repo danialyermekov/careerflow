@@ -1,0 +1,114 @@
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppProvider } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
+import { translations } from '../i18n'
+import * as api from '../utils/api'
+import { resetApplications } from '../utils/useApplications'
+import ApplyButton from '../components/ApplyButton'
+import Applications from './Applications'
+
+jest.mock('../utils/api')
+jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
+
+const USER = { id: 'user-1' }
+const item = (id, extra = {}) => ({
+  id, source: 'hh', source_id: id, title: `Data Analyst ${id}`, company: 'Kaspi.kz', url: `https://hh.kz/vacancy/${id}`,
+  profession: 'Data Analyst', skills: ['sql', 'tableau'], status: 'applied', reason: null, note: null,
+  applied_at: '2026-12-17T10:00:00+00:00', created_at: '2026-12-17T10:00:00+00:00', updated_at: '2026-12-17T10:00:00+00:00',
+  history: [{ status: 'applied', at: '2026-12-17T10:00:00+00:00' }], ...extra,
+})
+const summary = (extra = {}) => ({
+  total: 2, by_status: { applied: 1, interview: 0, offer: 0, rejected: 1, no_response: 0 }, reached: { interview: 1, offer: 0 },
+  answer_rate: 0.5, rejections_compared: 1, has_profile_skills: true, missing_in_rejections: [{ skill: 'tableau', rejections: 1 }], ...extra,
+})
+
+let root, container
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true
+  resetApplications()
+  container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  useAuth.mockReturnValue({ user: USER, signIn: jest.fn(), configured: true, loading: false, error: null })
+})
+afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+
+const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
+const change = async (element, value) => act(async () => {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set
+  setter.call(element, value)
+  element.dispatchEvent(new Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+})
+
+test.each(['en', 'ru', 'kk'])('the tracker shows the funnel, each application and the skills rejections asked for in %s', async lang => {
+  const text = translations[lang].applications
+  api.getApplications.mockResolvedValue({ items: [item('1'), item('2', { status: 'rejected', reason: 'skills',
+    history: [{ status: 'applied', at: '2026-12-15T10:00:00+00:00' }, { status: 'rejected', at: '2026-12-17T10:00:00+00:00' }] })], summary: summary() })
+  await render(<Applications />, lang)
+  expect(container.querySelector('h1').textContent).toBe(text.title)
+  expect([...container.querySelectorAll('dd')].map(node => node.textContent)).toEqual(['2', '50%', '1', '0'])
+  expect(container.textContent).toContain(text.missingTitle)
+  expect(container.textContent).toContain(text.missingCount(1))
+  const links = [...container.querySelectorAll('a[href^="https://hh.kz"]')]
+  expect(links.map(link => link.getAttribute('target'))).toEqual(['_blank', '_blank'])
+  expect(container.textContent).toContain(`${text.statuses.applied} `)
+  // Only the rejected application asks for a reason.
+  expect(container.querySelectorAll('select')).toHaveLength(3)
+})
+
+test('changing the status, the reason and the note saves them', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary({ total: 1, rejections_compared: 0 }) })
+  api.updateApplication.mockImplementation(async (id, changes) => item(id, { ...changes }))
+  await render(<Applications />)
+  await change(container.querySelector('select'), 'rejected')
+  expect(api.updateApplication).toHaveBeenCalledWith('1', { status: 'rejected' })
+  const [, reason] = container.querySelectorAll('select')
+  await change(reason, 'english')
+  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { reason: 'english' })
+  await change(container.querySelector('textarea'), 'Call on Monday')
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Save note').click())
+  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'Call on Monday' })
+})
+
+test('a vacancy from another site is added from the form and an empty tracker points to the market', async () => {
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0, answer_rate: null }) })
+  api.addApplication.mockResolvedValue(item('9', { source: null, source_id: null, title: 'QA Engineer', url: null }))
+  await render(<Applications />)
+  expect(container.querySelector('a[href="/market"]')).toBeTruthy()
+  const [title, company] = container.querySelectorAll('input')
+  await change(title, ' QA Engineer ')
+  await change(company, 'Kolesa')
+  await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  expect(api.addApplication).toHaveBeenCalledWith({ title: 'QA Engineer', company: 'Kolesa' })
+  expect(container.textContent).toContain('QA Engineer')
+  expect(container.textContent).toContain(translations.en.applications.manual)
+})
+
+test('signed-out visitors see the sign-in page instead of the tracker', async () => {
+  useAuth.mockReturnValue({ user: null, signIn: jest.fn(), configured: true, loading: false, error: null })
+  await render(<Applications />)
+  expect(api.getApplications).not.toHaveBeenCalled()
+  expect(container.textContent).toContain(translations.en.beta.welcome)
+})
+
+const job = { source: 'hh', source_id: '1', title: 'Data Analyst', url: 'https://hh.kz/vacancy/1' }
+
+test('the vacancy button tracks a posting once and then links to the tracker', async () => {
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0 }) })
+  api.addApplication.mockResolvedValue(item('1'))
+  await render(<ApplyButton job={job} place="market" />, 'ru')
+  const button = container.querySelector('button')
+  expect(button.textContent).toBe(translations.ru.applications.button.mark)
+  await act(async () => button.click())
+  expect(api.addApplication).toHaveBeenCalledWith({ source: 'hh', source_id: '1' })
+  const link = container.querySelector('a[href="/#applications"]')
+  expect(link.textContent).toBe(translations.ru.applications.button.marked)
+})
+
+test('the vacancy button asks guests to sign in and hides without a posting id', async () => {
+  useAuth.mockReturnValue({ user: null })
+  await render(<ApplyButton job={job} place="market" />)
+  expect(container.querySelector('a[href="/#login"]').textContent).toBe(translations.en.applications.button.signIn)
+  expect(api.getApplications).not.toHaveBeenCalled()
+  await render(<ApplyButton job={{ ...job, source_id: undefined }} place="market" />)
+  expect(container.innerHTML).toBe('')
+})
