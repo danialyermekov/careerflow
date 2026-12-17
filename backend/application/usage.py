@@ -1,7 +1,10 @@
 """Anonymous usage events: which steps of the product visitors reach, to see where they leave.
 
 Only a fixed set of event names, pages and short details is stored, with a visitor id that is a truncated
-hash of the guest token or account id; never an IP address, a user agent or text the visitor typed.
+hash of the account id or, for guests, of a random browser code the page keeps for up to 30 days (the per-tab
+guest token when there is none); never an IP address, a user agent or text the visitor typed.
+Requests from a local development server are not recorded, and the report leaves out visitors with no page
+view (direct API calls, scripts).
 Events are written off the request thread and dropped when the database is unavailable:
 analytics must never slow down or break a page. Each visitor is limited to RATE_LIMIT events per
 RATE_WINDOW seconds, and the process to GLOBAL_LIMIT, so a script cannot fill the table.
@@ -22,7 +25,7 @@ logger = logging.getLogger(__name__)
 CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', 'course_opened', 'market_filtered', 'task_solved', 'telegram_follow',
                  'application_added'}
 # Recorded by the server when the step succeeds.
-SERVER_EVENTS = {'recommendation', 'assistant_message'}
+SERVER_EVENTS = {'recommendation', 'demo_opened', 'assistant_message'}
 PAGES = {'landing', 'form', 'results', 'market', 'juniors', 'professions', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'applications', 'other'}
 DETAIL = re.compile(r'^[A-Za-z0-9 ._:/+#-]{1,100}$')  # profession names, tab names, filter values
 FUNNEL = ('page_view', 'form_started', 'recommendation', 'plan_opened', 'vacancy_opened', 'course_opened',
@@ -33,10 +36,17 @@ RATE_WINDOW = 600.0
 GLOBAL_LIMIT = 600  # events per minute for the whole process
 
 
-def visitor_id(user: dict | None, guest_token: str | None) -> str | None:
+def _code(value: str | None) -> bool:
+    return bool(value) and 32 <= len(value) <= 128 and value.isascii() and value.isalnum()  # type: ignore[union-attr]
+
+
+def visitor_id(user: dict | None, guest_token: str | None, browser: str | None = None) -> str | None:
+    """Hashed account id, else the browser code (one visitor across tabs), else the per-tab guest token."""
     if user is not None:
         source = f"user:{user['id']}"
-    elif guest_token and 32 <= len(guest_token) <= 128 and guest_token.isascii() and guest_token.isalnum():
+    elif _code(browser):
+        source = f'browser:{browser}'
+    elif _code(guest_token):
         source = f'guest:{guest_token}'
     else:
         return None
@@ -96,7 +106,14 @@ class Tracker:
 
 
 def funnel(rows: Iterable[dict]) -> dict:
-    """Unique visitors per funnel step, events per name, and the top details of a few events."""
+    """Unique visitors per funnel step, events per name, and the top details of a few events.
+
+    Visitors with no page view are left out: a person always opens a page first, so these are direct API calls,
+    scripts or local test runs. `excluded` says how many."""
+    rows = list(rows)
+    viewers = {row['visitor'] for row in rows if row['name'] == 'page_view'}
+    excluded = len({row['visitor'] for row in rows} - viewers)
+    rows = [row for row in rows if row['visitor'] in viewers]
     visitors: dict[str, set[str]] = defaultdict(set)
     events: Counter = Counter()
     details: dict[str, Counter] = defaultdict(Counter)
@@ -113,4 +130,5 @@ def funnel(rows: Iterable[dict]) -> dict:
         'events': dict(events),
         'pages': pages.most_common(),
         'details': {name: counter.most_common(10) for name, counter in details.items()},
+        'excluded': excluded,
     }

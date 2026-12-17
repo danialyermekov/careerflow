@@ -62,13 +62,28 @@ export function getGuestHeaders() {
       sessionStorage.setItem('careerflow-guest-token', guestToken)
     }
   }
-  return { 'X-Guest-Token': guestToken }
+  return { 'X-Guest-Token': guestToken, ...visitorHeader() }
+}
+
+// A random code for usage counts only, so one browser counts as one visitor across tabs; renewed every 30 days.
+const VISITOR_KEY = 'careerflow-visitor'
+const VISITOR_DAYS = 30
+function visitorHeader() {
+  try {
+    const now = Date.now()
+    let stored = JSON.parse(localStorage.getItem(VISITOR_KEY) || 'null')
+    if (!stored || typeof stored.id !== 'string' || !(now - stored.created < VISITOR_DAYS * 864e5)) {
+      stored = { id: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''), created: now }
+      localStorage.setItem(VISITOR_KEY, JSON.stringify(stored))
+    }
+    return { 'X-Visitor': stored.id }
+  } catch { return {} }
 }
 
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
-      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result'))) storage.removeItem(key)
+      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === VISITOR_KEY))) storage.removeItem(key)
     }
   }
   if (guest) {
