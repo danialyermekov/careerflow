@@ -6,7 +6,6 @@ from infrastructure import database, guest_sessions
 from core import security
 from core.settings import PreviewSettings
 import sqlalchemy as sa
-from sqlalchemy.pool import StaticPool
 
 
 EXPECTED_PROFESSIONS = {
@@ -163,11 +162,19 @@ def mocked_services(monkeypatch):
 
 @pytest.fixture
 def isolated_db(tmp_path, monkeypatch):
-    engine = sa.create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool,
+    # A file, not one shared in-memory connection: requests start background writes (usage events, course lookups),
+    # and on a shared connection a rollback in one thread discarded the other thread's rows. Each thread now gets
+    # its own connection, and BEGIN IMMEDIATE makes transactions wait for each other instead of failing.
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'careerflow.db'}", connect_args={'check_same_thread': False, 'timeout': 30},
         execution_options={'schema_translate_map': {'careerflow': None}})
     @sa.event.listens_for(engine, 'connect')
     def foreign_keys(connection, record):
+        connection.isolation_level = None  # the driver opens no transactions itself; the 'begin' hook below does
         connection.execute('PRAGMA foreign_keys=ON')
+
+    @sa.event.listens_for(engine, 'begin')
+    def begin_immediate(connection):
+        connection.exec_driver_sql('BEGIN IMMEDIATE')
     database.metadata.create_all(engine)
     monkeypatch.setattr(database, 'get_engine', lambda: engine)
     yield engine
