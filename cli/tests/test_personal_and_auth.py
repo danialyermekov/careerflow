@@ -413,4 +413,26 @@ async def test_tui_vacancies_profession_picker_and_jump_from_match(
         assert app._vac_profession == 'Data Analyst'
         assert vacancy_queries[-1].get('profession') == 'Data Analyst'
 
+        # 3. Combine KZ + Junior filters and wait past Textual's 0.2s Button -active effect
+        from textual.widgets import Button
+
+        await pilot.click('#vf-place-kz')
+        await pilot.click('#vf-level-junior')
+        await pilot.pause(0.35)
+        assert app._vac_place == 'country' and app._vac_level == 'junior'
+        assert '-selected' in app.query_one('#vf-place-kz', Button).classes
+        assert '-selected' in app.query_one('#vf-level-junior', Button).classes
+        assert vacancy_queries[-1].get('place') == 'country'
+        assert vacancy_queries[-1].get('level') == 'junior'
+
+        # 4. Sort button shows full sort mode without wrapping/clipping
+        sort_btn = app.query_one('#vf-sort-btn', Button)
+        await pilot.click('#vf-sort-btn')
+        await pilot.pause(0.35)
+        assert str(sort_btn.label) == 'Sort: Salary'
+        assert sort_btn.region.width >= 18
+        await pilot.click('#vf-sort-btn')
+        await pilot.pause(0.15)
+        assert str(sort_btn.label) == 'Sort: Match'
+
     await client.aclose()

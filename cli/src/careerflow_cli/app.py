@@ -354,7 +354,7 @@ class CareerFlowApp(App[None]):
         with Horizontal(id='hud'):
             yield Static('[bold #FAFAFA]▀▄ CF[/]  CAREERFLOW', id='hud-brand')
             with Horizontal(id='hud-tabs'):
-                yield Button('[1] MARKET', id='tab-market', classes='tab-btn -active')
+                yield Button('[1] MARKET', id='tab-market', classes='tab-btn -selected')
                 yield Button('[2] JUNIORS', id='tab-juniors', classes='tab-btn')
                 yield Button('[3] VACANCIES', id='tab-vacancies', classes='tab-btn')
                 yield Button('[4] MATCH', id='tab-match', classes='tab-btn')
@@ -371,7 +371,7 @@ class CareerFlowApp(App[None]):
                         yield DataTable(id='market-prof-table', cursor_type='row')
                     with Vertical(classes='col-right-wide'):
                         with Horizontal(classes='toolbar'):
-                            yield Button('All places', id='mf-place-all', classes='pill -active')
+                            yield Button('All places', id='mf-place-all', classes='pill -selected')
                             yield Button('KZ', id='mf-place-kz', classes='pill')
                             yield Button('Remote', id='mf-place-remote', classes='pill')
                             yield Button('Junior', id='mf-level-junior', classes='pill')
@@ -394,7 +394,7 @@ class CareerFlowApp(App[None]):
             # ─── TAB 2: JUNIORS ───────────────────────────────────────
             with Container(id='pane-juniors', classes='tab-pane'):
                 with Horizontal(classes='toolbar'):
-                    yield Button('Juniors only', id='jf-junior', classes='pill -active')
+                    yield Button('Juniors only', id='jf-junior', classes='pill -selected')
                     yield Button('Plus 1-3 yrs', id='jf-1-3', classes='pill')
                     yield Button('Telegram (t)', id='jf-telegram', classes='pill pill-muted')
                 with Horizontal(classes='kpi-row'):
@@ -422,7 +422,7 @@ class CareerFlowApp(App[None]):
                     yield Button('✕', id='vf-prof-reset', classes='pill -hidden')
                     yield Button('Load more', id='vac-more-btn', classes='pill')
                 with Horizontal(classes='toolbar'):
-                    yield Button('All', id='vf-place-all', classes='pill -active')
+                    yield Button('All', id='vf-place-all', classes='pill -selected')
                     yield Button('KZ', id='vf-place-kz', classes='pill')
                     yield Button('Remote', id='vf-place-remote', classes='pill')
                     yield Button('Junior', id='vf-level-junior', classes='pill')
@@ -463,7 +463,7 @@ class CareerFlowApp(App[None]):
             # ─── TAB 5: APPLICATIONS ──────────────────────────────────
             with Container(id='pane-applications', classes='tab-pane'):
                 with Horizontal(classes='toolbar'):
-                    yield Button('All', id='af-all', classes='pill -active')
+                    yield Button('All', id='af-all', classes='pill -selected')
                     yield Button('Applied', id='af-applied', classes='pill')
                     yield Button('Interview', id='af-interview', classes='pill')
                     yield Button('Offer', id='af-offer', classes='pill')
@@ -603,10 +603,10 @@ class CareerFlowApp(App[None]):
             return
         mp = {'country': 'mf-place-kz', 'remote': 'mf-place-remote'}.get(self._market_place, 'mf-place-all')
         for pid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
-            self.query_one(f'#{pid}', Button).set_class(pid == mp, '-active')
+            self.query_one(f'#{pid}', Button).set_class(pid == mp, '-selected')
         vp = {'country': 'vf-place-kz', 'remote': 'vf-place-remote'}.get(self._vac_place, 'vf-place-all')
         for pid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
-            self.query_one(f'#{pid}', Button).set_class(pid == vp, '-active')
+            self.query_one(f'#{pid}', Button).set_class(pid == vp, '-selected')
 
     def _init_tables(self) -> None:
         prof_table = self.query_one('#market-prof-table', DataTable)
@@ -653,7 +653,7 @@ class CareerFlowApp(App[None]):
             'pane-applications': 'tab-applications',
         }
         for pid, btn_id in mapping.items():
-            self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-active')
+            self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-selected')
         self.refresh_bindings()
         if pane_id == 'pane-vacancies' and not self._vac_items and not skip_vac_autoload:
             self._load_vacancies(reset=True)
@@ -756,7 +756,7 @@ class CareerFlowApp(App[None]):
         self._vac_profession = profession
         if level is not None:
             self._vac_level = level
-            self.query_one('#vf-level-junior', Button).set_class(self._vac_level == 'junior', '-active')
+            self.query_one('#vf-level-junior', Button).set_class(self._vac_level == 'junior', '-selected')
         self._update_vac_prof_pill()
         self.action_switch_tab('pane-vacancies', skip_vac_autoload=True)
         self._load_vacancies(reset=True)
@@ -780,8 +780,8 @@ class CareerFlowApp(App[None]):
             return
         next_exp = '' if self._juniors_experience == '1-3' else '1-3'
         self._juniors_experience = next_exp
-        self.query_one('#jf-junior', Button).set_class(next_exp == '', '-active')
-        self.query_one('#jf-1-3', Button).set_class(next_exp == '1-3', '-active')
+        self.query_one('#jf-junior', Button).set_class(next_exp == '', '-selected')
+        self.query_one('#jf-1-3', Button).set_class(next_exp == '1-3', '-selected')
         self._load_juniors()
 
     def action_open_telegram(self) -> None:
@@ -1072,12 +1072,13 @@ class CareerFlowApp(App[None]):
         reset_btn = self.query_one('#vf-prof-reset', Button)
         if self._vac_profession:
             btn.label = f'{local_profession(self._vac_profession, self._lang)} (p)'
-            btn.add_class('-active')
+            btn.add_class('-selected')
             reset_btn.remove_class('-hidden')
         else:
             btn.label = str(tr(self._lang)['clear_prof'])
-            btn.remove_class('-active')
+            btn.remove_class('-selected')
             reset_btn.add_class('-hidden')
+        btn.refresh(layout=True)
 
     def _update_match_vac_btn(self) -> None:
         btn = self.query_one('#match-vac-btn', Button)
@@ -1089,11 +1090,14 @@ class CareerFlowApp(App[None]):
         else:
             btn.label = str(strings['match_vac_btn_default'])
             btn.add_class('-hidden')
+        btn.refresh(layout=True)
 
     def _update_vac_sort_pill(self) -> None:
         strings = tr(self._lang)
         key = {'date': 'sort_date', 'salary': 'sort_salary', 'match': 'sort_match'}[self._vac_sort]
-        self.query_one('#vf-sort-btn', Button).label = str(strings[key])
+        btn = self.query_one('#vf-sort-btn', Button)
+        btn.label = str(strings[key])
+        btn.refresh(layout=True)
 
     @work(exclusive=True, group='vacancies')
     async def _load_vacancies(self, *, reset: bool = False, fresh: bool = False) -> None:
@@ -1143,7 +1147,7 @@ class CareerFlowApp(App[None]):
 
         # Compute column widths dynamically from terminal size so Place & Source stay visible at 100x32!
         avail = max(40, int(self.size.width * 0.56) - 6)
-        place_w, src_w = 6, 10
+        place_w, src_w = 6, 11
         rest = max(20, avail - place_w - src_w - 8)
         title_w = max(14, int(rest * 0.66))
         comp_w = max(10, rest - title_w)
@@ -1469,7 +1473,7 @@ class CareerFlowApp(App[None]):
         self._base().query_one('#apps-detail-body', Static).update(out)
         for status_key in ('applied', 'interview', 'offer', 'rejected', 'no_response'):
             with contextlib.suppress(NoMatches):
-                self._base().query_one(f'#ast-{status_key}', Button).set_class(status_key == st, '-active')
+                self._base().query_one(f'#ast-{status_key}', Button).set_class(status_key == st, '-selected')
 
     @work(exclusive=True, group='app-status')
     async def _update_application_status(self, app_id: str, new_status: str) -> None:
@@ -1499,16 +1503,16 @@ class CareerFlowApp(App[None]):
         if bid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
             self._market_place = {'mf-place-all': '', 'mf-place-kz': 'country', 'mf-place-remote': 'remote'}[bid]
             for pid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
-                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-active')
+                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-selected')
             self._schedule_market_load(immediate=True)
         elif bid == 'mf-level-junior':
             self._market_level = '' if self._market_level == 'junior' else 'junior'
-            event.button.set_class(self._market_level == 'junior', '-active')
+            event.button.set_class(self._market_level == 'junior', '-selected')
             self._schedule_market_load(immediate=True)
         elif bid in ('jf-junior', 'jf-1-3'):
             self._juniors_experience = '' if bid == 'jf-junior' else '1-3'
-            self.query_one('#jf-junior', Button).set_class(bid == 'jf-junior', '-active')
-            self.query_one('#jf-1-3', Button).set_class(bid == 'jf-1-3', '-active')
+            self.query_one('#jf-junior', Button).set_class(bid == 'jf-junior', '-selected')
+            self.query_one('#jf-1-3', Button).set_class(bid == 'jf-1-3', '-selected')
             self._load_juniors()
         elif bid == 'jf-telegram':
             self.action_open_telegram()
@@ -1522,15 +1526,15 @@ class CareerFlowApp(App[None]):
         elif bid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
             self._vac_place = {'vf-place-all': '', 'vf-place-kz': 'country', 'vf-place-remote': 'remote'}[bid]
             for pid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
-                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-active')
+                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-selected')
             self._load_vacancies(reset=True)
         elif bid == 'vf-level-junior':
             self._vac_level = '' if self._vac_level == 'junior' else 'junior'
-            event.button.set_class(self._vac_level == 'junior', '-active')
+            event.button.set_class(self._vac_level == 'junior', '-selected')
             self._load_vacancies(reset=True)
         elif bid == 'vf-salary-only':
             self._vac_salary_only = not self._vac_salary_only
-            event.button.set_class(self._vac_salary_only, '-active')
+            event.button.set_class(self._vac_salary_only, '-selected')
             self._render_vacancies_table()
         elif bid == 'vf-sort-btn':
             idx = (VAC_SORTS.index(self._vac_sort) + 1) % len(VAC_SORTS)
@@ -1547,7 +1551,7 @@ class CareerFlowApp(App[None]):
             target_status = '' if bid == 'af-all' else bid[3:]
             self._apps_status_filter = target_status
             for suffix in ('all', 'applied', 'interview', 'offer', 'rejected', 'no_response'):
-                self.query_one(f'#af-{suffix}', Button).set_class(f'af-{suffix}' == bid, '-active')
+                self.query_one(f'#af-{suffix}', Button).set_class(f'af-{suffix}' == bid, '-selected')
             self._render_applications()
         elif bid.startswith('ast-'):
             if self._apps_selected:

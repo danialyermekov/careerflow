@@ -131,6 +131,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
 }
 
 .tab-btn {
+    width: auto;
     min-width: 11;
     height: 1;
     border: none;
@@ -138,6 +139,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
     color: #A1A1AA;
     margin: 0 1 0 0;
     padding: 0 1;
+    text-wrap: nowrap;
 }
 
 .tab-btn:hover {
@@ -145,7 +147,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
     color: #FAFAFA;
 }
 
-.tab-btn.-active {
+.tab-btn.-selected, .tab-btn.-selected:focus, .tab-btn.-selected:hover {
     background: #FAFAFA;
     color: #0A0A0B;
     text-style: bold;
@@ -258,6 +260,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
 }
 
 .pill {
+    width: auto;
     min-width: 6;
     height: 1;
     border: none;
@@ -265,6 +268,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
     color: #A1A1AA;
     margin-right: 1;
     padding: 0 1;
+    text-wrap: nowrap;
 }
 
 .pill:hover {
@@ -272,7 +276,7 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
     color: #FAFAFA;
 }
 
-.pill.-active {
+.pill.-selected, .pill.-selected:focus, .pill.-selected:hover {
     background: #16A34A;
     color: #0A0A0B;
     text-style: bold;
@@ -281,6 +285,10 @@ SplashScreen, HelpScreen, ProfessionPickerScreen {
 .pill-muted {
     background: #18181B;
     color: #D4D4D8;
+}
+
+#vf-sort-btn {
+    min-width: 18;
 }
 
 .kpi-row {
