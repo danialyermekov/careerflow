@@ -33,11 +33,11 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Data Analyst', (
         r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|financial|business\s+intelligence)\s+analy',
         r'\banalytics\s+(?:specialist|manager|lead)', r'аналитик\s+данных', r'\bbi[\s-]аналитик', r'продуктов\w+\s+аналитик',
-        r'\bdata[\s-]?analyst', r'\bdata[\s-]аналитик', r'анализ\w*\s+данных',
+        r'\bdata[\s-]?analyst', r'\bdata[\s-]аналитик', r'анализ\w*\s+данных', r'речев\w+\s+аналитик',
     )),
     ('Product Manager', (
         r'\bproduct\s+(?:manager|owner|lead|director|management)\b', r'\bhead\s+of\s+product', r'продакт[\s-]менеджер',
-        r'продуктов\w+\s+менеджер', r'менеджер\s+продукт', r'владел\w+\s+продукт',
+        r'продуктов\w+\s+менеджер', r'менеджер\s+(?:по\s+)?продукт', r'владел\w+\s+продукт',
     )),
     ('Project Manager', (
         r'\bproject\s+(?:manager|lead|coordinator)', r'\bprogram(?:me)?\s+manager', r'\bdelivery\s+(?:manager|lead)',
@@ -50,21 +50,28 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'(?:ui|ux|веб|web|графическ\w+|продуктов\w+|моушн)[\s-]дизайнер',
     )),
     ('QA Engineer', (
-        r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect)',
-        r'\bquality\s+assurance\s+(?:engineer|analyst|specialist|lead)', r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\btest(?:er|ing)?\s+engineer',
-        r'\btester\b', r'\bsdet\b', r'тестировщик', r'qa[\s-]инженер', r'инженер\s+по\s+тестированию', r'команд\w+\s+тестирования', r'\btest\s*ops\b',
+        r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect|trainee|intern(?:ship)?|стаж[её]р)',
+        r'\bquality\s+assurance\s+(?:engineer|analyst|specialist|lead|tester|trainee|intern(?:ship)?|automation|manager)',
+        r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\btest(?:er|ing)?\s+engineer',
+        r'\btester\b', r'\bsdet\b', r'\b(?:manual|auto)\s*qa\b', r'тестировщик', r'qa[\s-]инженер',
+        r'инженер\s+по\s+тестированию', r'специалист\w*\s+по\s+тестировани', r'стаж[её]р\s+(?:по\s+)?тестировани',
+        r'команд\w+\s+тестирования', r'\btest\s*ops\b',
     )),
     ('Mobile Developer', (
-        r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead)\b',
+        r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
         r'\b(?:developer|engineer)\b.*\b(?:android|ios|flutter)\b', r'\b(?:android|ios)\b', r'мобильн\w+\s+разработ', r'\b(?:android|ios|flutter)[\s-]разработчик',
     )),
     ('Frontend Developer', (
-        r'\bfront[\s-]?end\b', r'\b(?:react|vue|angular|javascript|typescript|ui)\s+(?:developer|engineer)', r'фронтенд', r'верстальщик',
+        r'\bfront[\s-]?end\b',
+        r'\b(?:react|vue|angular|javascript|typescript|ui)\s+(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)',
+        r'(?<!\.)\bjs\s+(?:trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)',
+        r'фронтенд', r'верстальщик',
     )),
     ('Full-stack Developer', (r'\bfull[\s-]?stack\b', r'фул+стек')),
     ('Backend Developer', (
-        r'\bback[\s-]?end\b', r'\b(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:developer|engineer|разработчик|программист)\b',
-        r'б[эе]кенд', r'\b(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-]разработчик',
+        r'\bback[\s-]?end\b',
+        r'\b(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:(?:sustaining|backend)\s+)?(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
+        r'б[эе]кенд', r'\b(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-](?:разработчик|программист|инженер|стаж[её]р)',
     )),
     ('1C Developer', (r'(?<![\w-])1[сc](?![\w])',)),
     ('Cloud Engineer', (
@@ -80,6 +87,9 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bsys\s*admin', r'\bsystems?\s+administrator', r'\bdatabase\s+(?:administrator|engineer)', r'\bdba\b',
         r'\bnetwork\s+(?:engineer|administrator)', r'\bsystems?\s+engineer', r'\badministrator\b',
         r'системн\w+\s+администратор', r'администратор', r'сетев\w+\s+инженер', r'системн\w+\s+инженер', r'\bsysops\b',
+        r'инженер\s+(?:по\s+)?сет(?:ям|ев\w+)', r'системн\w+\s+администрирован', r'инженер[\s-]+системотехник',
+        r'(?:инженер|engineer)\b.*\bцод\b', r'\bцод\b.*(?:инженер|engineer)', r'инженер\s+ibm\b',
+        r'инженер\s+(?:по\s+)?(?:эксплуатации|обслуживанию)\s+(?:it|ит|сервер|сетев)',
         r'инженер\s+виртуализаци', r'администрировани\w+\s+баз\w*\s+данных', r'\bdatabase\s+specialist', r'ит[\s-]инфраструктур',
     )),
     ('IT Support Specialist', (
@@ -87,6 +97,9 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bservice\s+desk\b', r'\bsupport\s+engineer\b', r'\bit\s+specialist\b', r'техническ\w+\s+поддержк',
         # "Специалист (службы|отдела|по) поддержки", but not customer service ("поддержки клиентов").
         r'специалист\w*\s+(?:\w+\s+){0,2}поддержк\w*(?!\w)(?!\s+клиент)', r'менеджер\s+поддержк',
+        r'внедрени\w+\s+(?:it|ит)[\s-]*продукт', r'специалист\w*\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|crm|erp)',
+        r'инженер\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|сетев)',
+        r'сервисн\w+\s+инженер(?!\s+(?:по\s+)?(?:кондиционер|холодильн|авто|газ|котельн|лифт|медицин|стоматолог))',
         r'\bit[\s-]specialist\b', r'\bit[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист',
         r'компьютерн\w+\s+мастер', r'\bit[\s-]инженер', r'\bit\s+engineer', r'инженер\s+сопровождени',
     )),
@@ -97,14 +110,16 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Software Engineer', (
         r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\bmobile\s+engineer', r'\bsdk\s+engineer', r'\bintegration\s+engineer',
         r'\bdesarrollador', r'разработчик', r'программист', r'встраиваем\w+\s+систем', r'\bembedded\s+(?:linux|software|systems?|engineer)',
+        r'\brpa[\s-]+(?:разработчик|инженер|специалист|developer|engineer)', r'(?:разработчик|инженер|специалист)\s+rpa\b',
+        r'роботизаци\w*\s+(?:бизнес[\s-]процесс|процесс)',
     )),
 )
 
 # Titles with these words are not the IT roles CareerFlow covers, even if a rule matches.
 EXCLUDED_TITLE = re.compile(
     r'\b(?:sales|account\s+executive|recruit\w*|marketing\s+manager|customer\s+support|support\s+agent|'
-    r'customer\s+success|business\s+developer|developer\s+relations|devrel|vp|vice\s+president|director|teacher|tutor|trainer|instructor|writer|annotat\w*|ai\s+training|'
-    r'продаж|менеджер\s+по\s+продажам|рекрутер)\b',
+    r'customer\s+success(?!\s*/\s*(?:support|qa|it))|business\s+developer|developer\s+relations|devrel|vp|vice\s+president|director|teacher|tutor|trainer|instructor|writer|annotat\w*|ai\s+training|'
+    r'продаж|менеджер\s+по\s+продажам|рекрутер|строитель\w*|интерьер\w*|мебел\w*|флорист\w*)\b',
     re.IGNORECASE,
 )
 

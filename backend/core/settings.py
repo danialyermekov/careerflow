@@ -65,6 +65,7 @@ class Settings(EnvironmentSettings):
     # the username (without @) shows the "Follow in Telegram" button on the site.
     telegram_bot_token: SecretStr = SecretStr('')
     telegram_bot_username: str = ''
+    telegram_admin_chat_id: SecretStr = SecretStr('')
     # Load the models in a background thread at startup, so a visitor's first request does not wait.
     warm_up_on_start: bool = False
 

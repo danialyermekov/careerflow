@@ -13,6 +13,7 @@ frontend/dev-server.*.log
 
 /docs/*
 !/docs/architecture.md
+!/docs/launch-posts.md
 !/docs/ranking-evaluation.md
 !/docs/screenshots/
 /scripts/

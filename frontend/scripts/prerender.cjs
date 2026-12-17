@@ -58,8 +58,10 @@ const template = templateDOM.serialize()
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 function head(html, metadata, route) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escape(metadata.title)}</title>`)
+  const image = metadata.image || seo.image
   const attributes = { description: metadata.description, 'og:title': metadata.title, 'og:description': metadata.description,
-    'og:url': seo.origin + route, 'twitter:title': metadata.title, 'twitter:description': metadata.description }
+    'og:url': seo.origin + route, 'og:image': image, 'twitter:title': metadata.title, 'twitter:description': metadata.description,
+    'twitter:image': image }
   for (const [name, content] of Object.entries(attributes)) {
     const attribute = name.startsWith('og:') ? 'property' : 'name'
     html = html.replace(new RegExp(`<meta ${attribute}="${name}"[^>]*>`), `<meta ${attribute}="${name}" content="${escape(content)}"/>`)
