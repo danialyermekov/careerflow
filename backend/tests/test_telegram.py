@@ -255,17 +255,38 @@ def test_picture_goes_first_and_a_failed_one_does_not_hold_the_text_back():
     drawn, removed = [], []
     counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: week(), 'https://careerflow.live',
                                           removed.append, lambda chat: None, sleep=lambda _: None,
-                                          picture=lambda profession, lang, market: drawn.append(lang) or b'png')
+                                          picture=lambda profession, lang, market, new: drawn.append(lang) or b'png')
     assert calls == [('sendPhoto', 1), ('sendMessage', 1), ('sendPhoto', 2), ('sendPhoto', 3), ('sendMessage', 3)]
     assert counts == {'sent': 2, 'unsubscribed': 1, 'failed': 0, 'skipped': 0} and removed == [2] and drawn == ['ru']
 
 
-def test_chart_draws_a_png_with_or_without_enough_days_and_nothing_without_data():
-    from ingestion import digest_chart
-    skills = [{'skill': 'sql', 'share': 0.75, 'change': 0.05}, {'skill': 'power bi', 'share': 0.27, 'change': 0.0}]
-    month = [{'day': date(2026, 12, day), 'open': 100 + day, 'reconstructed': day < 3} for day in range(1, 22)]
-    for days, lang in ((month, 'ru'), (month[-2:], 'kk'), ([], 'en')):
-        picture = digest_chart.render('Data Analyst', lang, days, skills, date(2026, 12, 21))
-        assert picture is not None and picture.startswith(b'\x89PNG')
-    assert digest_chart.render('Data Analyst', 'en', month[-2:], []) is None
-    assert telegram_digest.chart('Data Analyst', 'ru', {'month': month, 'skills': skills, 'updated': date(2026, 12, 21)})
+def card_market(days=21):
+    market, _ = week()
+    market['skills'] = [{'skill': 'sql', 'share': 0.75, 'change': 0.05}, {'skill': 'excel', 'share': 0.4, 'change': -0.02},
+                        {'skill': '<script>', 'share': 0.1, 'change': 0}]
+    market.update(junior_open=4, salary={'groups': [{'currency': 'USD', 'count': 12, 'median': 3000, 'p25': 2000, 'p75': 4500}]},
+                  month=[{'day': date(2026, 12, day), 'open': 100 + day, 'reconstructed': day < 3} for day in range(1, days + 1)])
+    return market
+
+
+def test_card_shows_the_week_in_the_subscribers_language_and_escapes_text():
+    from ingestion import digest_card
+    page = digest_card.card_html('Data Analyst', 'ru', card_market(), 7)
+    assert '<h1>Аналитик данных</h1>' in page and 'Неделя до 21 дек' in page
+    for figure in ('>112<', '>20<', '>92<', '>4<', '+12 за 7 дней', '3\u202f000 USD', '2\u202f000–4\u202f500', '>7<'):
+        assert figure in page, figure
+    assert '+5 п.п.' in page and '\u22122 п.п.' in page and '<svg' in page
+    assert '<script>' not in page and '&lt;script&gt;' in page
+    short = digest_card.card_html('Data Analyst', 'kk', {**card_market(4), 'salary': {'groups': []}}, 0)
+    assert '<svg' not in short and 'тым аз' in short
+
+
+def test_card_renders_to_png_when_a_chromium_is_available():
+    import pytest
+    from ingestion import digest_card
+    try:
+        picture = digest_card.render('Data Analyst', 'en', card_market(), 7)
+    except Exception as error:  # no Playwright browser and no Chrome or Edge on this machine
+        pytest.skip(f'no Chromium: {error}')
+    assert picture.startswith(b'\x89PNG') and len(picture) > 20000
+    assert telegram_digest.card('Data Analyst', 'en', card_market(), []) is not None
