@@ -290,3 +290,21 @@ def test_card_renders_to_png_when_a_chromium_is_available():
         pytest.skip(f'no Chromium: {error}')
     assert picture.startswith(b'\x89PNG') and len(picture) > 20000
     assert telegram_digest.card('Data Analyst', 'en', card_market(), []) is not None
+
+
+def test_profile_fits_telegram_limits_and_is_set_in_every_language():
+    from application.telegram_bot import PROFILE
+    assert set(PROFILE) == {None, 'en', 'kk'}
+    for profile in PROFILE.values():
+        assert len(profile['description']) <= 512 and len(profile['short']) <= 120
+        assert set(profile['commands']) == {'start', 'stop'} and all(len(hint) <= 256 for hint in profile['commands'].values())
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = __import__('json').loads(request.content)
+        calls.append((request.url.path.rsplit('/', 1)[1], body.get('language_code')))
+        return httpx.Response(500 if body.get('language_code') == 'kk' and 'commands' in body else 200, json={})
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    assert telegram_digest.set_profile(telegram) == ['setMyCommands(kk)']
+    assert ('setMyDescription', None) in calls and ('setMyShortDescription', 'en') in calls and len(calls) == 9

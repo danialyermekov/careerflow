@@ -286,3 +286,52 @@ def _salary(posting: dict, text: dict) -> str | None:
     amount = _count(values[0]) if len(set(values)) == 1 else f'{_count(min(values))}–{_count(max(values))}'
     period = text['per'].get(str(posting.get('salary_period') or '').lower(), '')
     return f'{amount} {html.escape(str(posting["salary_currency"]).upper())}{period}'
+
+
+# The bot's own profile: the description on the empty chat before Start (up to 512 characters), the short
+# description on its profile page (up to 120) and the command hints. Telegram shows the version for the user's app
+# language and the default (None, Russian) otherwise. ingestion/telegram_digest.py sets them through the Bot API.
+PROFILE = {
+    None: {
+        'description': (
+            'Следите за IT-профессией без лишнего шума.\n\n'
+            'Каждый понедельник — карточка рынка по выбранной профессии:\n'
+            '• сколько вакансий открыто и как это изменилось за неделю\n'
+            '• в Казахстане, удалённо и для джуниоров\n'
+            '• какие навыки требуют чаще всего и какие растут\n'
+            '• зарплаты из вакансий\n'
+            '• новые вакансии со ссылками\n\n'
+            'Считаем только вакансии, на которые можно откликнуться из Казахстана. Данные собираются каждый день.\n\n'
+            '/start — выбрать профессию\n/stop — отписаться'),
+        'short': 'Еженедельная карточка IT-рынка Казахстана: вакансии, навыки, зарплаты по вашей профессии. careerflow.live',
+        'commands': {'start': 'выбрать профессию', 'stop': 'отписаться от дайджеста'},
+    },
+    'en': {
+        'description': (
+            'Follow one IT profession without the noise.\n\n'
+            'Every Monday, a market card for the profession you choose:\n'
+            '• how many vacancies are open and how that changed in a week\n'
+            '• in Kazakhstan, remote and open to juniors\n'
+            '• the skills asked for most and the ones rising\n'
+            '• salaries stated in postings\n'
+            '• new vacancies with links\n\n'
+            'Only vacancies you can apply to from Kazakhstan are counted. Collected every day.\n\n'
+            '/start — choose a profession\n/stop — unsubscribe'),
+        'short': "A weekly card of Kazakhstan's IT job market: vacancies, skills and salaries for your profession. careerflow.live",
+        'commands': {'start': 'choose a profession', 'stop': 'unsubscribe from the digest'},
+    },
+    'kk': {
+        'description': (
+            'IT мамандығын артық шусыз бақылаңыз.\n\n'
+            'Әр дүйсенбі сайын таңдаған мамандық бойынша нарық карточкасы:\n'
+            '• қанша бос орын ашық және апта ішінде қалай өзгерді\n'
+            '• Қазақстанда, қашықтан және джуниорларға\n'
+            '• қандай дағдылар жиі талап етіледі және қайсысы өсуде\n'
+            '• бос орындардағы жалақы\n'
+            '• сілтемелері бар жаңа бос орындар\n\n'
+            'Тек Қазақстаннан өтінім беруге болатын бос орындар саналады. Деректер күн сайын жиналады.\n\n'
+            '/start — мамандық таңдау\n/stop — жазылымды тоқтату'),
+        'short': 'Қазақстанның IT нарығының апталық карточкасы: мамандығыңыз бойынша бос орындар, дағдылар, жалақы. careerflow.live',
+        'commands': {'start': 'мамандық таңдау', 'stop': 'дайджесттен шығу'},
+    },
+}
