@@ -26,7 +26,7 @@ DAYS = 7
 OPEN_WINDOW = timedelta(days=30)  # the window the site's open postings come from
 API = 'https://api.telegram.org'
 PAUSE = 0.05  # Telegram allows about 30 messages a second to different chats
-RESEND_AFTER = timedelta(days=6)
+RESEND_AFTER = timedelta(hours=20)  # covers a rerun the same day; a test send days earlier does not block Monday
 
 
 class Telegram:

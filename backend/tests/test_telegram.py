@@ -128,7 +128,7 @@ def test_a_rerun_skips_chats_sent_this_week_and_a_network_error_fails_one_chat()
     telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
     subscriptions = [{'chat_id': 1, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': NOW - timedelta(hours=2)},
                      {'chat_id': 2, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': None},
-                     {'chat_id': 3, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': NOW - timedelta(days=7)}]
+                     {'chat_id': 3, 'profession': 'Data Analyst', 'lang': 'ru', 'last_sent_at': NOW - timedelta(days=4)}]
     marked = []
     counts = telegram_digest.send_digests(telegram, subscriptions, lambda profession: week(), 'https://careerflow.live',
                                           lambda chat: None, marked.append, sleep=lambda _: None, now=NOW)
