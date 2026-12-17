@@ -66,6 +66,10 @@ class Settings(EnvironmentSettings):
     telegram_bot_token: SecretStr = SecretStr('')
     telegram_bot_username: str = ''
     telegram_admin_chat_id: SecretStr = SecretStr('')
+    # hh.kz API application token and the contact hh asks for in HH-User-Agent: with them a tracked application
+    # added by an hh.kz link gets the posting's description and skills; without them only collected postings do.
+    hh_access_token: SecretStr = SecretStr('')
+    hh_contact_email: str = ''
     # Load the models in a background thread at startup, so a visitor's first request does not wait.
     warm_up_on_start: bool = False
 

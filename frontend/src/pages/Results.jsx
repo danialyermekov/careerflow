@@ -1796,7 +1796,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
     <div className={layoutClass} style={{ '--chat-w': `${chatSize.width}px` }}>
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
-        links={[{ href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
+        links={[...(user ? [{ href: '/#applications', label: t.applications.nav }] : []),
+          { href: '/market', label: t.shell.nav.market },
+          { href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
+          { href: '/juniors', label: t.shell.juniorsPage.nav },
           { href: '/learn', label: t.shell.practiceSql },
           { href: '/learn/python', label: t.shell.practicePython }]}
         crumbs={shellCrumbs}

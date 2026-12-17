@@ -304,6 +304,7 @@ async function applicationsRequest(path = '', options = {}) {
 export const getApplications = () => applicationsRequest()
 export const addApplication = entry => applicationsRequest('', { method: 'POST', body: JSON.stringify(entry) })
 export const updateApplication = (id, changes) => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const importVacancy = url => applicationsRequest('/import', { method: 'POST', body: JSON.stringify({ url }) })
 export const deleteApplication = id => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 // A Telegram chat linked to the account, for reminders about applications.

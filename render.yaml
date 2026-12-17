@@ -43,6 +43,12 @@ services:
         sync: false
       - key: TELEGRAM_BOT_USERNAME
         sync: false
+      # hh.kz application token and contact, as in the collect-vacancies workflow: an application added by an
+      # hh.kz link then gets the posting's description and skills. Empty: only postings CareerFlow collected do.
+      - key: HH_ACCESS_TOKEN
+        sync: false
+      - key: HH_CONTACT_EMAIL
+        sync: false
       # Free messages a day across the whole site; keeps a small prepaid key lasting.
       - key: GEMINI_DEMO_GLOBAL_DAILY_LIMIT
         value: "30"

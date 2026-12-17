@@ -6,13 +6,14 @@ import { SkeletonLines } from '../components/Skeleton'
 import { formatCount, formatDay } from '../components/MarketChart'
 import { skillLabel } from '../components/VacancyMatches'
 import { changeApplication, loadApplications, removeApplication, trackApplication, useApplications } from '../utils/useApplications'
-import { deleteTelegramLink, getTelegramLink, startTelegramLink } from '../utils/api'
+import { deleteTelegramLink, getTelegramLink, importVacancy, startTelegramLink } from '../utils/api'
 import { Login } from './Account'
 import styles from './Applications.module.css'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'no_response']
 const REASONS = ['', 'skills', 'experience', 'english', 'other', 'unknown']
 const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
+const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
 const day = (value, lang) => value ? formatDay(value.slice(0, 10), lang, { day: 'numeric', month: 'short' }) : ''
 
@@ -44,7 +45,7 @@ export default function Applications() {
       <ul className={styles.list}>{items.map(item => <ApplicationRow key={item.id} item={item} text={text} lang={lang} />)}</ul>
     </section>}
     {!!items.length && <TelegramReminders text={text.telegram} />}
-    <AddForm text={text} />
+    <AddForm text={text} lang={lang} />
   </main>
 }
 
@@ -150,7 +151,7 @@ function ApplicationRow({ item, text, lang }) {
     setBusy(true); setError(false)
     try { await removeApplication(item.id) } catch { setError(true); setBusy(false) }
   }
-  const origin = item.source ? SOURCE_NAMES[item.source] || item.source : text.manual
+  const origin = item.source ? SOURCE_NAMES[item.source] || item.source : siteOf(item.url) || text.manual
   const history = item.history.length > 1 ? item.history.map(event => `${text.statuses[event.status] || event.status} ${day(event.at, lang)}`).join(' → ') : ''
   const id = `application-${item.id}`
   return <li className={styles.row} aria-busy={busy || undefined}>
@@ -158,8 +159,15 @@ function ApplicationRow({ item, text, lang }) {
       {item.url
         ? <a className={styles.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
         : <span className={styles.title}>{item.title}</span>}
-      <p className={styles.meta}>{[item.company, origin, text.appliedOn(day(item.created_at, lang))].filter(Boolean).join(' · ')}</p>
+      <p className={styles.meta}>{[item.company, origin, item.published_at && text.published(day(item.published_at, lang)),
+        text.appliedOn(day(item.created_at, lang))].filter(Boolean).join(' · ')}</p>
+      {item.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
+        {item.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
       {history && <p className={styles.history}>{history}</p>}
+      {item.description && <details className={styles.noteBox}>
+        <summary>{text.description}</summary>
+        <p className={styles.description}>{item.description}</p>
+      </details>}
       <details className={styles.noteBox} open={!!item.note || undefined}>
         <summary>{text.note}</summary>
         <label className={styles.visuallyHidden} htmlFor={`${id}-note`}>{text.note}</label>
@@ -186,17 +194,39 @@ function ApplicationRow({ item, text, lang }) {
   </li>
 }
 
-function AddForm({ text }) {
-  const [form, setForm] = useState({ title: '', company: '', url: '' })
+const BLANK = { title: '', company: '', url: '' }
+const LINK = /^https?:\/\/\S+$/
+
+function AddForm({ text, lang }) {
+  const [form, setForm] = useState(BLANK)
+  // What the server read from the link; kept while the link in the form is the one it was read from.
+  const [found, setFound] = useState(null)
   const [status, setStatus] = useState('idle')
+  const read = async event => {
+    event.preventDefault()
+    const url = form.url.trim()
+    if (!LINK.test(url)) return
+    setStatus('reading')
+    try {
+      const data = await importVacancy(url)
+      setFound(data)
+      setForm({ title: data.title || '', company: data.company || '', url: data.url || url })
+      setStatus('idle')
+    } catch { setFound(null); setStatus('readError') }
+  }
   const submit = async event => {
     event.preventDefault()
-    if (!form.title.trim()) return
+    const title = form.title.trim(), company = form.company.trim(), url = form.url.trim()
+    if (!title) return
+    const details = found && found.url === url ? found : null
     setStatus('saving')
     try {
-      await trackApplication({ title: form.title.trim(), ...(form.company.trim() ? { company: form.company.trim() } : {}),
-        ...(form.url.trim() ? { url: form.url.trim() } : {}) })
-      setForm({ title: '', company: '', url: '' })
+      await trackApplication(details?.source && details.title === title
+        ? { source: details.source, source_id: details.source_id, ...(details.description ? { description: details.description } : {}) }
+        : { title, ...(company ? { company } : {}), ...(LINK.test(url) ? { url } : {}),
+            ...(details ? { skills: details.skills, ...(details.description ? { description: details.description } : {}),
+              ...(details.published_at ? { published_at: details.published_at } : {}) } : {}) })
+      setForm(BLANK); setFound(null)
       setStatus('idle')
     } catch { setStatus('error') }
   }
@@ -207,10 +237,25 @@ function AddForm({ text }) {
   return <section className={styles.card} aria-labelledby="applications-add">
     <h2 id="applications-add">{text.addTitle}</h2>
     <p className={styles.muted}>{text.addNote}</p>
+    <form className={styles.importForm} onSubmit={read}>
+      {field('url', 'url')}
+      <button type="submit" className={styles.secondary} disabled={status === 'reading' || !LINK.test(form.url.trim())}>
+        {status === 'reading' ? text.importing : text.importButton}
+      </button>
+    </form>
+    {status === 'readError' && <p className={styles.error} role="alert">{text.importError}</p>}
+    {found && found.url === form.url.trim() && <div className={styles.found}>
+      <p className={styles.muted}>{[text.importedFrom(found.site), found.published_at && text.published(day(found.published_at, lang))].filter(Boolean).join(' · ')}</p>
+      {found.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
+        {found.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
+      {found.description && <details className={styles.noteBox}>
+        <summary>{text.description}</summary>
+        <p className={styles.description}>{found.description}</p>
+      </details>}
+    </div>}
     <form className={styles.form} onSubmit={submit}>
       {field('title', 'text', true)}
       {field('company')}
-      {field('url', 'url')}
       <button type="submit" className={styles.primary} disabled={status === 'saving' || !form.title.trim()}>
         {status === 'saving' ? text.adding : text.add}
       </button>

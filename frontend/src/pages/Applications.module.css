@@ -43,7 +43,13 @@ a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .skills { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; max-width: 420px; }
 .skills li { display: flex; justify-content: space-between; gap: 16px; font-size: var(--text-ui); }
 
-.form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 12px; align-items: end; margin-top: 12px; }
+.form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 12px; }
+.importForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 12px; }
+.importForm .secondary { min-height: var(--control-md); font-size: var(--text-ui); }
+.found { margin-top: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.tags li { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
+.description { max-width: var(--measure); max-height: 320px; overflow: auto; margin: 8px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); white-space: pre-line; }
 
 @media (max-width: 760px) {
   .page { padding-top: 32px; }
@@ -53,5 +59,5 @@ a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
   .card { padding: 16px; }
   .row { flex-direction: column; align-items: stretch; gap: 12px; }
   .controls { width: 100%; }
-  .form { grid-template-columns: 1fr; }
+  .form, .importForm { grid-template-columns: 1fr; }
 }

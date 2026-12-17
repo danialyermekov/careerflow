@@ -74,13 +74,63 @@ test('a vacancy from another site is added from the form and an empty tracker po
   api.addApplication.mockResolvedValue(item('9', { source: null, source_id: null, title: 'QA Engineer', url: null }))
   await render(<Applications />)
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
-  const [title, company] = container.querySelectorAll('input')
+  const [, title, company] = container.querySelectorAll('input')
   await change(title, ' QA Engineer ')
   await change(company, 'Kolesa')
-  await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await act(async () => container.querySelectorAll('form')[1].dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   expect(api.addApplication).toHaveBeenCalledWith({ title: 'QA Engineer', company: 'Kolesa' })
   expect(container.textContent).toContain('QA Engineer')
   expect(container.textContent).toContain(translations.en.applications.manual)
+})
+
+const submitForm = async index => act(async () => container.querySelectorAll('form')[index].dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+
+test.each(['en', 'ru', 'kk'])('a vacancy link fills the form with what the page says (%s)', async lang => {
+  const text = translations[lang].applications
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0, answer_rate: null }) })
+  api.importVacancy.mockResolvedValue({ url: 'https://jobs.example/1', site: 'jobs.example', source: null, source_id: null,
+    title: 'Junior Data Analyst', company: 'Kolesa Group', description: 'We need SQL.', published_at: '2026-12-15T00:00:00+00:00',
+    skills: ['sql', 'python'], profession: 'Data Analyst' })
+  api.addApplication.mockResolvedValue(item('9', { source: null, source_id: null, title: 'Junior Data Analyst', company: 'Kolesa Group',
+    url: 'https://jobs.example/1', description: 'We need SQL.', published_at: '2026-12-15T00:00:00+00:00', skills: ['sql', 'python'] }))
+  await render(<Applications />, lang)
+  const [link, title, company] = container.querySelectorAll('input')
+  await change(link, 'https://jobs.example/1')
+  await submitForm(0)
+  expect(api.importVacancy).toHaveBeenCalledWith('https://jobs.example/1')
+  expect(title.value).toBe('Junior Data Analyst')
+  expect(company.value).toBe('Kolesa Group')
+  expect(container.textContent).toContain(text.importedFrom('jobs.example'))
+  expect(container.textContent).toContain('We need SQL.')
+
+  await submitForm(1)
+  expect(api.addApplication).toHaveBeenCalledWith({ title: 'Junior Data Analyst', company: 'Kolesa Group', url: 'https://jobs.example/1',
+    skills: ['sql', 'python'], description: 'We need SQL.', published_at: '2026-12-15T00:00:00+00:00' })
+  const row = container.querySelector('li[class*="row"]')
+  expect(row.textContent).toContain('jobs.example')
+  expect(row.textContent).toContain(text.description)
+  expect([...row.querySelectorAll('ul li')].map(li => li.textContent)).toEqual(['SQL', 'Python'])
+})
+
+test('a link the server cannot read leaves the form for typing', async () => {
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0, answer_rate: null }) })
+  api.importVacancy.mockRejectedValue(Object.assign(new Error('API error: 422'), { status: 422 }))
+  await render(<Applications />)
+  await change(container.querySelector('input'), 'https://www.linkedin.com/jobs/view/1')
+  await submitForm(0)
+  expect(container.querySelector('[role="alert"]').textContent).toBe(translations.en.applications.importError)
+})
+
+test('a collected posting read from its link is tracked as that posting', async () => {
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0, answer_rate: null }) })
+  api.importVacancy.mockResolvedValue({ url: 'https://hh.kz/vacancy/5', site: 'hh.kz', source: 'hh', source_id: '5', title: 'Data Analyst',
+    company: 'Kaspi.kz', description: 'Text', published_at: null, skills: ['sql'], profession: 'Data Analyst' })
+  api.addApplication.mockResolvedValue(item('5'))
+  await render(<Applications />)
+  await change(container.querySelector('input'), 'https://hh.kz/vacancy/5?from=x')
+  await submitForm(0)
+  await submitForm(1)
+  expect(api.addApplication).toHaveBeenCalledWith({ source: 'hh', source_id: '5', description: 'Text' })
 })
 
 test('signed-out visitors see the sign-in page instead of the tracker', async () => {
