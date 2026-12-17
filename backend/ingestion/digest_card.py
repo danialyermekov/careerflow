@@ -8,7 +8,7 @@ the links. Chromium comes from Playwright, installed with the `digest` extra (on
 import html
 from datetime import date
 
-from application.telegram_bot import local_name, skill_label
+from application.telegram_bot import local_name, skill_label, source_label
 
 WIDTH = 720           # CSS pixels; the PNG is twice that
 SKILLS_SHOWN = 6
@@ -19,7 +19,8 @@ TEXT = {
     'en': {
         'kicker': 'CareerFlow · market this week', 'scope': 'Week to {day} · vacancies open to Kazakhstan',
         'open': 'Open now', 'country': 'In Kazakhstan', 'remote': 'Remote', 'junior': 'Open to juniors',
-        'week': '{change} in 7 days', 'trend': 'Open vacancies by day', 'skills': 'Skills asked for',
+        'week': '{change} in 7 days', 'new_sources': 'Starting this week we include {sources}',
+        'trend': 'Open vacancies by day', 'skills': 'Skills asked for',
         'points': 'pp', 'salary': 'Stated salary', 'per_month': 'a month, median',
         'range': 'Middle half {p25}–{p75}', 'sample': 'From {count} postings in {currency}',
         'no_salary': 'Too few open postings state a salary to show a fair figure.',
@@ -29,7 +30,8 @@ TEXT = {
     'ru': {
         'kicker': 'CareerFlow · рынок за неделю', 'scope': 'Неделя до {day} · вакансии, доступные из Казахстана',
         'open': 'Открыто сейчас', 'country': 'В Казахстане', 'remote': 'Удалённо', 'junior': 'Для джуниоров',
-        'week': '{change} за 7 дней', 'trend': 'Открытые вакансии по дням', 'skills': 'Какие навыки требуют',
+        'week': '{change} за 7 дней', 'new_sources': 'С этой недели учитываем {sources}',
+        'trend': 'Открытые вакансии по дням', 'skills': 'Какие навыки требуют',
         'points': 'п.п.', 'salary': 'Зарплата в вакансиях', 'per_month': 'в месяц, медиана',
         'range': 'Средняя половина {p25}–{p75}', 'sample': 'По {count} вакансиям в {currency}',
         'no_salary': 'Зарплату указывают слишком мало открытых вакансий, чтобы показать честную цифру.',
@@ -39,7 +41,8 @@ TEXT = {
     'kk': {
         'kicker': 'CareerFlow · нарықтағы апта', 'scope': '{day} дейінгі апта · Қазақстаннан қолжетімді бос орындар',
         'open': 'Қазір ашық', 'country': 'Қазақстанда', 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
-        'week': '7 күнде {change}', 'trend': 'Күн бойынша ашық бос орындар', 'skills': 'Қандай дағдылар талап етіледі',
+        'week': '7 күнде {change}', 'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
+        'trend': 'Күн бойынша ашық бос орындар', 'skills': 'Қандай дағдылар талап етіледі',
         'points': 'п.п.', 'salary': 'Бос орындардағы жалақы', 'per_month': 'айына, медиана',
         'range': 'Ортаңғы жартысы {p25}–{p75}', 'sample': '{currency} валютасындағы {count} бос орын бойынша',
         'no_salary': 'Әділ сан көрсету үшін жалақыны көрсеткен ашық бос орындар тым аз.',
@@ -59,6 +62,8 @@ body { width:%(width)dpx; padding:28px; font-family:Inter, "Segoe UI", Arial, sa
 .kicker { font-size:12px; color:var(--text-3); letter-spacing:.01em; }
 h1 { margin:6px 0 4px; font-size:26px; font-weight:650; letter-spacing:-.02em; line-height:1.15; }
 .scope { font-size:13px; color:var(--text-soft); margin-bottom:18px; }
+.source-note { font-size:12px; color:var(--text-soft); background:var(--panel-strong); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; margin:-8px 0 14px; }
 .stats { display:grid; grid-template-columns:repeat(4, 1fr); border:1px solid var(--border); border-radius:10px;
   background:var(--panel); margin-bottom:14px; }
 .stats div { padding:14px 16px; }
@@ -76,6 +81,7 @@ h1 { margin:6px 0 4px; font-size:26px; font-weight:650; letter-spacing:-.02em; l
 .skills { margin:0; padding:0; list-style:none; }
 .skills li { display:grid; grid-template-columns:128px 1fr 38px 54px; align-items:center; gap:10px; padding:7px 0;
   border-top:1px solid var(--border); font-size:13px; }
+.skills.no-change li { grid-template-columns:128px 1fr 38px; }
 .skills li:first-child { border-top:0; padding-top:2px; }
 .skills b { font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .track { height:6px; border-radius:3px; background:var(--panel-strong); overflow:hidden; }
@@ -133,8 +139,9 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     esc = html.escape
     snapshot = market.get('snapshot') or {}
     updated = market.get('updated')
+    added_sources = market.get('new_sources') or []
     counted = [point for point in market.get('series') or [] if not point.get('reconstructed')]
-    change = counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 else None
+    change = counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 and not added_sources else None
 
     week = ''
     if change is not None:
@@ -155,11 +162,15 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     top = max((row['share'] for row in skills), default=1) or 1
     rows = []
     for row in skills:
-        label, tone = _signed(row.get('change', 0) * 100, f' {text["points"]}')
+        if added_sources:
+            change_cell = ''
+        else:
+            label, tone = _signed(row.get('change', 0) * 100, f' {text["points"]}')
+            change_cell = f'<span class="change {tone}">{esc(label) if tone != "flat" else ""}</span>'
         rows.append(f'<li><b>{esc(skill_label(row["skill"]))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
-                    f'</i></span><span class="share">{round(row["share"] * 100)}%</span>'
-                    f'<span class="change {tone}">{esc(label) if tone != "flat" else ""}</span></li>')
-    skills_card = (f'<section class="card"><h2>{esc(text["skills"])}</h2><ul class="skills">{"".join(rows)}</ul></section>'
+                    f'</i></span><span class="share">{round(row["share"] * 100)}%</span>{change_cell}</li>')
+    skills_class = 'skills no-change' if added_sources else 'skills'
+    skills_card = (f'<section class="card"><h2>{esc(text["skills"])}</h2><ul class="{skills_class}">{"".join(rows)}</ul></section>'
                    if rows else '')
 
     groups = (market.get('salary') or {}).get('groups') or []
@@ -175,12 +186,16 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
             f'<div class="note">{esc(text["new_note"])}</div></section></div>')
 
     scope = esc(text['scope'].format(day=_day(updated, lang))) if updated else ''
+    source_note = ''
+    if added_sources:
+        names = ', '.join(source_label(source) for source in added_sources)
+        source_note = f'<div class="source-note">{esc(text["new_sources"].format(sources=names))}</div>'
     return (f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">'
             f'<style>{STYLE % {"width": WIDTH}}</style></head><body>'
             f'<div class="kicker">{esc(text["kicker"])}</div><h1>{esc(local_name(profession, lang))}</h1>'
-            f'<div class="scope">{scope}</div><dl class="stats" style="grid-template-columns:repeat({columns}, 1fr)">{stats}</dl>{trend}'
+            f'<div class="scope">{scope}</div>{source_note}<dl class="stats" style="grid-template-columns:repeat({columns}, 1fr)">{stats}</dl>{trend}'
             f'<div class="grid">{skills_card}{side}</div>'
             f'<div class="footer"><span>careerflow.live</span><span>{esc(_day(updated, lang)) if updated else ""}</span></div>'
             '</body></html>')

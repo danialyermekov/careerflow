@@ -1,0 +1,38 @@
+name: Weekly usage report
+on:
+  schedule:
+    - cron: '37 5 * * 1'  # weekly, Monday 05:37 UTC (10:37 in Astana)
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Number of days to summarise'
+        type: string
+        default: '7'
+permissions:
+  contents: read
+concurrency:
+  group: weekly-usage-report
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked --no-dev
+        working-directory: backend
+      # Sends aggregated usage counts (no visitor IDs) to TELEGRAM_ADMIN_CHAT_ID.
+      # Without TELEGRAM_BOT_TOKEN or TELEGRAM_ADMIN_CHAT_ID it prints that there is nothing to do and exits 0.
+      - name: Send weekly usage report
+        run: uv run --locked --no-dev python usage_report.py --days "${DAYS:-7}" --telegram
+        working-directory: backend
+        env:
+          DAYS: ${{ inputs.days || '7' }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
