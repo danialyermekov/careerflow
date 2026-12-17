@@ -18,6 +18,7 @@
 .gapLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .missing { color: var(--warning); }
 .none { color: var(--text-3); }
+.actions { display: grid; justify-items: end; gap: 8px; }
 .open { white-space: nowrap; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-ui); }
 .open:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .paginationBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -33,4 +34,5 @@
   .panel { padding: 16px; }
   .list { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; gap: 6px; }
+  .actions { justify-items: start; }
 }

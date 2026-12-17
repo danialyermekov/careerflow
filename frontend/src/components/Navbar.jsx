@@ -97,6 +97,7 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
           </button>
           <div className={styles.preferences} id={settingsId} data-open={settingsOpen}>
           {targetResultId && <a className={styles.resultsLink} href={`/#results/${targetResultId}`}>{t.shell.myResults}</a>}
+          {user && <a className={styles.feedbackLink} href="/#applications">{t.applications.nav}</a>}
           <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
           <a className={styles.feedbackLink} href="/learn">{t.learn.nav}</a>
           <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>

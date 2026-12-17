@@ -5,6 +5,7 @@ import { track } from '../utils/usage'
 import { formatCount, formatDay } from './MarketChart'
 import { skillLabel } from './VacancyMatches'
 import { SkeletonLines } from './Skeleton'
+import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
 
 const PAGE = 20
@@ -45,7 +46,10 @@ export default function MarketVacancyList({ profession, place, level }) {
           job.published_at && formatDay(job.published_at.slice(0, 10), lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}</p>
         {!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skillLabel).join(', ')}</p>}
       </div>
-      <span className={styles.jobSource}>{SOURCE_NAMES[job.source] || job.source} ↗</span>
+      <div className={styles.jobSide}>
+        <span className={styles.jobSource}>{SOURCE_NAMES[job.source] || job.source} ↗</span>
+        <ApplyButton job={job} place={profession ? 'professions' : 'market'} />
+      </div>
     </li>)}</ul>}
     {status === 'done' && !total && <p className={styles.muted}>{text.emptyFiltered}</p>}
     {items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}

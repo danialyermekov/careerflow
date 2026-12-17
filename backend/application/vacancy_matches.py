@@ -30,7 +30,7 @@ SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'seni
 # Seniority labels from the sources, grouped into the levels the page shows; a missing label is 'unknown'.
 SENIORITY_LEVEL = {'intern': 'junior', 'entry-level': 'junior', 'mid-level': 'middle', 'senior': 'senior',
                    'manager': 'lead', 'director': 'lead'}
-PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'seniority', 'salary_min', 'salary_max',
+PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'source_id', 'seniority', 'salary_min', 'salary_max',
                  'salary_currency', 'salary_period', 'worldwide', 'is_remote', 'location_country', 'published_at')
 
 

@@ -1,0 +1,7 @@
+.button, .done { display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-tight); white-space: nowrap; text-decoration: none; cursor: pointer; }
+.button:hover:not(:disabled) { background: var(--bg-tertiary); }
+.button:disabled { color: var(--text-3); cursor: progress; }
+.done { border-color: var(--border); color: var(--success); }
+.signIn { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); white-space: nowrap; }
+.signIn:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.done:hover { text-decoration: underline; text-underline-offset: 3px; }

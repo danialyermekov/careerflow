@@ -283,3 +283,18 @@ export async function sendUsageEvent(event) {
     body: JSON.stringify(event),
   })
 }
+
+// Application tracker (signed-in users only).
+async function applicationsRequest(path = '', options = {}) {
+  const res = await authorizedFetch(`${BASE}/applications${path}`, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+  })
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+export const getApplications = () => applicationsRequest()
+export const addApplication = entry => applicationsRequest('', { method: 'POST', body: JSON.stringify(entry) })
+export const updateApplication = (id, changes) => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const deleteApplication = id => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
