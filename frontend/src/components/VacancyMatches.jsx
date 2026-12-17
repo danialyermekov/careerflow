@@ -47,7 +47,7 @@ const SKILL_LABELS = {
 }
 export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
 
-function salaryText(job, lang, t) {
+export function salaryText(job, lang, t) {
   if (!job.salary_min && !job.salary_max) return null
   const format = value => {
     try {

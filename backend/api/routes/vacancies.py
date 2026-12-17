@@ -10,7 +10,7 @@ from api.schemas.responses import MarketResponse, VacancyMatchesResponse
 from application.junior_market import junior_market
 from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
-from application.profession_pages import salary_summary
+from application.profession_pages import professions_overview, salary_summary
 from application.vacancy_matches import match_vacancies
 from core.logging import log_failure
 from infrastructure import database
@@ -57,13 +57,26 @@ def market(profession: str | None = Query(None, min_length=1, max_length=100), d
 def market_postings(profession: str | None = Query(None, min_length=1, max_length=100),
                     place: Literal['country', 'remote'] | None = None,
                     level: Literal['junior', 'junior-1-3'] | None = None,
+                    q: str | None = Query(None, max_length=100),
+                    has_salary: bool = False,
+                    source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
     """The open postings counted on the market page, newest first, with links to the originals."""
     try:
-        return market_vacancies.get(profession, place, level, offset, limit)
+        return market_vacancies.get(profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source)
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
+
+
+@router.get('/market/professions')
+def market_professions():
+    """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills."""
+    try:
+        return {'country': COUNTRY, 'items': professions_overview(market_vacancies.open_postings(None))}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market professions', error)
+        raise HTTPException(503, 'Professions data is unavailable right now.') from None
 
 
 @router.get('/market/juniors')
