@@ -1,10 +1,14 @@
+import csv
+import io
 import json
 
 import httpx
 import pytest
+from textual.widgets import Input
 
 from careerflow_cli.api import CareerFlowClient
-from careerflow_cli.app import CareerFlowApp, SplashScreen
+from careerflow_cli.app import CareerFlowApp, HelpScreen, SplashScreen
+from careerflow_cli.config import UserConfig
 from careerflow_cli.main import main
 
 MARKET_HISTORY = {
@@ -105,8 +109,10 @@ RECOMMEND_DATA = {
 }
 
 
-def mock_client() -> CareerFlowClient:
+def mock_client(recorded: list[tuple[str, str, dict[str, str]]] | None = None) -> CareerFlowClient:
     def handler(request: httpx.Request) -> httpx.Response:
+        if recorded is not None:
+            recorded.append((request.method, request.url.path, dict(request.url.params)))
         path = request.url.path
         if path == '/market/history':
             return httpx.Response(200, json=MARKET_HISTORY)
@@ -122,59 +128,142 @@ def mock_client() -> CareerFlowClient:
             return httpx.Response(200, json=RECOMMEND_DATA)
         return httpx.Response(404)
 
-    return CareerFlowClient('https://careerflow.live', transport=httpx.MockTransport(handler))
+    return CareerFlowClient('https://careerflow.live', retry_delay=0.0, transport=httpx.MockTransport(handler))
 
 
 @pytest.mark.asyncio
-async def test_tui_splash_navigation_filters_and_match_workflow():
-    client = mock_client()
-    app = CareerFlowApp(client=client, show_splash=True)
-    async with app.run_test(size=(120, 38)) as pilot:
+async def test_tui_wide_workflow_vim_keys_help_and_decoupled_vacancies(monkeypatch, tmp_path):
+    monkeypatch.setattr('careerflow_cli.app.save_config', lambda cfg: tmp_path / 'config.toml')
+    recorded: list[tuple[str, str, dict[str, str]]] = []
+    client = mock_client(recorded)
+    app = CareerFlowApp(client=client, show_splash=True, config=UserConfig())
+    async with app.run_test(size=(150, 45)) as pilot:
         await pilot.pause()
         assert isinstance(app.screen, SplashScreen)
-        # Any key dismisses the pixel logo splash into the multi-zone dashboard.
         await pilot.press('enter')
         await pilot.pause()
         assert not isinstance(app.screen, SplashScreen)
 
-        # Market tab loaded professions & ticker
-        assert len(app.query_one('#market-prof-table').rows) == 3  # All + 2 professions
+        # `e` (1-3 yrs) is hidden on Market tab.
+        assert app.check_action('toggle_experience', ()) is False
 
-        # Switch to Juniors tab with key '2' and toggle 1-3 years
+        # Filter bug check: "install" must NOT match "All professions".
+        await pilot.press('slash')
+        assert isinstance(app.focused, Input)
+        app.query_one('#market-prof-search', Input).value = 'install'
+        await pilot.pause()
+        assert len(app.query_one('#market-prof-table').rows) == 0
+        app.query_one('#market-prof-search', Input).value = ''
+        await pilot.press('escape')
+        await pilot.pause()
+        assert not isinstance(app.focused, Input)
+
+        # Vim j/k navigation works on the profession table.
+        table = app.query_one('#market-prof-table')
+        assert table.cursor_row == 0
+        await pilot.press('j')
+        await pilot.pause()
+        assert table.cursor_row == 1
+        await pilot.press('k')
+        await pilot.pause()
+        assert table.cursor_row == 0
+
+        # Help modal opens on `?` and closes on `Esc`.
+        await pilot.press('question_mark')
+        await pilot.pause()
+        assert isinstance(app.screen, HelpScreen)
+        await pilot.press('escape')
+        await pilot.pause()
+        assert not isinstance(app.screen, HelpScreen)
+
+        # Switch to Juniors tab -> `e` is enabled and toggles 1-3 years!
         await pilot.press('2')
         await pilot.pause()
-        assert app.query_one('#switcher').current == 'pane-juniors'
-        await pilot.click('#jf-1-3')
+        assert app.check_action('toggle_experience', ()) is True
+        await pilot.press('e')
         await pilot.pause()
         assert '472' in str(app.query_one('#jkpi-open').render())
 
-        # Switch to Vacancies tab with key '3'
+        # Vacancies tab stays independent of Market selection (profession param is absent).
         await pilot.press('3')
         await pilot.pause()
-        assert app.query_one('#switcher').current == 'pane-vacancies'
+        vac_calls = [params for _, path, params in recorded if path == '/market/vacancies']
+        assert vac_calls and 'profession' not in vac_calls[-1]
         assert len(app.query_one('#vac-table').rows) == 2
-        assert 'Kaspi.kz' in str(app.query_one('#vac-detail-body').render())
 
-        # Switch to Match tab with key '4' and trigger a preset match
+        # Salary-only filter narrows to the 1 posting with a salary.
+        await pilot.click('#vf-salary-only')
+        await pilot.pause()
+        assert len(app.query_one('#vac-table').rows) == 1
+
+        # Match tab preset & language cycle.
         await pilot.press('4')
         await pilot.pause()
-        assert app.query_one('#switcher').current == 'pane-match'
         await pilot.click('#preset-data')
         await pilot.pause()
-        assert len(app.query_one('#match-table').rows) == 3
-        gap_text = str(app.query_one('#match-gap-body').render())
-        assert 'Data Analyst' in gap_text and 'Power BI' in gap_text and 'Power BI Free' in gap_text
+        assert 'Power BI Free' in str(app.query_one('#match-gap-body').render())
+        await pilot.press('l')
+        await pilot.pause()
+        assert app._lang == 'ru'
     await client.aclose()
 
 
-def test_cli_json_and_rich_subcommands(capsys):
-    for argv, key in (
-        (['market', '--json'], 'snapshot'),
-        (['juniors', '--experience', '1-3', '--json'], 'junior'),
-        (['vacancies', '--level', 'junior', '--json'], 'items'),
-        (['match', 'python, sql', '--json'], 'top_profession'),
-    ):
-        client = mock_client()
-        assert main(argv, client=client) == 0
-        parsed = json.loads(capsys.readouterr().out)
-        assert key in parsed
+@pytest.mark.asyncio
+async def test_tui_narrow_100x32_and_network_error_state():
+    client = mock_client()
+    app = CareerFlowApp(client=client, show_splash=False, config=UserConfig())
+    async with app.run_test(size=(100, 32)) as pilot:
+        await pilot.pause()
+        assert app.screen.has_class('-narrow')
+        assert app.screen.has_class('-short')
+        assert 'upd 17 Dec' in str(app.query_one('#hud-ticker').render())
+        for key in ('2', '3', '4'):
+            await pilot.press(key)
+            await pilot.pause()
+    await client.aclose()
+
+    def failing_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError('down', request=request)
+
+    offline = CareerFlowClient('https://careerflow.live', retries=0, retry_delay=0.0, transport=httpx.MockTransport(failing_handler))
+    offline_app = CareerFlowApp(client=offline, show_splash=True, config=UserConfig())
+    async with offline_app.run_test(size=(100, 32)) as pilot:
+        await pilot.pause(0.2)
+        assert isinstance(offline_app.screen, SplashScreen)
+        assert 'error:' in str(offline_app.screen.query_one('#splash-status').render())
+    await offline.aclose()
+
+
+def test_cli_subcommands_validation_aliases_csv_and_json(capsys):
+    # Empty match returns exit code 2 without hitting the server.
+    assert main(['match', '   '], client=mock_client()) == 2
+    assert 'Provide at least one skill' in capsys.readouterr().out
+
+    # Unknown profession returns exit code 2 with suggestions.
+    assert main(['market', 'data analist'], client=mock_client()) == 2
+    assert 'Data Analyst' in capsys.readouterr().out
+
+    # Case-insensitive alias + --place KZ work cleanly.
+    recorded: list[tuple[str, str, dict[str, str]]] = []
+    assert main(['market', 'da', '--place', 'KZ', '--json'], client=mock_client(recorded)) == 0
+    _ = json.loads(capsys.readouterr().out)
+    assert ('GET', '/market/history', {'profession': 'Data Analyst', 'days': '30', 'place': 'country'}) in recorded
+
+    # Professions, profession, juniors, learn, vacancies --csv.
+    assert main(['professions', '--json'], client=mock_client()) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 20
+
+    assert main(['profession', 'аналитик данных', '--json'], client=mock_client()) == 0
+    prof_out = json.loads(capsys.readouterr().out)
+    assert prof_out['profession'] == 'Data Analyst' and prof_out['url'].endswith('/professions/data-analyst')
+
+    assert main(['juniors'], client=mock_client()) == 0
+    jun_text = capsys.readouterr().out
+    assert 'Where entry is easier' in jun_text and 'Beeline' in jun_text
+
+    assert main(['vacancies', '--csv'], client=mock_client()) == 0
+    rows = list(csv.reader(io.StringIO(capsys.readouterr().out)))
+    assert rows[0][0] == 'title' and len(rows) == 3
+
+    assert main(['learn'], client=mock_client()) == 0
+    assert '/learn/python' in capsys.readouterr().out

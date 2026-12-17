@@ -2,45 +2,65 @@
 
 Terminal dashboard and CLI for Kazakhstan's IT job market, backed by [careerflow.live](https://careerflow.live).
 
-## Run locally
+## Install
 
-From `cli/`:
+Once merged to `main`, install directly without cloning:
+
+```bash
+uv tool install "git+https://github.com/danialyermekov/careerflow#subdirectory=cli"
+```
+
+Or run locally from `cli/`:
 
 ```bash
 uv sync --extra dev
 uv run careerflow
 ```
 
-Skip the full-screen pixel logo splash:
-
-```bash
-uv run careerflow --no-splash
-```
-
-Point at a local backend instead of production:
-
-```bash
-uv run careerflow --api-url http://127.0.0.1:8000
-```
+Global flags:
+- `--no-splash` — skip the full-screen pixel `CF` logo splash
+- `--lang en|ru|kk` — interface and recommendation language
+- `--api-url URL` — point at a local server (e.g. `http://127.0.0.1:8000`) instead of `careerflow.live`
+- `--no-color` — disable ANSI colors (also honours standard `NO_COLOR=1`)
 
 ## Non-interactive commands
 
 ```bash
-uv run careerflow market
-uv run careerflow market "Data Analyst" --place country
-uv run careerflow juniors
-uv run careerflow juniors --experience 1-3 --json
-uv run careerflow vacancies --level junior --limit 10
-uv run careerflow match "python, sql, fastapi, docker"
+careerflow market
+careerflow market "data analyst" --place kz
+careerflow market da --level junior
+careerflow professions
+careerflow profession "аналитик данных"
+careerflow juniors
+careerflow juniors --experience 1-3 --json
+careerflow vacancies --profession qa --place kz --salary-only --limit 15
+careerflow vacancies --level junior --csv > junior_jobs.csv
+careerflow vacancies --profession ml --watch 300
+careerflow match "python, sql, fastapi, docker" --save
+careerflow learn
+careerflow config --lang ru --place kz
 ```
+
+Profession names are matched case-insensitively across English, Russian, Kazakh, slugs, and short aliases (`da`, `ds`, `de`, `ba`, `ml`, `qa`, `pm`, `fe`, `be`, `fs`, `devops`, `sec`, `sysadmin`, `1c`). `--place` accepts `kz`, `kazakhstan`, `country`, or `remote`.
 
 ## TUI hotkeys
 
 - `1`–`4`: switch between Market, Juniors, Vacancies, and Match
-- `j` / `k` or arrows: navigate rows
-- `o`: open selected posting / top course / web page in browser
+- `j` / `k` or arrows: move row cursor in the active table
+- `Enter`: select profession immediately or submit skills
+- `/`: jump to the search / skills input
+- `Esc`: leave input back to the table (or close help/splash)
+- `o`: open selected posting, profession page, or top course in your browser
+- `e`: toggle `Juniors only / Plus 1-3 yrs` (on Juniors tab)
+- `t`: open `@careerflow_live_bot?start=juniors` in Telegram (on Juniors tab)
+- `l`: switch language (`en` / `ru` / `kk`) and save to config
 - `r`: clear cache and refresh live data from `careerflow.live`
+- `?`: open keyboard help modal
 - `q`: quit
+
+## Configuration
+
+Defaults live in `~/.config/careerflow/config.toml` (or `%APPDATA%\careerflow\config.toml` on Windows) and store `lang`, `default_place`, `api_url`, and saved `skills`.
 
 ## Packaging (uvx / Scoop)
 

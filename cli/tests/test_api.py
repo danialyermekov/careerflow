@@ -19,7 +19,7 @@ async def test_client_caches_get_requests_and_sends_guest_token():
             return httpx.Response(200, json={'top_profession': 'Data Analyst', 'final_scores': {'Data Analyst': 0.9}, 'skills': body['skills']})
         return httpx.Response(404)
 
-    async with CareerFlowClient('https://careerflow.live', transport=httpx.MockTransport(handler)) as client:
+    async with CareerFlowClient('https://careerflow.live', retry_delay=0.0, transport=httpx.MockTransport(handler)) as client:
         first = await client.market_history(profession='Data Analyst', days=30)
         second = await client.market_history(profession='Data Analyst', days=30)
         assert first == second and len(calls) == 1
@@ -33,16 +33,29 @@ async def test_client_caches_get_requests_and_sends_guest_token():
 
 
 @pytest.mark.asyncio
-async def test_client_raises_clear_errors_on_rate_limit_and_http_failures():
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == '/recommend':
-            return httpx.Response(429, json={'detail': 'slow down'})
-        return httpx.Response(503, json={'detail': 'unavailable'})
+async def test_client_retries_transient_503_and_429_and_surfaces_final_errors():
+    attempts = {'history': 0, 'juniors': 0}
 
-    async with CareerFlowClient('https://careerflow.live', transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(ApiError, match='HTTP 503'):
-            await client.market_juniors()
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == '/market/history':
+            attempts['history'] += 1
+            if attempts['history'] == 1:
+                return httpx.Response(503)
+            return httpx.Response(200, json={'snapshot': {'open': 42}})
+        if request.url.path == '/market/juniors':
+            attempts['juniors'] += 1
+            return httpx.Response(429, headers={'Retry-After': '0'})
+        raise httpx.ConnectError('offline', request=request)
+
+    async with CareerFlowClient('https://careerflow.live', retries=1, retry_delay=0.0, transport=httpx.MockTransport(handler)) as client:
+        ok = await client.market_history()
+        assert ok['snapshot']['open'] == 42 and attempts['history'] == 2
+
         with pytest.raises(ApiError, match='Rate limit'):
+            await client.market_juniors()
+        assert attempts['juniors'] == 2
+
+        with pytest.raises(ApiError, match='Cannot reach'):
             await client.recommend(['python'])
 
 
