@@ -48,7 +48,9 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
-  const since = data?.counted_since ? formatDay(data.counted_since, lang) : null
+  // The chart below starts at the first day of the series, so the line above it names that day too.
+  const first = data?.series?.[0]?.day || data?.counted_since
+  const since = first ? formatDay(first, lang) : null
   const previewData = previewMarket.status === 'done' ? previewMarket.data : null
   const professionCount = data?.professions?.length || tracks.length
 
