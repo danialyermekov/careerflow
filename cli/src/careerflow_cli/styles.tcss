@@ -1,0 +1,335 @@
+Screen {
+    background: #0A0A0B;
+    color: #FAFAFA;
+    layers: base;
+}
+
+/* ─── Full-screen pixel splash ─────────────────────────────────────── */
+SplashScreen {
+    background: #0A0A0B;
+    align: center middle;
+}
+
+#splash-box {
+    width: auto;
+    height: auto;
+    padding: 2 5;
+    align: center middle;
+    content-align: center middle;
+    border: heavy #27272A;
+    background: #0A0A0B;
+}
+
+#splash-logo {
+    width: auto;
+    height: auto;
+    content-align: center middle;
+    margin-bottom: 1;
+}
+
+#splash-title {
+    width: 100%;
+    text-align: center;
+    color: #FAFAFA;
+    text-style: bold;
+    margin-bottom: 0;
+}
+
+#splash-sub {
+    width: 100%;
+    text-align: center;
+    color: #71717A;
+    margin-bottom: 1;
+}
+
+#splash-status {
+    width: 100%;
+    text-align: center;
+    color: #16A34A;
+}
+
+/* ─── Top HUD bar ──────────────────────────────────────────────────── */
+#hud {
+    dock: top;
+    height: 3;
+    background: #111113;
+    border-bottom: solid #27272A;
+    padding: 0 1;
+    align-vertical: middle;
+}
+
+#hud-brand {
+    width: auto;
+    color: #FAFAFA;
+    text-style: bold;
+    padding: 0 2 0 1;
+    content-align: left middle;
+}
+
+#hud-tabs {
+    width: auto;
+    height: 100%;
+    align-vertical: middle;
+}
+
+.tab-btn {
+    min-width: 12;
+    height: 1;
+    border: none;
+    background: #18181B;
+    color: #A1A1AA;
+    margin: 0 1 0 0;
+    padding: 0 1;
+}
+
+.tab-btn:hover {
+    background: #27272A;
+    color: #FAFAFA;
+}
+
+.tab-btn.-active {
+    background: #FAFAFA;
+    color: #0A0A0B;
+    text-style: bold;
+}
+
+#hud-ticker {
+    width: 1fr;
+    content-align: right middle;
+    color: #A1A1AA;
+    padding-right: 1;
+}
+
+/* ─── Main workspace switcher ──────────────────────────────────────── */
+#switcher {
+    height: 1fr;
+    padding: 1 1 0 1;
+}
+
+.tab-pane {
+    height: 1fr;
+    width: 1fr;
+}
+
+/* ─── Multi-zone panels ────────────────────────────────────────────── */
+.zone {
+    background: #111113;
+    border: solid #27272A;
+    border-title-color: #A1A1AA;
+    border-title-background: #111113;
+    padding: 0 1;
+}
+
+.zone:focus-within {
+    border: solid #71717A;
+    border-title-color: #FAFAFA;
+}
+
+.split-h {
+    height: 1fr;
+    width: 1fr;
+}
+
+.split-v {
+    height: 1fr;
+    width: 1fr;
+}
+
+.col-left-narrow {
+    width: 34%;
+    min-width: 30;
+    height: 1fr;
+    margin-right: 1;
+}
+
+.col-right-wide {
+    width: 1fr;
+    height: 1fr;
+}
+
+.col-half-l {
+    width: 1fr;
+    height: 1fr;
+    margin-right: 1;
+}
+
+.col-half-r {
+    width: 1fr;
+    height: 1fr;
+}
+
+.col-vac-list {
+    width: 58%;
+    height: 1fr;
+    margin-right: 1;
+}
+
+.col-vac-detail {
+    width: 42%;
+    height: 1fr;
+}
+
+/* ─── Filter / KPI bars ────────────────────────────────────────────── */
+.toolbar {
+    height: 3;
+    align-vertical: middle;
+    margin-bottom: 1;
+}
+
+.pill {
+    min-width: 8;
+    height: 1;
+    border: none;
+    background: #18181B;
+    color: #A1A1AA;
+    margin-right: 1;
+    padding: 0 1;
+}
+
+.pill:hover {
+    background: #27272A;
+    color: #FAFAFA;
+}
+
+.pill.-active {
+    background: #16A34A;
+    color: #0A0A0B;
+    text-style: bold;
+}
+
+.kpi-row {
+    height: 5;
+    margin-bottom: 1;
+}
+
+.kpi-tile {
+    width: 1fr;
+    height: 100%;
+    background: #111113;
+    border: solid #27272A;
+    padding: 0 1;
+    margin-right: 1;
+    content-align: left middle;
+}
+
+.kpi-tile-last {
+    margin-right: 0;
+}
+
+#market-trend-zone {
+    height: 12;
+    margin-bottom: 1;
+}
+
+#market-bottom {
+    height: 1fr;
+}
+
+#juniors-skills-zone {
+    height: 55%;
+    margin-bottom: 1;
+}
+
+#juniors-meta-zone {
+    height: 45%;
+}
+
+/* ─── Inputs & DataTables ──────────────────────────────────────────── */
+Input {
+    height: 3;
+    background: #0A0A0B;
+    border: solid #27272A;
+    color: #FAFAFA;
+    margin-bottom: 1;
+}
+
+Input:focus {
+    border: solid #16A34A;
+}
+
+#vac-search, #match-input {
+    width: 1fr;
+    margin-right: 1;
+    margin-bottom: 0;
+}
+
+.action-btn {
+    min-width: 10;
+    height: 3;
+    border: solid #3F3F46;
+    background: #18181B;
+    color: #FAFAFA;
+    margin-right: 1;
+}
+
+.action-btn:hover {
+    background: #27272A;
+    border: solid #FAFAFA;
+}
+
+.action-btn-primary {
+    border: solid #16A34A;
+    background: #16A34A;
+    color: #0A0A0B;
+    text-style: bold;
+}
+
+.action-btn-primary:hover {
+    background: #22C55E;
+}
+
+VerticalScroll {
+    scrollbar-background: #111113;
+    scrollbar-color: #3F3F46;
+    scrollbar-color-hover: #71717A;
+    scrollbar-color-active: #A1A1AA;
+    scrollbar-size-vertical: 1;
+}
+
+DataTable {
+    height: 1fr;
+    background: #111113;
+    color: #E4E4E7;
+    scrollbar-background: #111113;
+    scrollbar-color: #3F3F46;
+    scrollbar-color-hover: #71717A;
+    scrollbar-color-active: #A1A1AA;
+    scrollbar-size-vertical: 1;
+}
+
+DataTable > .datatable--header {
+    background: #18181B;
+    color: #A1A1AA;
+    text-style: bold;
+}
+
+DataTable > .datatable--cursor {
+    background: #27272A;
+    color: #FAFAFA;
+    text-style: bold;
+}
+
+.scroll-body {
+    height: 1fr;
+    padding: 0 1;
+}
+
+#vac-open-btn {
+    margin-top: 1;
+    width: 100%;
+}
+
+Footer {
+    background: #111113;
+    color: #A1A1AA;
+}
+
+Footer > .footer--key {
+    background: #27272A;
+    color: #FAFAFA;
+    text-style: bold;
+}
+
+Footer > .footer--description {
+    color: #A1A1AA;
+}

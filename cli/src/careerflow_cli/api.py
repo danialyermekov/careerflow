@@ -1,0 +1,139 @@
+"""HTTP client for CareerFlow's public JSON API (careerflow.live by default).
+
+Caches read-only GET responses in memory for a short TTL so navigating professions and tabs
+in the TUI feels instant without hammering Render.
+"""
+import os
+import secrets
+import time
+from typing import Any, Self
+
+import httpx
+
+from careerflow_cli import __version__
+
+DEFAULT_API_URL = 'https://careerflow.live'
+DEFAULT_CACHE_TTL = 300.0
+SOURCE_NAMES = {
+    'hh': 'hh.kz',
+    'freehire': 'freehire.me',
+    'himalayas': 'Himalayas',
+    'remoteok': 'Remote OK',
+}
+
+
+def source_name(source: str | None) -> str:
+    if not source:
+        return ''
+    return SOURCE_NAMES.get(source.lower(), source)
+
+
+class ApiError(RuntimeError):
+    """Raised when CareerFlow's API returns an error or cannot be reached."""
+
+
+class CareerFlowClient:
+    """Thin async client for CareerFlow's public endpoints with in-memory TTL caching."""
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        *,
+        timeout: float = 20.0,
+        cache_ttl: float = DEFAULT_CACHE_TTL,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        resolved = (base_url or os.environ.get('CAREERFLOW_API_URL') or DEFAULT_API_URL).rstrip('/')
+        self.base_url = resolved
+        self.cache_ttl = cache_ttl
+        self._guest_token = secrets.token_hex(32)
+        self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], tuple[float, Any]] = {}
+        self._client = httpx.AsyncClient(
+            base_url=self.base_url,
+            timeout=timeout,
+            transport=transport,
+            headers={
+                'User-Agent': f'careerflow-cli/{__version__}',
+                'Accept': 'application/json',
+                'X-Guest-Token': self._guest_token,
+            },
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
+
+    def clear_cache(self) -> None:
+        self._cache.clear()
+
+    async def _get(self, path: str, params: dict[str, Any] | None = None, *, fresh: bool = False) -> Any:
+        clean = {k: str(v) for k, v in (params or {}).items() if v is not None and v != ''}
+        key = (path, tuple(sorted(clean.items())))
+        now = time.monotonic()
+        if not fresh and key in self._cache:
+            expires_at, cached = self._cache[key]
+            if expires_at > now:
+                return cached
+        try:
+            response = await self._client.get(path, params=clean)
+        except httpx.HTTPError as error:
+            raise ApiError(f'Cannot reach {self.base_url}: {type(error).__name__}') from error
+        if response.status_code >= 400:
+            raise ApiError(f'API {path} returned HTTP {response.status_code}')
+        data = response.json()
+        self._cache[key] = (now + self.cache_ttl, data)
+        return data
+
+    async def market_history(
+        self,
+        *,
+        profession: str | None = None,
+        days: int = 30,
+        place: str | None = None,
+        level: str | None = None,
+        fresh: bool = False,
+    ) -> dict[str, Any]:
+        return await self._get(
+            '/market/history',
+            {'profession': profession, 'days': days, 'place': place, 'level': level},
+            fresh=fresh,
+        )
+
+    async def market_juniors(self, *, experience: str | None = None, fresh: bool = False) -> dict[str, Any]:
+        return await self._get('/market/juniors', {'experience': experience}, fresh=fresh)
+
+    async def market_salaries(self, profession: str, *, fresh: bool = False) -> dict[str, Any]:
+        return await self._get('/market/salaries', {'profession': profession}, fresh=fresh)
+
+    async def market_vacancies(
+        self,
+        *,
+        profession: str | None = None,
+        place: str | None = None,
+        level: str | None = None,
+        offset: int = 0,
+        limit: int = 20,
+        fresh: bool = False,
+    ) -> dict[str, Any]:
+        return await self._get(
+            '/market/vacancies',
+            {'profession': profession, 'place': place, 'level': level, 'offset': offset, 'limit': limit},
+            fresh=fresh,
+        )
+
+    async def recommend(self, skills: list[str], *, lang: str = 'en') -> dict[str, Any]:
+        clean = [skill.strip() for skill in skills if skill.strip()]
+        try:
+            response = await self._client.post('/recommend', json={'skills': clean, 'lang': lang})
+        except httpx.HTTPError as error:
+            raise ApiError(f'Cannot reach {self.base_url}: {type(error).__name__}') from error
+        if response.status_code == 429:
+            raise ApiError('Rate limit reached on /recommend. Try again in a minute.')
+        if response.status_code >= 400:
+            raise ApiError(f'API /recommend returned HTTP {response.status_code}')
+        return response.json()
