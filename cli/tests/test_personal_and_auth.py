@@ -526,3 +526,53 @@ async def test_tui_picker_alias_priority_and_in_tui_login_modal(
         assert '-hidden' not in app.query_one('#apps-login-btn', Button).classes
 
     await client.aclose()
+
+
+async def test_tui_market_left_panel_updates_on_filter_and_login_handles_405() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        p = request.url.path
+        if p == '/market/history':
+            if request.url.params.get('level') == 'junior':
+                return httpx.Response(200, json={
+                    **SAMPLE_HISTORY,
+                    'snapshot': {'open': 163, 'country': 61, 'remote': 102, 'sources': {'hh': 64}},
+                    'professions': [
+                        {'profession': 'Data Analyst', 'open': 18, 'change': 2},
+                        {'profession': 'QA Engineer', 'open': 14, 'change': 0},
+                    ],
+                })
+            return httpx.Response(200, json={
+                **SAMPLE_HISTORY,
+                'professions': [
+                    {'profession': 'Data Analyst', 'open': 285, 'change': 12},
+                    {'profession': 'QA Engineer', 'open': 175, 'change': 3},
+                ],
+            })
+        if p == '/market/juniors':
+            return httpx.Response(200, json=SAMPLE_JUNIORS)
+        if p == '/cli/auth/start':
+            return httpx.Response(405, json={'detail': 'Method Not Allowed'})
+        return httpx.Response(404)
+
+    client = CareerFlowClient(transport=httpx.MockTransport(handler), retries=0)
+    app = CareerFlowApp(client=client, show_splash=False, config=UserConfig(lang='ru'))
+    async with app.run_test(size=(120, 32)) as pilot:
+        await pilot.pause(0.25)
+        table = app.query_one('#market-prof-table', DataTable)
+        assert table.get_row('Data Analyst')[1] == '285'
+
+        # Click Junior filter -> left professions table updates to filtered counts (18, 14)
+        await pilot.click('#mf-level-junior')
+        await pilot.pause(0.25)
+        assert table.get_row('Data Analyst')[1] == '18'
+        assert table.get_row('__all__')[1] == '32'
+
+        # Press `u` when backend returns 405 -> shows clear undeployed explanation and hides Open browser button
+        await pilot.press('u')
+        await pilot.pause(0.2)
+        from textual.widgets import Button
+
+        assert 'PR #115' in str(app.screen.query_one('#login-prompt', Static).render())
+        assert '-hidden' in app.screen.query_one('#login-open-btn', Button).classes
+
+    await client.aclose()

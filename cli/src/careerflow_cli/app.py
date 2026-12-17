@@ -259,7 +259,7 @@ class LoginScreen(ModalScreen[bool]):
             yield Static('---- ----', id='login-code')
             yield Static('', id='login-status')
             with Horizontal(id='login-actions'):
-                yield Button(str(strings['login_open_browser']), id='login-open-btn', classes='action-btn action-btn-primary')
+                yield Button(str(strings['login_open_browser']), id='login-open-btn', classes='action-btn action-btn-primary -hidden')
                 yield Button(str(strings['login_cancel']), id='login-cancel-btn', classes='action-btn')
 
     def on_mount(self) -> None:
@@ -271,7 +271,7 @@ class LoginScreen(ModalScreen[bool]):
         try:
             started = await self._client.cli_auth_start(default_device_name())
         except ApiError as error:
-            msg = str(strings['login_unavailable']) if error.status_code == 404 else str(error)
+            msg = str(strings['login_unavailable']) if error.status_code in {404, 405} else str(error)
             self.query_one('#login-prompt', Static).update(f'[{RED}]{msg}[/]')
             self.query_one('#login-code', Static).update('—')
             return
@@ -285,6 +285,7 @@ class LoginScreen(ModalScreen[bool]):
 
         self.query_one('#login-prompt', Static).update(str(strings['login_prompt']))
         self.query_one('#login-code', Static).update(user_code)
+        self.query_one('#login-open-btn', Button).remove_class('-hidden')
         status_text = Text()
         status_text.append(url, style=f'underline {GREEN} link {url}')
         status_text.append('\n' + str(strings['login_waiting']), style=TEXT_MUTED)
@@ -390,6 +391,8 @@ class CareerFlowApp(App[None]):
 
         # Market tab state
         self._all_professions: list[dict[str, Any]] = []
+        self._market_professions: list[dict[str, Any]] = []
+        self._populating_profs: bool = False
         self._selected_profession: str | None = None
         self._market_place: str = self._config.default_place
         self._market_level: str = ''
@@ -1003,6 +1006,7 @@ class CareerFlowApp(App[None]):
             return
 
         self._all_professions = list(history.get('professions') or [])
+        self._market_professions = list(self._all_professions)
         self._populate_professions_table()
         self._render_market_data(history, salary=None)
         self._render_juniors_data(juniors)
@@ -1023,17 +1027,24 @@ class CareerFlowApp(App[None]):
         if self._splash and self._splash.is_current:
             self._splash.dismiss(None)
 
+    def _end_prof_populate(self) -> None:
+        self._populating_profs = False
+
     def _populate_professions_table(self) -> None:
+        self._populating_profs = True
         table = self._base().query_one('#market-prof-table', DataTable)
         table.clear()
         needle = self._prof_filter.strip().lower()
         strings = tr(self._lang)
         all_label = str(strings['all_professions'])
         max_name = max(12, min(22, int(self.size.width * 0.30) - 18))
-        total_open = sum(int(row.get('open', 0)) for row in self._all_professions)
+        rows = self._market_professions or self._all_professions
+        total_open = sum(int(row.get('open', 0)) for row in rows)
+        row_keys: list[str] = []
         if not needle or all_label.lower().startswith(needle) or 'all professions'.startswith(needle):
             table.add_row(all_label[:max_name], fmt_count(total_open), '', key=ALL_PROFESSIONS)
-        for row in self._all_professions:
+            row_keys.append(ALL_PROFESSIONS)
+        for row in rows:
             canonical = str(row['profession'])
             display = local_profession(canonical, self._lang)
             if needle and needle not in canonical.lower() and needle not in display.lower():
@@ -1046,28 +1057,50 @@ class CareerFlowApp(App[None]):
                 Text(delta_str, style=delta_color),
                 key=canonical,
             )
+            row_keys.append(canonical)
+        target_key = self._selected_profession or ALL_PROFESSIONS
+        if target_key in row_keys:
+            table.move_cursor(row=row_keys.index(target_key))
+        self.call_after_refresh(self._end_prof_populate)
 
-    def _schedule_market_load(self, immediate: bool = False) -> None:
+    def _schedule_market_load(self, immediate: bool = False, *, refresh_professions: bool = False) -> None:
         if self._market_debounce is not None:
             self._market_debounce.stop()
             self._market_debounce = None
         if immediate:
-            self._load_market_view()
+            self._load_market_view(refresh_professions=refresh_professions)
         else:
-            self._market_debounce = self.set_timer(0.25, self._load_market_view)
+            self._market_debounce = self.set_timer(0.25, lambda: self._load_market_view(refresh_professions=refresh_professions))
 
     @work(exclusive=True, group='market-detail')
-    async def _load_market_view(self) -> None:
+    async def _load_market_view(self, *, refresh_professions: bool = False) -> None:
         try:
             if self._selected_profession:
-                history, salary = await asyncio.gather(
-                    self.client.market_history(
-                        profession=self._selected_profession,
-                        place=self._market_place or None,
-                        level=self._market_level or None,
-                    ),
-                    self.client.market_salaries(self._selected_profession),
-                )
+                if refresh_professions:
+                    history, salary, all_hist = await asyncio.gather(
+                        self.client.market_history(
+                            profession=self._selected_profession,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                        self.client.market_salaries(self._selected_profession),
+                        self.client.market_history(
+                            profession=None,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                    )
+                    self._market_professions = list(all_hist.get('professions') or [])
+                    self._populate_professions_table()
+                else:
+                    history, salary = await asyncio.gather(
+                        self.client.market_history(
+                            profession=self._selected_profession,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                        self.client.market_salaries(self._selected_profession),
+                    )
             else:
                 history = await self.client.market_history(
                     profession=None,
@@ -1075,6 +1108,9 @@ class CareerFlowApp(App[None]):
                     level=self._market_level or None,
                 )
                 salary = None
+                if history.get('professions') is not None:
+                    self._market_professions = list(history.get('professions') or [])
+                    self._populate_professions_table()
         except ApiError as error:
             self.notify(str(error), severity='error')
             return
@@ -1696,12 +1732,12 @@ class CareerFlowApp(App[None]):
             for pid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
                 self.query_one(f'#{pid}', Button).set_class(pid == bid, '-selected')
             self._active_table().focus()
-            self._schedule_market_load(immediate=True)
+            self._schedule_market_load(immediate=True, refresh_professions=True)
         elif bid == 'mf-level-junior':
             self._market_level = '' if self._market_level == 'junior' else 'junior'
             event.button.set_class(self._market_level == 'junior', '-selected')
             self._active_table().focus()
-            self._schedule_market_load(immediate=True)
+            self._schedule_market_load(immediate=True, refresh_professions=True)
         elif bid in ('jf-junior', 'jf-1-3'):
             self._juniors_experience = '' if bid == 'jf-junior' else '1-3'
             self.query_one('#jf-junior', Button).set_class(bid == 'jf-junior', '-selected')
@@ -1786,6 +1822,8 @@ class CareerFlowApp(App[None]):
 
     @on(DataTable.RowHighlighted, '#market-prof-table')
     def _on_market_prof_highlight(self, event: DataTable.RowHighlighted) -> None:
+        if self._populating_profs:
+            return
         key = event.row_key.value
         if key is None:
             return
