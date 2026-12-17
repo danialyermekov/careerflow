@@ -1,6 +1,7 @@
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import MarketVacancyList from '../components/MarketVacancyList'
+import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
@@ -90,6 +91,7 @@ export default function ProfessionPage({ page }) {
         <Salaries profession={profession} />
       </div>
       <MarketVacancyList profession={profession} place={null} level={null} />
+      <TelegramFollow profession={profession} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
         <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>

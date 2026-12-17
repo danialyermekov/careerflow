@@ -4,6 +4,7 @@ import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
 import ProfessionPage from './ProfessionPage'
+import { forgetTelegramBot } from '../components/TelegramFollow'
 import { PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
 import seo from '../data/seo.json'
 
@@ -65,4 +66,14 @@ test('the index links every profession, busiest first', async () => {
   const links = [...container.querySelectorAll('main ul a')]
   expect(links).toHaveLength(PROFESSION_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
+})
+
+test('offers to follow the profession in Telegram when the bot is set up', async () => {
+  forgetTelegramBot()
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 0, period: 'month', groups: [] })
+  api.getTelegramBot.mockResolvedValue({ username: 'careerflow_live_bot' })
+  await render(<ProfessionPage page="professions/data-analyst" />)
+  expect(container.querySelector('a[href^="https://t.me/"]').getAttribute('href')).toBe('https://t.me/careerflow_live_bot?start=data-analyst')
+  forgetTelegramBot()
 })

@@ -23,7 +23,7 @@
 .table thead th { border-top: 0; color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
 .table td[data-change="1"] { color: var(--data-positive); }
 .table td[data-change="-1"] { color: var(--warning); }
-.rowLink { padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 550; text-align: left; cursor: pointer; }
+.rowLink { padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer; }
 .rowLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bar { display: inline-block; width: 64px; height: 4px; margin-right: 10px; vertical-align: middle; border-radius: 2px; background: var(--panel-strong); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--text-3); }
