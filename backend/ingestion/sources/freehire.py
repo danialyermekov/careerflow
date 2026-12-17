@@ -64,11 +64,12 @@ def _get(client: httpx.Client, url: str, params: dict) -> httpx.Response:
     return response
 
 
-def parse(job: dict) -> Vacancy | None:
+def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | None:
+    """`skip_sources`: freehire's upstream sources collected directly in this run (hh too, when it is read)."""
     title = ' '.join((job.get('title') or '').split())
     slug = job.get('public_slug')
     profession = profession_for_title(title)
-    if not profession or not slug or job.get('closed_at') or job.get('source') in COLLECTED_DIRECTLY:
+    if not profession or not slug or job.get('closed_at') or job.get('source') in skip_sources:
         return None
     enrichment = job.get('enrichment') or {}
     countries = [code.upper() for code in job.get('countries') or []]

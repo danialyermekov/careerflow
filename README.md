@@ -41,7 +41,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 
 ## How the data is collected
 
-1. Every morning (02:30 UTC) a [GitHub Actions job](.github/workflows/collect-vacancies.yml) fetches tech vacancies from [freehire.me](https://freehire.me), [Himalayas](https://himalayas.app) and [Remote OK](https://remoteok.com).
+1. Every morning (02:30 UTC) a [GitHub Actions job](.github/workflows/collect-vacancies.yml) fetches tech vacancies from [hh.kz](https://hh.kz) (through its API), [freehire.me](https://freehire.me), [Himalayas](https://himalayas.app) and [Remote OK](https://remoteok.com).
 2. It keeps those a resident of Kazakhstan can apply to, assigns a profession from the title by rules and extracts required and nice-to-have skills with a pattern dictionary ([`backend/ingestion`](backend/ingestion)). Reposts of one company and title count once.
 3. Daily counts per profession and skill go to a history table, so the market page and trends survive the 90-day purge of raw vacancies.
 4. Profession profiles (the share of vacancies requiring each skill) are rebuilt from the last 30 days.

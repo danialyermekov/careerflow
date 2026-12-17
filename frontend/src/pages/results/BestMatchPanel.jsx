@@ -7,7 +7,7 @@ import { skillLabel } from '../../components/VacancyMatches'
 import styles from './Overview.module.css'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
-const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
+const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 
 function nextStep(matches, missingSkills, text, formatSkill) {
   const skills = matches?.data?.market?.skills || []

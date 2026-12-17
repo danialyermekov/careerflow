@@ -21,6 +21,17 @@ JUNIOR_TITLE = re.compile(r'\b(junior|jr\.?|intern(ship)?|trainee|graduate|entry
                           re.IGNORECASE)
 
 
+# Sources whose terms forbid passing their postings to third-party services (hh.kz's API agreement). Their
+# postings are shown on the site with a link and counted in aggregates, but a single posting is never sent to the
+# AI assistant's model or to Telegram.
+RESTRICTED_SOURCES = frozenset({'hh'})
+
+
+def shareable(row: dict) -> bool:
+    """Whether this posting may be passed on to a third-party service (see RESTRICTED_SOURCES)."""
+    return row.get('source') not in RESTRICTED_SOURCES
+
+
 def posted_at(row: dict) -> datetime:
     return row.get('published_at') or row['first_seen_at']
 
