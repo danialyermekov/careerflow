@@ -125,3 +125,57 @@ def test_funnel_leaves_out_visitors_without_a_page_view():
     result = usage.funnel(rows)
     assert dict(result['steps'])['recommendation'] == 1 and result['excluded'] == 1
     assert result['details']['recommendation'] == [('QA Engineer', 1)]
+
+
+def test_usage_report_has_only_aggregates_and_no_visitor_ids(isolated_db, monkeypatch):
+    import usage_report
+
+    monkeypatch.setattr(database, 'now', lambda: NOW)
+    database.insert_usage_events([
+        {'name': 'page_view', 'visitor': 'secret_visitor_01', 'page': 'juniors', 'detail': None, 'created_at': NOW},
+        {'name': 'recommendation', 'visitor': 'secret_visitor_01', 'page': None, 'detail': 'Data Analyst', 'created_at': NOW},
+    ])
+    text = usage_report.report(7)
+    assert 'Last 7 days' in text and 'juniors 1' in text and 'Data Analyst 1' in text
+    assert 'secret_visitor_01' not in text
+
+
+def test_usage_report_telegram_exits_zero_without_secrets(monkeypatch, capsys):
+    from types import SimpleNamespace
+    from pydantic import SecretStr
+    import usage_report
+
+    monkeypatch.setattr(usage_report, 'get_settings', lambda: SimpleNamespace(
+        telegram_bot_token=SecretStr('123:token'), telegram_admin_chat_id=SecretStr('')))
+    assert usage_report.main(['--telegram']) == 0
+    assert 'nothing to do' in capsys.readouterr().out
+
+    monkeypatch.setattr(usage_report, 'get_settings', lambda: SimpleNamespace(
+        telegram_bot_token=SecretStr(''), telegram_admin_chat_id=SecretStr('999')))
+    assert usage_report.main(['--telegram']) == 0
+
+
+def test_usage_report_telegram_sends_aggregates_and_handles_errors(isolated_db, monkeypatch, capsys):
+    import json
+    import httpx
+    import usage_report
+
+    monkeypatch.setattr(database, 'now', lambda: NOW)
+    database.insert_usage_events([
+        {'name': 'page_view', 'visitor': 'hash_abc123456789', 'page': 'market', 'detail': None, 'created_at': NOW},
+    ])
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={'ok': True})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert usage_report.send_telegram(7, '123:tok', '5551234', client=client) == 0
+    assert len(sent) == 1 and sent[0]['chat_id'] == 5551234
+    assert 'market 1' in sent[0]['text'] and 'hash_abc123456789' not in sent[0]['text']
+
+    failing = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(500, json={'ok': False})))
+    assert usage_report.send_telegram(7, '123:tok', '5551234', client=failing) == 1
+    out = capsys.readouterr().out
+    assert '123:tok' not in out and '5551234' not in out
