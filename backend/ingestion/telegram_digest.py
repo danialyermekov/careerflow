@@ -18,7 +18,7 @@ import httpx
 
 from application.market_history import build
 from application.profession_pages import salary_summary
-from application.telegram_bot import JUNIOR_SHOWN, digest_text, webhook_secret
+from application.telegram_bot import JUNIOR_SHOWN, PROFILE, digest_text, webhook_secret
 from domain.postings import is_junior
 
 COUNTRY = 'KZ'
@@ -139,12 +139,33 @@ def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[
     return counts
 
 
+def set_profile(telegram: Telegram) -> list[str]:
+    """Description, short description and commands in every language of PROFILE; returns the calls that failed,
+    which are reported but do not stop the job."""
+    failed = []
+    for lang, profile in PROFILE.items():
+        scope = {'language_code': lang} if lang else {}
+        calls = (('setMyDescription', {'description': profile['description']}),
+                 ('setMyShortDescription', {'short_description': profile['short']}),
+                 ('setMyCommands', {'commands': [{'command': name, 'description': hint}
+                                                 for name, hint in profile['commands'].items()]}))
+        for method, payload in calls:
+            try:
+                ok = telegram.call(method, {**payload, **scope}).status_code == 200
+            except httpx.HTTPError:
+                ok = False
+            if not ok:
+                failed.append(f'{method}({lang or "default"})')
+    return failed
+
+
 def main(argv: list[str] | None = None) -> int:
     from core.settings import get_settings
     from infrastructure import database
 
     parser = argparse.ArgumentParser(description='Send the weekly Telegram digest.')
-    parser.add_argument('--webhook-only', action='store_true', help='register the webhook without sending digests')
+    parser.add_argument('--webhook-only', action='store_true',
+                        help='register the webhook and set the bot profile without sending digests')
     args = parser.parse_args(argv)
     settings = get_settings()
     token = settings.telegram_bot_token.get_secret_value()
@@ -159,6 +180,9 @@ def main(argv: list[str] | None = None) -> int:
         if webhook.status_code != 200:
             print(f'telegram digest: setWebhook failed with {webhook.status_code}')
             return 1
+        failed = set_profile(telegram)
+        print(f'telegram digest: profile set in {len(PROFILE)} languages' if not failed
+              else f'telegram digest: profile calls failed: {", ".join(failed)}')
         if args.webhook_only:
             print('telegram digest: webhook registered')
             return 0
