@@ -12,13 +12,16 @@ import hmac
 import html
 from collections.abc import Callable
 from dataclasses import dataclass
-from urllib.parse import quote
 
-from application.profession_pages import PROFESSIONS_BY_SLUG
+from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
 
 LANGS = ('ru', 'kk', 'en')
+COUNTRY = 'KZ'
 NEW_SHOWN = 5
+JUNIOR_SHOWN = 3
 SKILLS_SHOWN = 5
+RISING_SHOWN = 3
+RISING_MIN = 0.01  # a skill counts as rising when its share grew by at least one percentage point
 
 LOCAL_NAMES = {
     'ru': {
@@ -47,7 +50,7 @@ SKILL_LABELS = {
     'sql': 'SQL', 'aws': 'AWS', 'gcp': 'GCP', 'llm': 'LLM', 'dbt': 'dbt', 'php': 'PHP', 'c#': 'C#', 'c++': 'C++',
     'powerbi': 'Power BI', 'power bi': 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'node.js': 'Node.js',
     'postgresql': 'PostgreSQL', 'javascript': 'JavaScript', 'typescript': 'TypeScript', 'ci/cd': 'CI/CD', 'ios': 'iOS',
-    'rest api': 'REST API', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
+    'rest api': 'REST API', 'rag': 'RAG', 'api': 'API', 'ml': 'ML', 'ai': 'AI', 'nosql': 'NoSQL', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
 }
 
 TEXT = {
@@ -60,10 +63,18 @@ TEXT = {
         'title': '<b>{name}</b>: the week on the market',
         'open': 'Open now: {open} ({change} in 7 days)',
         'open_short': 'Open now: {open}',
-        'new': 'New postings in 7 days: {count}',
-        'skills': 'Asked for most often: {skills}',
-        'newest': 'Newest:',
-        'more': 'All vacancies: {url}',
+        'new': 'New this week and still open: {count}',
+        'split': 'In Kazakhstan: {country} · remote: {remote}',
+        'junior_open': 'Open to juniors: {count}',
+        'salary': '<b>Salary</b>: median {median} {currency} a month, middle half {p25}–{p75} (from {count} postings)',
+        'skills': '<b>Skills asked for</b>: {skills}',
+        'rising': '<b>Rising this week</b>: {skills}',
+        'points': 'pp',
+        'newest': '<b>Newest</b>',
+        'juniors': '<b>Open to juniors</b>',
+        'in_country': 'Kazakhstan', 'remote': 'remote',
+        'per': {'month': '/mo', 'annual': '/yr', 'hour': '/h'},
+        'more': 'All vacancies, skills and salaries: {url}',
         'footer': 'Unfollow: /stop',
         'empty': 'No open vacancies for this profession this week.',
     },
@@ -76,10 +87,18 @@ TEXT = {
         'title': '<b>{name}</b>: неделя на рынке',
         'open': 'Открыто сейчас: {open} ({change} за 7 дней)',
         'open_short': 'Открыто сейчас: {open}',
-        'new': 'Новых вакансий за 7 дней: {count}',
-        'skills': 'Чаще всего требуют: {skills}',
-        'newest': 'Самые новые:',
-        'more': 'Все вакансии: {url}',
+        'new': 'Новых за неделю и ещё открыты: {count}',
+        'split': 'В Казахстане: {country} · удалённо: {remote}',
+        'junior_open': 'Открыты джуниорам: {count}',
+        'salary': '<b>Зарплата</b>: медиана {median} {currency} в месяц, средняя половина {p25}–{p75} (по {count} вакансиям)',
+        'skills': '<b>Чаще всего требуют</b>: {skills}',
+        'rising': '<b>Растут за неделю</b>: {skills}',
+        'points': 'п.п.',
+        'newest': '<b>Самые новые</b>',
+        'juniors': '<b>Для джуниоров</b>',
+        'in_country': 'Казахстан', 'remote': 'удалённо',
+        'per': {'month': '/мес', 'annual': '/год', 'hour': '/час'},
+        'more': 'Все вакансии, навыки и зарплаты: {url}',
         'footer': 'Отписаться: /stop',
         'empty': 'На этой неделе открытых вакансий по профессии нет.',
     },
@@ -92,10 +111,18 @@ TEXT = {
         'title': '<b>{name}</b>: нарықтағы апта',
         'open': 'Қазір ашық: {open} (7 күнде {change})',
         'open_short': 'Қазір ашық: {open}',
-        'new': '7 күндегі жаңа бос орындар: {count}',
-        'skills': 'Жиі талап етіледі: {skills}',
-        'newest': 'Ең жаңалары:',
-        'more': 'Барлық бос орындар: {url}',
+        'new': 'Осы аптада жаңа және әлі ашық: {count}',
+        'split': 'Қазақстанда: {country} · қашықтан: {remote}',
+        'junior_open': 'Джуниорларға ашық: {count}',
+        'salary': '<b>Жалақы</b>: медиана айына {median} {currency}, ортаңғы жартысы {p25}–{p75} ({count} бос орын бойынша)',
+        'skills': '<b>Жиі талап етіледі</b>: {skills}',
+        'rising': '<b>Осы аптада өсуде</b>: {skills}',
+        'points': 'п.п.',
+        'newest': '<b>Ең жаңалары</b>',
+        'juniors': '<b>Джуниорларға</b>',
+        'in_country': 'Қазақстан', 'remote': 'қашықтан',
+        'per': {'month': '/ай', 'annual': '/жыл', 'hour': '/сағ'},
+        'more': 'Барлық бос орындар, дағдылар және жалақы: {url}',
         'footer': 'Жазылымнан шығу: /stop',
         'empty': 'Бұл аптада мамандық бойынша ашық бос орын жоқ.',
     },
@@ -181,34 +208,81 @@ def _count(value: int) -> str:
 
 
 def digest_text(profession: str, lang: str, market: dict, new_postings: list[dict], origin: str) -> str:
-    """HTML for Telegram. `market`: application.market_history.build() for the last 7 days; `new_postings`: postings
-    first seen in those days, newest first."""
+    """HTML for Telegram. `market`: application.market_history.build() for the last 7 days, optionally with
+    'junior_open' (open postings open to juniors), 'junior_postings' (the newest of them) and 'salary'
+    (application.profession_pages.salary_summary() of the open postings); `new_postings`: postings first seen in
+    those days, newest first."""
     text = TEXT[lang]
     name = html.escape(local_name(profession, lang))
     lines = [text['title'].format(name=name), '']
     series = market.get('series') or []
-    open_now = market.get('snapshot', {}).get('open', 0)
+    snapshot = market.get('snapshot') or {}
+    open_now = snapshot.get('open', 0)
     if not open_now and not new_postings:
         lines.append(text['empty'])
     else:
         counted = [point for point in series if not point.get('reconstructed')]
         if len(counted) >= 2:
             change = counted[-1]['open'] - counted[0]['open']
-            lines.append(text['open'].format(open=_count(open_now), change=f'{"+" if change > 0 else ""}{_count(change)}'))
+            lines.append(text['open'].format(open=_count(open_now), change=_signed(change)))
         else:
             lines.append(text['open_short'].format(open=_count(open_now)))
+        if open_now:
+            lines.append(text['split'].format(country=_count(snapshot.get('country', 0)), remote=_count(snapshot.get('remote', 0))))
+        if market.get('junior_open'):
+            lines.append(text['junior_open'].format(count=_count(market['junior_open'])))
         lines.append(text['new'].format(count=_count(len(new_postings))))
+        facts = []
+        groups = (market.get('salary') or {}).get('groups') or []
+        if groups:
+            group = groups[0]
+            facts.append(text['salary'].format(median=_count(group['median']), currency=html.escape(group['currency']),
+                                               p25=_count(group['p25']), p75=_count(group['p75']), count=_count(group['count'])))
         skills = market.get('skills') or []
         if skills:
             shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
-            lines.append(text['skills'].format(skills=shown))
+            facts.append(text['skills'].format(skills=shown))
+        rising = sorted((row for row in skills if row.get('change', 0) >= RISING_MIN), key=lambda row: -row['change'])
+        if rising:
+            shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} +{round(row["change"] * 100)} {text["points"]}'
+                              for row in rising[:RISING_SHOWN])
+            facts.append(text['rising'].format(skills=shown))
+        if facts:
+            lines += ['', *facts]
         if new_postings:
-            lines += ['', text['newest']]
-            for posting in new_postings[:NEW_SHOWN]:
-                title = html.escape(str(posting.get('title') or '')[:120])
-                url = html.escape(str(posting.get('url') or ''), quote=True)
-                company = html.escape(str(posting.get('company') or '')[:80])
-                link = f'<a href="{url}">{title}</a>' if url.startswith('https://') else title
-                lines.append(f'• {link}{", " + company if company else ""}')
-    lines += ['', text['more'].format(url=f'{origin}/market?profession={quote(profession)}'), text['footer']]
+            lines += ['', text['newest'], *(_posting(posting, text) for posting in new_postings[:NEW_SHOWN])]
+        shown_urls = {posting.get('url') for posting in new_postings[:NEW_SHOWN]}
+        juniors = [posting for posting in market.get('junior_postings') or [] if posting.get('url') not in shown_urls]
+        if juniors:
+            lines += ['', text['juniors'], *(_posting(posting, text) for posting in juniors[:JUNIOR_SHOWN])]
+    lines += ['', text['more'].format(url=f'{origin}/professions/{profession_slug(profession)}'), text['footer']]
     return '\n'.join(lines)
+
+
+def _signed(value: int) -> str:
+    return f'{"+" if value > 0 else ""}{_count(value)}'
+
+
+def _posting(posting: dict, text: dict) -> str:
+    """One line: linked title, company, where it is and the salary it states."""
+    title = html.escape(str(posting.get('title') or '')[:120])
+    url = html.escape(str(posting.get('url') or ''), quote=True)
+    link = f'<a href="{url}">{title}</a>' if url.startswith('https://') else title
+    parts = [link]
+    if posting.get('company'):
+        parts.append(html.escape(str(posting['company'])[:80]))
+    # Postings open to Kazakhstan are either located there or remote (application.market_history.segment).
+    parts.append(text['in_country'] if posting.get('location_country') == COUNTRY else text['remote'])
+    salary = _salary(posting, text)
+    if salary:
+        parts.append(salary)
+    return '• ' + ' · '.join(parts)
+
+
+def _salary(posting: dict, text: dict) -> str | None:
+    values = [value for value in (posting.get('salary_min'), posting.get('salary_max')) if value and value > 0]
+    if not values or not posting.get('salary_currency'):
+        return None
+    amount = _count(values[0]) if len(set(values)) == 1 else f'{_count(min(values))}–{_count(max(values))}'
+    period = text['per'].get(str(posting.get('salary_period') or '').lower(), '')
+    return f'{amount} {html.escape(str(posting["salary_currency"]).upper())}{period}'

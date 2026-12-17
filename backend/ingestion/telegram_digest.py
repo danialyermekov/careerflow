@@ -17,10 +17,13 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from application.market_history import build
-from application.telegram_bot import digest_text, webhook_secret
+from application.profession_pages import salary_summary
+from application.telegram_bot import JUNIOR_SHOWN, digest_text, webhook_secret
+from domain.postings import is_junior
 
 COUNTRY = 'KZ'
 DAYS = 7
+OPEN_WINDOW = timedelta(days=30)  # the window the site's open postings come from
 API = 'https://api.telegram.org'
 PAUSE = 0.05  # Telegram allows about 30 messages a second to different chats
 RESEND_AFTER = timedelta(days=6)
@@ -42,14 +45,31 @@ class Telegram:
 
 
 def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
-    """build() over the last DAYS days and the postings first seen in them, newest first."""
+    """build() over the last DAYS days, with the juniors and salaries of the open postings, and the postings first
+    seen in those days, newest first."""
     from infrastructure import database
 
-    since = today - timedelta(days=DAYS)
     totals, skills, snapshot = database.list_market(COUNTRY, profession, (today - timedelta(days=DAYS - 1)).date())
-    postings = [row for row in database.list_recent_vacancies(profession, COUNTRY, since) if row['first_seen_at'] >= since]
-    postings.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
-    return build(totals, skills, snapshot, DAYS), postings
+    rows = database.list_recent_vacancies(profession, COUNTRY, today - OPEN_WINDOW)
+    extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
+    return {**build(totals, skills, snapshot, DAYS), **extras}, new_postings
+
+
+def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
+    """From a profession's postings of the last OPEN_WINDOW: the ones open now (seen on the latest collected day,
+    as on the site) give the junior count, the newest junior postings and the salaries; those of them published
+    since `since` are the week's new postings, so a posting already closed is not offered. A posting is dated by
+    its source's publication date, and by when it was first collected only without one. Both lists are newest
+    first."""
+    def newest(row: dict) -> datetime:
+        return row.get('published_at') or row['first_seen_at']
+
+    latest = max((row['last_seen_at'].date() for row in rows), default=None)
+    current = sorted((row for row in rows if row['last_seen_at'].date() == latest), key=newest, reverse=True)
+    juniors = [row for row in current if is_junior(row)]
+    new_postings = [row for row in current if newest(row) >= since]
+    return {'junior_open': len(juniors), 'junior_postings': juniors[:JUNIOR_SHOWN * 2],
+            'salary': salary_summary(current)}, new_postings
 
 
 def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[str], tuple[dict, list[dict]]],
