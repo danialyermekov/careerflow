@@ -295,6 +295,17 @@
 .practiceRow .courseMeta { grid-column: 1; color: var(--text-2); font-size: var(--text-caption); }
 .practiceRow .courseOpen { grid-column: 2; grid-row: 1 / span 2; }
 .skillDemandMeta { margin-left: auto; color: var(--text-2); font-size: var(--text-caption); }
+.skillRejectionMeta { color: var(--warning-text); font-size: var(--text-caption); font-weight: 550; }
+.rejectionPanel { padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.rejectionPanel h3 { margin: 0 0 4px; font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); }
+.rejectionPanel p { margin: 0 0 12px; max-width: var(--measure); color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
+.rejectionPanel ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0 0 12px; padding: 0; list-style: none; }
+.rejectionPanel li { display: inline-flex; align-items: baseline; gap: 8px; font-size: var(--text-ui); }
+.rejectionPanel li button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 550; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.rejectionPanel li button:hover { text-decoration-color: currentColor; }
+.rejectionPanel li span { color: var(--text-3); font-size: var(--text-caption); }
+.rejectionPanel > a { color: var(--text-2); font-size: var(--text-caption); font-weight: 550; }
+.rejectionPanel > a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .planToolbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .planToolbar > details { flex: 1 1 320px; }
 .planToolbar > button { min-height: var(--control-md); }

@@ -109,6 +109,7 @@ class VacancyMatch(BaseModel):
     company: str | None = None
     url: str
     source: str
+    source_id: str | None = None  # with source, identifies the posting for the application tracker
     seniority: str | None = None
     salary_min: int | None = None
     salary_max: int | None = None

@@ -1844,7 +1844,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               profession={profLabel(activeProfName)} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
               doneSkills={doneSkills} openCats={openCats} dragItem={dragItem} onDragChange={setDragItem}
               onMoveCategory={moveCategory} onMoveSkill={moveSkill} onToggleCategory={toggleCat} onToggleSkill={toggleSkill}
-              catLabel={catLabel} t={t} formatSkill={cap} demand={matches.status === 'done' ? matches.data.market?.skills : null}
+              catLabel={catLabel} t={t} formatSkill={cap} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
               fallbackNotice={activeProfName !== top_profession && !results.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses && rawRoadmap ? t.review.roadmapFallback(profLabel(top_profession)) : null}
               dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} />}
               filters={<CourseFilters filters={courseFilters} options={courseFilterOptions} onChange={setCourseFilters} onReset={resetCourseFilters} loading={filterLoading} t={t} />}

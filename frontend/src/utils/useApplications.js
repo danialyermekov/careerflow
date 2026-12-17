@@ -12,7 +12,7 @@ export function loadApplications(userId, { force = false } = {}) {
   if (!userId) { if (state !== EMPTY) emit(EMPTY); return Promise.resolve() }
   if (!force && state.user === userId && state.status !== 'error') return Promise.resolve()
   emit({ ...state, status: 'loading', user: userId, items: state.user === userId ? state.items : [] })
-  return getApplications()
+  return Promise.resolve().then(getApplications)
     .then(data => state.user === userId && emit({ status: 'ready', items: data.items, summary: data.summary, user: userId }))
     .catch(() => state.user === userId && emit({ ...state, status: 'error' }))
 }
@@ -20,7 +20,7 @@ export function loadApplications(userId, { force = false } = {}) {
 // The summary is computed by the server; the list itself is already up to date after each change.
 const refreshSummary = () => {
   const user = state.user
-  return user && getApplications().then(data => state.user === user && emit({ ...state, summary: data.summary })).catch(() => {})
+  return user && Promise.resolve().then(getApplications).then(data => state.user === user && emit({ ...state, summary: data.summary })).catch(() => {})
 }
 
 export async function trackApplication(entry) {

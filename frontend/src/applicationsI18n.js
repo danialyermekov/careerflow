@@ -33,6 +33,10 @@ export const applicationsTranslations = {
     missingNone: 'No missing skills in the rejections so far.',
     loadError: 'Applications could not be loaded right now.',
     saveError: 'The change was not saved. Try again.',
+    planTitle: 'Asked in your rejected applications',
+    planNote: 'These plan steps were required by vacancies that rejected you and are not in your skills yet. A rejection rarely says why, so this is a hint where to start.',
+    planBadge: count => `in ${count} ${count === 1 ? 'rejection' : 'rejections'}`,
+    planLink: 'My applications',
     button: { mark: 'Mark as applied', marked: 'Applied ✓', signIn: 'Sign in to track', saving: 'Saving…', error: 'Not saved, retry' },
   },
   ru: {
@@ -68,6 +72,10 @@ export const applicationsTranslations = {
     missingNone: 'В отказах пока нет навыков, которых вам не хватает.',
     loadError: 'Не удалось загрузить отклики.',
     saveError: 'Изменение не сохранилось. Попробуйте ещё раз.',
+    planTitle: 'Встречались в ваших отказах',
+    planNote: 'Эти шаги плана требовали вакансии, где вам отказали, а в ваших навыках их пока нет. Причину отказа говорят редко, поэтому это подсказка, с чего начать.',
+    planBadge: count => `в ${count} ${plural(count, 'отказе', 'отказах', 'отказах')}`,
+    planLink: 'Мои отклики',
     button: { mark: 'Отметить отклик', marked: 'Отклик отмечен ✓', signIn: 'Войдите, чтобы отметить', saving: 'Сохраняем…', error: 'Не сохранилось, ещё раз' },
   },
   kk: {
@@ -103,6 +111,10 @@ export const applicationsTranslations = {
     missingNone: 'Бас тартуларда сізге жетпейтін дағдылар әзірге жоқ.',
     loadError: 'Өтініштерді жүктеу мүмкін болмады.',
     saveError: 'Өзгеріс сақталмады. Қайталап көріңіз.',
+    planTitle: 'Бас тартуларыңызда кездескен',
+    planNote: 'Бұл қадамдарды сізге бас тартқан бос орындар талап етті, ал сіздің дағдыларыңызда олар әзірге жоқ. Себебін сирек айтады, сондықтан бұл неден бастау керегі туралы кеңес.',
+    planBadge: count => `${count} бас тартуда`,
+    planLink: 'Менің өтініштерім',
     button: { mark: 'Өтінішті белгілеу', marked: 'Өтініш белгіленді ✓', signIn: 'Белгілеу үшін кіріңіз', saving: 'Сақталуда…', error: 'Сақталмады, қайталау' },
   },
 }
