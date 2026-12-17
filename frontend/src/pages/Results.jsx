@@ -117,6 +117,11 @@ const courseMatchesFilters = (course, filters = COURSE_FILTER_DEFAULTS) => {
   return true
 }
 const filterCourses = (courses = [], filters) => courses.map(normalizeCourse).filter(course => courseMatchesFilters(course, filters))
+const prioritizeCourses = (courses = []) => {
+  const free = courses.filter(course => course.price_type === 'free')
+  const rest = courses.filter(course => course.price_type !== 'free')
+  return [...free, ...rest]
+}
 const getCourseFilterOptions = courses => {
   const normalized = courses.map(normalizeCourse)
   return {
@@ -440,7 +445,7 @@ export function getCourseProviderUrl(course) {
   return `https://www.google.com/search?q=${encodeURIComponent(`${course.platform || ''} ${course.title || ''}`.trim())}`
 }
 
-function CourseCard({ course, t, onOpen, onCopy, copied }) {
+function CourseCard({ course, t, onOpen, onCopy, copied, primary = false }) {
   const { lang } = useApp()
   const providerUrl = getCourseProviderUrl(course)
   return (
@@ -462,7 +467,7 @@ function CourseCard({ course, t, onOpen, onCopy, copied }) {
         </span>
       </button>
       <div className={styles.roadmapCourseActions}>
-        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.courseOpen} onClick={() => track('course_opened', 'results', course.platform)}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)} ↗</a>}
+        {providerUrl && <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={primary ? styles.courseOpenPrimary : styles.courseOpen} onClick={() => track('course_opened', 'results', course.platform)}>{course.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', course.platform || t.results.courseFilters.platform)} ↗</a>}
         <button type="button" className={styles.courseCopyBtn} aria-label={`${t.results.copy}: ${course.title || t.review.courseUntitled}`} onClick={onCopy}>
         {copied ? <CheckIcon/> : <CopyIcon/>}
         </button>
@@ -607,7 +612,7 @@ function CourseModal({ course, onClose, t }) {
             ? t.results.openCourse
             : (t.results.openCourseSearch?.replace('{provider}', course.platform || 'Provider') || `${t.results.openCourse} (${course.platform})`)
           return (
-            <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.modalLink}>
+            <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.modalLink} onClick={() => track('course_opened', 'results', course.platform)}>
               {linkLabel} →
             </a>
           )
@@ -1886,13 +1891,24 @@ export default function Results({ results: initialResults, formData, onBack, onR
               dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} />}
               filters={<CourseFilters filters={courseFilters} options={courseFilterOptions} onChange={setCourseFilters} onReset={resetCourseFilters} loading={filterLoading} t={t} />}
               renderCourses={(item, cat) => {
-                const visibleCourses = filterCourses(item.courses || [], courseFilters)
+                const visibleCourses = prioritizeCourses(filterCourses(item.courses || [], courseFilters))
+                const [primaryCourse, ...extraCourses] = visibleCourses
                 return <div className={styles.courses}>
                   {!visibleCourses.length && <p className={styles.courseFallback}>{activeCourseFilterCount(courseFilters) ? t.results.courseEmptyState : t.results.noCourses}</p>}
-                  {visibleCourses.map((course, index) => {
-                    const copyKey = `course-${cat}-${item.skill}-${index}`
-                    return <CourseCard key={`${course.title}-${index}`} course={course} t={t} onOpen={setActiveCourse} copied={copiedMsg === copyKey} onCopy={e => handleCopyCourse(e, course, copyKey)} />
-                  })}
+                  {primaryCourse && <CourseCard
+                    course={primaryCourse} t={t} primary onOpen={setActiveCourse}
+                    copied={copiedMsg === `course-${cat}-${item.skill}-0`}
+                    onCopy={e => handleCopyCourse(e, primaryCourse, `course-${cat}-${item.skill}-0`)}
+                  />}
+                  {extraCourses.length > 0 && <details className={styles.moreCourses}>
+                    <summary className={styles.moreCoursesSummary}>{t.results.moreCourses(extraCourses.length)}</summary>
+                    <div className={styles.moreCoursesList}>
+                      {extraCourses.map((course, index) => {
+                        const copyKey = `course-${cat}-${item.skill}-${index + 1}`
+                        return <CourseCard key={`${course.title}-${index}`} course={course} t={t} onOpen={setActiveCourse} copied={copiedMsg === copyKey} onCopy={e => handleCopyCourse(e, course, copyKey)} />
+                      })}
+                    </div>
+                  </details>}
                 </div>
               }}
             />

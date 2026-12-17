@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { track } from '../../utils/usage'
 import { useApplications } from '../../utils/useApplications'
 import styles from '../Results.module.css'
 
@@ -140,12 +141,12 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                     {!isDone && rejectionsOf(item.skill) > 0 && <span className={styles.skillRejectionMeta}>{t.applications.planBadge(rejectionsOf(item.skill))}</span>}
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
-                  {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceRow} href="/learn">
+                  {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceRow} href="/learn" onClick={() => track('course_opened', 'results', 'CareerFlow')}>
                     <span className={styles.practiceTitle}>{t.shell.practiceSql}</span>
                     <span className={styles.courseMeta}>{t.shell.practiceMeta}</span>
                     <span className={styles.courseOpen}>{t.shell.practiceOpen} →</span>
                   </a>}
-                  {!isDone && String(item.skill).toLowerCase() === 'python' && <a className={styles.practiceRow} href="/learn/python">
+                  {!isDone && String(item.skill).toLowerCase() === 'python' && <a className={styles.practiceRow} href="/learn/python" onClick={() => track('course_opened', 'results', 'CareerFlow')}>
                     <span className={styles.practiceTitle}>{t.shell.practicePython}</span>
                     <span className={styles.courseMeta}>{t.shell.practiceMeta}</span>
                     <span className={styles.courseOpen}>{t.shell.practiceOpen} →</span>
