@@ -32,7 +32,8 @@ def parse(job: dict) -> Vacancy | None:
     location = (job.get('location') or '').strip()
     worldwide = location.lower() in WORLDWIDE
     published = job.get('date')
-    skills, nice_skills = extract_skill_sections(title, job.get('description'), ' '.join(job.get('tags') or []))
+    skills, nice_skills = extract_skill_sections(title, job.get('description'), ' '.join(job.get('tags') or []),
+                                                 company=job.get('company'))
     return Vacancy(
         source=NAME,
         source_id=str(job['id']),

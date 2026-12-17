@@ -12,6 +12,11 @@ Spark Capital or a perk mentioning Python courses does not count.
 """
 import html
 import re
+from datetime import date
+
+# The first collected day under the current rules. Earlier days in the history were counted under other rules
+# (Project and Product Managers outside IT, graphic designers as UI/UX), so changes are not measured across it.
+RULES_SINCE = date(2026, 12, 19)
 
 PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Machine Learning Engineer', (
@@ -31,7 +36,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик',
     )),
     ('Data Analyst', (
-        r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|financial|business\s+intelligence)\s+analy',
+        r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|business\s+intelligence)\s+analy',
         r'\banalytics\s+(?:specialist|manager|lead)', r'аналитик\s+данных', r'\bbi[\s-]аналитик', r'продуктов\w+\s+аналитик',
         r'\bdata[\s-]?analyst', r'\bdata[\s-]аналитик', r'анализ\w*\s+данных', r'речев\w+\s+аналитик',
     )),
@@ -46,8 +51,8 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('UI/UX Designer', (
         r'\bui\s*/\s*ux\b', r'\bux\b', r'\bux\s*/\s*ui\b',
-        r'\b(?:product|web|interaction|visual|graphic|motion|ui|brand|digital|creative|marketing|multimedia)\s+designer',
-        r'(?:ui|ux|веб|web|графическ\w+|продуктов\w+|моушн)[\s-]дизайнер',
+        r'\b(?:product|web|interaction|visual|ui|digital)\s+designer',
+        r'(?:ui|ux|веб|web|продуктов\w+)[\s-]дизайнер',
     )),
     ('QA Engineer', (
         r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect|trainee|intern(?:ship)?|стаж[её]р)',
@@ -331,13 +336,20 @@ def _is_heading(line: str, raw: str) -> bool:
     return line.endswith(':') or (_EMPHASIS.search(raw) is not None and not plain_text(_EMPHASIS.sub('', raw)).strip(' :.-–—'))
 
 
-def extract_skill_sections(title: str | None, description: str | None, *extra: str | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Canonical skills a posting requires, and those it only lists as nice to have."""
-    required_text: list[str] = [title or '', *(part or '' for part in extra)]
+def extract_skill_sections(title: str | None, description: str | None, *extra: str | None,
+                           company: str | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Canonical skills a posting requires, and those it only lists as nice to have.
+
+    The employer's name is blanked out first: RUBY MARKET or Spark Логистика names no skill."""
+    hide = _company_pattern(company)
+    required_text: list[str] = [hide.sub(' ', title or '') if hide else title or '',
+                                *(hide.sub(' ', part or '') if hide else part or '' for part in extra)]
     nice_text: list[str] = []
     mode = 'required'
     for raw in _BLOCK_END.sub(r'\1\n', _BLOCK_START.sub('\n', description or '')).splitlines():
         line = ' '.join(plain_text(raw).split())
+        if hide:
+            line = ' '.join(hide.sub(' ', line).split())
         if not line:
             continue
         if _is_heading(line, raw):
@@ -360,3 +372,48 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
     required = extract_skills(*required_text)
     nice = tuple(skill for skill in extract_skills(*nice_text) if skill not in required)
     return required, nice
+
+
+# ── Company names and IT context ─────────────────────────────────────────────
+
+_LEGAL_FORM = re.compile(r'\b(?:ао|тоо|ооо|оао|зао|ип|llp|llc|jsc|inc|ltd|limited|plc|gmbh|тм|tm)\b\.?', re.IGNORECASE)
+
+
+def _company_pattern(company: str | None) -> re.Pattern | None:
+    """The employer's name as it may appear in a posting, without its legal form ("АО", "LLP")."""
+    name = ' '.join(_LEGAL_FORM.sub(' ', re.sub(r'[«»"“”()]', ' ', company or '')).split())
+    if len(name) < 3:
+        return None
+    return re.compile(r'(?<!\w)' + r'\s+'.join(map(re.escape, name.split())) + r'(?!\w)', re.IGNORECASE)
+
+
+def without_company_skills(skills: tuple[str, ...], company: str | None) -> tuple[str, ...]:
+    """`skills` less those found only because the employer's name contains them; for skills stored before
+    extract_skill_sections blanked the name out."""
+    if not _company_pattern(company):
+        return skills
+    named = set(extract_skills(company))
+    return tuple(skill for skill in skills if skill not in named)
+
+
+# Project and product managers are hired in every industry: on hh their roles also cover construction, retail
+# and pharmaceuticals. Such a title counts only with a sign of IT work in it or in the skills the posting asks for.
+IT_CONTEXT_PROFESSIONS = frozenset({'Project Manager', 'Product Manager'})
+IT_TITLE = re.compile(
+    r'(?<!\w)(?:it|ит|ai|ии|ml|1[сc]|crm|erp|bi|data|дата|digital|цифров\w*|software|saas|web|веб|mobile|мобильн\w*|app|'
+    r'приложени\w*|platform\w*|платформ\w*|e-?com\w*|fintech|финтех|edtech|govtech|онлайн|online|scrum|agile|'
+    r'delivery|технич\w*|technical|автоматизаци\w*|automation|внедрени\w*|'
+    r'[a-z0-9-]+\.(?:kz|com|io|ai|app|me))(?!\w)',
+    re.IGNORECASE)
+# Skills any manager may list; on their own they do not make a posting an IT one.
+GENERIC_SKILLS = frozenset({
+    'excel', 'ms project', 'risk management', 'requirements', 'stakeholder management', 'pmp', 'product management',
+    '1c', 'sap', 'microsoft 365', 'bpmn', 'adobe photoshop', 'adobe illustrator', 'adobe indesign', 'adobe after effects',
+})
+
+
+def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> bool:
+    """Whether a posting of `profession` is IT work; always true outside IT_CONTEXT_PROFESSIONS."""
+    if profession not in IT_CONTEXT_PROFESSIONS:
+        return True
+    return bool(IT_TITLE.search(title)) or any(skill not in GENERIC_SKILLS for skill in skills)

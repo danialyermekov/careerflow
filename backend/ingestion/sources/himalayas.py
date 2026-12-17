@@ -46,7 +46,7 @@ def parse(job: dict) -> Vacancy | None:
     eligible |= {code for code, name in COUNTRY_NAMES.items() if name in restrictions}
     seniority = job.get('seniority') or []
     published = job.get('pubDate')
-    skills, nice_skills = extract_skill_sections(title, job.get('description'))
+    skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('companyName'))
     return Vacancy(
         source=NAME,
         source_id=job['guid'],

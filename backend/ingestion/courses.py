@@ -47,7 +47,7 @@ def refresh(connection: sa.Connection, countries: Iterable[str], now: datetime, 
         from infrastructure.ml.course_finder import CourseFinderService
         finder = CourseFinderService()
     entries = [(skill, lang, finder.find_courses(skill, lang)) for skill, lang in missing]
-    return upsert_skill_courses(entries, connection=connection, updated_at=now)
+    return upsert_skill_courses(entries, connection=connection, updated_at=now, keep_existing=True)
 
 
 def main() -> int:

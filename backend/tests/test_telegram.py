@@ -74,11 +74,12 @@ def test_groups_and_plain_text_are_ignored():
     assert help_reply is not None and '/stop' in help_reply['text']
 
 
+# A week before RULES_SINCE (19 December 2026): a week across it shows no change.
 def week():
-    totals = [{'day': date(2026, 12, 15), 'profession': 'Data Analyst', 'open_vacancies': 100, 'new_vacancies': 5, 'reconstructed': False},
-              {'day': date(2026, 12, 21), 'profession': 'Data Analyst', 'open_vacancies': 112, 'new_vacancies': 4, 'reconstructed': False}]
-    skills = [{'day': date(2026, 12, 15), 'skill': 'sql', 'open_vacancies': 70}, {'day': date(2026, 12, 21), 'skill': 'sql', 'open_vacancies': 84},
-              {'day': date(2026, 12, 21), 'skill': 'power bi', 'open_vacancies': 30}]
+    totals = [{'day': date(2026, 12, 8), 'profession': 'Data Analyst', 'open_vacancies': 100, 'new_vacancies': 5, 'reconstructed': False},
+              {'day': date(2026, 12, 14), 'profession': 'Data Analyst', 'open_vacancies': 112, 'new_vacancies': 4, 'reconstructed': False}]
+    skills = [{'day': date(2026, 12, 8), 'skill': 'sql', 'open_vacancies': 70}, {'day': date(2026, 12, 14), 'skill': 'sql', 'open_vacancies': 84},
+              {'day': date(2026, 12, 14), 'skill': 'power bi', 'open_vacancies': 30}]
     market = build(totals, skills, {'open': 112, 'country': 20, 'remote': 92, 'sources': {}}, 7)
     postings = [{'title': 'BI <Analyst>', 'company': 'Kaspi & Co', 'url': 'https://example.org/1?a=1&b=2'},
                 {'title': 'Junior Analyst', 'company': '', 'url': 'javascript:alert(1)'}]
@@ -275,7 +276,7 @@ def card_market(days=21):
 def test_card_shows_the_week_in_the_subscribers_language_and_escapes_text():
     from ingestion import digest_card
     page = digest_card.card_html('Data Analyst', 'ru', card_market(), 7)
-    assert '<h1>Аналитик данных</h1>' in page and 'Неделя до 21 дек' in page
+    assert '<h1>Аналитик данных</h1>' in page and 'Неделя до 14 дек' in page
     for figure in ('>112<', '>20<', '>92<', '>4<', '+12 за 7 дней', '3\u202f000 USD', '2\u202f000–4\u202f500', '>7<'):
         assert figure in page, figure
     assert '+5 п.п.' in page and '\u22122 п.п.' in page and '<svg' in page

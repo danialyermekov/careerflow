@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from ingestion.classify import is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
 from ingestion.store import merge_duplicates, purge, purge_unseen, stored_skills, upsert
@@ -50,6 +51,9 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
             for raw in fetch():
                 counter['fetched'] += 1
                 item = parse(raw)
+                if item and not is_it_role(item.profession, item.title, item.skills + item.nice_skills):
+                    counter['not IT'] += 1
+                    continue
                 if item:
                     counter[item.profession] += 1
                     jobs.append(item)
@@ -85,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched)
     hh_complete = hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
     for source, counter in stats.items():
-        kept = sum(value for key, value in counter.items() if key != 'fetched')
+        kept = sum(value for key, value in counter.items() if key not in ('fetched', 'not IT'))
         print(f"{source}: fetched {counter['fetched']}, kept {kept}: "
               + ', '.join(f'{name} {count}' for name, count in sorted(counter.items()) if name != 'fetched'))
     print(f'{len(jobs)} unique vacancies')
