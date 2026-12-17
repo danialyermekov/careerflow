@@ -14,21 +14,22 @@ const loadBot = () => {
 }
 export const forgetTelegramBot = () => { botRequest = null }
 
-// "Follow in Telegram" for one profession; hidden while the bot is not configured on the server.
-export default function TelegramFollow({ profession }) {
+// "Follow in Telegram" for one profession, or `juniors` for vacancies open to juniors in every profession;
+// hidden while the bot is not configured on the server.
+export default function TelegramFollow({ profession, juniors = false }) {
   const { t } = useApp()
-  const text = t.shell.telegram
+  const text = juniors ? { ...t.shell.telegram, ...t.shell.telegram.juniors } : t.shell.telegram
   const [username, setUsername] = useState(null)
   useEffect(() => {
     let active = true
     loadBot().then(name => { if (active) setUsername(name) })
     return () => { active = false }
   }, [])
-  if (!username || !profession) return null
-  const href = `https://t.me/${encodeURIComponent(username)}?start=${professionSlug(profession)}`
+  if (!username || (!profession && !juniors)) return null
+  const href = `https://t.me/${encodeURIComponent(username)}?start=${juniors ? 'juniors' : professionSlug(profession)}`
   return <section className={`${styles.card} ${styles.cta}`} aria-labelledby="telegram-follow">
     <div><h2 id="telegram-follow">{text.title}</h2><p>{text.text}</p></div>
     <a className={styles.ctaButton} href={href} target="_blank" rel="noopener noreferrer"
-      onClick={() => track('telegram_follow', 'market', profession)}>{text.button}</a>
+      onClick={() => track('telegram_follow', juniors ? 'juniors' : 'market', juniors ? 'juniors' : profession)}>{text.button}</a>
   </section>
 }

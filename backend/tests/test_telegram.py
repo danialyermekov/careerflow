@@ -6,10 +6,10 @@ from pydantic import SecretStr
 
 from api.routes import telegram as route
 from application.market_history import build
-from application.telegram_bot import (LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
+from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
                                       keyboard, webhook_secret)
 from infrastructure import database
-from ingestion import telegram_digest
+from ingestion import digest_card, telegram_digest
 from ingestion.classify import PROFESSION_RULES
 
 TOKEN = '123:test-token'
@@ -29,9 +29,12 @@ def message(text, chat_type='private', lang='ru'):
 def test_every_profession_has_a_slug_and_local_names():
     assert set(PROFESSIONS_BY_SLUG.values()) == {name for name, _ in PROFESSION_RULES}
     assert PROFESSIONS_BY_SLUG['ui-ux-designer'] == 'UI/UX Designer'
-    for names in LOCAL_NAMES.values():
-        assert set(names) == set(PROFESSIONS_BY_SLUG.values())
-    buttons = [button for row in keyboard('ru')['inline_keyboard'] for button in row]
+    for lang, names in LOCAL_NAMES.items():
+        assert set(names) - {JUNIORS} == (set(PROFESSIONS_BY_SLUG.values()) if lang != 'en' else set())
+        assert JUNIORS in names
+    rows = keyboard('ru')['inline_keyboard']
+    assert rows[0] == [{'text': 'Вакансии для джуниоров', 'callback_data': 'follow:juniors'}]
+    buttons = [button for row in rows[1:] for button in row]
     assert len(buttons) == len(PROFESSION_RULES) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
 
 
@@ -308,3 +311,40 @@ def test_profile_fits_telegram_limits_and_is_set_in_every_language():
     telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
     assert telegram_digest.set_profile(telegram) == ['setMyCommands(kk)']
     assert ('setMyDescription', None) in calls and ('setMyShortDescription', 'en') in calls and len(calls) == 9
+
+
+def test_juniors_can_be_followed_from_start_and_the_keyboard():
+    chats, store = memory_store()
+    reply = handle_update(message('/start juniors'), store)
+    assert chats == {42: (JUNIORS, 'ru')}
+    assert reply is not None and reply['text'].startswith('Вакансии для джуниоров: подписка оформлена')
+    callback = {'callback_query': {'data': 'follow:juniors', 'from': {'language_code': 'kk'},
+                                   'message': {'message_id': 7, 'chat': {'id': 42, 'type': 'private'}}}}
+    handle_update(callback, store)
+    assert chats == {42: (JUNIORS, 'kk')}
+
+
+def test_juniors_digest_links_to_the_junior_page_and_has_no_junior_tile():
+    market, postings = week()
+    text = digest_text(JUNIORS, 'en', market, postings, 'https://careerflow.live')
+    assert text.startswith('<b>IT vacancies for juniors</b>') and 'https://careerflow.live/juniors' in text
+    page = digest_card.card_html(JUNIORS, 'ru', {k: v for k, v in card_market().items() if k != 'junior_open'}, 3)
+    assert 'Вакансии для джуниоров' in page and 'Для джуниоров' not in page and 'repeat(3, 1fr)' in page
+    assert 'repeat(4, 1fr)' in digest_card.card_html('Data Analyst', 'ru', card_market(), 3)
+
+
+def test_juniors_subscribers_get_the_junior_week():
+    asked = []
+    subscriptions = [{'chat_id': 1, 'profession': JUNIORS, 'lang': 'ru', 'last_sent_at': None}]
+
+    def week_of(followed):
+        asked.append(followed)
+        return week()
+
+    class Sent:
+        status_code = 200
+
+    telegram = SimpleNamespace(call=lambda method, payload, files=None: Sent())
+    counts = telegram_digest.send_digests(telegram, subscriptions, week_of, 'https://careerflow.live',  # type: ignore[arg-type]
+                                          lambda chat: None, lambda chat: None, sleep=lambda seconds: None)
+    assert counts['sent'] == 1 and asked == [JUNIORS]

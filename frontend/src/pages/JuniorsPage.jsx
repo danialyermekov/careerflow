@@ -1,6 +1,7 @@
 import { useApp } from '../context/AppContext'
 import { formatCount, formatDay } from '../components/MarketChart'
 import MarketVacancyList from '../components/MarketVacancyList'
+import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
@@ -83,6 +84,7 @@ export default function JuniorsPage() {
         </section>}
       </div>
       <MarketVacancyList profession={null} place={null} level="junior" />
+      <TelegramFollow juniors />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
         <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>

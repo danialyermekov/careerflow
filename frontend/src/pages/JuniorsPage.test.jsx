@@ -50,3 +50,13 @@ test('offers a retry when the data cannot be loaded', async () => {
   await render()
   expect(container.querySelector('[role="alert"], button')).toBeTruthy()
 })
+
+test('offers the junior digest in Telegram when the bot is configured', async () => {
+  require('../components/TelegramFollow').forgetTelegramBot()
+  api.getMarketJuniors.mockResolvedValue(summary())
+  api.getTelegramBot.mockResolvedValue({ username: 'careerflow_live_bot' })
+  await render('ru')
+  const link = container.querySelector('a[href="https://t.me/careerflow_live_bot?start=juniors"]')
+  expect(link).toBeTruthy()
+  expect(container.textContent).toContain('Вакансии для джуниоров в Telegram')
+})
