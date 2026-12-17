@@ -46,7 +46,7 @@ test('switches to almost-ready jobs, and opens there when nothing is ready', asy
   await render()
   expect(container.textContent).toContain('streaming')
   expect(container.textContent).toContain('Kafka')
-  const readyButton = [...container.querySelectorAll('button')].find(button => button.textContent.startsWith('Ready'))
+  const readyButton = [...container.querySelectorAll('button')].find(button => button.textContent.startsWith('0–1'))
   await act(async () => readyButton.click())
   expect(container.textContent).toContain(translations.en.vacancies.readyEmpty)
 })

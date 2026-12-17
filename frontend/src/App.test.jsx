@@ -98,7 +98,7 @@ test('live demo calls the real API directly and guides all five steps without an
   await act(async () => Simulate.change(container.querySelector('input[type="checkbox"][aria-label="Tableau"]'), { target: { checked: true } }))
   expect(container.textContent).toContain('Completed 1 of 1 steps')
   await act(async () => button('History').click())
-  expect(container.textContent).toContain('Your account history is private')
+  expect(container.textContent).toContain('Guest results stay only in this browser')
   expect(api.sendChatStream).not.toHaveBeenCalled()
   expect(api.sendTrialMessage).not.toHaveBeenCalled()
   expect(api.getRecommendationHistory).not.toHaveBeenCalled()

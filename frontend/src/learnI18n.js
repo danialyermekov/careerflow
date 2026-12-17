@@ -19,7 +19,7 @@ export const learnTranslations = {
     correct: 'Correct!',
     solved: 'Solved',
     verdict: {
-      columns: (got, want) => `Not yet: the result has ${got} columns, the task needs ${want}.`,
+      columns: (got, want) => `Not yet: the result has ${got} column${got === 1 ? '' : 's'}, the task needs ${want}.`,
       rows: (got, want) => `Not yet: your query returned ${got} rows, the task needs ${want}.`,
       order: 'The rows are right, but not in the order the task asks for: check ORDER BY.',
       values: 'Not yet: the number of rows is right, but the values differ.',
@@ -77,7 +77,7 @@ export const learnTranslations = {
     correct: 'Верно!',
     solved: 'Решено',
     verdict: {
-      columns: (got, want) => `Пока нет: в результате ${got} столбцов, а нужно ${want}.`,
+      columns: (got, want) => `Пока нет: столбцов в результате — ${got}, а нужно ${want}.`,
       rows: (got, want) => `Пока нет: запрос вернул ${got} строк, а нужно ${want}.`,
       order: 'Строки верные, но порядок не тот, что просит задача: проверьте ORDER BY.',
       values: 'Пока нет: число строк совпадает, но значения другие.',

@@ -6,7 +6,7 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const path = page === 'hero' ? '/' : `/${page}`
   const metadata = seo.pages[path]
   const publicPage = Boolean(metadata)
-  const privateTitles = { results: t.results.title, form: t.review.start, login: t.beta.login, account: t.beta.account, notFound: t.beta.notFoundTitle }
+  const privateTitles = { results: t.results.title, form: t.review.start, applications: t.applications.title, login: t.beta.login, account: t.beta.account, notFound: t.beta.notFoundTitle }
   const profession = professionFromPage(page)
   const professionName = profession && (t.professions[profession] || profession)
   const professionText = t.shell.professionPage
