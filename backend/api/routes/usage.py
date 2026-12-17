@@ -1,4 +1,6 @@
 """Anonymous usage events sent by the page; see application.usage."""
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, Depends, Request, Response
 
 from api.auth import optional_user
@@ -10,10 +12,22 @@ router = APIRouter()
 tracker = Tracker(lambda rows: database.insert_usage_events(rows), database.now)
 
 
+LOCAL_HOSTS = {'localhost', '127.0.0.1', '::1', '[::1]'}
+
+
+def local_request(request: Request) -> bool:
+    """A request to or from a development server on this machine (which may use the production database)."""
+    origin = urlsplit(request.headers.get('origin') or '').hostname
+    return request.url.hostname in LOCAL_HOSTS or origin in LOCAL_HOSTS
+
+
 def track(request: Request, user: dict | None, name: str, page: str | None = None, detail: str | None = None) -> None:
     """Record a server-side event for the visitor making `request`; never raises."""
     try:
-        tracker.track(visitor_id(user, request.headers.get('x-guest-token')), name, page, detail)
+        if local_request(request):
+            return
+        visitor = visitor_id(user, request.headers.get('x-guest-token'), request.headers.get('x-visitor'))
+        tracker.track(visitor, name, page, detail)
     except Exception:  # analytics must never break the request it describes
         pass
 

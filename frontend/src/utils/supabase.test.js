@@ -96,3 +96,14 @@ test('getOAuthRedirectUrl creates trusted /auth/callback URLs for local and prod
   expect(getOAuthRedirectUrl('')).toBe('https://careerflow.live/auth/callback')
 })
 
+
+test('guests send one usage visitor code across tabs, renewed after 30 days', () => {
+  localStorage.clear(); sessionStorage.clear()
+  const first = require('./supabase').getGuestHeaders()['X-Visitor']
+  expect(first).toMatch(/^[0-9a-f]{32}$/)
+  jest.resetModules(); sessionStorage.clear() // a new tab: new guest token, same browser code
+  const second = require('./supabase').getGuestHeaders()
+  expect(second['X-Visitor']).toBe(first)
+  localStorage.setItem('careerflow-visitor', JSON.stringify({ id: first, created: Date.now() - 31 * 864e5 }))
+  expect(require('./supabase').getGuestHeaders()['X-Visitor']).not.toBe(first)
+})

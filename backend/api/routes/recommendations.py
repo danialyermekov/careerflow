@@ -67,7 +67,8 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
         timings['total'] = (perf_counter() - t_total) * 1000.0
         response.headers['Server-Timing'] = format_server_timing(timings)
         log_recommend_timing(timings, persistent=result['persistent'])
-        track(request, user, 'recommendation', detail=result['top_profession'])
+        demo = request.headers.get('x-demo-session') == 'true'
+        track(request, user, 'demo_opened' if demo else 'recommendation', detail=result['top_profession'])
         return result
     except (HTTPException, SQLAlchemyError, ServiceError):
         raise

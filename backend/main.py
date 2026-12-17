@@ -31,7 +31,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=True,
         allow_methods=['GET', 'POST', 'PUT', 'DELETE'],
-        allow_headers=['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Demo-Session',
+        allow_headers=['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Visitor', 'X-Demo-Session',
                        'X-Filename', 'X-LLM-Provider', 'X-LLM-API-Key'],
         expose_headers=['Server-Timing'],
     )

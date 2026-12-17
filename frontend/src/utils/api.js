@@ -35,7 +35,7 @@ export async function getRecommendation(profile, { demo = false } = {}) {
   const res = await authorizedFetch(`${BASE}/recommend`, {
     method: 'POST',
     demo,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...demo ? { 'X-Demo-Session': 'true' } : {} },
     body: JSON.stringify(profile),
   })
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })

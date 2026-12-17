@@ -11,7 +11,8 @@ from infrastructure import database
 
 def report(days: int) -> str:
     result = funnel(database.list_usage_events(database.now() - timedelta(days=days)))
-    lines = [f'Last {days} days, unique visitors per step:']
+    lines = [f'Last {days} days, unique visitors per step '
+             f"({result['excluded']} with no page view left out):"]
     first = result['steps'][0][1] or 1
     lines += [f'  {name:<18} {count:>6}  {count / first:>6.0%}' for name, count in result['steps']]
     lines.append('Page views: ' + ', '.join(f'{page} {count}' for page, count in result['pages']) or '-')
