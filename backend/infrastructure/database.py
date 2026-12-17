@@ -341,6 +341,16 @@ def upsert_og_images(entries: list[tuple[str, bytes]], updated_at: datetime | No
     return len(rows)
 
 
+def list_source_first_seen(country: str) -> dict[str, datetime]:
+    """Earliest first_seen_at per source among postings open to `country`."""
+    query = (sa.select(vacancies.c.source, sa.func.min(vacancies.c.first_seen_at).label('first_seen_at'))
+             .where(_open_to(country))
+             .group_by(vacancies.c.source))
+    with get_engine().connect() as conn:
+        return {row['source']: _aware(row['first_seen_at'])
+                for row in conn.execute(query).mappings() if row['first_seen_at'] is not None}
+
+
 def list_market_postings(country: str, since: datetime) -> list[dict]:
     """Every stored posting listed since `since` that a resident of `country` can apply to, with the fields the
     market page filters and counts by. Stale postings are kept: whether one counts depends on the day."""
