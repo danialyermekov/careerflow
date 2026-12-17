@@ -36,6 +36,9 @@ dev = [
 train = [
     "lightgbm>=4.6.0",
 ]
+digest = [
+    "matplotlib>=3.9",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
