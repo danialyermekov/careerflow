@@ -13,6 +13,7 @@ import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
 import FreePreview from '../components/FreePreview'
 import AssistantActions from '../components/AssistantActions'
+import { changeApplication, trackApplication } from '../utils/useApplications'
 import AdvisorComposer from '../components/AdvisorComposer'
 import ResultsNavigation from './results/ResultsNavigation'
 import BestMatchPanel from './results/BestMatchPanel'
@@ -54,6 +55,8 @@ const CATEGORY_ICONS = {
   management: '☷',
 }
 const cap = s => (s ? skillLabel(String(s)) : s)
+// Roadmap steps and the assistant spell some skills differently ("powerbi" / "power bi").
+const skillKey = skill => String(skill).toLowerCase().replace(/[\s._-]+/g, '')
 
 const detectCourseLanguage = course => {
   if (course?.language) return course.language
@@ -1177,7 +1180,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }
 
   // Runs an action the assistant proposed, after the user pressed its button. False: nothing to apply.
+  // Tracker actions call the API and return a promise.
   const runAssistantAction = action => {
+    const wanted = new Set((action.skills || []).map(skillKey))
+    const rank = skill => [...wanted].indexOf(skillKey(skill))
+    // Categories holding the named skills, in the order the skills were named.
+    const roadmapCats = orderedCategoryKeys.filter(cat => roadmapAdapted[cat].some(item => wanted.has(skillKey(item.skill))))
+      .map(cat => [cat, Math.min(...roadmapAdapted[cat].filter(item => wanted.has(skillKey(item.skill))).map(item => rank(item.skill)))])
+      .sort((a, b) => a[1] - b[1]).map(([cat]) => cat)
     if (action.action === 'open_profession' && action.profession) {
       handleSelectProf(action.profession)
     } else if (action.action === 'open_roadmap') {
@@ -1186,12 +1196,39 @@ export default function Results({ results: initialResults, formData, onBack, onR
     } else if (action.action === 'compare_professions') {
       setTab('all')
     } else if (action.action === 'mark_skills_done') {
-      const wanted = new Set((action.skills || []).map(skill => skill.toLowerCase()))
       const keys = Object.entries(roadmapAdapted).flatMap(([cat, skills]) =>
-        skills.filter(item => wanted.has(item.skill.toLowerCase())).map(item => `${cat}::${item.skill}`))
+        skills.filter(item => wanted.has(skillKey(item.skill))).map(item => `${cat}::${item.skill}`))
       if (!keys.length) return false
       setDoneSkills(previous => new Set([...previous, ...keys]))
       setTab('roadmap')
+    } else if (action.action === 'prioritize_skills') {
+      if (!roadmapCats.length) return false
+      // The categories holding these skills go first, and the skills first within them, in the order asked.
+      setCategoryOrder([...roadmapCats, ...orderedCategoryKeys.filter(cat => !roadmapCats.includes(cat))])
+      setSkillOrders(previous => ({ ...previous, ...Object.fromEntries(roadmapCats.map(cat => {
+        const current = orderedRoadmapEntries.find(([key]) => key === cat)[1].map(item => item.skill)
+        const first = current.filter(skill => wanted.has(skillKey(skill))).sort((a, b) => rank(a) - rank(b))
+        return [cat, [...first, ...current.filter(skill => !first.includes(skill))]]
+      })) }))
+      setOpenCats(previous => new Set([...previous, ...roadmapCats]))
+      setTab('roadmap')
+    } else if (action.action === 'set_course_filters') {
+      const filters = Object.fromEntries(Object.entries(action.filters || {}).filter(([key]) => COURSE_FILTER_KEYS.includes(key)))
+      if (!Object.keys(filters).length) return false
+      setCourseFilters(previous => ({ ...previous, ...filters }))
+      setTab('roadmap')
+    } else if (action.action === 'add_skills') {
+      const current = Array.isArray(profile.skills) ? profile.skills : []
+      const known = new Set(current.map(skillKey))
+      const added = (action.skills || []).filter(skill => !known.has(skillKey(skill))).map(cap)
+      if (!added.length || !onEditProfile) return false
+      onEditProfile({ ...profile, skills: [...current, ...added] })
+    } else if (action.action === 'track_application' && user && action.source && action.source_id) {
+      return trackApplication({ source: action.source, source_id: action.source_id })
+        .then(() => { track('application_added', 'assistant', action.source); return true })
+    } else if (action.action === 'update_application' && user && action.application_id) {
+      const changes = Object.fromEntries(['status', 'reason'].filter(key => action[key]).map(key => [key, action[key]]))
+      return changeApplication(action.application_id, changes).then(() => true)
     } else {
       return false
     }

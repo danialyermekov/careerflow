@@ -1,11 +1,14 @@
 """Tools the career assistant can call while answering.
 
 Read tools run on the server and return live data as JSON: profession profiles and skill demand from
-the vacancies of the last 30 days, the closest vacancies to the user's skills, and courses for a skill.
+the vacancies of the last 30 days, the closest vacancies to the user's skills, courses for a skill, and, for a
+signed-in user, their application tracker (titles, companies, statuses and rejection reasons; never their notes).
 
 The assistant never changes anything itself. `propose_action` only records a suggestion; the page shows
 it as a card, and the action runs when the user presses its button. The model is told the same, so it
-does not claim an action is done.
+does not claim an action is done. Every proposal is checked here first: a vacancy must exist, an application
+must be the user's, a status, reason or course filter must be one the page knows. Vacancy text is written by
+third parties and could ask the model for anything, which is one more reason nothing runs without the user.
 
 Vacancy titles and company names are third-party text, so they are clipped and passed as data.
 """
@@ -14,6 +17,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
+from application import job_applications
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_skills
 from application.market_profiles import ProfessionProfile, fit
 from application.vacancy_matches import canonical_skills, match_vacancies
@@ -24,29 +28,79 @@ MAX_JOBS = 5
 MAX_COURSES = 3
 MAX_FIELD = 120
 MAX_ACTION_SKILLS = 8
-ACTIONS = ('open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done')
+MAX_APPLICATIONS_SHOWN = 20
+ACTIONS = ('open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done', 'prioritize_skills',
+           'set_course_filters', 'add_skills')
+TRACKER_ACTIONS = ('track_application', 'update_application')
+SKILL_ACTIONS = ('mark_skills_done', 'prioritize_skills', 'add_skills')
+COURSE_FILTERS = {'price': ('all', 'free', 'paid'), 'language': ('all', 'en', 'ru', 'kk'),
+                  'certificate': ('all', 'with', 'without')}
 
 GUIDE = """
 Tools: you can look up live data with tools instead of guessing. Use them when the question needs data
 that is not in the context (another profession, a skill's demand, concrete vacancies or courses). Do not
 call a tool for something the context already answers.
 
-Actions: when the user asks you to open or show something on the page, or to mark roadmap skills as done,
-call propose_action. It does not run the action: a button appears under your answer and the user decides.
-So never write that you opened, showed or marked something; say that the button under your answer does it.
+Actions: when the user asks you to change something on the page, call propose_action: open or show a
+profession, the roadmap or the comparison; mark roadmap skills as done; move skills to the top of the roadmap
+(prioritize_skills, e.g. "I'll start with Tableau"); filter courses by price, language or certificate; add
+skills the user says they have learned to their profile (add_skills: the user then reviews the form and runs a
+new analysis). For a signed-in user also: add a vacancy from find_vacancies to their application tracker
+(track_application, with its source and source_id), or change the status or rejection reason of one of their
+applications (update_application, with its id from my_applications). Only when they are in the tool list.
+propose_action does not run the action: a button appears under your answer and the user decides.
+So never write that you opened, showed, marked, added or changed something; say that the button under your answer does it.
 Only propose_action creates that button: never write button text or brackets yourself, and never promise
 a button without calling it. Never propose an action the user did not ask for or agree to.
 
 Facts about the user's skills and the market come from the context or from tools, never from memory.
+my_applications shows the user's own application tracker: use it for questions about their applications,
+answers and rejections. A rejection seldom says why; the skills missing in rejected vacancies are a hint, not
+a cause, so say so.
 """
 
 REPLY_LANGUAGE = {'en': 'Reply in English.', 'ru': 'Ответь на русском языке.', 'kk': 'Қазақ тілінде жауап бер.'}
 
 
-def declarations(professions: list[str]) -> list[dict[str, Any]]:
-    """Tool definitions in a provider-neutral shape: name, description, JSON schema of the arguments."""
+def declarations(professions: list[str], tracker: bool = False) -> list[dict[str, Any]]:
+    """Tool definitions in a provider-neutral shape: name, description, JSON schema of the arguments. The tracker
+    tool and actions are declared only for a signed-in user."""
     profession = {'type': 'string', 'enum': professions} if professions else {'type': 'string'}
     skill = {'type': 'string', 'description': 'Canonical skill name in lowercase, e.g. "sql", "docker", "power bi".'}
+    actions = list(ACTIONS) + (list(TRACKER_ACTIONS) if tracker else [])
+    action_help = ('open_profession: show a profession\'s details. open_roadmap: show the learning roadmap (of a '
+                   'profession, if given). compare_professions: show all professions side by side. mark_skills_done: '
+                   'mark roadmap skills as learned. prioritize_skills: move roadmap skills to the top of the plan. '
+                   'set_course_filters: filter the roadmap courses (price, language, certificate; "all" clears one). '
+                   'add_skills: open the profile form with these skills added, for a new analysis.')
+    if tracker:
+        action_help += (' track_application: add a vacancy to the user\'s application tracker (source and source_id '
+                        'from find_vacancies). update_application: change an application\'s status and, for a '
+                        'rejection, its reason (application_id from my_applications).')
+    parameters: dict[str, Any] = {
+        'action': {'type': 'string', 'enum': actions},
+        'profession': profession,
+        'skills': {'type': 'array', 'items': skill, 'description': 'For ' + ', '.join(SKILL_ACTIONS) + ' only.'},
+        'price': {'type': 'string', 'enum': list(COURSE_FILTERS['price']), 'description': 'For set_course_filters.'},
+        'language': {'type': 'string', 'enum': list(COURSE_FILTERS['language']), 'description': 'For set_course_filters.'},
+        'certificate': {'type': 'string', 'enum': list(COURSE_FILTERS['certificate']), 'description': 'For set_course_filters.'},
+    }
+    if tracker:
+        parameters |= {
+            'source': {'type': 'string', 'description': 'For track_application.'},
+            'source_id': {'type': 'string', 'description': 'For track_application.'},
+            'application_id': {'type': 'string', 'description': 'For update_application.'},
+            'status': {'type': 'string', 'enum': list(job_applications.STATUSES), 'description': 'For update_application.'},
+            'reason': {'type': 'string', 'enum': list(job_applications.REASONS),
+                       'description': 'For update_application, when the status is rejected.'},
+        }
+    tracker_tools = [
+        {'name': 'my_applications',
+         'description': "The user's application tracker: counts per status, share that got an answer, interviews and "
+                        'offers, the skills missing in rejected vacancies, and the latest applications with their id, '
+                        'title, company, status and rejection reason.',
+         'parameters': {'type': 'object', 'properties': {}}},
+    ] if tracker else []
     return [
         {'name': 'profession_overview',
          'description': 'Live profile of a profession: open vacancies, the skills they require with their share, '
@@ -62,28 +116,42 @@ def declarations(professions: list[str]) -> list[dict[str, Any]]:
         {'name': 'find_courses',
          'description': 'Courses for a skill from the CareerFlow catalog, best first.',
          'parameters': {'type': 'object', 'properties': {'skill': skill}, 'required': ['skill']}},
+        *tracker_tools,
         {'name': 'propose_action',
-         'description': 'Suggest an action on the page; the user confirms it with a button. open_profession: show a '
-                        'profession\'s details. open_roadmap: show the learning roadmap (of a profession, if given). '
-                        'compare_professions: show all professions side by side. mark_skills_done: mark roadmap skills '
-                        'as learned.',
-         'parameters': {'type': 'object', 'properties': {
-             'action': {'type': 'string', 'enum': list(ACTIONS)},
-             'profession': profession,
-             'skills': {'type': 'array', 'items': skill, 'description': 'For mark_skills_done only.'},
-         }, 'required': ['action']}},
+         'description': 'Suggest an action on the page; the user confirms it with a button. ' + action_help,
+         'parameters': {'type': 'object', 'properties': parameters, 'required': ['action']}},
     ]
+
+
+class Tracker:
+    """The signed-in user's application tracker, read when a tool needs it."""
+
+    def __init__(self, user_id: str) -> None:
+        self.user_id = user_id
+
+    def applications(self) -> list[dict]:
+        from infrastructure import database
+        return database.list_job_applications(self.user_id)
+
+    def profile_skills(self) -> list[str]:
+        from infrastructure import database
+        return database.latest_profile_skills(self.user_id)
+
+    def vacancy(self, source: str, source_id: str) -> dict | None:
+        from infrastructure import database
+        return database.get_vacancy(source, source_id)
 
 
 class AssistantTools:
     def __init__(self, result: dict, profiles: dict[str, ProfessionProfile] | None, course_finder: Any, lang: str,
-                 list_vacancies: Callable[[str], list[dict]] | None = None) -> None:
+                 list_vacancies: Callable[[str], list[dict]] | None = None, tracker: Tracker | None = None) -> None:
         self.result = result
         self.profiles = profiles or {}
         self.course_finder = course_finder
         self.lang = lang
         self.known = canonical_skills(result_skills(result))
         self._list_vacancies = list_vacancies or _recent_vacancies
+        self.tracker = tracker
         self.actions: list[dict] = []  # proposed since the last take_actions()
         self.proposed: list[dict] = []  # every proposal of this answer
 
@@ -92,15 +160,15 @@ class AssistantTools:
         return sorted(self.profiles or self.result.get('final_scores') or {})
 
     def declarations(self) -> list[dict[str, Any]]:
-        return declarations(self.professions)
+        return declarations(self.professions, tracker=self.tracker is not None)
 
     def run(self, name: str, arguments: dict | None) -> str:
         """Run one tool call and return its JSON result. Errors become results the model can read."""
         arguments = arguments if isinstance(arguments, dict) else {}
         handler = {'profession_overview': self.profession_overview, 'find_vacancies': self.find_vacancies,
                    'skill_demand': self.skill_demand, 'find_courses': self.find_courses,
-                   'propose_action': self.propose_action}.get(name)
-        if handler is None:
+                   'my_applications': self.my_applications, 'propose_action': self.propose_action}.get(name)
+        if handler is None or (name == 'my_applications' and self.tracker is None):
             return _json({'error': f'unknown tool {name}'})
         try:
             return _json(handler(**{key: value for key, value in arguments.items() if key in _PARAMETERS[name]}))
@@ -128,6 +196,7 @@ class AssistantTools:
         jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
         return {'profession': profession, 'open_vacancies': data['total'],
                 'closest': [{'title': _clip(job.get('title')), 'company': _clip(job.get('company')), 'url': job.get('url'),
+                             'source': job.get('source'), 'source_id': job.get('source_id'),
                              'seniority': job.get('seniority'), 'missing_skills': job['missing_skills'],
                              'nice_to_have': job.get('nice_skills') or []} for job in jobs]}
 
@@ -146,9 +215,23 @@ class AssistantTools:
         return {'skill': name, 'courses': [{key: course.get(key) for key in ('title', 'platform', 'course_url', 'rating', 'level', 'price_type')}
                                            for course in courses]}
 
-    def propose_action(self, action: str = '', profession: str = '', skills: list | None = None) -> dict:
-        if action not in ACTIONS:
-            return {'error': 'unknown action', 'actions': list(ACTIONS)}
+    def my_applications(self) -> dict:
+        assert self.tracker is not None
+        items = self.tracker.applications()
+        data = job_applications.summary(items, self.tracker.profile_skills())
+        return {'summary': {key: data[key] for key in ('total', 'by_status', 'reached', 'answer_rate', 'missing_in_rejections')},
+                'applications': [{'id': item['id'], 'title': _clip(item.get('title')), 'company': _clip(item.get('company')),
+                                  'status': item['status'], 'reason': item.get('reason'),
+                                  'applied': str(item.get('applied_at') or '')[:10]} for item in items[:MAX_APPLICATIONS_SHOWN]],
+                'not_shown': max(0, len(items) - MAX_APPLICATIONS_SHOWN)}
+
+    def propose_action(self, action: str = '', profession: str = '', skills: list | None = None, **fields: Any) -> dict:
+        allowed = ACTIONS + (TRACKER_ACTIONS if self.tracker else ())
+        if action not in allowed:
+            return {'error': 'unknown action', 'actions': list(allowed)}
+        if action in TRACKER_ACTIONS:
+            proposal = self._tracker_proposal(action, fields)  # a proposal has 'action'; anything else is the reply
+            return self._record(proposal) if 'action' in proposal else proposal
         proposal: dict[str, Any] = {'action': action}
         if profession:
             if profession not in self.professions:
@@ -156,11 +239,60 @@ class AssistantTools:
             proposal['profession'] = profession
         elif action == 'open_profession':
             return {'error': 'open_profession needs a profession'}
-        if action == 'mark_skills_done':
+        if action in SKILL_ACTIONS:
             names = list(dict.fromkeys(_skill(item) for item in skills or [] if isinstance(item, str) and item.strip()))
+            if action == 'add_skills':
+                names = [name for name in names if name not in self.known]
+                if skills and not names:
+                    return {'error': 'the user already has these skills'}
             if not names:
-                return {'error': 'mark_skills_done needs skills'}
+                return {'error': f'{action} needs skills'}
             proposal['skills'] = names[:MAX_ACTION_SKILLS]
+        if action == 'set_course_filters':
+            filters = {key: str(fields[key]).strip().lower() for key in COURSE_FILTERS if fields.get(key)}
+            wrong = {key: list(COURSE_FILTERS[key]) for key, value in filters.items() if value not in COURSE_FILTERS[key]}
+            if wrong:
+                return {'error': 'unknown filter value', 'allowed': wrong}
+            if not filters:
+                return {'error': 'set_course_filters needs price, language or certificate'}
+            proposal['filters'] = filters
+        return self._record(proposal)
+
+    def _tracker_proposal(self, action: str, fields: dict) -> dict:
+        assert self.tracker is not None
+        if action == 'track_application':
+            source, source_id = str(fields.get('source') or '').strip(), str(fields.get('source_id') or '').strip()
+            if not (source and source_id):
+                return {'error': 'track_application needs source and source_id from find_vacancies'}
+            vacancy = self.tracker.vacancy(source, source_id)
+            if not vacancy:
+                return {'error': 'no such vacancy; use source and source_id exactly as find_vacancies returned them'}
+            if any(item.get('source') == source and item.get('source_id') == source_id for item in self.tracker.applications()):
+                return {'status': 'already in the tracker; nothing to do'}
+            return {'action': action, 'source': source, 'source_id': source_id,
+                    'title': _clip(vacancy.get('title')), 'company': _clip(vacancy.get('company')) or None}
+        item = next((item for item in self.tracker.applications() if item['id'] == str(fields.get('application_id') or '')), None)
+        if item is None:
+            return {'error': 'no such application; take its id from my_applications'}
+        status = str(fields.get('status') or '').strip().lower() or None
+        reason = str(fields.get('reason') or '').strip().lower() or None
+        if status and status not in job_applications.STATUSES:
+            return {'error': 'unknown status', 'statuses': list(job_applications.STATUSES)}
+        if reason and reason not in job_applications.REASONS:
+            return {'error': 'unknown reason', 'reasons': list(job_applications.REASONS)}
+        if reason and (status or item['status']) != 'rejected':
+            return {'error': 'a reason is only for a rejection'}
+        if not status and not reason:
+            return {'error': 'update_application needs a status or a reason'}
+        proposal = {'action': action, 'application_id': item['id'], 'title': _clip(item.get('title')),
+                    'company': _clip(item.get('company')) or None}
+        if status:
+            proposal['status'] = status
+        if reason:
+            proposal['reason'] = reason
+        return proposal
+
+    def _record(self, proposal: dict) -> dict:
         if proposal in self.proposed:
             return {'status': 'already proposed'}
         self.proposed.append(proposal)
@@ -170,7 +302,9 @@ class AssistantTools:
 
 
 _PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profession'}, 'skill_demand': {'skill'},
-               'find_courses': {'skill'}, 'propose_action': {'action', 'profession', 'skills'}}
+               'find_courses': {'skill'}, 'my_applications': set(),
+               'propose_action': {'action', 'profession', 'skills', 'price', 'language', 'certificate', 'source',
+                                  'source_id', 'application_id', 'status', 'reason'}}
 
 
 def _recent_vacancies(profession: str) -> list[dict]:

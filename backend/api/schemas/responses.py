@@ -292,9 +292,18 @@ class PreviewStatusResponse(BaseModel):
 
 class AssistantAction(BaseModel):
     """An action the assistant proposed; the page runs it only after the user confirms."""
-    action: Literal['open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done']
+    action: Literal['open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done', 'prioritize_skills',
+                    'set_course_filters', 'add_skills', 'track_application', 'update_application']
     profession: str | None = None
     skills: list[str] | None = None
+    filters: dict[str, str] | None = None  # set_course_filters
+    source: str | None = None  # track_application
+    source_id: str | None = None
+    application_id: str | None = None  # update_application
+    status: str | None = None
+    reason: str | None = None
+    title: str | None = None  # the vacancy or application named on the button
+    company: str | None = None
 
 
 class PreviewChatResponse(ChatResponse):

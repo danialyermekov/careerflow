@@ -107,3 +107,84 @@ def test_claude_rounds_send_tool_results_back():
     assert text == 'SQLSQL' and actions == []
     assert streams[0]['tool_choice'] == {'type': 'auto'} and streams[0]['tools'][0]['input_schema']['type'] == 'object'
     assert streams[1]['messages'][-1]['content'][0]['tool_use_id'] == 't1'
+
+
+class FakeTracker:
+    def __init__(self):
+        self.items = [
+            {'id': 'a1', 'source': 'himalayas', 'source_id': 'v1', 'title': 'Data Analyst', 'company': 'Kaspi',
+             'skills': ['sql', 'tableau'], 'status': 'rejected', 'reason': 'skills', 'note': 'private note',
+             'applied_at': '2026-12-10T09:00:00+00:00', 'history': [{'status': 'applied'}, {'status': 'rejected'}]},
+            {'id': 'a2', 'source': None, 'source_id': None, 'title': 'BI Analyst', 'company': 'Halyk', 'skills': [],
+             'status': 'applied', 'reason': None, 'applied_at': '2026-12-12T09:00:00+00:00', 'history': [{'status': 'applied'}]},
+        ]
+        self.vacancies = {('himalayas', 'v2'): {'title': 'Junior Analyst', 'company': 'Acme'},
+                          ('himalayas', 'v1'): {'title': 'Data Analyst', 'company': 'Kaspi'}}
+
+    def applications(self):
+        return self.items
+
+    def profile_skills(self):
+        return ['SQL', 'Excel']
+
+    def vacancy(self, source, source_id):
+        return self.vacancies.get((source, source_id))
+
+
+def test_tracker_tools_exist_only_for_a_signed_in_user():
+    guest, user = tools(), tools(tracker=FakeTracker())
+    guest_names = {item['name'] for item in guest.declarations()}
+    assert 'my_applications' not in guest_names
+    assert run(guest, 'my_applications')['error']
+    assert 'track_application' not in next(item for item in guest.declarations() if item['name'] == 'propose_action')['parameters']['properties']['action']['enum']
+    assert run(guest, 'propose_action', action='track_application', source='himalayas', source_id='v2')['error']
+    assert 'my_applications' in {item['name'] for item in user.declarations()}
+
+
+def test_my_applications_reads_the_tracker_without_notes():
+    data = run(tools(tracker=FakeTracker()), 'my_applications')
+    assert data['summary']['total'] == 2 and data['summary']['by_status']['rejected'] == 1
+    assert data['summary']['missing_in_rejections'] == [{'skill': 'tableau', 'rejections': 1}]
+    assert data['applications'][0] == {'id': 'a1', 'title': 'Data Analyst', 'company': 'Kaspi', 'status': 'rejected',
+                                       'reason': 'skills', 'applied': '2026-12-10'}
+    assert 'private note' not in json.dumps(data)
+
+
+def test_tracker_actions_are_checked_against_the_users_data():
+    assistant = tools(tracker=FakeTracker())
+    assert run(assistant, 'propose_action', action='track_application', source='himalayas')['error']
+    assert run(assistant, 'propose_action', action='track_application', source='himalayas', source_id='gone')['error']
+    assert run(assistant, 'propose_action', action='track_application', source='himalayas', source_id='v1')['status'].startswith('already in')
+    assert run(assistant, 'propose_action', action='update_application', application_id='someone-elses', status='offer')['error']
+    assert run(assistant, 'propose_action', action='update_application', application_id='a2', status='hired')['error']
+    assert run(assistant, 'propose_action', action='update_application', application_id='a2', reason='skills')['error']
+    assert run(assistant, 'propose_action', action='update_application', application_id='a2')['error']
+    assert run(assistant, 'propose_action', action='track_application', source='himalayas', source_id='v2')['status'].startswith('not done yet')
+    assert run(assistant, 'propose_action', action='update_application', application_id='a2', status='rejected',
+               reason='experience')['status'].startswith('not done yet')
+    assert assistant.take_actions() == [
+        {'action': 'track_application', 'source': 'himalayas', 'source_id': 'v2', 'title': 'Junior Analyst', 'company': 'Acme'},
+        {'action': 'update_application', 'application_id': 'a2', 'title': 'BI Analyst', 'company': 'Halyk',
+         'status': 'rejected', 'reason': 'experience'}]
+
+
+def test_plan_actions_are_validated():
+    assistant = tools()
+    assert run(assistant, 'propose_action', action='prioritize_skills')['error']
+    assert run(assistant, 'propose_action', action='set_course_filters')['error']
+    assert run(assistant, 'propose_action', action='set_course_filters', price='cheap')['allowed'] == {'price': ['all', 'free', 'paid']}
+    assert run(assistant, 'propose_action', action='add_skills', skills=['SQL'])['error'] == 'the user already has these skills'
+    for arguments in ({'action': 'prioritize_skills', 'skills': ['Tableau']},
+                      {'action': 'set_course_filters', 'price': 'free', 'language': 'RU'},
+                      {'action': 'add_skills', 'skills': ['Docker', 'sql']}):
+        assert run(assistant, 'propose_action', **arguments)['status'].startswith('not done yet')
+    assert assistant.take_actions() == [{'action': 'prioritize_skills', 'skills': ['tableau']},
+                                        {'action': 'set_course_filters', 'filters': {'price': 'free', 'language': 'ru'}},
+                                        {'action': 'add_skills', 'skills': ['docker']}]
+
+
+def test_vacancies_carry_their_id_for_the_tracker():
+    rows = [{**JOBS[0], 'source': 'himalayas', 'source_id': 'v9'}]
+    assistant = AssistantTools(RESULT, build_profiles(ROWS), None, 'en', list_vacancies=lambda profession: rows)
+    job = run(assistant, 'find_vacancies', profession='Data Analyst')['closest'][0]
+    assert (job['source'], job['source_id']) == ('himalayas', 'v9')
