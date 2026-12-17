@@ -87,11 +87,12 @@ def test_digest_text_is_escaped_and_complete():
     text = digest_text('Data Analyst', 'ru', market, postings, 'https://careerflow.live')
     assert text.startswith('<b>Аналитик данных</b>')
     assert 'Открыто сейчас: 112 (+12 за 7 дней)' in text
-    assert 'Новых вакансий за 7 дней: 2' in text
+    assert 'Новых за неделю и ещё открыты: 2' in text
     assert 'SQL 75%, Power BI 27%' in text
-    assert '<a href="https://example.org/1?a=1&amp;b=2">BI &lt;Analyst&gt;</a>, Kaspi &amp; Co' in text
+    assert '<a href="https://example.org/1?a=1&amp;b=2">BI &lt;Analyst&gt;</a> · Kaspi &amp; Co' in text
     assert '• Junior Analyst' in text and 'javascript:' not in text
-    assert 'https://careerflow.live/market?profession=Data%20Analyst' in text and text.endswith('/stop')
+    assert 'В Казахстане: 20 · удалённо: 92' in text
+    assert 'https://careerflow.live/professions/data-analyst' in text and text.endswith('/stop')
     empty = digest_text('Data Analyst', 'en', build([], [], {'open': 0}, 7), [], 'https://careerflow.live')
     assert 'No open vacancies' in empty
 
@@ -196,3 +197,39 @@ def test_webhook_is_not_limited_like_a_public_form(client, monkeypatch):
     headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
     statuses = {client.post('/telegram/webhook', json=message('hello'), headers=headers).status_code for _ in range(40)}
     assert statuses == {200}
+
+
+def test_digest_shows_salary_juniors_rising_skills_and_where_each_posting_is():
+    market, _ = week()
+    market['skills'] = [{'skill': 'sql', 'share': 0.75, 'change': 0.05}, {'skill': 'dbt', 'share': 0.1, 'change': 0.03},
+                        {'skill': 'excel', 'share': 0.4, 'change': -0.02}]
+    postings = [{'title': 'Analyst', 'company': 'Kaspi', 'url': 'https://example.org/a', 'location_country': 'KZ',
+                 'salary_min': 500000, 'salary_max': 700000, 'salary_currency': 'kzt', 'salary_period': 'month'}]
+    junior = {'title': 'Junior BI Analyst', 'company': 'Halyk', 'url': 'https://example.org/j', 'location_country': 'PL'}
+    market.update(junior_open=4, junior_postings=[postings[0], junior],
+                  salary={'groups': [{'currency': 'USD', 'count': 12, 'median': 3000, 'p25': 2000, 'p75': 4500}]})
+    text = digest_text('Data Analyst', 'ru', market, postings, 'https://careerflow.live')
+    assert 'Открыты джуниорам: 4' in text
+    assert '<b>Зарплата</b>: медиана 3\u202f000 USD в месяц, средняя половина 2\u202f000–4\u202f500 (по 12 вакансиям)' in text
+    assert '<b>Растут за неделю</b>: SQL +5 п.п., dbt +3 п.п.' in text and 'Excel +' not in text
+    assert '<a href="https://example.org/a">Analyst</a> · Kaspi · Казахстан · 500\u202f000–700\u202f000 KZT/мес' in text
+    juniors = text.split('<b>Для джуниоров</b>')[1]
+    assert '<a href="https://example.org/j">Junior BI Analyst</a> · Halyk · удалённо' in juniors and 'example.org/a' not in juniors
+    english = digest_text('Data Analyst', 'en', {**market, 'salary': {'groups': []}, 'junior_open': 0}, postings, 'https://careerflow.live')
+    assert 'Salary' not in english and 'Open to juniors:' not in english and 'Kazakhstan · 500' in english
+
+
+def test_summarise_counts_juniors_and_salaries_of_postings_open_now():
+    def row(title, last_day, first_day, **extra):
+        return {'title': title, 'seniority': None, 'profession': 'Data Analyst', 'company': title, 'url': f'https://e.org/{title}',
+                'last_seen_at': datetime(2026, 12, last_day, 4, tzinfo=timezone.utc), 'published_at': None,
+                'first_seen_at': datetime(2026, 12, first_day, 4, tzinfo=timezone.utc), **extra}
+
+    salary = {'salary_min': 3000, 'salary_max': 3000, 'salary_currency': 'USD', 'salary_period': 'month'}
+    rows = [row('Junior Analyst', 21, 20), row('Senior Analyst', 21, 1, **salary), row('Junior old', 10, 2),
+            row('Closed new', 19, 18), row('Old but collected now', 21, 20, published_at=datetime(2026, 12, 1, tzinfo=timezone.utc)),
+            *(row(f'Analyst {n}', 21, 3, **salary) for n in range(4))]
+    extras, new_postings = telegram_digest.summarise(rows, NOW - timedelta(days=7))
+    assert extras['junior_open'] == 1 and [p['title'] for p in extras['junior_postings']] == ['Junior Analyst']
+    assert extras['salary']['groups'][0]['count'] == 5
+    assert [p['title'] for p in new_postings] == ['Junior Analyst']
