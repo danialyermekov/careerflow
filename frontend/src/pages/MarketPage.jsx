@@ -93,7 +93,7 @@ export default function MarketPage() {
           {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
         </div></div>
     </div>
-    {level === 'junior' && <p className={styles.muted}>{text.juniorNote}</p>}
+    {level === 'junior' && <p className={styles.muted}>{text.juniorNote} <a href="/juniors">{t.shell.juniorsPage.title} →</a></p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}

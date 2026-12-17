@@ -1,0 +1,95 @@
+import { useApp } from '../context/AppContext'
+import { formatCount, formatDay } from '../components/MarketChart'
+import MarketVacancyList from '../components/MarketVacancyList'
+import { SkeletonCards } from '../components/Skeleton'
+import { ErrorState } from '../components/DataState'
+import { skillLabel } from '../components/VacancyMatches'
+import { useJuniorMarket } from '../utils/useMarketData'
+import { professionPath } from '../data/professionPages'
+import { money } from './ProfessionPage'
+import styles from './MarketPage.module.css'
+import own from './ProfessionPage.module.css'
+
+const percent = share => `${Math.round(share * 100)}%`
+
+// `scale` stretches small shares so the bars can be compared; the number shows the real share.
+function ShareCell({ share, scale = 1 }) {
+  return <td className={styles.shareCell}><span className={styles.bar} aria-hidden="true"><i style={{ width: percent(Math.min(share / scale, 1)) }} /></span>{percent(share)}</td>
+}
+
+// Entry-level view of the market: how many vacancies a junior can apply to, where entry is easier and what they ask for.
+export default function JuniorsPage() {
+  const { t, lang } = useApp()
+  const text = t.shell.juniorsPage
+  const marketText = t.shell.marketPage
+  const market = useJuniorMarket()
+  const data = market.status === 'done' ? market.data : null
+  const count = value => formatCount(value, lang)
+  const name = value => t.professions[value] || value
+  return <main className={styles.page}>
+    <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
+    {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
+    {market.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
+    {data && <>
+      <dl className={styles.stats}>
+        <div><dt>{text.open}</dt><dd>{count(data.junior)}</dd></div>
+        <div><dt>{marketText.country}</dt><dd>{count(data.in_country)}</dd></div>
+        <div><dt>{marketText.remote}</dt><dd>{count(data.remote)}</dd></div>
+      </dl>
+      <p className={styles.muted}>
+        {text.ofAll(count(data.junior), count(data.open))}
+        {data.experience.one_to_three > 0 && ` ${text.oneToThree(count(data.experience.one_to_three))}`}
+        {data.updated && ` ${text.updated(formatDay(data.updated, lang))}`}
+      </p>
+      <div className={styles.grid}>
+        <section className={styles.card} aria-labelledby="juniors-professions">
+          <h2 id="juniors-professions">{text.professionsTitle}</h2>
+          {data.professions.length ? <table className={styles.table}>
+            <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share}</th></tr></thead>
+            <tbody>{data.professions.map(row => <tr key={row.profession}>
+              <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
+              <td>{count(row.junior)}</td>
+              <ShareCell share={row.share} scale={data.professions[0].share} />
+            </tr>)}</tbody>
+          </table> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
+          <p className={styles.muted}>{text.professionsNote}</p>
+        </section>
+        <section className={styles.card} aria-labelledby="juniors-skills">
+          <h2 id="juniors-skills">{text.skillsTitle}</h2>
+          {data.skills.length ? <table className={styles.table}>
+            <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
+            <tbody>{data.skills.map(row => <tr key={row.skill}>
+              <th scope="row">{skillLabel(row.skill)}</th>
+              <ShareCell share={row.share} />
+            </tr>)}</tbody>
+          </table> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
+        </section>
+      </div>
+      <div className={styles.grid}>
+        <section className={styles.card} aria-labelledby="juniors-salaries">
+          <h2 id="juniors-salaries">{text.salaryTitle}</h2>
+          {data.salary.groups.length ? data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
+            <p className={own.median}>{money(group.median, group.currency, lang)} <span>{t.shell.professionPage.salaryPerMonth}, {t.shell.professionPage.salaryMedian}</span></p>
+            <p>{t.shell.professionPage.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
+            <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open))}</p>
+          </div>) : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary))}</p>}
+        </section>
+        {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
+          <h2 id="juniors-companies">{text.companiesTitle}</h2>
+          <table className={styles.table}>
+            <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
+            <tbody>{data.companies.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
+          </table>
+        </section>}
+      </div>
+      <MarketVacancyList profession={null} place={null} level="junior" />
+      <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
+        <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
+        <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>
+      </section>
+    </>}
+    <p className={styles.muted}>{text.method}</p>
+    <p className={styles.muted}><a href="/market?level=junior">{text.marketLink}</a> · <a href="/professions">{t.shell.professionPage.allProfessions}</a></p>
+    <p className={styles.muted}>{marketText.sourcesNote}</p>
+  </main>
+}

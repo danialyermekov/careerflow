@@ -13,7 +13,7 @@ from infrastructure import database
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 PUBLIC_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
-    'privacy', 'terms', 'contact', 'disclaimer', 'professions',
+    'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors',
 } | {f'professions/{slug}' for slug in PROFESSIONS_BY_SLUG}
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {

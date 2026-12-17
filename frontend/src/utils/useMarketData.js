@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketSalaries, getVacancyMatches } from './api'
+import { getMarket, getMarketJuniors, getMarketSalaries, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -40,4 +40,10 @@ export function useMarket(profession, days = 30, { place = '', level = '' } = {}
 export function useMarketSalaries(profession) {
   return useLoad(() => getMarketSalaries(profession), profession == null ? null : profession,
     data => !!data && Array.isArray(data.groups))
+}
+
+// The entry-level view of the market (backend application/junior_market.py).
+export function useJuniorMarket() {
+  return useLoad(() => getMarketJuniors(), 'juniors',
+    data => !!data && Array.isArray(data.professions) && Array.isArray(data.skills) && !!data.salary)
 }
