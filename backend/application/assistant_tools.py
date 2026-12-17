@@ -17,6 +17,7 @@ from typing import Any
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_skills
 from application.market_profiles import ProfessionProfile, fit
 from application.vacancy_matches import canonical_skills, match_vacancies
+from domain.postings import shareable
 from core.logging import log_failure
 
 MAX_JOBS = 5
@@ -124,7 +125,7 @@ class AssistantTools:
         if profession not in self.professions:
             return {'error': 'unknown profession', 'professions': self.professions}
         data = match_vacancies(self._list_vacancies(profession), self.known)
-        jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills']][:MAX_JOBS]
+        jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
         return {'profession': profession, 'open_vacancies': data['total'],
                 'closest': [{'title': _clip(job.get('title')), 'company': _clip(job.get('company')), 'url': job.get('url'),
                              'seniority': job.get('seniority'), 'missing_skills': job['missing_skills'],

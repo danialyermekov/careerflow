@@ -19,7 +19,7 @@ import httpx
 from application.market_history import build
 from application.profession_pages import salary_summary
 from application.telegram_bot import JUNIOR_SHOWN, PROFILE, digest_text, webhook_secret
-from domain.postings import is_junior
+from domain.postings import is_junior, shareable
 
 COUNTRY = 'KZ'
 DAYS = 7
@@ -88,7 +88,8 @@ def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
     current = sorted((row for row in rows if row['last_seen_at'].date() == latest), key=newest, reverse=True)
     juniors = [row for row in current if is_junior(row)]
     new_postings = [row for row in current if newest(row) >= since]
-    return {'junior_open': len(juniors), 'junior_postings': juniors[:JUNIOR_SHOWN * 2],
+    shown = [row for row in juniors if shareable(row)][:JUNIOR_SHOWN * 2]  # hh postings are counted, not sent
+    return {'junior_open': len(juniors), 'junior_postings': shown,
             'salary': salary_summary(current)}, new_postings
 
 

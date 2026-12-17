@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
+from domain.postings import shareable
 
 LANGS = ('ru', 'kk', 'en')
 COUNTRY = 'KZ'
@@ -249,10 +250,13 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
             facts.append(text['rising'].format(skills=shown))
         if facts:
             lines += ['', *facts]
-        if new_postings:
-            lines += ['', text['newest'], *(_posting(posting, text) for posting in new_postings[:NEW_SHOWN])]
-        shown_urls = {posting.get('url') for posting in new_postings[:NEW_SHOWN]}
-        juniors = [posting for posting in market.get('junior_postings') or [] if posting.get('url') not in shown_urls]
+        # Counts include every source; single postings only from sources that allow passing them on (hh does not).
+        newest = [posting for posting in new_postings if shareable(posting)][:NEW_SHOWN]
+        if newest:
+            lines += ['', text['newest'], *(_posting(posting, text) for posting in newest)]
+        shown_urls = {posting.get('url') for posting in newest}
+        juniors = [posting for posting in market.get('junior_postings') or []
+                   if posting.get('url') not in shown_urls and shareable(posting)]
         if juniors:
             lines += ['', text['juniors'], *(_posting(posting, text) for posting in juniors[:JUNIOR_SHOWN])]
     lines += ['', text['more'].format(url=f'{origin}/professions/{profession_slug(profession)}'), text['footer']]

@@ -43,6 +43,18 @@ def purge(connection: sa.Connection, now: datetime) -> int:
     return result.rowcount or 0
 
 
+def purge_unseen(connection: sa.Connection, source: str, seen_at: datetime) -> int:
+    """Delete `source`'s postings this run did not see (for sources whose terms require closed postings to go)."""
+    result = connection.execute(sa.delete(vacancies).where(vacancies.c.source == source, vacancies.c.last_seen_at < seen_at))
+    return result.rowcount or 0
+
+
+def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
+    """source_id -> (skills, nice skills) of `source`'s stored postings, so a run reads only new postings in full."""
+    query = sa.select(vacancies.c.source_id, vacancies.c.skills, vacancies.c.nice_skills).where(vacancies.c.source == source)
+    return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ())) for row in connection.execute(query)}
+
+
 def _row(item: Vacancy, seen_at: datetime) -> dict:
     row = asdict(item)
     row['skills'] = list(item.skills)

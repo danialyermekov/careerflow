@@ -7,6 +7,7 @@ skill names are passed on, and a database problem leaves the assistant working w
 from datetime import timedelta
 
 from application.vacancy_matches import match_vacancies
+from domain.postings import shareable
 from core.logging import log_failure
 from infrastructure import database
 
@@ -39,7 +40,7 @@ def market_context(result: dict) -> str:
     lines = [
         f'## Live job market for {profession}',
         f'{data["total"]} vacancies open to candidates in Kazakhstan, remote or on-site, collected over the last {WINDOW_DAYS} days '
-        '(freehire.me, Himalayas and Remote OK).',
+        '(hh.kz, freehire.me, Himalayas and Remote OK).',
     ]
     if not market['reliable']:
         lines.append('The sample is small, so treat the shares as an early signal and say so.')
@@ -49,7 +50,7 @@ def market_context(result: dict) -> str:
         lines.append('Required skills by share of vacancies: ' + ', '.join(
             f'{item["skill"]} {round(item["share"] * 100)}% ({"has" if item["known"] else "missing"})' for item in market['skills']))
     # A job the user shares no skill with is not "close", even with only two skills listed.
-    jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills']][:MAX_JOBS]
+    jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
     if jobs:
         lines.append('Closest vacancies (missing required skills; nice-to-have skills never count as missing):')
         for job in jobs:

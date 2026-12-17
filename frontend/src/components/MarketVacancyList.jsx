@@ -8,7 +8,7 @@ import { SkeletonLines } from './Skeleton'
 import styles from '../pages/MarketPage.module.css'
 
 const PAGE = 20
-const SOURCE_NAMES = { himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
+const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 
 // The open postings behind the market page's numbers, newest first, with links to the originals.
 export default function MarketVacancyList({ profession, place, level }) {

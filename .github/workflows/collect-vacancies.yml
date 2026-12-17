@@ -3,6 +3,15 @@ on:
   schedule:
     - cron: '30 2 * * *'  # daily, 02:30 UTC (08:30 in Almaty)
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Fetch and classify only, write nothing to the database
+        type: boolean
+        default: false
+      sources:
+        description: Comma-separated sources (empty for all)
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -11,7 +20,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60  # the first hh run reads every posting in full (~3,000 requests); later runs only new ones
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,13 +31,24 @@ jobs:
       - run: uv sync --locked --no-dev
         working-directory: backend
       - name: Fetch, classify and store vacancies
-        run: uv run --locked --no-dev python -m ingestion.run
+        run: |
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          if [ -n "$SOURCES" ]; then args+=(--sources "$SOURCES"); fi
+          uv run --locked --no-dev python -m ingestion.run "${args[@]}"
         working-directory: backend
         env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SOURCES: ${{ inputs.sources }}
           # Supabase session-pooler URL (same value as on Render), stored as a repository secret.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # hh.kz API: the application token and the developer contact hh asks for in HH-User-Agent.
+          # Without them hh is skipped and freehire's copies of hh postings are kept.
+          HH_ACCESS_TOKEN: ${{ secrets.HH_ACCESS_TOKEN }}
+          HH_CONTACT_EMAIL: ${{ secrets.HH_CONTACT_EMAIL }}
       # Ranking quality on the vacancies just stored (scripts/evaluate_ranking.py); the report is a run artifact.
       - name: Evaluate profession ranking
+        if: ${{ !inputs.dry_run }}
         continue-on-error: true
         run: |
           uv run --locked --no-dev python scripts/evaluate_ranking.py --db --out ranking-evaluation.md

@@ -53,7 +53,7 @@ export const productTranslations = {
     ],
     marketRelease: 'A live vacancy market',
     marketChanges: [
-      'Every morning CareerFlow counts open IT vacancies available from Kazakhstan on freehire.me, Himalayas and Remote OK, and the skills they ask for.',
+      'Every morning CareerFlow counts open IT vacancies available from Kazakhstan on hh.kz, freehire.me, Himalayas and Remote OK, and the skills they ask for.',
       'Professions and their skill sets now come from these vacancies: 20 professions instead of 7, each with at least 25 current postings.',
       'A new Market page shows open vacancies by day, by profession and by skill.',
       'Results list the vacancies closest to your skills and the skills each of them is missing.',
@@ -170,7 +170,7 @@ export const productTranslations = {
     ],
     marketRelease: 'Живой рынок вакансий',
     marketChanges: [
-      'Каждое утро CareerFlow считает открытые IT-вакансии, доступные из Казахстана, на freehire.me, Himalayas и Remote OK, и навыки, которые в них требуют.',
+      'Каждое утро CareerFlow считает открытые IT-вакансии, доступные из Казахстана, на hh.kz, freehire.me, Himalayas и Remote OK, и навыки, которые в них требуют.',
       'Профессии и их наборы навыков теперь строятся по этим вакансиям: 20 профессий вместо 7, у каждой не меньше 25 текущих вакансий.',
       'Новая страница «Рынок»: открытые вакансии по дням, по профессиям и по навыкам.',
       'В результатах — вакансии, ближе всего подходящие к вашим навыкам, и навыки, которых для каждой не хватает.',
@@ -287,7 +287,7 @@ export const productTranslations = {
     ],
     marketRelease: 'Тірі бос орындар нарығы',
     marketChanges: [
-      'CareerFlow күн сайын таңертең freehire.me, Himalayas және Remote OK сайттарындағы Қазақстаннан қолжетімді ашық IT бос орындарын және олар талап ететін дағдыларды санайды.',
+      'CareerFlow күн сайын таңертең hh.kz, freehire.me, Himalayas және Remote OK сайттарындағы Қазақстаннан қолжетімді ашық IT бос орындарын және олар талап ететін дағдыларды санайды.',
       'Мамандықтар мен олардың дағды жиынтықтары енді осы бос орындар бойынша құрылады: 7 орнына 20 мамандық, әрқайсысында кемінде 25 ағымдағы бос орын.',
       'Жаңа «Нарық» беті: ашық бос орындар күн, мамандық және дағды бойынша.',
       'Нәтижелерде дағдыларыңызға ең жақын бос орындар және әрқайсысына жетіспейтін дағдылар көрсетіледі.',

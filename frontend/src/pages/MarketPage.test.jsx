@@ -120,7 +120,6 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645), format(553), format(3092)))
   expect(container.textContent).toContain(text.ctaNote)
   expect(container.textContent).toContain(text.sources)
-  expect(container.textContent).not.toMatch(/hh\.kz|HeadHunter/)
   expect(container.querySelectorAll('h1 span')).toHaveLength(1)
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
 })
