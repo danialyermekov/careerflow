@@ -112,3 +112,50 @@ test('the vacancy button asks guests to sign in and hides without a posting id',
   await render(<ApplyButton job={{ ...job, source_id: undefined }} place="market" />)
   expect(container.innerHTML).toBe('')
 })
+
+test.each(['en', 'ru', 'kk'])('the learning plan marks the steps rejected vacancies asked for in %s', async lang => {
+  const { default: LearningRoadmapPanel } = await import('./results/LearningRoadmapPanel')
+  const t = translations[lang]
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ missing_in_rejections: [{ skill: 'tableau', rejections: 2 }, { skill: 'excel', rejections: 1 }, { skill: 'power bi', rejections: 1 }] }) })
+  const props = {
+    profession: 'Data Analyst', total: 3, completed: 1, doneSkills: new Set(['tools::excel']), openCats: new Set(['tools']), dragItem: null,
+    entries: [['tools', [{ skill: 'tableau' }, { skill: 'excel' }, { skill: 'sql' }, { skill: 'powerbi' }]]],
+    onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(), onToggleCategory: jest.fn(), onToggleSkill: jest.fn(),
+    catLabel: value => value, t, formatSkill: value => value, demand: [], renderCourses: () => null,
+  }
+  await render(<LearningRoadmapPanel {...props} />, lang)
+  const panel = container.querySelector('[aria-labelledby="learning-rejections-title"]')
+  expect(panel.querySelector('h3').textContent).toBe(t.applications.planTitle)
+  // Only steps not marked done are listed; excel is done.
+  expect([...panel.querySelectorAll('li button')].map(button => button.textContent)).toEqual(['tableau', 'powerbi'])
+  expect(panel.querySelector('a[href="/#applications"]')).toBeTruthy()
+  expect(container.querySelector('[data-skill="tableau"]').textContent).toContain(t.applications.planBadge(2))
+  expect(container.querySelector('[data-skill="sql"]').textContent).not.toContain(t.applications.planBadge(1))
+})
+
+test('the learning plan stays as it was for guests and without rejections', async () => {
+  const { default: LearningRoadmapPanel } = await import('./results/LearningRoadmapPanel')
+  useAuth.mockReturnValue({ user: null })
+  const props = {
+    profession: 'Data Analyst', total: 1, completed: 0, doneSkills: new Set(), openCats: new Set(['tools']), dragItem: null,
+    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(),
+    onToggleCategory: jest.fn(), onToggleSkill: jest.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
+    demand: [], renderCourses: () => null,
+  }
+  await render(<LearningRoadmapPanel {...props} />)
+  expect(api.getApplications).not.toHaveBeenCalled()
+  expect(container.querySelector('[aria-labelledby="learning-rejections-title"]')).toBeNull()
+})
+
+test('the demo learning plan does not compare the rejections of the signed-in user', async () => {
+  const { default: LearningRoadmapPanel } = await import('./results/LearningRoadmapPanel')
+  const props = {
+    profession: 'Data Analyst', total: 1, completed: 0, doneSkills: new Set(), openCats: new Set(['tools']), dragItem: null,
+    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(),
+    onToggleCategory: jest.fn(), onToggleSkill: jest.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
+    demand: [], renderCourses: () => null, showRejections: false,
+  }
+  await render(<LearningRoadmapPanel {...props} />)
+  expect(api.getApplications).not.toHaveBeenCalled()
+  expect(container.querySelector('[aria-labelledby="learning-rejections-title"]')).toBeNull()
+})

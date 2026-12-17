@@ -69,6 +69,8 @@ def test_endpoint_returns_recent_vacancies_open_to_kazakhstan(client, isolated_d
     assert (body['profession'], body['total'], body['days']) == ('Data Engineer', 2, 30)
     assert sorted(item['url'].rsplit('/', 1)[1] for item in body['ready']) == ['kz', 'worldwide']
     assert body['ready'][0]['missing_skills'] == ['airflow'] and body['almost'] == []
+    # The posting's id comes back so a card can add it to the application tracker.
+    assert sorted(item['source_id'] for item in body['ready']) == ['kz', 'worldwide']
 
 
 def test_endpoint_reports_unavailable_database(client, monkeypatch):

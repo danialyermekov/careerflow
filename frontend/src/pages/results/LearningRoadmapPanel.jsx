@@ -1,4 +1,6 @@
 import { useState, useRef, useLayoutEffect } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { useApplications } from '../../utils/useApplications'
 import styles from '../Results.module.css'
 
 function ReorderControls({ name, previous, next, onMove, t }) {
@@ -31,7 +33,7 @@ function ReorderControls({ name, previous, next, onMove, t }) {
 }
 
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, openCats, dragItem,
-  onDragChange, onMoveCategory, onMoveSkill, onToggleCategory, onToggleSkill, catLabel, t, formatSkill, demand, fallbackNotice, dependencies, filters, renderCourses, advisor }) {
+  onDragChange, onMoveCategory, onMoveSkill, onToggleCategory, onToggleSkill, catLabel, t, formatSkill, demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true }) {
   const [dropTarget, setDropTarget] = useState(null)
   // Reordering is rarely needed, so its handles and buttons appear only after asking for them.
   const [reorder, setReorder] = useState(false)
@@ -64,6 +66,22 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   const dragClass = item => `${dragItem && itemKey(dragItem) === itemKey(item) ? styles.roadmapDragging : ''} ${dropTarget === itemKey(item) ? styles.roadmapDropTarget : ''}`
 
   const demandOf = skill => (demand || []).find(row => row.skill.toLowerCase() === String(skill).toLowerCase())
+  // Skills the user's rejected applications required and their latest analysis lacks (application tracker).
+  const { user } = useAuth()
+  // The demo is someone else's profile, so the user's rejections are not compared with it.
+  const { summary } = useApplications(showRejections ? user?.id : undefined)
+  // Plan steps and vacancy skills spell some names differently ("powerbi" / "power bi"), so compare without separators.
+  const skillKey = skill => String(skill).toLowerCase().replace(/[\s._-]+/g, '')
+  const rejections = new Map((summary?.missing_in_rejections || []).map(row => [skillKey(row.skill), row.rejections]))
+  const rejectionsOf = skill => rejections.get(skillKey(skill)) || 0
+  const fromRejections = entries.flatMap(([cat, skills]) => skills
+    .filter(item => rejectionsOf(item.skill) && !doneSkills.has(`${cat}::${item.skill}`)).map(item => ({ cat, skill: item.skill })))
+    .sort((a, b) => rejectionsOf(b.skill) - rejectionsOf(a.skill))
+  const showSkill = ({ cat, skill }) => {
+    if (!openCats.has(cat)) onToggleCategory(cat)
+    setTimeout(() => document.querySelector(`[data-category="${CSS.escape(cat)}"] [data-skill="${CSS.escape(skill)}"]`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
+  }
   return <section className={styles.learningPanel} aria-labelledby="learning-roadmap-title">
     <header className={styles.roadmapOverview}>
       <div><h2 id="learning-roadmap-title" className={styles.roadmapHint}>{t.review.learningTitle(profession)}</h2><p>{t.review.roadmapMethod}</p></div>
@@ -77,6 +95,15 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       <p>{t.review.manualProgress}</p>
       {dependencies}
     </section>
+    {fromRejections.length > 0 && <section className={styles.rejectionPanel} aria-labelledby="learning-rejections-title">
+      <h3 id="learning-rejections-title">{t.applications.planTitle}</h3>
+      <p>{t.applications.planNote}</p>
+      <ul>{fromRejections.map(item => <li key={`${item.cat}::${item.skill}`}>
+        <button type="button" onClick={() => showSkill(item)}>{formatSkill(item.skill)}</button>
+        <span>{t.applications.missingCount(rejectionsOf(item.skill))}</span>
+      </li>)}</ul>
+      <a href="/#applications">{t.applications.planLink} →</a>
+    </section>}
     <div className={styles.planToolbar}>
       {filters}
       <button type="button" className={styles.secondaryAction} aria-pressed={reorder} onClick={() => setReorder(on => !on)}>{reorder ? t.review.reorderDone : t.review.reorder}</button>
@@ -110,6 +137,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
                     {reorder && <ReorderControls name={formatSkill(item.skill)} previous={sameStatus(skills[index - 1])} next={sameStatus(skills[index + 1])} onMove={target => onMoveSkill(cat, item.skill, target)} t={t} />}
                     <label className={styles.skillCompletion}><input type="checkbox" aria-label={formatSkill(item.skill)} checked={isDone} onChange={() => onToggleSkill(cat, item.skill)} /><span className={styles.skillName}>{formatSkill(item.skill)}</span></label>
                     {!isDone && demandOf(item.skill) && <span className={styles.skillDemandMeta}>{t.shell.planDemand(Math.round(demandOf(item.skill).share * 100))}{demandOf(item.skill).unlocks > 0 && ` · ${t.shell.onlyGap(demandOf(item.skill).unlocks)}`}</span>}
+                    {!isDone && rejectionsOf(item.skill) > 0 && <span className={styles.skillRejectionMeta}>{t.applications.planBadge(rejectionsOf(item.skill))}</span>}
                     {isDone && <span className={styles.roadmapStatus}>{t.review.selfMarked}</span>}
                   </div>
                   {!isDone && String(item.skill).toLowerCase() === 'sql' && <a className={styles.practiceRow} href="/learn">
