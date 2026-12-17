@@ -20,7 +20,8 @@ class MarketVacancies:
         self.load, self.country, self.clock = load, country, clock
         self._cache: dict[str | None, tuple[float, list[dict]]] = {}
 
-    def _open(self, profession: str | None) -> list[dict]:
+    def open_postings(self, profession: str | None) -> list[dict]:
+        """Postings seen on the latest collected day, newest first; cached for CACHE_SECONDS."""
         cached = self._cache.get(profession)
         if cached and self.clock() - cached[0] < CACHE_SECONDS:
             return cached[1]
@@ -32,7 +33,7 @@ class MarketVacancies:
         return current
 
     def get(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int) -> dict:
-        rows = segment(self._open(profession), self.country, profession, place, level)
+        rows = segment(self.open_postings(profession), self.country, profession, place, level)
         page = rows[offset:offset + limit]
         return {'total': len(rows), 'offset': offset, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS}, 'profession': row['profession'],

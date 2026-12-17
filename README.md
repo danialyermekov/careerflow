@@ -27,6 +27,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 - **Ranking.** Every profession with at least 25 vacancies in the last 30 days is ranked by skill fit (weight 0.85) and the square root of its share of vacancies (0.15). Each number on the page has a "how it's calculated" note.
 - **Skill gaps and vacancies.** For each profession: the skills its vacancies require, which of them you have, the skill that would unlock the most vacancies, and vacancies you can apply to now or with one to three more skills.
 - **Job market.** [`/market`](https://careerflow.live/market) counts open vacancies every day by profession and skill, with filters for place (Kazakhstan or remote) and level (entry level), and lists the vacancies with links to the originals.
+- **Profession pages.** [`/professions`](https://careerflow.live/professions) gives each of the 20 professions its own page: open vacancies by day, the skills they ask for, the monthly salary median and middle half where at least five open postings state one in a currency, and the postings themselves.
 - **Learning plan.** Missing skills grouped by topic, in a suggested order, with up to three free courses per skill in your language (refreshed weekly), filtered by language, price, platform, certificate and level. Progress is saved for signed-in users.
 - **Closer to this role.** Skills you mark as learned are counted again with the same formula: key skills, covered demand, vacancies you could apply to and the profession's rank, before and after. Signed-in users also see what changed since their previous result.
 - **SQL and Python practice.** [`/learn`](https://careerflow.live/learn) and [`/learn/python`](https://careerflow.live/learn/python): 12 topics each, free lessons and 20 tasks checked right in the browser. SQL runs on [sql.js](https://sql.js.org), Python on [Pyodide](https://pyodide.org) in a web worker with a time limit; code never leaves the page.
@@ -141,6 +142,7 @@ Interactive docs are at `/docs` on a running backend. The main routes:
 | `GET /recommendation/history` | signed-in user's past results |
 | `POST /vacancies/matches` | vacancies of a profession matched against the user's skills |
 | `GET /market/history`, `GET /market/vacancies` | daily market counts and the open vacancies behind them |
+| `GET /market/salaries` | monthly salaries stated in a profession's open postings, per currency |
 | `POST /recommendation/progress-impact` | recalculate fit, vacancies and rank with skills marked as learned |
 | `GET /learning-plans/{skill}` | topics, free materials and practice tasks (`sql`, `python`) |
 | `POST /parse-resume` | extract skills from a PDF résumé |

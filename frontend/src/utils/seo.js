@@ -1,15 +1,20 @@
 import seo from '../data/seo.json'
 import { structuredData } from '../data/structuredData'
+import { professionFromPage } from '../data/professionPages'
 
 export function updatePageMetadata(page, t, lang, viewTitle) {
   const path = page === 'hero' ? '/' : `/${page}`
   const metadata = seo.pages[path]
   const publicPage = Boolean(metadata)
   const privateTitles = { results: t.results.title, form: t.review.start, login: t.beta.login, account: t.beta.account, notFound: t.beta.notFoundTitle }
-  const title = viewTitle || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
+  const profession = professionFromPage(page)
+  const professionName = profession && (t.professions[profession] || profession)
+  const professionText = t.shell.professionPage
+  const title = viewTitle || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
   document.title = publicPage && lang === 'en' ? metadata.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
-  const description = publicPage && lang === 'en' ? metadata.description : descriptions[page] || t.product.whatText
+  const description = publicPage && lang === 'en' ? metadata.description
+    : (profession && professionText.intro(professionName)) || (page === 'professions' && professionText.indexIntro) || descriptions[page] || t.product.whatText
   const meta = (attribute, key, value) => {
     let node = document.head.querySelector(`meta[${attribute}="${key}"]`)
     if (!node) { node = document.createElement('meta'); node.setAttribute(attribute, key); document.head.appendChild(node) }

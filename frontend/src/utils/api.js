@@ -243,6 +243,13 @@ export async function getMarket(profession, days = 30, { place, level } = {}) {
   return res.json()
 }
 
+// Monthly salaries stated in a profession's open postings: { open, with_salary, period, groups: [{ currency, count, median, p25, p75 }] }.
+export async function getMarketSalaries(profession) {
+  const res = await fetch(`${BASE}/market/salaries?${new URLSearchParams({ profession })}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 // Open postings counted on the market page, newest first: { total, offset, items }.
 export async function getMarketVacancies({ profession, place, level, offset = 0, limit = 20 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })

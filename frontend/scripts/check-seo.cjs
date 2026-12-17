@@ -62,7 +62,9 @@ for (const [route, metadata] of Object.entries(seo.pages)) {
   assert.equal(document.querySelectorAll('h1').length, 1)
   assert(document.querySelector('#root').textContent.length > 250)
   assert.equal(document.querySelector('link[hreflang]'), null)
-  for (const internal of Object.keys(seo.pages)) assert(document.querySelector(`a[href="${internal}"]`), `${route}: missing navigation ${internal}`)
+  // Every page links every other public page, except single professions: /professions links those.
+  const linked = Object.keys(seo.pages).filter(internal => route === '/professions' || !internal.startsWith('/professions/'))
+  for (const internal of linked) assert(document.querySelector(`a[href="${internal}"]`), `${route}: missing navigation ${internal}`)
   for (const node of document.querySelectorAll('[class]')) for (const name of node.classList) {
     if (name.includes('__')) assert(css.includes('.' + name.replace(/[+/]/g, '\\$&')), `SSR/CRA CSS module mismatch: ${name}`)
   }

@@ -1,0 +1,56 @@
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from api.routes import site
+from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, profession_slug, salary_summary
+from ingestion.classify import PROFESSION_RULES
+
+NOW = datetime(2026, 12, 16, 6, tzinfo=timezone.utc)
+FRONTEND_LIST = Path(__file__).resolve().parents[2] / 'frontend/src/data/professionPages.js'
+
+
+def posting(salary_min=None, salary_max=None, currency='USD', period='month', **extra):
+    return {'title': 'Analyst', 'company': 'Co', 'url': 'https://example.org/a', 'source': 'freehire',
+            'profession': 'Data Analyst', 'skills': ['sql'], 'location_country': None, 'seniority': None,
+            'published_at': NOW, 'first_seen_at': NOW, 'last_seen_at': NOW, 'salary_min': salary_min,
+            'salary_max': salary_max, 'salary_currency': currency, 'salary_period': period, **extra}
+
+
+def test_slugs_are_readable_and_unique():
+    assert profession_slug('UI/UX Designer') == 'ui-ux-designer'
+    assert profession_slug('1C Developer') == '1c-developer'
+    assert profession_slug('Full-stack Developer') == 'full-stack-developer'
+    assert len(PROFESSIONS_BY_SLUG) == len(PROFESSION_RULES)
+    assert all(f'professions/{slug}' in site.PUBLIC_PAGES for slug in PROFESSIONS_BY_SLUG)
+
+
+def test_frontend_lists_the_same_professions():
+    names = re.findall(r"^\s*'([^']+)',$", FRONTEND_LIST.read_text(encoding='utf8'), re.MULTILINE)
+    assert sorted(names) == sorted(name for name, _ in PROFESSION_RULES)
+
+
+def test_salary_summary_converts_to_monthly_and_needs_enough_postings():
+    rows = [posting(1000, 2000), posting(3000), posting(24000, None, period='annual'), posting(None, 2500),
+            posting(1800, 2200),  # five USD postings: 1500, 3000, 2000, 2500, 2000
+            posting(50, 60, period='hour'), posting(None, None), posting(900, currency=None),  # not usable
+            *[posting(500000, currency='KZT') for _ in range(MIN_SAMPLE - 1)]]  # too few to show
+    summary = salary_summary(rows)
+    assert summary['open'] == len(rows)
+    assert summary['with_salary'] == 5 + MIN_SAMPLE - 1
+    assert summary['groups'] == [{'currency': 'USD', 'count': 5, 'median': 2000, 'p25': 2000, 'p75': 2500}]
+
+
+def test_salary_summary_orders_currencies_by_sample_size():
+    rows = [posting(1000) for _ in range(MIN_SAMPLE)] + [posting(400000, currency='kzt') for _ in range(MIN_SAMPLE + 1)]
+    assert [group['currency'] for group in salary_summary(rows)['groups']] == ['KZT', 'USD']
+    assert salary_summary([]) == {'open': 0, 'with_salary': 0, 'period': 'month', 'groups': []}
+
+
+def test_salaries_endpoint(client, monkeypatch):
+    from api.routes import vacancies
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [posting(2000) for _ in range(MIN_SAMPLE)])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    body = client.get('/market/salaries', params={'profession': 'Data Analyst'}).json()
+    assert body['profession'] == 'Data Analyst' and body['groups'][0]['median'] == 2000
+    assert client.get('/market/salaries').status_code == 422
