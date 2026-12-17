@@ -22,10 +22,10 @@ def test_public_feedback_migration_preserves_private_rows_and_secures_votes():
     assert 'CREATE TABLE careerflow.feedback_votes' in sql
     assert 'CONSTRAINT uq_feedback_vote_user UNIQUE (feedback_id, user_id)' in sql
     assert 'ADD COLUMN public_consent BOOLEAN DEFAULT false NOT NULL' in sql
-    assert sql.count('ENABLE ROW LEVEL SECURITY') == 22
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 24
     for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily', 'skill_courses',
                  'usage_events', 'telegram_subscriptions', 'job_applications', 'job_application_events',
-                 'telegram_links', 'telegram_link_codes', 'og_images'):
+                 'telegram_links', 'telegram_link_codes', 'og_images', 'cli_device_codes', 'cli_tokens'):
         assert f'CREATE TABLE careerflow.{name}' in sql
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP TABLE' not in sql
@@ -83,3 +83,17 @@ def test_application_details_migration_only_adds_columns():
     assert 'ALTER TABLE careerflow.job_applications ADD COLUMN description TEXT' in sql
     assert 'ALTER TABLE careerflow.job_applications ADD COLUMN published_at TIMESTAMP WITH TIME ZONE' in sql
     assert 'DROP' not in sql
+
+
+def test_cli_auth_migration_is_private_and_cascades_with_the_user():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0014_application_details:0015_cli_auth', sql=True)
+    sql = output.getvalue()
+    assert sql.count('REFERENCES careerflow.users (id) ON DELETE CASCADE') == 2
+    assert 'CREATE TABLE careerflow.cli_device_codes' in sql
+    assert 'CREATE TABLE careerflow.cli_tokens' in sql
+    assert 'CONSTRAINT uq_cli_device_user_code UNIQUE (user_code)' in sql
+    assert 'CONSTRAINT uq_cli_token_hash UNIQUE (token_hash)' in sql
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 2
+    assert 'DROP TABLE' not in sql

@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
 import { formatDate, formatMatchScore } from '../utils/scoring'
+import { CliDevicesSection } from './CliLogin'
 
 function GoogleIcon() {
   return (
@@ -149,6 +150,8 @@ export default function Account() {
           </ul>
         )}
       </section>
+
+      <CliDevicesSection />
 
       <div className="betaActions">
         <button type="button" onClick={signOut}>{t.beta.logout}</button>

@@ -132,7 +132,7 @@ SplashScreen, HelpScreen {
 }
 
 .-narrow .tab-btn {
-    min-width: 7;
+    min-width: 6;
     margin: 0 1 0 0;
     padding: 0 1;
 }
@@ -377,9 +377,14 @@ DataTable > .datatable--cursor {
     text-style: bold;
 }
 
-#vac-open-btn {
+#vac-open-btn, #vac-track-btn, #apps-open-btn {
     margin-top: 1;
     width: 100%;
+}
+
+#apps-status-bar {
+    height: auto;
+    margin-top: 1;
 }
 
 Footer {

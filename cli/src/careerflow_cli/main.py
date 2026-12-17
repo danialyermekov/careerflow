@@ -16,6 +16,7 @@ from rich.text import Text
 from careerflow_cli import __version__
 from careerflow_cli.api import DEFAULT_API_URL, ApiError, CareerFlowClient, source_name
 from careerflow_cli.app import CareerFlowApp
+from careerflow_cli.auth_store import get_token
 from careerflow_cli.charts import (
     AMBER,
     GREEN,
@@ -29,6 +30,21 @@ from careerflow_cli.charts import (
 )
 from careerflow_cli.config import LANGS, UserConfig, config_path, load_config, save_config
 from careerflow_cli.i18n import fmt_short_day
+from careerflow_cli.personal import (
+    APPLICATION_STATUSES,
+    REJECTION_REASONS,
+    extract_profile_skills,
+    run_applications,
+    run_apply,
+    run_ask,
+    run_courses,
+    run_history,
+    run_login,
+    run_logout,
+    run_roadmap,
+    run_telegram,
+    run_whoami,
+)
 from careerflow_cli.professions import (
     ALIASES,
     PROFESSIONS,
@@ -82,11 +98,71 @@ def build_parser() -> argparse.ArgumentParser:
     p_vac.add_argument('--json', action='store_true', dest='as_json')
 
     p_match = sub.add_parser('match', help='rank IT professions by your comma-separated skills')
-    p_match.add_argument('skills', help='comma-separated skills, e.g. "python, sql, docker"')
+    p_match.add_argument('skills', nargs='?', default=None, help='comma-separated skills, e.g. "python, sql, docker" (omit with --from-profile)')
+    p_match.add_argument('--from-profile', action='store_true', help='use skills from your latest saved account recommendation')
     p_match.add_argument('--save', action='store_true', help='save these skills to your local CLI config')
     p_match.add_argument('--json', action='store_true', dest='as_json')
 
     sub.add_parser('learn', help='links to interactive browser SQL and Python practice')
+
+    p_login = sub.add_parser('login', help='sign in to your CareerFlow account via browser device code')
+    p_login.add_argument('--no-browser', action='store_true', help='do not open the confirmation URL automatically')
+    p_login.add_argument('--device-name', default=None, help='custom label for this device in Account')
+
+    sub.add_parser('logout', help='revoke the active CLI token and sign out locally')
+
+    p_whoami = sub.add_parser('whoami', help='show the currently signed-in CareerFlow account')
+    p_whoami.add_argument('--json', action='store_true', dest='as_json')
+
+    p_apps = sub.add_parser('applications', aliases=['apps'], help='view or update your tracked job applications')
+    p_apps.add_argument('--status', choices=APPLICATION_STATUSES, default=None, dest='status_filter', help='filter list by status')
+    p_apps.add_argument('--json', action='store_true', dest='as_json')
+    apps_sub = p_apps.add_subparsers(dest='apps_action')
+    p_apps_list = apps_sub.add_parser('list', help='list tracked applications')
+    p_apps_list.add_argument('--status', choices=APPLICATION_STATUSES, default=None, dest='status_filter')
+    p_apps_list.add_argument('--json', action='store_true', dest='as_json')
+    p_apps_upd = apps_sub.add_parser('update', help='update an application status, reason, or note')
+    p_apps_upd.add_argument('id', help='application ID or unique prefix')
+    p_apps_upd.add_argument('--status', choices=APPLICATION_STATUSES, default=None)
+    p_apps_upd.add_argument('--reason', choices=REJECTION_REASONS, default=None)
+    p_apps_upd.add_argument('--note', default=None)
+    p_apps_upd.add_argument('--json', action='store_true', dest='as_json')
+    p_apps_del = apps_sub.add_parser('delete', help='remove a tracked application')
+    p_apps_del.add_argument('id', help='application ID or unique prefix')
+
+    p_apply = sub.add_parser('apply', help='import a vacancy by URL and add it to your applications tracker')
+    p_apply.add_argument('url', help='full https:// link to the vacancy posting')
+    p_apply.add_argument('--status', choices=APPLICATION_STATUSES, default='applied')
+    p_apply.add_argument('--note', default=None)
+    p_apply.add_argument('--json', action='store_true', dest='as_json')
+
+    p_hist = sub.add_parser('history', help='list your saved recommendation runs')
+    p_hist.add_argument('--limit', type=int, default=12)
+    p_hist.add_argument('--json', action='store_true', dest='as_json')
+
+    p_road = sub.add_parser('roadmap', help='view your saved learning roadmap and mark steps done/undone')
+    p_road.add_argument('session_id', nargs='?', default=None, help='session ID or prefix (defaults to latest)')
+    p_road.add_argument('--done', action='append', default=None, metavar='SKILL', help='mark a roadmap skill completed (repeatable)')
+    p_road.add_argument('--undone', action='append', default=None, metavar='SKILL', help='unmark a completed skill (repeatable)')
+    p_road.add_argument('--profession', default=None, help='view or switch to another profession roadmap')
+    p_road.add_argument('--json', action='store_true', dest='as_json')
+
+    p_courses = sub.add_parser('courses', help='look up catalog courses for a skill')
+    p_courses.add_argument('skill', help='skill name, e.g. "power bi"')
+    p_courses.add_argument('--free', action='store_true', help='show free courses only')
+    p_courses.add_argument('--json', action='store_true', dest='as_json')
+
+    p_ask = sub.add_parser('ask', help='ask the CareerFlow AI assistant using GEMINI_API_KEY or ANTHROPIC_API_KEY from env')
+    p_ask.add_argument('question', help='career question to ask the assistant')
+    p_ask.add_argument('--provider', choices=('gemini', 'anthropic'), default=None)
+    p_ask.add_argument('--session', default=None, help='recommendation session ID (defaults to latest)')
+    p_ask.add_argument('--deep', action='store_true', help='use deep reasoning mode')
+    p_ask.add_argument('--json', action='store_true', dest='as_json')
+
+    p_tg = sub.add_parser('telegram', help='check Telegram reminder status or link/unlink your chat')
+    p_tg.add_argument('tg_action', nargs='?', choices=('status', 'link', 'unlink'), default='status')
+    p_tg.add_argument('--no-browser', action='store_true', help='do not open the Telegram bot link automatically')
+    p_tg.add_argument('--json', action='store_true', dest='as_json')
 
     p_cfg = sub.add_parser('config', help='view or update local CLI defaults (~/.config/careerflow/config.toml)')
     p_cfg.add_argument('--lang', choices=LANGS, default=None, dest='cfg_lang')
@@ -366,11 +442,51 @@ async def _run_subcommand(
                 return 0
         return 0
 
+    if args.command == 'login':
+        return await run_login(args, console, client)
+
+    if args.command == 'logout':
+        return await run_logout(console, client)
+
+    if args.command == 'whoami':
+        return await run_whoami(args, console, client)
+
+    if args.command in {'applications', 'apps'}:
+        return await run_applications(args, console, client, lang)
+
+    if args.command == 'apply':
+        return await run_apply(args, console, client)
+
+    if args.command == 'history':
+        return await run_history(args, console, client, lang)
+
+    if args.command == 'roadmap':
+        return await run_roadmap(args, console, client, lang)
+
+    if args.command == 'courses':
+        return await run_courses(args, console, client, lang)
+
+    if args.command == 'ask':
+        return await run_ask(args, console, client, cfg, lang)
+
+    if args.command == 'telegram':
+        return await run_telegram(args, console, client)
+
     if args.command == 'match':
-        skills = [s.strip() for s in args.skills.replace(';', ',').split(',') if s.strip()]
-        if not skills:
-            console.print('[bold #EF4444]Error:[/] Provide at least one skill, e.g. careerflow match "python, sql, docker"')
-            return 2
+        if args.skills is not None:
+            skills = [s.strip() for s in args.skills.replace(';', ',').split(',') if s.strip()]
+            if not skills:
+                console.print('[bold #EF4444]Error:[/] Provide at least one skill, e.g. careerflow match "python, sql, docker"')
+                return 2
+        else:
+            skills = []
+            if args.from_profile or client.is_authenticated:
+                skills = await extract_profile_skills(client)
+            if not skills and not args.from_profile:
+                skills = list(cfg.skills)
+            if not skills:
+                console.print('[bold #EF4444]Error:[/] No profile skills found. Pass skills explicitly or run `careerflow login`.')
+                return 2
         if args.save:
             cfg.skills = skills
             save_config(cfg)
@@ -399,12 +515,15 @@ def main(argv: list[str] | None = None, *, client: CareerFlowClient | None = Non
     api_url = args.api_url or cfg.api_url or None
     no_color = bool(args.no_color or os.environ.get('NO_COLOR'))
 
+    token = get_token(api_url) if client is None else None
+
     if args.command is None:
         if no_color:
             os.environ['NO_COLOR'] = '1'
         app = CareerFlowApp(
             client=client,
             api_url=api_url,
+            token=token,
             show_splash=not args.no_splash,
             lang=lang,
             config=cfg,
@@ -417,7 +536,7 @@ def main(argv: list[str] | None = None, *, client: CareerFlowClient | None = Non
     async def runner() -> int:
         if client is not None:
             return await _run_subcommand(args, console, client, cfg, lang)
-        async with CareerFlowClient(base_url=api_url) as managed:
+        async with CareerFlowClient(base_url=api_url, token=token) as managed:
             return await _run_subcommand(args, console, managed, cfg, lang)
 
     try:

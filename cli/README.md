@@ -37,20 +37,36 @@ careerflow vacancies --profession qa --place kz --salary-only --limit 15
 careerflow vacancies --level junior --csv > junior_jobs.csv
 careerflow vacancies --profession ml --watch 300
 careerflow match "python, sql, fastapi, docker" --save
+careerflow match --from-profile
 careerflow learn
+careerflow courses "power bi" --free
 careerflow config --lang ru --place kz
+
+# Account & personal commands (after `careerflow login`)
+careerflow login
+careerflow whoami
+careerflow logout
+careerflow applications
+careerflow applications update <id-prefix> --status interview --note "HR call"
+careerflow apply "https://hh.kz/vacancy/..."
+careerflow history
+careerflow roadmap --done sql
+GEMINI_API_KEY=... careerflow ask "Which skill should I learn next?"
+careerflow telegram
+careerflow telegram link
 ```
 
 Profession names are matched case-insensitively across English, Russian, Kazakh, slugs, and short aliases (`da`, `ds`, `de`, `ba`, `ml`, `qa`, `pm`, `fe`, `be`, `fs`, `devops`, `sec`, `sysadmin`, `1c`). `--place` accepts `kz`, `kazakhstan`, `country`, or `remote`.
 
 ## TUI hotkeys
 
-- `1`–`4`: switch between Market, Juniors, Vacancies, and Match
+- `1`–`5`: switch between Market, Juniors, Vacancies, Match, and Applications
 - `j` / `k` or arrows: move row cursor in the active table
 - `Enter`: select profession immediately or submit skills
 - `/`: jump to the search / skills input
 - `Esc`: leave input back to the table (or close help/splash)
 - `o`: open selected posting, profession page, or top course in your browser
+- `a`: add the selected vacancy to your Applications tracker (on Vacancies tab)
 - `e`: toggle `Juniors only / Plus 1-3 yrs` (on Juniors tab)
 - `t`: open `@careerflow_live_bot?start=juniors` in Telegram (on Juniors tab)
 - `l`: switch language (`en` / `ru` / `kk`) and save to config
@@ -60,7 +76,7 @@ Profession names are matched case-insensitively across English, Russian, Kazakh,
 
 ## Configuration
 
-Defaults live in `~/.config/careerflow/config.toml` (or `%APPDATA%\careerflow\config.toml` on Windows) and store `lang`, `default_place`, `api_url`, and saved `skills`.
+Defaults live in `~/.config/careerflow/config.toml` (or `%APPDATA%\careerflow\config.toml` on Windows) and store `lang`, `default_place`, `api_url`, and saved `skills`. CLI tokens are stored in your OS keyring (with an owner-only `credentials.json` fallback when keyring is unavailable). AI keys for `careerflow ask` are read only from `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` in the environment and are never saved to disk.
 
 ## Packaging (uvx / Scoop)
 

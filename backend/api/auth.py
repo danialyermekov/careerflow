@@ -2,6 +2,8 @@
 from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy.exc import SQLAlchemyError
+from application import cli_auth
 from core.config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
 from infrastructure import database
 
@@ -31,8 +33,19 @@ def optional_user(request: Request):
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token or len(token) > 8192:
         raise HTTPException(401, "Invalid access token.")
-    user = verify_access_token(token)
-    database.ensure_user(user)
+    if token.startswith(cli_auth.TOKEN_PREFIX):
+        try:
+            verified = cli_auth.verify_cli_token(token)
+        except (SQLAlchemyError, RuntimeError):
+            raise HTTPException(503, "Authentication is temporarily unavailable.") from None
+        if verified is None:
+            raise HTTPException(401, "Invalid or expired CLI token.")
+        request.state.auth_method = "cli"
+        request.state.cli_token_id = verified["token_id"]
+        user = {"id": verified["id"], "display_name": verified["display_name"]}
+    else:
+        user = verify_access_token(token)
+        database.ensure_user(user)
     if database.is_deleting(user["id"]) and request.url.path != "/account":
         raise HTTPException(403, "Account deletion is pending. Retry deletion from your account page.")
     return user

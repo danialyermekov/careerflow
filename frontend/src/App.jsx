@@ -21,6 +21,7 @@ import ProfessionPage from './pages/ProfessionPage'
 import { PROFESSION_PAGES } from './data/professionPages'
 import { pageName, track } from './utils/usage'
 import Account, { Login } from './pages/Account'
+import CliLogin, { CLI_RETURN_KEY } from './pages/CliLogin'
 import Applications from './pages/Applications'
 import Footer from './components/Footer'
 import About from './pages/About'
@@ -33,6 +34,7 @@ const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feed
 const resolvePathPage = pathname => {
   const path = String(pathname || '').replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
+  if (path === 'cli') return 'cli'
   if (path === 'learn/sql') return 'learn'
   return publicPages.includes(path) ? path : 'notFound'
 }
@@ -67,6 +69,14 @@ function AppInner() {
       cancelPendingRequest()
       const hash = window.location.hash
       if (authLoading) return
+      if (user) {
+        const cliReturn = sessionStorage.getItem(CLI_RETURN_KEY)
+        if (cliReturn && /^\/cli(\?code=[A-Za-z0-9-]+)?$/.test(cliReturn)) {
+          sessionStorage.removeItem(CLI_RETURN_KEY)
+          window.history.replaceState({}, '', cliReturn)
+          setPage('cli'); return
+        }
+      }
       const publicPage = hash.slice(1)
       if ([...publicPages, 'login', 'account', 'applications'].includes(publicPage)) { setPage(publicPage); return }
       if (hash === '#profile') { setPage('form'); return }
@@ -177,7 +187,7 @@ function AppInner() {
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
   const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
-  const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/'))
+  const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
   const showPageSkeleton = (waitingForPrivateRoute || loadingResultRoute) && !isResultsTarget
@@ -204,6 +214,7 @@ function AppInner() {
       {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} />}
       {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}
+      {page === 'cli' && <CliLogin />}
       {page === 'account' && <Account />}
       {page === 'applications' && <Applications />}
 

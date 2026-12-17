@@ -20,6 +20,7 @@ from careerflow_cli.art import render_splash_logo
 from careerflow_cli.charts import (
     AMBER,
     GREEN,
+    RED,
     TEXT,
     TEXT_MUTED,
     TEXT_SOFT,
@@ -32,6 +33,7 @@ from careerflow_cli.charts import (
 )
 from careerflow_cli.config import LANGS, UserConfig, load_config, save_config
 from careerflow_cli.i18n import fmt_short_day, tr
+from careerflow_cli.personal import STATUS_STYLES, extract_profile_skills
 from careerflow_cli.professions import local_profession, profession_slug
 
 ALL_PROFESSIONS = '__all__'
@@ -135,10 +137,12 @@ class CareerFlowApp(App[None]):
         Binding('2', 'switch_tab("pane-juniors")', 'Juniors'),
         Binding('3', 'switch_tab("pane-vacancies")', 'Vacancies'),
         Binding('4', 'switch_tab("pane-match")', 'Match'),
+        Binding('5', 'switch_tab("pane-applications")', 'Apps'),
         Binding('j', 'cursor_down', 'Down', show=False),
         Binding('k', 'cursor_up', 'Up', show=False),
         Binding('slash', 'focus_search', 'Search'),
         Binding('o', 'open_selected', 'Open URL'),
+        Binding('a', 'track_vacancy', 'Track'),
         Binding('e', 'toggle_experience', '1-3 yrs'),
         Binding('t', 'open_telegram', 'Telegram'),
         Binding('l', 'cycle_lang', 'Lang'),
@@ -152,6 +156,7 @@ class CareerFlowApp(App[None]):
         *,
         client: CareerFlowClient | None = None,
         api_url: str | None = None,
+        token: str | None = None,
         show_splash: bool = True,
         initial_tab: str = 'pane-market',
         lang: str | None = None,
@@ -162,7 +167,7 @@ class CareerFlowApp(App[None]):
         self._lang = lang if lang in LANGS else self._config.lang
         resolved_url = api_url or self._config.api_url or None
         self._owns_client = client is None
-        self.client = client or CareerFlowClient(base_url=resolved_url)
+        self.client = client or CareerFlowClient(base_url=resolved_url, token=token)
         self._show_splash = show_splash
         self._initial_tab = initial_tab
         self._splash: SplashScreen | None = None
@@ -203,6 +208,14 @@ class CareerFlowApp(App[None]):
         self._match_professions: list[tuple[str, float]] = []
         self._match_selected_prof: str | None = None
         self._match_primary_url: str | None = None
+        self._profile_skills_checked: bool = False
+
+        # Applications tab state
+        self._apps_items: list[dict[str, Any]] = []
+        self._apps_summary: dict[str, Any] = {}
+        self._apps_status_filter: str = ''
+        self._apps_selected: dict[str, Any] | None = None
+        self._apps_loaded: bool = False
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in {'toggle_experience', 'open_telegram'}:
@@ -211,6 +224,12 @@ class CareerFlowApp(App[None]):
             except (NoMatches, IndexError):
                 return False
             return pane == 'pane-juniors'
+        if action == 'track_vacancy':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane == 'pane-vacancies'
         return True
 
     def compose(self) -> ComposeResult:
@@ -221,6 +240,7 @@ class CareerFlowApp(App[None]):
                 yield Button('[2] JUNIORS', id='tab-juniors', classes='tab-btn')
                 yield Button('[3] VACANCIES', id='tab-vacancies', classes='tab-btn')
                 yield Button('[4] MATCH', id='tab-match', classes='tab-btn')
+                yield Button('[5] APPS', id='tab-applications', classes='tab-btn')
             yield Static('loading...', id='hud-ticker')
 
         with ContentSwitcher(initial=self._initial_tab, id='switcher'):
@@ -296,6 +316,7 @@ class CareerFlowApp(App[None]):
                     with VerticalScroll(id='vac-detail-zone', classes='zone col-vac-detail') as vdet_zone:
                         vdet_zone.border_title = 'POSTING INSPECTOR'
                         yield Static('Select a vacancy to inspect.', id='vac-detail-body')
+                        yield Button('Add to applications (a)', id='vac-track-btn', classes='action-btn action-btn-primary')
                         yield Button('Open original posting (o)', id='vac-open-btn', classes='action-btn')
 
             # ─── TAB 4: MATCH ─────────────────────────────────────────
@@ -318,6 +339,35 @@ class CareerFlowApp(App[None]):
                     with VerticalScroll(id='match-gap-zone', classes='zone col-half-r') as mgap_zone:
                         mgap_zone.border_title = 'SKILL GAP & FREE COURSES'
                         yield Static(str(tr(self._lang)['match_hint']), id='match-gap-body')
+
+            # ─── TAB 5: APPLICATIONS ──────────────────────────────────
+            with Container(id='pane-applications', classes='tab-pane'):
+                with Horizontal(classes='toolbar'):
+                    yield Button('All', id='af-all', classes='pill -active')
+                    yield Button('Applied', id='af-applied', classes='pill')
+                    yield Button('Interview', id='af-interview', classes='pill')
+                    yield Button('Offer', id='af-offer', classes='pill')
+                    yield Button('Rejected', id='af-rejected', classes='pill')
+                    yield Button('No reply', id='af-no_response', classes='pill')
+                with Horizontal(classes='kpi-row'):
+                    yield Static(_kpi_markup('Tracked', '—'), id='akpi-total', classes='kpi-tile')
+                    yield Static(_kpi_markup('Interviews', '—'), id='akpi-interviews', classes='kpi-tile')
+                    yield Static(_kpi_markup('Offers', '—'), id='akpi-offers', classes='kpi-tile')
+                    yield Static(_kpi_markup('Answer rate', '—'), id='akpi-rate', classes='kpi-tile kpi-tile-last')
+                with Horizontal(classes='split-h'):
+                    with Vertical(id='apps-list-zone', classes='zone col-vac-list') as alist_zone:
+                        alist_zone.border_title = 'APPLICATIONS'
+                        yield DataTable(id='apps-table', cursor_type='row')
+                    with VerticalScroll(id='apps-detail-zone', classes='zone col-vac-detail') as adet_zone:
+                        adet_zone.border_title = 'APPLICATION INSPECTOR'
+                        yield Static(str(tr(self._lang)['apps_signed_out']), id='apps-detail-body')
+                        with Horizontal(id='apps-status-bar'):
+                            yield Button('Applied', id='ast-applied', classes='pill')
+                            yield Button('Interview', id='ast-interview', classes='pill')
+                            yield Button('Offer', id='ast-offer', classes='pill')
+                            yield Button('Rejected', id='ast-rejected', classes='pill')
+                            yield Button('No reply', id='ast-no_response', classes='pill')
+                        yield Button('Open original posting (o)', id='apps-open-btn', classes='action-btn')
 
         yield Footer()
 
@@ -371,6 +421,7 @@ class CareerFlowApp(App[None]):
         base.query_one('#tab-juniors', Button).label = f"[2]{tabs_dict['juniors']}" if self._narrow else f"[2] {tabs_dict['juniors']}"
         base.query_one('#tab-vacancies', Button).label = f"[3]{tabs_dict['vacancies']}" if self._narrow else f"[3] {tabs_dict['vacancies']}"
         base.query_one('#tab-match', Button).label = f"[4]{tabs_dict['match']}" if self._narrow else f"[4] {tabs_dict['match']}"
+        base.query_one('#tab-applications', Button).label = f"[5]{tabs_dict['applications']}" if self._narrow else f"[5] {tabs_dict['applications']}"
         self._render_ticker()
 
     def _render_ticker(self) -> None:
@@ -409,7 +460,20 @@ class CareerFlowApp(App[None]):
         self.query_one('#vf-level-junior', Button).label = str(strings['junior'])
         self.query_one('#vf-salary-only', Button).label = str(strings['salary_only'])
         self.query_one('#vac-more-btn', Button).label = str(strings['load_more'])
+        self.query_one('#vac-track-btn', Button).label = str(strings['track_btn'])
         self.query_one('#vac-open-btn', Button).label = str(strings['open_btn'])
+        self.query_one('#apps-open-btn', Button).label = str(strings['open_btn'])
+        for suffix, key in (
+            ('all', 'apps_all'),
+            ('applied', 'apps_applied'),
+            ('interview', 'apps_interview'),
+            ('offer', 'apps_offer'),
+            ('rejected', 'apps_rejected'),
+            ('no_response', 'apps_no_response'),
+        ):
+            self.query_one(f'#af-{suffix}', Button).label = str(strings[key])
+            if suffix != 'all':
+                self.query_one(f'#ast-{suffix}', Button).label = str(strings[key])
         self._update_vac_prof_pill()
         self._update_vac_sort_pill()
 
@@ -436,6 +500,9 @@ class CareerFlowApp(App[None]):
         m_table = self.query_one('#match-table', DataTable)
         m_table.add_columns('#', 'Profession', 'Fit', 'Bar')
 
+        a_table = self.query_one('#apps-table', DataTable)
+        a_table.add_columns('Title', 'Company', 'Status', 'Updated')
+
     def _active_table(self) -> DataTable[Any]:
         pane = self.query_one('#switcher', ContentSwitcher).current
         table_id = {
@@ -443,6 +510,7 @@ class CareerFlowApp(App[None]):
             'pane-juniors': '#juniors-prof-table',
             'pane-vacancies': '#vac-table',
             'pane-match': '#match-table',
+            'pane-applications': '#apps-table',
         }.get(pane, '#market-prof-table')
         return self.query_one(table_id, DataTable)
 
@@ -461,14 +529,20 @@ class CareerFlowApp(App[None]):
             'pane-juniors': 'tab-juniors',
             'pane-vacancies': 'tab-vacancies',
             'pane-match': 'tab-match',
+            'pane-applications': 'tab-applications',
         }
         for pid, btn_id in mapping.items():
             self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-active')
         self.refresh_bindings()
         if pane_id == 'pane-vacancies' and not self._vac_items:
             self._load_vacancies(reset=True)
-        if pane_id == 'pane-match' and self._saved_skills and self._match_result is None:
-            self._run_match(', '.join(self._saved_skills))
+        if pane_id == 'pane-match':
+            if self._saved_skills and self._match_result is None:
+                self._run_match(', '.join(self._saved_skills))
+            elif not self._saved_skills and self.client.is_authenticated and not self._profile_skills_checked:
+                self._load_profile_skills_for_match()
+        if pane_id == 'pane-applications':
+            self._load_applications(fresh=not self._apps_loaded)
         self._active_table().focus()
 
     def action_cursor_down(self) -> None:
@@ -521,8 +595,21 @@ class CareerFlowApp(App[None]):
         self.client.clear_cache()
         self.notify('Refreshing live data from careerflow.live...')
         self._load_initial(fresh=True)
-        if self.query_one('#switcher', ContentSwitcher).current == 'pane-vacancies':
+        pane = self.query_one('#switcher', ContentSwitcher).current
+        if pane == 'pane-vacancies':
             self._load_vacancies(reset=True, fresh=True)
+        elif pane == 'pane-applications':
+            self._load_applications(fresh=True)
+
+    def action_track_vacancy(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        if self.query_one('#switcher', ContentSwitcher).current != 'pane-vacancies':
+            return
+        if not self._vac_selected:
+            self.notify('Select a vacancy first.', severity='warning')
+            return
+        self._track_selected_vacancy(self._vac_selected)
 
     def action_toggle_experience(self) -> None:
         if self.query_one('#switcher', ContentSwitcher).current != 'pane-juniors':
@@ -542,6 +629,8 @@ class CareerFlowApp(App[None]):
         url: str | None = None
         if pane == 'pane-vacancies' and self._vac_selected:
             url = self._vac_selected.get('url')
+        elif pane == 'pane-applications' and self._apps_selected:
+            url = self._apps_selected.get('url')
         elif pane == 'pane-match' and self._match_primary_url:
             url = self._match_primary_url
         elif pane == 'pane-juniors':
@@ -1056,6 +1145,160 @@ class CareerFlowApp(App[None]):
             out.append('You already cover all tracked core skills for this profession.', style=GREEN)
         self.query_one('#match-gap-body', Static).update(out)
 
+    @work(exclusive=True, group='profile-skills')
+    async def _load_profile_skills_for_match(self) -> None:
+        self._profile_skills_checked = True
+        try:
+            skills = await extract_profile_skills(self.client)
+        except ApiError:
+            return
+        if not skills:
+            return
+        self._saved_skills = skills
+        joined = ', '.join(skills)
+        with contextlib.suppress(NoMatches):
+            self._base().query_one('#match-input', Input).value = joined
+        if self._match_result is None:
+            self._run_match(joined)
+
+    # ─── Applications tab & tracking ──────────────────────────────────
+    @work(exclusive=True, group='track-vacancy')
+    async def _track_selected_vacancy(self, item: dict[str, Any]) -> None:
+        if not self.client.is_authenticated:
+            self.notify('Sign in first with `careerflow login`.', severity='warning')
+            return
+        payload: dict[str, Any]
+        if item.get('source') and item.get('source_id'):
+            payload = {'source': item['source'], 'source_id': str(item['source_id']), 'status': 'applied'}
+        else:
+            payload = {
+                'title': str(item.get('title') or ''),
+                'company': item.get('company'),
+                'url': item.get('url'),
+                'status': 'applied',
+            }
+        try:
+            saved, created = await self.client.add_application(payload)
+        except ApiError as error:
+            self.notify(str(error), severity='error')
+            return
+        self._apps_loaded = False
+        msg = f"Added to applications: {saved.get('title')}" if created else f"Already tracked: {saved.get('title')}"
+        self.notify(msg)
+
+    @work(exclusive=True, group='applications')
+    async def _load_applications(self, *, fresh: bool = False) -> None:
+        base = self._base()
+        strings = tr(self._lang)
+        if not self.client.is_authenticated:
+            self._apps_items = []
+            self._apps_summary = {}
+            self._apps_selected = None
+            base.query_one('#apps-table', DataTable).clear()
+            base.query_one('#apps-detail-body', Static).update(str(strings['apps_signed_out']))
+            return
+        try:
+            data = await self.client.list_applications(fresh=fresh)
+        except ApiError as error:
+            base.query_one('#apps-detail-body', Static).update(f'[{RED}]{error}[/]')
+            return
+        self._apps_loaded = True
+        self._apps_items = list(data.get('items') or [])
+        self._apps_summary = dict(data.get('summary') or {})
+        self._render_applications()
+
+    def _render_applications(self) -> None:
+        base = self._base()
+        strings = tr(self._lang)
+        compact_kpi = self._short or self._narrow
+        summary = self._apps_summary
+        reached = summary.get('reached') or {}
+        ans = summary.get('answer_rate')
+        ans_str = f'{round(float(ans) * 100)}%' if isinstance(ans, (int, float)) else '—'
+        base.query_one('#akpi-total', Static).update(
+            _kpi_markup(str(strings['apps_total']), fmt_count(summary.get('total', len(self._apps_items))), compact=compact_kpi)
+        )
+        base.query_one('#akpi-interviews', Static).update(
+            _kpi_markup(str(strings['apps_interviews']), fmt_count(reached.get('interview', 0)), accent='#3B82F6', compact=compact_kpi)
+        )
+        base.query_one('#akpi-offers', Static).update(
+            _kpi_markup(str(strings['apps_offers']), fmt_count(reached.get('offer', 0)), accent=GREEN, compact=compact_kpi)
+        )
+        base.query_one('#akpi-rate', Static).update(
+            _kpi_markup(str(strings['apps_answer_rate']), ans_str, compact=compact_kpi)
+        )
+
+        table = base.query_one('#apps-table', DataTable)
+        table.clear()
+        filtered = [
+            item for item in self._apps_items
+            if not self._apps_status_filter or item.get('status') == self._apps_status_filter
+        ]
+        title_w = 18 if self._narrow else 30
+        comp_w = 12 if self._narrow else 18
+        first: dict[str, Any] | None = None
+        for item in filtered:
+            raw_t = str(item.get('title') or '')
+            raw_c = str(item.get('company') or '—')
+            title = raw_t if len(raw_t) <= title_w else raw_t[:title_w - 1] + '…'
+            comp = raw_c if len(raw_c) <= comp_w else raw_c[:comp_w - 1] + '…'
+            st = str(item.get('status') or '')
+            upd = fmt_short_day(str(item.get('updated_at') or ''), self._lang) or '—'
+            table.add_row(title, comp, Text(st, style=STATUS_STYLES.get(st, TEXT)), upd, key=str(item['id']))
+            if first is None:
+                first = item
+        zone = base.query_one('#apps-list-zone', Vertical)
+        zone.border_title = f'APPLICATIONS ({len(filtered)}/{len(self._apps_items)})'
+        if first:
+            self._show_application_detail(first)
+        else:
+            self._apps_selected = None
+            base.query_one('#apps-detail-body', Static).update(str(strings['apps_empty']))
+
+    def _show_application_detail(self, item: dict[str, Any]) -> None:
+        self._apps_selected = item
+        out = Text()
+        out.append(str(item.get('title') or '') + '\n', style='bold #FAFAFA')
+        meta = [item.get('company') or '', local_profession(str(item.get('profession') or ''), self._lang)]
+        out.append(' · '.join(p for p in meta if p) + '\n\n', style=TEXT_SOFT)
+        st = str(item.get('status') or '')
+        out.append('Status: ', style=TEXT_MUTED)
+        out.append(st + '\n', style=f'bold {STATUS_STYLES.get(st, TEXT)}')
+        if item.get('reason'):
+            out.append(f"Reason: {item['reason']}\n", style=AMBER)
+        if item.get('note'):
+            out.append(f"\nNote:\n  {item['note']}\n", style=TEXT)
+        skills = item.get('skills') or []
+        if skills:
+            out.append('\nSkills: ', style=TEXT_MUTED)
+            out.append(', '.join(skill_label(str(s)) for s in skills[:10]) + '\n', style=TEXT_SOFT)
+        history = item.get('history') or []
+        if history:
+            steps = ' → '.join(str(ev.get('status') or '') for ev in history)
+            out.append(f'\nHistory: {steps}\n', style=TEXT_MUTED)
+        url = str(item.get('url') or '')
+        if url:
+            out.append('\nURL: ', style=TEXT_MUTED)
+            out.append(url, style=f'underline #A1A1AA link {url}')
+        missing = (self._apps_summary.get('missing_in_rejections') or [])[:4]
+        if missing:
+            out.append('\n\nMissing in rejections: ', style=AMBER)
+            out.append(', '.join(f"{skill_label(m['skill'])} ({m['rejections']})" for m in missing), style=TEXT_SOFT)
+        self._base().query_one('#apps-detail-body', Static).update(out)
+        for status_key in ('applied', 'interview', 'offer', 'rejected', 'no_response'):
+            with contextlib.suppress(NoMatches):
+                self._base().query_one(f'#ast-{status_key}', Button).set_class(status_key == st, '-active')
+
+    @work(exclusive=True, group='app-status')
+    async def _update_application_status(self, app_id: str, new_status: str) -> None:
+        try:
+            updated = await self.client.update_application(app_id, {'status': new_status})
+        except ApiError as error:
+            self.notify(str(error), severity='error')
+            return
+        self.notify(f"Status updated: {updated.get('status')}")
+        self._load_applications(fresh=True)
+
     # ─── Event handlers ───────────────────────────────────────────────
     @on(Button.Pressed)
     def _on_button(self, event: Button.Pressed) -> None:
@@ -1065,6 +1308,7 @@ class CareerFlowApp(App[None]):
             'tab-juniors': 'pane-juniors',
             'tab-vacancies': 'pane-vacancies',
             'tab-match': 'pane-match',
+            'tab-applications': 'pane-applications',
         }
         if bid in tab_map:
             self.action_switch_tab(tab_map[bid])
@@ -1113,8 +1357,19 @@ class CareerFlowApp(App[None]):
             self._render_vacancies_table()
         elif bid == 'vac-more-btn':
             self._load_vacancies(reset=False)
-        elif bid == 'vac-open-btn':
+        elif bid == 'vac-track-btn':
+            self.action_track_vacancy()
+        elif bid in ('vac-open-btn', 'apps-open-btn'):
             self.action_open_selected()
+        elif bid.startswith('af-'):
+            target_status = '' if bid == 'af-all' else bid[3:]
+            self._apps_status_filter = target_status
+            for suffix in ('all', 'applied', 'interview', 'offer', 'rejected', 'no_response'):
+                self.query_one(f'#af-{suffix}', Button).set_class(f'af-{suffix}' == bid, '-active')
+            self._render_applications()
+        elif bid.startswith('ast-'):
+            if self._apps_selected:
+                self._update_application_status(str(self._apps_selected['id']), bid[4:])
         elif bid == 'match-run-btn':
             self._run_match(self.query_one('#match-input', Input).value)
         elif bid in PRESETS:
@@ -1171,3 +1426,13 @@ class CareerFlowApp(App[None]):
         key = event.row_key.value
         if key is not None:
             self._show_match_gap(str(key))
+
+    @on(DataTable.RowSelected, '#apps-table')
+    @on(DataTable.RowHighlighted, '#apps-table')
+    def _on_app_pick(self, event: DataTable.RowSelected | DataTable.RowHighlighted) -> None:
+        key = event.row_key.value
+        if key is None:
+            return
+        found = next((item for item in self._apps_items if str(item.get('id')) == str(key)), None)
+        if found:
+            self._show_application_detail(found)

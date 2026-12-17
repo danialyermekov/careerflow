@@ -3,11 +3,11 @@ from datetime import date
 
 TEXT: dict[str, dict[str, object]] = {
     'en': {
-        'tabs': {'market': 'MARKET', 'juniors': 'JUNIORS', 'vacancies': 'VACANCIES', 'match': 'MATCH'},
-        'tabs_short': {'market': 'Mkt', 'juniors': 'Jun', 'vacancies': 'Vac', 'match': 'Mat'},
+        'tabs': {'market': 'MARKET', 'juniors': 'JUNIORS', 'vacancies': 'VACANCIES', 'match': 'MATCH', 'applications': 'APPS'},
+        'tabs_short': {'market': 'Mkt', 'juniors': 'Jun', 'vacancies': 'Vac', 'match': 'Mat', 'applications': 'App'},
         'keys': {
-            'market': 'Market', 'juniors': 'Juniors', 'vacancies': 'Vacancies', 'match': 'Match',
-            'open': 'Open URL', 'exp': '1-3 yrs', 'telegram': 'Telegram', 'search': 'Search',
+            'market': 'Market', 'juniors': 'Juniors', 'vacancies': 'Vacancies', 'match': 'Match', 'applications': 'Apps',
+            'open': 'Open URL', 'track': 'Track', 'exp': '1-3 yrs', 'telegram': 'Telegram', 'search': 'Search',
             'lang': 'Lang', 'help': 'Help', 'refresh': 'Refresh', 'quit': 'Quit',
         },
         'all_professions': 'All professions',
@@ -21,35 +21,37 @@ TEXT: dict[str, dict[str, object]] = {
         'open_now': 'Open now', 'in_kz': 'In KZ', 'median_salary': 'Median / mo', 'professions': 'Professions',
         'open_juniors': 'Open to juniors', 'open_juniors_plus': 'Juniors + 1-3 yrs',
         'one_to_three': '1-3 yrs on hh.kz', 'select_role': 'select a role',
-        'updated': 'upd {day}', 'open_btn': 'Open original posting (o)', 'telegram_btn': 'Open Telegram bot (t)',
+        'updated': 'upd {day}', 'open_btn': 'Open original posting (o)', 'track_btn': 'Add to applications (a)', 'telegram_btn': 'Open Telegram bot (t)',
+        'apps_signed_out': 'Sign in with `careerflow login` in your terminal to track applications here.',
+        'apps_empty': 'No tracked applications yet. Press `a` on any vacancy or run `careerflow apply <url>`.',
+        'apps_all': 'All', 'apps_applied': 'Applied', 'apps_interview': 'Interview', 'apps_offer': 'Offer', 'apps_rejected': 'Rejected', 'apps_no_response': 'No reply',
+        'apps_total': 'Tracked', 'apps_interviews': 'Interviews', 'apps_offers': 'Offers', 'apps_answer_rate': 'Answer rate',
         'no_vacancies': 'No loaded postings match these filters.',
         'match_hint': 'Enter your skills above or pick a preset to run live matching via careerflow.live.',
         'help_title': 'CAREERFLOW TERMINAL · KEYBOARD SHORTCUTS',
         'help_body': (
-            '  1 / 2 / 3 / 4     Switch tabs (Market, Juniors, Vacancies, Match)\n'
+            '  1..5              Tabs: Market, Juniors, Vacancies, Match, Applications\n'
             '  j / k or ↑ / ↓    Move row cursor in the active table\n'
             '  Enter             Select profession or submit skills\n'
             '  /                 Focus search / skills input\n'
             '  Esc               Leave input back to table (or close dialog)\n'
             '  o                 Open selected posting / profession / course URL\n'
-            '  e                 Toggle 1-3 years experience (on Juniors tab)\n'
-            '  t                 Open @careerflow_live_bot digest (on Juniors tab)\n'
-            '  l                 Switch interface language (EN / RU / KK)\n'
-            '  r                 Clear cache and refresh live data\n'
-            '  ?                 Toggle this help screen\n'
-            '  q                 Quit\n\n'
+            '  a                 Add selected vacancy to Applications (on Vacancies)\n'
+            '  e / t             1-3 yrs toggle / Telegram digest (on Juniors)\n'
+            '  l / r / ? / q     Language / Refresh / Help / Quit\n\n'
             'CLI commands:\n'
-            '  careerflow market | juniors | vacancies | match\n'
-            '  careerflow professions | profession | learn | config'
+            '  careerflow login | logout | whoami | telegram\n'
+            '  careerflow applications | apply | history | roadmap | ask\n'
+            '  careerflow market | juniors | vacancies | match | courses'
         ),
         'months': ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'),
     },
     'ru': {
-        'tabs': {'market': 'РЫНОК', 'juniors': 'ДЖУНИОРЫ', 'vacancies': 'ВАКАНСИИ', 'match': 'ПОДБОР'},
-        'tabs_short': {'market': 'Рын', 'juniors': 'Джун', 'vacancies': 'Вак', 'match': 'Подб'},
+        'tabs': {'market': 'РЫНОК', 'juniors': 'ДЖУНИОРЫ', 'vacancies': 'ВАКАНСИИ', 'match': 'ПОДБОР', 'applications': 'ОТКЛИКИ'},
+        'tabs_short': {'market': 'Рын', 'juniors': 'Джун', 'vacancies': 'Вак', 'match': 'Подб', 'applications': 'Откл'},
         'keys': {
-            'market': 'Рынок', 'juniors': 'Джуниоры', 'vacancies': 'Вакансии', 'match': 'Подбор',
-            'open': 'Открыть', 'exp': '1-3 года', 'telegram': 'Telegram', 'search': 'Поиск',
+            'market': 'Рынок', 'juniors': 'Джуниоры', 'vacancies': 'Вакансии', 'match': 'Подбор', 'applications': 'Отклики',
+            'open': 'Открыть', 'track': 'В отклики', 'exp': '1-3 года', 'telegram': 'Telegram', 'search': 'Поиск',
             'lang': 'Язык', 'help': 'Справка', 'refresh': 'Обновить', 'quit': 'Выход',
         },
         'all_professions': 'Все профессии',
@@ -63,35 +65,37 @@ TEXT: dict[str, dict[str, object]] = {
         'open_now': 'Открыто', 'in_kz': 'В КЗ', 'median_salary': 'Медиана / мес', 'professions': 'Профессий',
         'open_juniors': 'Для джуниоров', 'open_juniors_plus': 'Джуны + 1-3 г.',
         'one_to_three': '1-3 года на hh', 'select_role': 'выберите роль',
-        'updated': 'обн. {day}', 'open_btn': 'Открыть вакансию (o)', 'telegram_btn': 'Открыть бота в Telegram (t)',
+        'updated': 'обн. {day}', 'open_btn': 'Открыть вакансию (o)', 'track_btn': 'Добавить в отклики (a)', 'telegram_btn': 'Открыть бота в Telegram (t)',
+        'apps_signed_out': 'Войдите командой `careerflow login`, чтобы видеть и вести отклики здесь.',
+        'apps_empty': 'Откликов пока нет. Нажмите `a` на вакансии или запустите `careerflow apply <ссылка>`.',
+        'apps_all': 'Все', 'apps_applied': 'Отклик', 'apps_interview': 'Интервью', 'apps_offer': 'Оффер', 'apps_rejected': 'Отказ', 'apps_no_response': 'Нет ответа',
+        'apps_total': 'Всего', 'apps_interviews': 'Интервью', 'apps_offers': 'Офферы', 'apps_answer_rate': 'Ответы',
         'no_vacancies': 'Среди загруженных вакансий совпадений нет.',
         'match_hint': 'Введите навыки выше или выберите пресет для подбора на живых вакансиях careerflow.live.',
         'help_title': 'CAREERFLOW TERMINAL · ГОРЯЧИЕ КЛАВИШИ',
         'help_body': (
-            '  1 / 2 / 3 / 4     Вкладки (Рынок, Джуниоры, Вакансии, Подбор)\n'
+            '  1..5              Вкладки: Рынок, Джуниоры, Вакансии, Подбор, Отклики\n'
             '  j / k или ↑ / ↓   Навигация по строкам таблицы\n'
             '  Enter             Выбрать профессию или запустить подбор\n'
             '  /                 Перейти в поиск / поле навыков\n'
             '  Esc               Выйти из поля ввода к таблице (или закрыть окно)\n'
             '  o                 Открыть ссылку на вакансию / профессию / курс\n'
-            '  e                 Переключить опыт 1-3 года (на вкладке Джуниоры)\n'
-            '  t                 Открыть дайджест в Telegram (на вкладке Джуниоры)\n'
-            '  l                 Переключить язык интерфейса (EN / RU / KK)\n'
-            '  r                 Сбросить кэш и обновить данные с сервера\n'
-            '  ?                 Показать или скрыть эту справку\n'
-            '  q                 Выйти\n\n'
+            '  a                 Добавить выбранную вакансию в отклики (Вакансии)\n'
+            '  e / t             Опыт 1-3 года / Telegram-дайджест (Джуниоры)\n'
+            '  l / r / ? / q     Язык / Обновить / Справка / Выход\n\n'
             'Команды CLI:\n'
-            '  careerflow market | juniors | vacancies | match\n'
-            '  careerflow professions | profession | learn | config'
+            '  careerflow login | logout | whoami | telegram\n'
+            '  careerflow applications | apply | history | roadmap | ask\n'
+            '  careerflow market | juniors | vacancies | match | courses'
         ),
         'months': ('янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'),
     },
     'kk': {
-        'tabs': {'market': 'НАРЫҚ', 'juniors': 'ДЖУНИОРЛАР', 'vacancies': 'БОС ОРЫН', 'match': 'ІРІКТЕУ'},
-        'tabs_short': {'market': 'Нар', 'juniors': 'Джун', 'vacancies': 'Орын', 'match': 'Ірік'},
+        'tabs': {'market': 'НАРЫҚ', 'juniors': 'ДЖУНИОРЛАР', 'vacancies': 'БОС ОРЫН', 'match': 'ІРІКТЕУ', 'applications': 'ӨТІНІМ'},
+        'tabs_short': {'market': 'Нар', 'juniors': 'Джун', 'vacancies': 'Орын', 'match': 'Ірік', 'applications': 'Өтін'},
         'keys': {
-            'market': 'Нарық', 'juniors': 'Джуниор', 'vacancies': 'Орындар', 'match': 'Іріктеу',
-            'open': 'Ашу', 'exp': '1-3 жыл', 'telegram': 'Telegram', 'search': 'Іздеу',
+            'market': 'Нарық', 'juniors': 'Джуниор', 'vacancies': 'Орындар', 'match': 'Іріктеу', 'applications': 'Өтінім',
+            'open': 'Ашу', 'track': 'Тіркеу', 'exp': '1-3 жыл', 'telegram': 'Telegram', 'search': 'Іздеу',
             'lang': 'Тіл', 'help': 'Анықтама', 'refresh': 'Жаңарту', 'quit': 'Шығу',
         },
         'all_professions': 'Барлық мамандықтар',
@@ -105,26 +109,28 @@ TEXT: dict[str, dict[str, object]] = {
         'open_now': 'Ашық', 'in_kz': 'ҚЗ-да', 'median_salary': 'Медиана / ай', 'professions': 'Мамандық',
         'open_juniors': 'Джуниорларға', 'open_juniors_plus': 'Джун + 1-3 ж.',
         'one_to_three': 'hh-те 1-3 жыл', 'select_role': 'рөлді таңдаңыз',
-        'updated': 'жаң. {day}', 'open_btn': 'Бос орынды ашу (o)', 'telegram_btn': 'Telegram ботты ашу (t)',
+        'updated': 'жаң. {day}', 'open_btn': 'Бос орынды ашу (o)', 'track_btn': 'Өтінімдерге қосу (a)', 'telegram_btn': 'Telegram ботты ашу (t)',
+        'apps_signed_out': 'Өтінімдерді көру үшін терминалда `careerflow login` арқылы кіріңіз.',
+        'apps_empty': 'Өтінімдер әзірге жоқ. Бос орында `a` басыңыз немесе `careerflow apply <сілтеме>` іске қосыңыз.',
+        'apps_all': 'Барлығы', 'apps_applied': 'Жіберілді', 'apps_interview': 'Сұхбат', 'apps_offer': 'Оффер', 'apps_rejected': 'Бас тарту', 'apps_no_response': 'Жауапсыз',
+        'apps_total': 'Барлығы', 'apps_interviews': 'Сұхбаттар', 'apps_offers': 'Офферлер', 'apps_answer_rate': 'Жауап үлесі',
         'no_vacancies': 'Жүктелген бос орындар ішінде сәйкестік жоқ.',
         'match_hint': 'Жоғарыда дағдыларыңызды жазыңыз немесе пресет таңдаңыз (careerflow.live).',
         'help_title': 'CAREERFLOW TERMINAL · ПЕРНЕЛЕР',
         'help_body': (
-            '  1 / 2 / 3 / 4     Бөлімдер (Нарық, Джуниорлар, Бос орындар, Іріктеу)\n'
+            '  1..5              Бөлімдер: Нарық, Джуниор, Орындар, Іріктеу, Өтінім\n'
             '  j / k немесе ↑↓   Кесте жолдарымен жылжу\n'
             '  Enter             Мамандық таңдау немесе іріктеуді іске қосу\n'
             '  /                 Іздеу / дағды өрісіне өту\n'
             '  Esc               Өрістен кестеге қайту (немесе терезені жабу)\n'
             '  o                 Бос орын / мамандық / курс сілтемесін ашу\n'
-            '  e                 1-3 жыл тәжірибені қосу/өшіру (Джуниорлар)\n'
-            '  t                 Telegram дайджестін ашу (Джуниорлар)\n'
-            '  l                 Тілді ауыстыру (EN / RU / KK)\n'
-            '  r                 Кэшті тазалап, деректерді жаңарту\n'
-            '  ?                 Осы анықтаманы ашу/жабу\n'
-            '  q                 Шығу\n\n'
+            '  a                 Бос орынды өтінімдерге қосу (Бос орындар)\n'
+            '  e / t             1-3 жыл тәжірибе / Telegram дайджесті (Джуниорлар)\n'
+            '  l / r / ? / q     Тіл / Жаңарту / Анықтама / Шығу\n\n'
             'CLI командалары:\n'
-            '  careerflow market | juniors | vacancies | match\n'
-            '  careerflow professions | profession | learn | config'
+            '  careerflow login | logout | whoami | telegram\n'
+            '  careerflow applications | apply | history | roadmap | ask\n'
+            '  careerflow market | juniors | vacancies | match | courses'
         ),
         'months': ('қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел'),
     },
