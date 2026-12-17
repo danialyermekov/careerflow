@@ -72,5 +72,14 @@ A chat that blocked the bot is unlinked. The messages carry titles and companies
 Run from `backend/` with the server's database credentials, never browser credentials:
 
 - `usage_report.py --days 7`: how many visitors reached each step (anonymous usage events);
+- `usage_report.py --days 7 --telegram`: send the same aggregated summary to the maintainer's Telegram chat;
 - `feedback_manage.py`, `feedback_export.py`: moderate and export feedback;
 - `archive_sqlite.py`: read-only snapshot of the legacy SQLite history.
+
+### Weekly usage report in Telegram
+
+[`.github/workflows/weekly-usage-report.yml`](../.github/workflows/weekly-usage-report.yml) runs every Monday at 05:37 UTC and sends `usage_report.py --days 7 --telegram` to the chat in `TELEGRAM_ADMIN_CHAT_ID` using the existing `TELEGRAM_BOT_TOKEN` repository secret.
+
+- Only aggregated counts are included (unique visitors per funnel step, page views, top details) — never visitor IDs.
+- If `TELEGRAM_ADMIN_CHAT_ID` or `TELEGRAM_BOT_TOKEN` is not configured, the script prints that there is nothing to do and exits with code 0.
+- To enable it, add the `TELEGRAM_ADMIN_CHAT_ID` repository secret in GitHub (**Settings → Secrets and variables → Actions**). Send any message to `@careerflow_live_bot` first so the bot can message you, and get your numeric chat ID via `@userinfobot` (or from `telegram_subscriptions.chat_id` if you already follow a digest).
