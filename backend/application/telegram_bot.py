@@ -69,6 +69,13 @@ SKILL_LABELS = {
     'rest api': 'REST API', 'rag': 'RAG', 'numpy': 'NumPy', 'pytorch': 'PyTorch', 'tensorflow': 'TensorFlow', 'scikit-learn': 'scikit-learn', 'fastapi': 'FastAPI', 'graphql': 'GraphQL', 'api': 'API', 'ml': 'ML', 'ai': 'AI', 'nosql': 'NoSQL', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
 }
 
+SOURCE_NAMES = {'hh': 'hh.kz', 'freehire': 'freehire.me', 'himalayas': 'Himalayas', 'remoteok': 'Remote OK'}
+
+
+def source_label(source: str) -> str:
+    return SOURCE_NAMES.get(source.lower(), source)
+
+
 TEXT = {
     'en': {
         'choose': 'Which profession to follow? Once a week you get its new vacancies open to Kazakhstan and how its demand and skills changed. Just starting out? Follow vacancies for juniors across all professions.',
@@ -79,6 +86,7 @@ TEXT = {
         'title': '<b>{name}</b>: the week on the market',
         'open': 'Open now: {open} ({change} in 7 days)',
         'open_short': 'Open now: {open}',
+        'new_sources': 'Starting this week we include {sources}',
         'new': 'New this week and still open: {count}',
         'split': 'In Kazakhstan: {country} · remote: {remote}',
         'junior_open': 'Open to juniors: {count}',
@@ -115,6 +123,7 @@ TEXT = {
         'title': '<b>{name}</b>: неделя на рынке',
         'open': 'Открыто сейчас: {open} ({change} за 7 дней)',
         'open_short': 'Открыто сейчас: {open}',
+        'new_sources': 'С этой недели учитываем {sources}',
         'new': 'Новых за неделю и ещё открыты: {count}',
         'split': 'В Казахстане: {country} · удалённо: {remote}',
         'junior_open': 'Открыты джуниорам: {count}',
@@ -151,6 +160,7 @@ TEXT = {
         'title': '<b>{name}</b>: нарықтағы апта',
         'open': 'Қазір ашық: {open} (7 күнде {change})',
         'open_short': 'Қазір ашық: {open}',
+        'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
         'new': 'Осы аптада жаңа және әлі ашық: {count}',
         'split': 'Қазақстанда: {country} · қашықтан: {remote}',
         'junior_open': 'Джуниорларға ашық: {count}',
@@ -334,12 +344,16 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
     if not open_now and not new_postings:
         lines.append(text['empty'])
     else:
+        added_sources = market.get('new_sources') or []
         counted = [point for point in series if not point.get('reconstructed')]
-        if len(counted) >= 2:
+        if len(counted) >= 2 and not added_sources:
             change = counted[-1]['open'] - counted[0]['open']
             lines.append(text['open'].format(open=_count(open_now), change=_signed(change)))
         else:
             lines.append(text['open_short'].format(open=_count(open_now)))
+        if added_sources:
+            names = ', '.join(html.escape(source_label(source)) for source in added_sources)
+            lines.append(text['new_sources'].format(sources=names))
         if open_now:
             lines.append(text['split'].format(country=_count(snapshot.get('country', 0)), remote=_count(snapshot.get('remote', 0))))
         if market.get('junior_open'):
@@ -355,11 +369,12 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
         if skills:
             shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
             facts.append(text['skills'].format(skills=shown))
-        rising = sorted((row for row in skills if row.get('change', 0) >= RISING_MIN), key=lambda row: -row['change'])
-        if rising:
-            shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} +{round(row["change"] * 100)} {text["points"]}'
-                              for row in rising[:RISING_SHOWN])
-            facts.append(text['rising'].format(skills=shown))
+        if not added_sources:
+            rising = sorted((row for row in skills if row.get('change', 0) >= RISING_MIN), key=lambda row: -row['change'])
+            if rising:
+                shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} +{round(row["change"] * 100)} {text["points"]}'
+                                  for row in rising[:RISING_SHOWN])
+                facts.append(text['rising'].format(skills=shown))
         if facts:
             lines += ['', *facts]
         # Counts include every source; single postings only from sources that allow passing them on (hh does not).

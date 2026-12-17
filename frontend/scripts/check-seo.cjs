@@ -53,11 +53,12 @@ for (const [route, metadata] of Object.entries(seo.pages)) {
   assert.equal(document.documentElement.dataset.theme, 'dark')
   assert.equal(document.querySelector('meta[name="theme-color"]').content, '#0A0A0B')
   assert.equal(document.querySelector('meta[name="robots"]').content, 'index, follow')
+  const expectedImage = metadata.image || seo.image
   for (const [attribute, name, expected] of [
     ['property', 'og:title', metadata.title], ['property', 'og:description', metadata.description], ['property', 'og:url', seo.origin + route],
-    ['property', 'og:image', seo.image], ['property', 'og:site_name', 'CareerFlow'], ['property', 'og:type', 'website'],
+    ['property', 'og:image', expectedImage], ['property', 'og:site_name', 'CareerFlow'], ['property', 'og:type', 'website'],
     ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', metadata.title],
-    ['name', 'twitter:description', metadata.description], ['name', 'twitter:image', seo.image],
+    ['name', 'twitter:description', metadata.description], ['name', 'twitter:image', expectedImage],
   ]) assert.equal(document.querySelector(`meta[${attribute}="${name}"]`).content, expected)
   assert.equal(document.querySelectorAll('h1').length, 1)
   assert(document.querySelector('#root').textContent.length > 250)
