@@ -44,8 +44,8 @@ call a tool for something the context already answers.
 Actions: when the user asks you to change something on the page, call propose_action: open or show a
 profession, the roadmap or the comparison; mark roadmap skills as done; move skills to the top of the roadmap
 (prioritize_skills, e.g. "I'll start with Tableau"); filter courses by price, language or certificate; add
-skills the user says they have learned to their profile (add_skills: the user then reviews the form and runs a
-new analysis). For a signed-in user also: add a vacancy from find_vacancies to their application tracker
+skills the user says they have learned to their profile (add_skills: the button adds them and runs a new
+analysis). For a signed-in user also: add a vacancy from find_vacancies to their application tracker
 (track_application, with its source and source_id), or change the status or rejection reason of one of their
 applications (update_application, with its id from my_applications). Only when they are in the tool list.
 propose_action does not run the action: a button appears under your answer and the user decides.
@@ -54,12 +54,21 @@ Only propose_action creates that button: never write button text or brackets you
 a button without calling it. Never propose an action the user did not ask for or agree to.
 
 Facts about the user's skills and the market come from the context or from tools, never from memory.
+Courses are on topic. When find_courses returns none, say CareerFlow's catalog has no course for that skill yet
+and point to where it is usually learned for free: the tool's official documentation or training site (for
+example Microsoft Learn for Power BI, Tableau's free training videos for Tableau), named without a made-up link.
 my_applications shows the user's own application tracker: use it for questions about their applications,
 answers and rejections. A rejection seldom says why; the skills missing in rejected vacancies are a hint, not
 a cause, so say so.
 """
 
-REPLY_LANGUAGE = {'en': 'Reply in English.', 'ru': 'Ответь на русском языке.', 'kk': 'Қазақ тілінде жауап бер.'}
+# The language of the user's own message wins over the site's: a Russian question on the English site gets a
+# Russian answer. The site's language only settles a message that has none (a skill name, "ok").
+REPLY_LANGUAGE = {
+    'en': "Reply in the language of the user's last message (Russian, Kazakh or English); if it has none, in English.",
+    'ru': 'Отвечай на языке последнего сообщения пользователя (русский, казахский или английский); если по нему не понять — на русском.',
+    'kk': 'Пайдаланушының соңғы хабарламасының тілінде жауап бер (қазақ, орыс немесе ағылшын); анықтау мүмкін болмаса — қазақ тілінде.',
+}
 
 
 def declarations(professions: list[str], tracker: bool = False) -> list[dict[str, Any]]:

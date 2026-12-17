@@ -1354,7 +1354,7 @@ describe('assistant actions on the page', () => {
     { action: 'track_application', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', company: 'Acme' },
     { action: 'update_application', application_id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills' },
   ]
-  let container, root, onEditProfile
+  let container, root, onEditProfile, onRecalculate
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
@@ -1371,9 +1371,9 @@ describe('assistant actions on the page', () => {
     api.filterCourses.mockResolvedValue({ roadmap_with_courses: result.roadmap_with_courses })
     api.addApplication.mockResolvedValue({ id: 'n1', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', status: 'applied', history: [] })
     api.updateApplication.mockResolvedValue({ id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills', history: [] })
-    onEditProfile = jest.fn()
+    onEditProfile = jest.fn(); onRecalculate = jest.fn()
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
-    await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} /></AppProvider>))
+    await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} onRecalculate={onRecalculate} /></AppProvider>))
     await act(async () => container.querySelector('[data-assistant-open]').click())
     await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.modeKey).click())
     await act(async () => saveLLMSettings('gemini', 'test-only-secret'))
@@ -1394,7 +1394,7 @@ describe('assistant actions on the page', () => {
     expect(card(1).textContent).toContain(text.set_course_filters('', '', { filters: text.filterValues.price.free }))
     expect(card(3).textContent).toContain(text.track_application('', '', { vacancy: 'Junior Analyst · Acme' }))
     expect(card(4).textContent).toContain(text.update_application('', '', { vacancy: 'BI Analyst', change: 'Rejected (skills)' }))
-    expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled()
+    expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled(); expect(onRecalculate).not.toHaveBeenCalled()
   })
 
   test('prioritize_skills moves the skills and their categories to the top of the roadmap', async () => {
@@ -1410,9 +1410,10 @@ describe('assistant actions on the page', () => {
     expect(price.value).toBe('free')
   })
 
-  test('add_skills opens the profile form with only the new skills added', async () => {
+  test('add_skills redoes the analysis with only the new skills added', async () => {
     await confirm(2)
-    expect(onEditProfile).toHaveBeenCalledWith({ skills: ['SQL', 'Docker'] })
+    expect(onRecalculate).toHaveBeenCalledWith({ skills: ['SQL', 'Docker'], lang: 'en' })
+    expect(onEditProfile).not.toHaveBeenCalled()
   })
 
   test('tracker actions call the API and link to the tracker', async () => {
