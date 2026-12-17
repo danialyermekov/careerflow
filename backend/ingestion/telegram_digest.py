@@ -64,14 +64,14 @@ def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
     return {**build(totals, skills, snapshot, DAYS), **extras, 'month': month['series']}, new_postings
 
 
-def chart(profession: str, lang: str, market: dict) -> bytes | None:
-    """The digest's picture (ingestion/digest_chart.py), or None when matplotlib is missing or drawing fails: the
-    text is sent either way."""
+def card(profession: str, lang: str, market: dict, new_postings: list[dict]) -> bytes | None:
+    """The digest's picture (ingestion/digest_card.py), or None when Playwright or Chromium is missing or drawing
+    fails: the text is sent either way."""
     try:
-        from ingestion.digest_chart import render
-        return render(profession, lang, market.get('month') or [], market.get('skills') or [], market.get('updated'))
+        from ingestion.digest_card import render
+        return render(profession, lang, market, len(new_postings))
     except Exception as error:  # a picture is optional, the digest text is not
-        print(f'telegram digest: chart for {profession} failed: {type(error).__name__}: {error}')
+        print(f'telegram digest: card for {profession} failed: {type(error).__name__}: {error}')
         return None
 
 
@@ -95,7 +95,7 @@ def summarise(rows: list[dict], since: datetime) -> tuple[dict, list[dict]]:
 def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[str], tuple[dict, list[dict]]],
                  origin: str, unsubscribe: Callable[[int], object], mark_sent: Callable[[int], object],
                  sleep: Callable[[float], None] = time.sleep, now: datetime | None = None,
-                 picture: Callable[[str, str, dict], bytes | None] | None = None) -> dict:
+                 picture: Callable[[str, str, dict, list[dict]], bytes | None] | None = None) -> dict:
     """Each chat gets the picture (when `picture` draws one) and then the text. A failed picture does not hold
     the text back; a 403 on either unsubscribes the chat."""
     counts = {'sent': 0, 'unsubscribed': 0, 'failed': 0, 'skipped': 0}
@@ -113,7 +113,7 @@ def send_digests(telegram: Telegram, subscriptions: list[dict], week: Callable[[
         text = digest_text(profession, subscription['lang'], market, postings, origin)
         key = (profession, subscription['lang'])
         if picture and key not in pictures:
-            pictures[key] = picture(profession, subscription['lang'], market)
+            pictures[key] = picture(profession, subscription['lang'], market, postings)
         try:
             if pictures.get(key):
                 photo = telegram.call('sendPhoto', {'chat_id': subscription['chat_id']},
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         now = datetime.now(timezone.utc)
         counts = send_digests(telegram, database.list_telegram_subscriptions(), lambda profession: market_week(profession, now),
                               settings.canonical_origin, database.delete_telegram_subscription,
-                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=chart)
+                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=card)
     print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "
           f"{counts['unsubscribed']} unsubscribed, {counts['failed']} failed")
     return 1 if counts['failed'] and not counts['sent'] else 0

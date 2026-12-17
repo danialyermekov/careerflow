@@ -26,6 +26,9 @@ jobs:
           python-version: '3.12'
       - run: uv sync --locked --no-dev --extra digest
         working-directory: backend
+      # Headless Chromium photographs the digest card (ingestion/digest_card.py).
+      - run: uv run --locked --no-dev --extra digest playwright install --with-deps --only-shell chromium
+        working-directory: backend
       # Without the TELEGRAM_BOT_TOKEN secret the script prints that there is nothing to do and exits successfully.
       - name: Send the weekly digest
         run: uv run --locked --no-dev --extra digest python -m ingestion.telegram_digest ${{ inputs.webhook_only && '--webhook-only' || '' }}

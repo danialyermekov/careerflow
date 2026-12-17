@@ -37,7 +37,7 @@ train = [
     "lightgbm>=4.6.0",
 ]
 digest = [
-    "matplotlib>=3.9",
+    "playwright>=1.49",
 ]
 
 [tool.pytest.ini_options]
