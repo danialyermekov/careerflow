@@ -1310,3 +1310,93 @@ describe('editorial AI Advisor drawer', () => {
     expect(api.sendTrialMessage).not.toHaveBeenCalled(); expect(api.sendChatStream).not.toHaveBeenCalled()
   })
 })
+
+describe('assistant actions on the page', () => {
+  const result = {
+    session_id: 'actions-session', top_profession: 'Data Analyst', alternative_profession: null,
+    final_scores: { 'Data Analyst': 0.8 }, skill_scores: {}, classification_scores: {}, demand_scores: {}, full_roadmap: {},
+    roadmap_with_courses: { analyst_tools: { powerbi: { courses: [] }, tableau: { courses: [] } }, programming: { python: { courses: [] } } },
+    _formData: { skills: ['SQL'] },
+  }
+  const actions = [
+    { action: 'prioritize_skills', skills: ['python', 'tableau'] },
+    { action: 'set_course_filters', filters: { price: 'free' } },
+    { action: 'add_skills', skills: ['docker', 'sql'] },
+    { action: 'track_application', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', company: 'Acme' },
+    { action: 'update_application', application_id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills' },
+  ]
+  let container, root, onEditProfile
+
+  beforeEach(async () => {
+    global.IS_REACT_ACT_ENVIRONMENT = true
+    global.TextDecoder = TextDecoder
+    clearLLMSettings(); sessionStorage.clear(); localStorage.clear(); localStorage.setItem('lang', 'en')
+    HTMLElement.prototype.scrollIntoView = jest.fn()
+    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'action-owner' }, loading: false })
+    api.getRecommendationHistory.mockResolvedValue({ items: [] })
+    api.getRecommendationState.mockResolvedValue({ progress: {} })
+    api.saveRoadmapProgress.mockResolvedValue({})
+    api.saveCourseFilterPreferences.mockResolvedValue({})
+    api.getTrialStatus.mockResolvedValue({ available: false, remaining: 0, total: 3 })
+    api.getApplications.mockResolvedValue({ items: [], summary: null })
+    api.filterCourses.mockResolvedValue({ roadmap_with_courses: result.roadmap_with_courses })
+    api.addApplication.mockResolvedValue({ id: 'n1', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', status: 'applied', history: [] })
+    api.updateApplication.mockResolvedValue({ id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills', history: [] })
+    onEditProfile = jest.fn()
+    container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+    await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} /></AppProvider>))
+    await act(async () => container.querySelector('[data-assistant-open]').click())
+    await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.modeKey).click())
+    await act(async () => saveLLMSettings('gemini', 'test-only-secret'))
+    const chunks = [actions.map(action => `data: ${JSON.stringify({ type: 'action', action })}\n\n`).join('') + 'data: [DONE]\n\n']
+    const reader = { read: jest.fn(async () => chunks.length ? { value: new TextEncoder().encode(chunks.shift()), done: false } : { done: true }) }
+    api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
+    await act(async () => Simulate.change(container.querySelector('.chatInputField'), { target: { value: 'Help me', style: {}, scrollHeight: 20 } }))
+    await act(async () => container.querySelector(`.advisorByok button[aria-label="${translations.en.results.chatSend}"]`).click())
+  })
+
+  afterEach(() => { act(() => root.unmount()); container.remove(); jest.restoreAllMocks(); jest.clearAllMocks(); clearLLMSettings() })
+
+  const card = index => container.querySelectorAll('.advisorByok .assistantAction')[index]
+  const confirm = async index => act(async () => card(index).querySelector('button').click())
+
+  test('cards describe what each action will do and nothing runs before the button', () => {
+    const text = translations.en.experience.actions
+    expect(card(1).textContent).toContain(text.set_course_filters('', '', { filters: text.filterValues.price.free }))
+    expect(card(3).textContent).toContain(text.track_application('', '', { vacancy: 'Junior Analyst · Acme' }))
+    expect(card(4).textContent).toContain(text.update_application('', '', { vacancy: 'BI Analyst', change: 'Rejected (skills)' }))
+    expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled()
+  })
+
+  test('prioritize_skills moves the skills and their categories to the top of the roadmap', async () => {
+    await confirm(0)
+    expect([...container.querySelectorAll('[data-category]')].map(node => node.dataset.category)).toEqual(['programming', 'analyst_tools'])
+    expect([...container.querySelectorAll('[data-category="analyst_tools"] [data-skill]')].map(node => node.dataset.skill)).toEqual(['tableau', 'powerbi'])
+    expect(card(0).textContent).toContain(translations.en.experience.actions.done)
+  })
+
+  test('set_course_filters applies the filter on the roadmap', async () => {
+    await confirm(1)
+    const price = [...container.querySelectorAll('select')].find(select => [...select.options].some(option => option.value === 'paid'))
+    expect(price.value).toBe('free')
+  })
+
+  test('add_skills opens the profile form with only the new skills added', async () => {
+    await confirm(2)
+    expect(onEditProfile).toHaveBeenCalledWith({ skills: ['SQL', 'Docker'] })
+  })
+
+  test('tracker actions call the API and link to the tracker', async () => {
+    await confirm(3)
+    expect(api.addApplication).toHaveBeenCalledWith({ source: 'himalayas', source_id: 'v2' })
+    expect(card(3).querySelector('a[href="/#applications"]')).not.toBeNull()
+    await confirm(4)
+    expect(api.updateApplication).toHaveBeenCalledWith('a2', { status: 'rejected', reason: 'skills' })
+  })
+
+  test('a failed tracker call says so and can be read again', async () => {
+    api.addApplication.mockRejectedValue(new Error('offline'))
+    await confirm(3)
+    expect(card(3).textContent).toContain(translations.en.experience.actions.failed)
+  })
+})

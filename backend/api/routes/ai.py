@@ -13,7 +13,7 @@ from api.schemas.requests import ChatRequest, TrialRequest
 from api.schemas.responses import ChatResponse, PreviewChatResponse, PreviewStatusResponse, TranscriptionResponse
 from application import ai_trial
 from application.assistant_context import market_context
-from application.assistant_tools import GUIDE, REPLY_LANGUAGE, AssistantTools
+from application.assistant_tools import GUIDE, REPLY_LANGUAGE, AssistantTools, Tracker
 from application.course_lookup import StoredCourses
 from domain.chat_policy import is_career_chat_allowed, off_topic_response
 from core.logging import log_failure
@@ -23,10 +23,12 @@ from infrastructure.llm import safe_llm_error
 router = APIRouter()
 
 
-def assistant_tools(request: Request, results: dict, lang: str) -> AssistantTools:
+def assistant_tools(request: Request, results: dict, lang: str, user=None) -> AssistantTools:
+    """Tools for one answer. A signed-in user's own application tracker comes with them."""
     runtime = get_runtime(request)
     market = runtime.get('market')
-    return AssistantTools(results, market.get() if market is not None else None, StoredCourses(runtime), lang)
+    return AssistantTools(results, market.get() if market is not None else None, StoredCourses(runtime), lang,
+                          tracker=Tracker(user['id']) if user else None)
 
 
 @router.get('/ai/preview', response_model=PreviewStatusResponse, response_model_exclude_unset=True)
@@ -48,7 +50,7 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
     except RuntimeError:
         ai_trial.error('trial_unavailable')
     try:
-        tools = assistant_tools(request, result, payload.lang) if is_career_chat_allowed(payload.message) else None
+        tools = assistant_tools(request, result, payload.lang, user) if is_career_chat_allowed(payload.message) else None
         answer, actions = ai_trial.answer(result, [item.model_dump() for item in payload.history], payload.message,
                                           payload.lang, model, tools)
     except Exception as exc:
@@ -104,7 +106,7 @@ def chat_stream(request: ChatRequest, http_request: Request, credentials: tuple[
     results = recommendation_state(request.session_id, http_request, user)['results']
     allowed = is_career_chat_allowed(request.message)
     context = results['context'] + (market_context(results) if allowed else '')
-    tools = assistant_tools(http_request, results, request.lang) if allowed else None
+    tools = assistant_tools(http_request, results, request.lang, user) if allowed else None
     if allowed:
         track(http_request, user, 'assistant_message', detail='own_key')
 
