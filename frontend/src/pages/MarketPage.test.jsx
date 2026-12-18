@@ -480,3 +480,31 @@ test('Download control under vacancy list exports CSV and Markdown via paged exi
     URL.revokeObjectURL = origRevoke
   }
 })
+
+test("the country switch shows Russia's market: its requests, wording, cities, eligibility and hh.ru", async () => {
+  window.history.replaceState({}, '', '/market?eligibility=kz')
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockImplementation(async params => (params.country === 'RU'
+    ? { total: 2, offset: 0, cities: [{ city: 'moscow', count: 1 }], items: [
+        job('Moscow Analyst', { location_country: 'RU', location_city: 'moscow', work_format: 'office', eligibility: 'ru',
+          source: 'hh', url: 'https://hh.ru/vacancy/1' }),
+        job('Remote RU', { is_remote: true, work_format: 'remote', eligibility: 'ru_listed' })] }
+    : { total: 0, offset: 0, items: [] }))
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  const russia = [...container.querySelectorAll(`[aria-label="${text.countryLabel}"] button`)].find(b => b.textContent === 'Россия')
+  await act(async () => russia.click())
+  expect(window.location.search).toContain('country=ru')
+  expect(container.querySelector('h1').textContent).toBe(text.russia.title)
+  expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, expect.objectContaining({ country: 'RU' }))
+  // The Kazakhstan eligibility in the address does not carry over to Russia's market.
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU' }))
+  expect(api.getMarketVacancies.mock.calls.at(-1)[0].eligibility).toBeUndefined()
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  expect(list.textContent).toContain('Москва · ' + text.formats.office)
+  expect(list.textContent).toContain(text.russia.eligibility.ru_listed)
+  expect(list.textContent).toContain('hh.ru')
+  const citySelect = list.querySelector(`select[aria-label="${text.cityLabel}"]`)
+  expect([...citySelect.options].map(option => option.textContent)).toContain('Москва (1)')
+  expect(api.getMarketCompanies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU' }))
+})

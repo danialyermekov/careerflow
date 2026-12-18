@@ -9,11 +9,11 @@ const PHONE_ROWS = 5
 const DESKTOP_ROWS = 10
 
 // Top hiring companies for /market and /professions/<slug>. Clicking a company filters the vacancy list below.
-export default function HiringCompanies({ profession = null, place = '', level = '', onSelectCompany }) {
+export default function HiringCompanies({ profession = null, place = '', level = '', country = 'KZ', onSelectCompany }) {
   const { t, lang } = useApp()
   const text = t.shell.marketPage
   const [expanded, setExpanded] = useState(false)
-  const companies = useMarketCompanies(profession, { place, level }, 30)
+  const companies = useMarketCompanies(profession, { place, level, ...(country !== 'KZ' ? { country } : {}) }, 30)
   const items = companies.status === 'done' ? companies.data.items : []
 
   if (!items.length) return null

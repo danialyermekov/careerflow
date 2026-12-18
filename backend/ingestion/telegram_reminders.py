@@ -142,6 +142,7 @@ def main() -> int:
         return 0
     from application.market_profiles import COUNTRY, WINDOW_DAYS
     from application.market_vacancies import MarketVacancies
+    from domain.postings import MARKETS
 
     now = datetime.now(timezone.utc)
     settings = get_settings()
@@ -152,11 +153,18 @@ def main() -> int:
     def vacancies(profession: str) -> list[dict]:
         return database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
 
-    mv = MarketVacancies(
-        lambda profession: database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS)),
-        COUNTRY,
-        now=lambda: now,
-    )
+    def market(country: str) -> MarketVacancies:
+        return MarketVacancies(
+            lambda profession: database.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS)),
+            country,
+            now=lambda: now,
+        )
+
+    markets = {country: market(country) for country in MARKETS}
+
+    def new_in_search(filters: dict, since) -> int:
+        country = str((filters or {}).get('country') or COUNTRY).upper()
+        return markets.get(country, markets[COUNTRY]).count_saved_search(filters, since)[1]
 
     with httpx.Client() as client:
         telegram = Telegram(token, client)
@@ -168,7 +176,7 @@ def main() -> int:
             telegram,
             database.list_telegram_links(),
             database.list_notifiable_saved_searches,
-            lambda filters, since: mv.count_saved_search(filters, since)[1],
+            new_in_search,
             database.mark_saved_search_notified,
             unlink,
             now,

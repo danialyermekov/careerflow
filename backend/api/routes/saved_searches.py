@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import require_user
-from api.routes.vacancies import market_vacancies
+from api.routes import vacancies as market_routes
 from api.schemas.requests import SavedSearchCreate, SavedSearchUpdate
 from core.logging import log_failure
 from infrastructure import database
@@ -30,6 +30,14 @@ def _format_search(row: dict, open_count: int, new_count: int) -> dict:
     }
 
 
+def _count(row: dict) -> tuple[int, int]:
+    """Open and new postings of a saved search, in the market it was saved in (Kazakhstan's for older ones)."""
+    filters = row['filters'] or {}
+    country = str(filters.get('country') or 'KZ').upper()
+    market = market_routes._postings(country if country in market_routes.MARKETS else 'KZ')
+    return market.count_saved_search(filters, row['last_seen_at'])
+
+
 @router.get('/account/searches')
 def list_searches(user=Depends(require_user)):
     """The signed-in user's saved searches with live open & new-since-last-seen counts from cached postings."""
@@ -37,7 +45,7 @@ def list_searches(user=Depends(require_user)):
         rows = database.list_saved_searches(user['id'])
         items = []
         for row in rows:
-            open_count, new_count = market_vacancies.count_saved_search(row['filters'], row['last_seen_at'])
+            open_count, new_count = _count(row)
             items.append(_format_search(row, open_count, new_count))
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
@@ -60,7 +68,7 @@ def create_search(payload: SavedSearchCreate, user=Depends(require_user)):
     if row is None:
         raise HTTPException(500, 'Could not save search.')
     try:
-        open_count, new_count = market_vacancies.count_saved_search(row['filters'], row['last_seen_at'])
+        open_count, new_count = _count(row)
     except (SQLAlchemyError, RuntimeError):
         open_count, new_count = 0, 0
     return _format_search(row, open_count, new_count)
@@ -82,7 +90,7 @@ def update_search(search_id: str, payload: SavedSearchUpdate, user=Depends(requi
     if err == 'duplicate':
         raise HTTPException(409, 'A saved search with this name already exists.')
     try:
-        open_count, new_count = market_vacancies.count_saved_search(row['filters'], row['last_seen_at'])
+        open_count, new_count = _count(row)
     except (SQLAlchemyError, RuntimeError):
         open_count, new_count = 0, 0
     return _format_search(row, open_count, new_count)
@@ -108,7 +116,7 @@ def mark_search_seen(search_id: str, user=Depends(require_user)):
     if row is None:
         raise HTTPException(404, 'Saved search not found.')
     try:
-        open_count, new_count = market_vacancies.count_saved_search(row['filters'], row['last_seen_at'])
+        open_count, new_count = _count(row)
     except (SQLAlchemyError, RuntimeError):
         open_count, new_count = 0, 0
     return _format_search(row, open_count, new_count)

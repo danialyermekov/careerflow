@@ -9,6 +9,7 @@ import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
+import { MARKET_COUNTRIES, initialCountry, marketText as textFor } from '../data/marketText'
 import { money } from './ProfessionPage'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -42,11 +43,22 @@ function ShareCell({ share, scale = 1 }) {
 // Entry-level view of the market: how many vacancies a junior can apply to, where entry is easier and what they ask for.
 export default function JuniorsPage() {
   const { t, lang } = useApp()
-  const text = t.shell.juniorsPage
-  const marketText = t.shell.marketPage
+  const [country, setCountryState] = useState(initialCountry)
+  const base = t.shell.juniorsPage
+  const text = country === 'RU' ? { ...base, ...base.russia } : base
+  const marketText = textFor(t.shell.marketPage, country)
   const [experience, setExperienceState] = useState(initialExperience)
   const includeOneToThree = experience === '1-3'
-  const market = useJuniorMarket(experience)
+  const market = useJuniorMarket(experience, country)
+  const setCountry = value => {
+    const query = new URLSearchParams(window.location.search)
+    if (value === 'RU') query.set('country', 'ru')
+    else query.delete('country')
+    const search = query.toString()
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+    setCountryState(value)
+    track('market_filtered', 'juniors', `country:${value}`)
+  }
   const data = market.status === 'done' ? market.data : null
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
@@ -69,6 +81,12 @@ export default function JuniorsPage() {
             onClick={() => setExperience(mode)}>{text.modes[mode || 'junior']}</button>)}
         </div>
       </div>
+      <div className={styles.filter}><span>{marketText.countryLabel}</span>
+        <div className={styles.periods} role="group" aria-label={marketText.countryLabel}>
+          {MARKET_COUNTRIES.map(code => <button key={code} type="button" aria-pressed={country === code}
+            onClick={() => setCountry(code)}>{marketText.countries[code]}</button>)}
+        </div>
+      </div>
     </div>
     {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
     {market.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
@@ -89,7 +107,7 @@ export default function JuniorsPage() {
           {data.professions.length ? <Rows rows={data.professions} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share}</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.profession}>
-              <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
+              <th scope="row">{country === 'KZ' ? <a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a> : name(row.profession)}</th>
               <td>{count(row.junior)}</td>
               <ShareCell share={row.share} scale={data.professions[0].share} />
             </tr>)}</tbody>
@@ -124,8 +142,8 @@ export default function JuniorsPage() {
           <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
         </table>}</Rows>
       </section>}
-      <MarketVacancyList profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} />
-      <TelegramFollow juniors />
+      <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
+      {country === 'KZ' && <TelegramFollow juniors />}
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
         <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>

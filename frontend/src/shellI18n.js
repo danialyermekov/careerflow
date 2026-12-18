@@ -354,6 +354,20 @@ const marketPage = {
   en: {
     title: 'IT vacancies open to Kazakhstan',
     intro: 'Vacancies a resident of Kazakhstan can apply to: in an office in Kazakhstan or remote. Counted every day.',
+    // Russia's market: replaces the Kazakhstan wording above when the country switch is on RU (data/marketText.js).
+    countryLabel: 'Country', countries: { KZ: 'Kazakhstan', RU: 'Russia' },
+    russia: {
+      title: 'IT vacancies in Russia',
+      intro: "Vacancies of Russia's IT market from hh.ru and freehire: in an office in Russia or remote. Counted every day; the first days of hh.ru are still filling in.",
+      country: 'in Russia',
+      places: { country: 'In Russia' },
+      eligibility: { ru: 'In Russia', worldwide: 'Remote · any country', ru_listed: 'Remote · Russia' },
+      sourcesNote: 'Sources: hh.ru and freehire.me. A vacancy listed on both is counted once.',
+      extraFilters: {
+        eligibilityOptions: { ru: 'Office in Russia', worldwide: 'Remote for everyone', ru_listed: 'Remote in Russia' },
+        minSalaryLabel: 'Salary from (thousands RUB)', minSalaryPlaceholder: 'e.g. 150', minSalaryChip: v => `from ${v} RUB`,
+      },
+    },
     profession: 'Profession', allProfessions: 'All professions', period: 'Period', days: n => `${n} days`,
     open: 'open now', country: 'in Kazakhstan', remote: 'remote',
     professionsTitle: 'Professions', skillsTitle: 'Skills',
@@ -478,6 +492,20 @@ const marketPage = {
   ru: {
     title: 'IT-вакансии, доступные из Казахстана',
     intro: 'Вакансии, на которые можно откликнуться из Казахстана: в офисе в Казахстане или удалённо. Считаем каждый день.',
+    // Рынок России: заменяет казахстанские формулировки выше, когда переключатель страны на RU (data/marketText.js).
+    countryLabel: 'Страна', countries: { KZ: 'Казахстан', RU: 'Россия' },
+    russia: {
+      title: 'IT-вакансии в России',
+      intro: 'Вакансии IT-рынка России с hh.ru и freehire: в офисе в России или удалённо. Считаем каждый день; hh.ru в первые дни ещё догружается.',
+      country: 'в России',
+      places: { country: 'В России' },
+      eligibility: { ru: 'В России', worldwide: 'Удалённо · из любой страны', ru_listed: 'Удалённо · Россия' },
+      sourcesNote: 'Источники: hh.ru и freehire.me. Вакансия, опубликованная на обоих, считается один раз.',
+      extraFilters: {
+        eligibilityOptions: { ru: 'Офис в России', worldwide: 'Удалённо для всех', ru_listed: 'Удалённо в России' },
+        minSalaryLabel: 'Зарплата от (тыс. ₽)', minSalaryPlaceholder: 'например, 150', minSalaryChip: v => `от ${v} ₽`,
+      },
+    },
     profession: 'Профессия', allProfessions: 'Все профессии', period: 'Период', days: n => `${n} дней`,
     open: 'открыто сейчас', country: 'в Казахстане', remote: 'удалённо',
     professionsTitle: 'Профессии', skillsTitle: 'Навыки',
@@ -602,6 +630,20 @@ const marketPage = {
   kk: {
     title: 'Қазақстаннан қолжетімді IT бос орындары',
     intro: 'Қазақстан тұрғыны өтінім бере алатын бос орындар: Қазақстандағы кеңседе немесе қашықтан. Күн сайын саналады.',
+    // Ресей нарығы: ел ауыстырғышы RU болғанда жоғарыдағы Қазақстан мәтіндерін ауыстырады (data/marketText.js).
+    countryLabel: 'Ел', countries: { KZ: 'Қазақстан', RU: 'Ресей' },
+    russia: {
+      title: 'Ресейдегі IT бос орындары',
+      intro: 'Ресей IT нарығының hh.ru және freehire бос орындары: Ресейдегі кеңседе немесе қашықтан. Күн сайын саналады; hh.ru алғашқы күндері әлі толықтырылуда.',
+      country: 'Ресейде',
+      places: { country: 'Ресейде' },
+      eligibility: { ru: 'Ресейде', worldwide: 'Қашықтан · кез келген елден', ru_listed: 'Қашықтан · Ресей' },
+      sourcesNote: 'Дереккөздер: hh.ru және freehire.me. Екеуінде де жарияланған бос орын бір рет саналады.',
+      extraFilters: {
+        eligibilityOptions: { ru: 'Ресейдегі кеңсе', worldwide: 'Барлығына қашықтан', ru_listed: 'Ресейде қашықтан' },
+        minSalaryLabel: 'Жалақысы бастап (мың ₽)', minSalaryPlaceholder: 'мысалы, 150', minSalaryChip: v => `${v} ₽ бастап`,
+      },
+    },
     profession: 'Мамандық', allProfessions: 'Барлық мамандықтар', period: 'Кезең', days: n => `${n} күн`,
     open: 'қазір ашық', country: 'Қазақстанда', remote: 'қашықтан',
     professionsTitle: 'Мамандықтар', skillsTitle: 'Дағдылар',
@@ -852,6 +894,7 @@ const juniorsPage = {
   en: {
     nav: 'For juniors',
     title: 'IT vacancies for juniors in Kazakhstan',
+    russia: { title: 'IT vacancies for juniors in Russia', intro: "Open vacancies of Russia's IT market a beginner can apply to, in an office in Russia or remote: where entry is easier, what they ask for and who hires. Counted every day." },
     intro: 'Open vacancies a beginner can apply to from Kazakhstan, in an office in Kazakhstan or remote: where entry is easier, what they ask for and who hires. Counted every day.',
     scope: 'Experience',
     modes: { junior: 'Juniors only', '1-3': 'Plus 1–3 years' },
@@ -874,6 +917,7 @@ const juniorsPage = {
   ru: {
     nav: 'Для джуниоров',
     title: 'IT-вакансии для джуниоров в Казахстане',
+    russia: { title: 'IT-вакансии для джуниоров в России', intro: 'Открытые вакансии IT-рынка России для начинающих, в офисе в России или удалённо: где проще войти, что просят и кто нанимает. Считаем каждый день.' },
     intro: 'Открытые вакансии, на которые начинающий может откликнуться из Казахстана, в офисе или удалённо: где проще войти, что требуют и кто нанимает. Считаем каждый день.',
     scope: 'Опыт',
     modes: { junior: 'Только для джуниоров', '1-3': 'Плюс опыт 1–3 года' },
@@ -896,6 +940,7 @@ const juniorsPage = {
   kk: {
     nav: 'Джуниорларға',
     title: 'Қазақстандағы джуниорларға арналған IT бос орындары',
+    russia: { title: 'Ресейдегі джуниорларға арналған IT бос орындары', intro: 'Ресей IT нарығында бастаушыға ашық бос орындар, Ресейдегі кеңседе немесе қашықтан: қай жерде кіру оңай, не сұрайды және кім жалдайды. Күн сайын саналады.' },
     intro: 'Бастаушы Қазақстаннан өтінім бере алатын ашық бос орындар, кеңседе немесе қашықтан: қай жерде кіру оңай, не талап етіледі және кім жұмысқа алады. Күн сайын саналады.',
     scope: 'Тәжірибе',
     modes: { junior: 'Тек джуниорларға', '1-3': 'Плюс 1–3 жыл тәжірибе' },

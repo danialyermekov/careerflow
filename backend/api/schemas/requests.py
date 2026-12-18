@@ -3,6 +3,8 @@ from typing import Optional, Literal, Annotated, Any
 from datetime import datetime
 from uuid import UUID
 
+from domain.postings import eligibility_values
+
 MAX_EXCLUDE_TERMS = 10
 
 
@@ -28,7 +30,7 @@ class MarketVacancyFilters(BaseModel):
     level: Optional[Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']] = None
     city: Optional[str] = Field(default=None, max_length=60)
     work_format: Optional[Literal['office', 'hybrid', 'remote']] = None
-    eligibility: Optional[Literal['kz', 'worldwide', 'kz_listed']] = None
+    eligibility: Optional[Literal['kz', 'ru', 'worldwide', 'kz_listed', 'ru_listed']] = None
     fresh_days: Optional[int] = Field(default=None, ge=1, le=30)
     published_after: Optional[datetime] = None
     q: Optional[str] = Field(default=None, max_length=100)
@@ -37,6 +39,19 @@ class MarketVacancyFilters(BaseModel):
     min_salary: Optional[int] = Field(default=None, ge=1, le=100_000_000)
     source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
     sort: Optional[Literal['newest', 'salary', 'fit']] = None
+    # The market: Kazakhstan's (default) or Russia's. Saved searches keep it among their filters.
+    country: Literal['KZ', 'RU'] = 'KZ'
+
+    @field_validator('country', mode='before')
+    @classmethod
+    def upper_country(cls, value):
+        return value.upper() if isinstance(value, str) else value
+
+    @model_validator(mode='after')
+    def eligibility_of_the_market(self):
+        if self.eligibility and self.eligibility not in eligibility_values(self.country):
+            raise ValueError(f'eligibility {self.eligibility} is not one of the {self.country} market')
+        return self
 
     @field_validator('exclude')
     @classmethod
