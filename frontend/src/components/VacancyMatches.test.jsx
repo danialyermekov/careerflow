@@ -23,7 +23,7 @@ afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMo
 const render = async (lang = 'en') => act(async () => root.render(
   <AppProvider initialLanguage={lang}><VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['Python', 'SQL']} /></AppProvider>))
 
-test.each(['en', 'ru', 'kk'])('lists ready jobs with missing skills and a followed source link in %s', async lang => {
+test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable titles, and followed links in %s', async lang => {
   const text = translations[lang].vacancies
   api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 12, days: 30,
     ready: [job('etl'), job('platform', { source: 'remoteok', url: 'https://remoteok.com/1', worldwide: true })],
@@ -31,24 +31,61 @@ test.each(['en', 'ru', 'kk'])('lists ready jobs with missing skills and a follow
   await render(lang)
   expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['Python', 'SQL'])
   expect(container.textContent).toContain(text.summary(12, 'Data Engineer', 30))
-  expect(container.textContent).toContain(text.ready(2))
+  expect(container.textContent).toContain(text.allMatched(3))
+  expect(container.textContent).toContain(text.oneAway(2))
+  expect(container.textContent).toContain(text.almost(1))
   expect(container.textContent).toContain('Airflow')
   expect(container.textContent).toContain(text.worldwide)
   const links = [...container.querySelectorAll('a')]
-  expect(links.map(link => link.textContent)).toEqual([`${text.openOn('Himalayas')} ↗`, `${text.openOn('Remote OK')} ↗`])
+  expect(links.map(link => link.textContent)).toEqual(['etl', 'platform', 'streaming'])
   expect(links.every(link => link.rel === 'noopener noreferrer' && link.target === '_blank')).toBe(true)
+  expect(container.textContent).toContain('Himalayas')
+  expect(container.textContent).toContain('Remote OK')
   expect(container.textContent).toContain(text.sourceNote)
 })
 
-test('switches to almost-ready jobs, and opens there when nothing is ready', async () => {
+test('switches between 0 missing, 1 skill away, and 2-3 skills away buckets', async () => {
   api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 3, days: 30, ready: [],
     almost: [job('streaming', { missing_skills: ['kafka', 'spark'] })] })
   await render()
   expect(container.textContent).toContain('streaming')
   expect(container.textContent).toContain('Kafka')
-  const readyButton = [...container.querySelectorAll('button')].find(button => button.textContent.startsWith('0–1'))
-  await act(async () => readyButton.click())
-  expect(container.textContent).toContain(translations.en.vacancies.readyEmpty)
+  const exactButton = [...container.querySelectorAll('button')].find(button => button.textContent === translations.en.vacancies.exact(0))
+  await act(async () => exactButton.click())
+  expect(container.textContent).toContain(translations.en.vacancies.exactEmpty)
+})
+
+test('filters matched jobs by level, place, source, salary and query', async () => {
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Scientist', total: 3, days: 30,
+    ready: [
+      job('Junior KZ DS', { company: 'Kaspi', source: 'hh', seniority: 'Entry-level', location_country: 'KZ', is_remote: false, missing_skills: [], salary_min: 500000, salary_max: null, salary_currency: 'KZT' }),
+      job('Senior Remote DS', { company: 'Global', source: 'freehire', seniority: 'Senior', location_country: null, is_remote: true, missing_skills: ['r'], salary_min: null, salary_max: null }),
+    ],
+    almost: [
+      job('Mid Remote DS', { company: 'RemoteCo', source: 'himalayas', seniority: 'Mid-level', location_country: null, is_remote: true, missing_skills: ['spark', 'docker'], salary_min: 70000, salary_max: 90000 }),
+    ] })
+  await render('en')
+  const selects = container.querySelectorAll('select')
+  const [levelSel, placeSel, sourceSel] = selects
+  await act(async () => { levelSel.value = 'junior'; levelSel.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(container.textContent).toContain('Junior KZ DS')
+  expect(container.textContent).not.toContain('Senior Remote DS')
+  expect(container.textContent).toContain(translations.en.vacancies.exact(1))
+
+  await act(async () => { levelSel.value = ''; levelSel.dispatchEvent(new Event('change', { bubbles: true })) })
+  await act(async () => { placeSel.value = 'remote'; placeSel.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(container.textContent).not.toContain('Junior KZ DS')
+  expect(container.textContent).toContain('Senior Remote DS')
+  expect(container.textContent).toContain('Mid Remote DS')
+
+  await act(async () => { sourceSel.value = 'himalayas'; sourceSel.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(container.textContent).toContain('Mid Remote DS')
+  expect(container.textContent).not.toContain('Senior Remote DS')
+
+  const resetBtn = [...container.querySelectorAll('button')].find(b => b.textContent === translations.en.vacancies.filters.reset)
+  await act(async () => resetBtn.click())
+  expect(container.textContent).toContain('Junior KZ DS')
+  expect(container.textContent).toContain('Senior Remote DS')
 })
 
 test('explains an empty market and a failed request', async () => {
@@ -87,7 +124,7 @@ test('names freehire and tells remote jobs from office jobs in Kazakhstan', asyn
   const text = translations.ru.vacancies
   expect(container.textContent).toContain(text.onsiteKz)
   expect(container.textContent).toContain(text.remote)
-  expect(container.textContent).toContain(text.openOn('freehire.me'))
+  expect(container.textContent).toContain('freehire.me')
 })
 
 test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab counts, keyboard-accessible controls and focus transfer in %s', async lang => {
@@ -99,8 +136,11 @@ test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab c
 
   const vacText = translations[lang].vacancies
   const pagText = translations[lang].shell.vacanciesPagination
-  expect(container.textContent).toContain(vacText.ready(47))
+  expect(container.textContent).toContain(vacText.allMatched(61))
+  expect(container.textContent).toContain(vacText.oneAway(47))
   expect(container.textContent).toContain(vacText.almost(14))
+  const oneTab = [...container.querySelectorAll('header button')].find(button => button.textContent === vacText.oneAway(47))
+  await act(async () => oneTab.click())
   expect(container.querySelectorAll('ul li')).toHaveLength(10)
   expect(container.textContent).toContain('ready-1')
   expect(container.textContent).not.toContain('ready-11')

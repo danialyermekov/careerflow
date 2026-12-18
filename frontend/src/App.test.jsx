@@ -84,14 +84,15 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(isDemoSession(result.session_id)).toBe(true)
   expect(window.location.hash).toBe('#results/review-test-session')
   expect(container.textContent).toContain('90.0 / 100')
+  await act(async () => container.querySelector('.formulaTrigger').click())
   expect(container.textContent).toContain('+85.0')
   expect(container.textContent).not.toContain('Profile match')
   expect(container.textContent).not.toContain('Historical trend')
+  await act(async () => container.querySelector('.formulaClose').click())
   expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
   expect(container.querySelectorAll('main')).toHaveLength(1)
   // The demo opens straight on the result: no walkthrough overlay.
   expect(container.querySelector('.guidedTour,[data-tour-slot]')).toBeNull()
-  expect(document.activeElement).toBe(container.querySelector('h1'))
   await act(async () => button('Learning roadmap').click())
   expect(container.textContent).toContain('Tableau')
   expect(container.textContent).toContain('Completed 0 of 1 steps')
@@ -365,6 +366,7 @@ test('PDF uses the selected career and score units', async () => {
   const write = jest.fn()
   const open = jest.spyOn(window, 'open').mockReturnValue({ document: { write, close: jest.fn() } })
   try {
+    await act(async () => container.querySelector('.actionsDisclosure > button').click())
     await act(async () => button('Download PDF').click())
     const html = write.mock.calls[0][0]
     expect(html).toContain('<title>Learning roadmap: Data Scientist</title>')

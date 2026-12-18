@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { track } from '../../utils/usage'
 import { useApplications } from '../../utils/useApplications'
@@ -75,6 +76,7 @@ function Practice({ skill, done, onMark, t }) {
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, onToggleSkill, t, formatSkill,
   demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, priority,
   lang = 'en', weeklyHours = null, onWeeklyHours, remind = null, project = null }) {
+  const [view, setView] = useState('steps')
   const percentage = total ? Math.round(completed / total * 100) : 0
   const demandOf = skill => (demand || []).find(row => skillKey(row.skill) === skillKey(skill))
   // Skills the user's rejected applications required and their latest analysis lacks (application tracker).
@@ -111,10 +113,21 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
     {dueOf(entry) && <span className={styles.planDue}>{dueOf(entry)}</span>}
   </>
 
+  const showDepsToggle = total > 0 && Boolean(dependencies)
+  const activeView = showDepsToggle ? view : 'steps'
+
   return <section className={styles.learningPanel} aria-labelledby="learning-roadmap-title">
     <header className={styles.roadmapOverview}>
-      <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{t.plan.title(profession)}</h2>
-      <p>{t.plan.method}</p>
+      <div className={styles.roadmapOverviewHead}>
+        <div>
+          <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{t.plan.title(profession)}</h2>
+          <p>{t.plan.method}</p>
+        </div>
+        {showDepsToggle && <div className={styles.roadmapViewToggle} role="group" aria-label={t.plan.moreTools}>
+          <button type="button" aria-pressed={activeView === 'steps'} onClick={() => setView('steps')}>{t.plan.viewSteps}</button>
+          <button type="button" aria-pressed={activeView === 'dependencies'} onClick={() => setView('dependencies')}>{t.plan.viewDependencies}</button>
+        </div>}
+      </div>
     </header>
     {fallbackNotice && <p className={styles.methodNote}>{fallbackNotice}</p>}
 
@@ -158,62 +171,60 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       </div>}
     </section>}
 
-    {fromRejections.length > 0 && <section className={styles.rejectionPanel} aria-labelledby="learning-rejections-title">
-      <h3 id="learning-rejections-title">{t.applications.planTitle}</h3>
-      <p>{t.applications.planNote}</p>
-      <ul>{fromRejections.map(({ cat, item }) => <li key={`${cat}::${item.skill}`}>
-        <button type="button" onClick={() => showSkill(item.skill)}>{formatSkill(item.skill)}</button>
-        <span>{t.applications.missingCount(rejectionsOf(item.skill))}</span>
-      </li>)}</ul>
-      <a href="/#applications">{t.applications.planLink} →</a>
-    </section>}
+    {activeView === 'dependencies' ? dependencies : <>
+      {fromRejections.length > 0 && <section className={styles.rejectionPanel} aria-labelledby="learning-rejections-title">
+        <h3 id="learning-rejections-title">{t.applications.planTitle}</h3>
+        <p>{t.applications.planNote}</p>
+        <ul>{fromRejections.map(({ cat, item }) => <li key={`${cat}::${item.skill}`}>
+          <button type="button" onClick={() => showSkill(item.skill)}>{formatSkill(item.skill)}</button>
+          <span>{t.applications.missingCount(rejectionsOf(item.skill))}</span>
+        </li>)}</ul>
+        <a href="/#applications">{t.applications.planLink} →</a>
+      </section>}
 
-    {!total && <p className={styles.courseEmptyState}>{t.review.learningEmpty}</p>}
-    {total > 0 && !next && <p className={styles.planAllDone}>{t.plan.allDone}{onShowVacancies && <> <button type="button" className={styles.inlineLink} onClick={onShowVacancies}>{t.plan.seeVacancies} →</button></>}</p>}
+      {total > 0 && filters}
 
-    {next && <section className={styles.planNow} aria-labelledby="plan-now-title" data-skill={next.item.skill}>
-      <p className={styles.planNowLabel}>{t.plan.now} · {t.plan.stepOf(numberOf.get(next), steps.length)}</p>
-      <div className={styles.skillTopRow}>
-        <h3 id="plan-now-title" className={styles.planNowTitle}>{checkbox(next)}</h3>
-        {badges(next)}
-      </div>
-      <p className={styles.planStepMeta}>{stepMeta(next.step, demandOf(next.item.skill), t)}</p>
-      <Practice skill={next.item.skill} t={t} done={isDone(next)} onMark={() => onToggleSkill(next.cat, next.item.skill)} />
-      {renderCourses(next.item, next.cat)}
-    </section>}
+      {!total && <p className={styles.courseEmptyState}>{t.review.learningEmpty}</p>}
+      {total > 0 && !next && <p className={styles.planAllDone}>{t.plan.allDone}{onShowVacancies && <> <button type="button" className={styles.inlineLink} onClick={onShowVacancies}>{t.plan.seeVacancies} →</button></>}</p>}
 
-    {later.length > 0 && <ol className={styles.planSteps}>
-      {later.map(entry => <li key={`${entry.cat}::${entry.item.skill}`} data-skill={entry.item.skill} className={styles.planStep}>
-        <span className={styles.planStepNumber} aria-hidden="true">{numberOf.get(entry)}</span>
-        <div className={styles.planStepBody}>
-          <div className={styles.skillTopRow}>{checkbox(entry)}{badges(entry)}</div>
-          <p className={styles.planStepMeta}>{stepMeta(entry.step, demandOf(entry.item.skill), t)}</p>
-          <Practice skill={entry.item.skill} t={t} done={isDone(entry)} onMark={() => onToggleSkill(entry.cat, entry.item.skill)} />
-          {renderCourses(entry.item, entry.cat)}
+      {next && <section className={styles.planNow} aria-labelledby="plan-now-title" data-skill={next.item.skill}>
+        <p className={styles.planNowLabel}>{t.plan.now} · {t.plan.stepOf(numberOf.get(next), steps.length)}</p>
+        <div className={styles.skillTopRow}>
+          <h3 id="plan-now-title" className={styles.planNowTitle}>{checkbox(next)}</h3>
+          {badges(next)}
         </div>
-      </li>)}
-    </ol>}
+        <p className={styles.planStepMeta}>{stepMeta(next.step, demandOf(next.item.skill), t)}</p>
+        <Practice skill={next.item.skill} t={t} done={isDone(next)} onMark={() => onToggleSkill(next.cat, next.item.skill)} />
+        {renderCourses(next.item, next.cat)}
+      </section>}
 
-    {project && total > 0 && <section className={styles.planProject} aria-labelledby="plan-project-title">
-      <p className={styles.planNowLabel}>{t.plan.projectLabel}</p>
-      <h3 id="plan-project-title">{project.title}</h3>
-      <p>{project.brief}</p>
-      <p className={styles.planStepMeta}>{t.plan.projectSkills}: {project.skills.map(formatSkill).join(', ')}</p>
-      <small>{t.plan.projectNote}</small>
-    </section>}
+      {later.length > 0 && <ol className={styles.planSteps}>
+        {later.map(entry => <li key={`${entry.cat}::${entry.item.skill}`} data-skill={entry.item.skill} className={styles.planStep}>
+          <span className={styles.planStepNumber} aria-hidden="true">{numberOf.get(entry)}</span>
+          <div className={styles.planStepBody}>
+            <div className={styles.skillTopRow}>{checkbox(entry)}{badges(entry)}</div>
+            <p className={styles.planStepMeta}>{stepMeta(entry.step, demandOf(entry.item.skill), t)}</p>
+            <Practice skill={entry.item.skill} t={t} done={isDone(entry)} onMark={() => onToggleSkill(entry.cat, entry.item.skill)} />
+            {renderCourses(entry.item, entry.cat)}
+          </div>
+        </li>)}
+      </ol>}
 
-    {done.length > 0 && <section className={styles.planDone} aria-labelledby="plan-done-title">
-      <h3 id="plan-done-title">{t.plan.completedTitle}</h3>
-      <ul>{done.map(entry => <li key={`${entry.cat}::${entry.item.skill}`} data-skill={entry.item.skill} className={styles.roadmapSkillDone}>
-        {checkbox(entry)}<span className={styles.roadmapStatus}>{t.review.selfMarked}</span>
-      </li>)}</ul>
-    </section>}
+      {project && total > 0 && <section className={styles.planProject} aria-labelledby="plan-project-title">
+        <p className={styles.planNowLabel}>{t.plan.projectLabel}</p>
+        <h3 id="plan-project-title">{project.title}</h3>
+        <p>{project.brief}</p>
+        <p className={styles.planStepMeta}>{t.plan.projectSkills}: {project.skills.map(formatSkill).join(', ')}</p>
+        <small>{t.plan.projectNote}</small>
+      </section>}
 
-    {total > 0 && <details className={styles.planMore}>
-      <summary>{t.plan.moreTools}</summary>
-      {filters}
-      {dependencies}
-    </details>}
+      {done.length > 0 && <section className={styles.planDone} aria-labelledby="plan-done-title">
+        <h3 id="plan-done-title">{t.plan.completedTitle}</h3>
+        <ul>{done.map(entry => <li key={`${entry.cat}::${entry.item.skill}`} data-skill={entry.item.skill} className={styles.roadmapSkillDone}>
+          {checkbox(entry)}<span className={styles.roadmapStatus}>{t.review.selfMarked}</span>
+        </li>)}</ul>
+      </section>}
+    </>}
     <p className={styles.methodNote}>{t.review.roadmapNote}</p>
     {advisor}
   </section>

@@ -36,6 +36,9 @@ test('configuration enables the assistant, masks the key, and removal disables i
   // Navigation can remount the panel without losing this page's in-memory key.
   act(() => root.render(<AppProvider><p>Another view</p></AppProvider>))
   act(() => root.render(<AppProvider><AssistantState /></AppProvider>))
+  expect(container.querySelector('input[type="password"]')).toBeNull()
+  const change = [...container.querySelectorAll('button')].find(b => b.textContent === translations.en.llm.change)
+  act(() => change.click())
   expect(container.querySelector('input[type="password"]').value).toBe('')
   expect(getLLMSettings().apiKey).toBe('test-only-secret')
   expect([...container.querySelectorAll('button')].find(b => b.textContent === 'Send').disabled).toBe(false)

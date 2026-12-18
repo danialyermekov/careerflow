@@ -285,6 +285,7 @@ describe('editorial results navigation and Best Match', () => {
       scoring_weights: { skill_matcher: .85, demand_market_share: .15 },
     }
     await act(async () => root.render(<AppProvider key={lang} initialLanguage={lang}><Results results={liveResult} /></AppProvider>))
+    await act(async () => container.querySelector('.formulaTrigger').click())
     const scoring = container.querySelector('[data-scoring-method="live"]')
     expect(scoring).not.toBeNull()
     const text = translations[lang].shell.scoring
@@ -307,6 +308,7 @@ describe('editorial results navigation and Best Match', () => {
       user_skills_ranked: [{ skill: 'python', tfidf_weight: .123456, status: 'IT Token' }],
     }
     await act(async () => root.render(<AppProvider key={lang} initialLanguage={lang}><Results results={legacy} /></AppProvider>))
+    await act(async () => container.querySelector('.formulaTrigger').click())
     const note = container.querySelector('[data-scoring-method="legacy"]')
     expect(note).not.toBeNull()
     expect(note.textContent).toBe(translations[lang].shell.scoring.legacyNote)
@@ -337,13 +339,14 @@ describe('editorial results navigation and Best Match', () => {
   test('feedback is contextual to History and remains reachable through More actions', async () => {
     const feedback = container.querySelector('.betaCard[aria-label="Feedback & Ideas"]').closest('[hidden]')
     expect(feedback.hidden).toBe(true)
+    await act(async () => container.querySelector('.actionsDisclosure > button').click())
     const action = [...container.querySelectorAll('.actionsMenu button')].find(el => el.textContent === translations.en.product.shareFeedback)
     expect(action).not.toBeUndefined()
     await act(async () => action.click())
     expect(container.querySelector('#results-tab-history').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.feedbackColumn').hidden).toBe(false)
     expect(container.querySelector('.feedbackColumn form')).not.toBeNull()
-    expect(container.querySelector('.historyFeedback').open).toBe(true)
+    expect(container.querySelector('.historyFeedback')).not.toBeNull()
   })
 
   test('unavailable preview hides its composer and offers BYOK', async () => {
@@ -398,6 +401,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.learningPanel').textContent).toContain('NumPy')
     const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
     jest.spyOn(window, 'open').mockReturnValue(printWindow)
+    await act(async () => container.querySelector('.actionsDisclosure > button').click())
     await act(async () => button(translations.en.results.downloadPdf).click())
     expect(printWindow.document.write.mock.calls[0][0]).toContain('<div class="prof-name">Data Scientist</div>')
     expect(printWindow.document.write.mock.calls[0][0]).toContain('40.0 / 100')
@@ -422,8 +426,9 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestResultsNotice)).toHaveLength(2)
     const actions = container.querySelector('.actionsDisclosure')
     expect(actions).not.toBeNull()
-    await act(async () => actions.querySelector('summary').click())
-    expect(actions.open).toBe(true)
+    const trigger = actions.querySelector('button')
+    await act(async () => trigger.click())
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     for (const label of ['downloadPdf', 'copyRoadmap', 'saveResult', 'newAnalysis']) {
       expect([...actions.querySelectorAll('button')].some(b => b.textContent === translations.en.results[label])).toBe(true)
     }
@@ -432,7 +437,9 @@ describe('editorial results navigation and Best Match', () => {
 
   test('legacy responses disclose legacy scoring note and unavailable alternative gap data', async () => {
     await act(async () => root.render(<AppProvider><Results results={{ ...result, scoring_weights: undefined, roadmaps_by_profession: undefined }} /></AppProvider>))
+    await act(async () => container.querySelector('.formulaTrigger').click())
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
+    await act(async () => container.querySelector('.formulaClose').click())
     await act(async () => container.querySelector('.alternativeGrid button').click())
     expect(container.querySelector('.gapUnavailable').textContent).toContain('Skill-gap data is unavailable for this career.')
     expect(container.querySelector('.skillGapRadar')).toBeNull()
@@ -536,8 +543,9 @@ describe('editorial All Professions master-detail', () => {
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
     expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
-    expect(container.querySelector('[data-rank-index] button')).toBeNull()
+    await act(async () => container.querySelector('.formulaTrigger').click())
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
+    await act(async () => container.querySelector('.formulaClose').click())
     expect(container.querySelector('.bestName').parentElement.textContent).toContain('2 of the 3')
     expect(container.querySelector('.bestPanel').textContent).toContain('Skill-1')
     expect(api.sendChatStream).not.toHaveBeenCalled(); expect(api.sendTrialMessage).not.toHaveBeenCalled()
@@ -566,6 +574,7 @@ describe('editorial All Professions master-detail', () => {
     expect(rows().find(row => row.dataset.profession === names[1]).textContent).not.toContain('0.0%')
     await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     const details = container.querySelector('.bestPanel')
+    await act(async () => details.querySelector('.formulaTrigger').click())
     expect(details.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     expect(details.querySelector('.gapUnavailable').textContent).toContain(translations.en.review.gapUnavailable)
     expect(details.textContent).not.toContain('Top-only')
@@ -590,7 +599,9 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     expect(container.querySelector('.bestPanel').textContent).toContain('Skill-1')
     expect(container.querySelector('.bestPanel').textContent).not.toContain('Skill-4')
+    await act(async () => container.querySelector('.formulaTrigger').click())
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
+    await act(async () => container.querySelector('.formulaClose').click())
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain(names[1])
     await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
@@ -674,12 +685,15 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('4 steps left')
     expect(container.querySelector('.roadmapSummary')).toBeNull()
     expect(skill('python').textContent).toContain('Manually completed')
+    await click([...container.querySelectorAll('.roadmapViewToggle button')].find(b => b.textContent === translations.en.plan.viewDependencies))
     expect(container.querySelector('.dependencyNode[data-skill="pandas"]').textContent).toContain('Ready')
+    await click([...container.querySelectorAll('.roadmapViewToggle button')].find(b => b.textContent === translations.en.plan.viewSteps))
     await settleWrites()
     expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', { doneSkills: ['programming::python'], categoryOrder: ['programming', 'libraries', 'analyst_tools'], skillOrders: { programming: ['python', 'r'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] }, selectedProfession: 'Data Analyst', priority: [], weeklyHours: null, remindWeekly: false })
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: false } }))
     expect(checkbox('Python').checked).toBe(false)
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
+    await click([...container.querySelectorAll('.roadmapViewToggle button')].find(b => b.textContent === translations.en.plan.viewDependencies))
     expect(container.querySelector('.dependencyNode[data-skill="pandas"]').textContent).toContain('Needs prerequisites')
   })
 
@@ -799,6 +813,7 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
     const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
     jest.spyOn(window, 'open').mockReturnValue(printWindow)
+    await click(container.querySelector('.actionsDisclosure > button'))
     await act(async () => [...container.querySelectorAll('button')].find(item => item.textContent.includes('Download PDF')).click())
     const html = printWindow.document.write.mock.calls[0][0]
     expect(html).toContain('Junior Data Analyst')
@@ -810,15 +825,16 @@ describe('editorial Learning Roadmap', () => {
     expect(html).toContain('/learn/python')
   })
 
-  test('dependency cards expose real missing and profile-satisfied prerequisites without imposing course gates', () => {
+  test('dependency cards expose real missing and profile-satisfied prerequisites without imposing course gates', async () => {
+    expect(container.querySelector('.planNow').dataset.skill).toBe('python')
+    expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
+    expect(container.querySelector('.dependencyPanel')).toBeNull()
+    await click([...container.querySelectorAll('.roadmapViewToggle button')].find(b => b.textContent === translations.en.plan.viewDependencies))
     const pandas = container.querySelector('.dependencyNode[data-skill="pandas"]')
     expect(pandas.textContent).toContain('Python'); expect(pandas.textContent).toContain('Missing')
     const tableau = container.querySelector('.dependencyNode[data-skill="tableau"]')
     expect(tableau.textContent).toContain('SQL'); expect(tableau.textContent).toContain('From profile')
-    expect(container.querySelector('.planNow').dataset.skill).toBe('python')
-    expect(container.querySelector('.dependencyPanel').open).toBe(false)
     expect(container.querySelector('.dependencyPanel').textContent).not.toContain('SQL Server')
-    expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
   })
 
   test('the plan follows the learning path from the server, with hours and what each step gives', async () => {
@@ -884,6 +900,7 @@ describe('editorial Learning Roadmap', () => {
 
   test('a course link can be reported as broken once, with the bare link as the event detail', async () => {
     const trackSpy = jest.spyOn(usage, 'track')
+    await click(skill('python').querySelector('.moreCoursesSummary'))
     const card = skill('python').querySelector('.courseBrokenBtn').closest('.courseWrap')
     expect(skill('python').querySelectorAll('.courseBrokenBtn')).toHaveLength(1) // the course with no link gets no button
     await click(card.querySelector('.courseBrokenBtn'))
@@ -918,7 +935,7 @@ describe('editorial Learning Roadmap', () => {
     await render({ ...result, session_id: 'path-failed' }); await openRoadmap()
     expect(stepOrder()).toEqual(['python', 'r', 'pandas', 'numpy', 'tableau'])
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain(translations.en.plan.unordered)
-    expect(container.querySelector('details.planMore .courseFilterGrid')).not.toBeNull()
+    expect(container.querySelector('.courseFilterPanel .courseFilterGrid')).not.toBeNull()
   })
 
   test.each([
@@ -938,7 +955,9 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 5')
     await click(container.querySelector('.resetFilters'))
     expect([...controls].map(control => control.value)).toEqual(['all', 'all', 'all', 'all', 'all'])
-    expect(courseTitles()).toContain('Python practice'); expect(courseTitles()).toContain('Python на русском')
+    expect(courseTitles()).toContain('Python на русском')
+    await click(skill('python').querySelector('.moreCoursesSummary'))
+    expect(courseTitles()).toContain('Python practice')
   })
 
   test('empty backend matches and failed requests remain usable with completion and filter reset', async () => {
@@ -969,10 +988,14 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => { primaryLink.click() })
     expect(trackSpy).toHaveBeenCalledWith('course_opened', 'results', 'Coursera')
 
-    const more = pythonBlock.querySelector('details.moreCourses')
+    const more = pythonBlock.querySelector('.moreCourses')
     expect(more).not.toBeNull()
-    expect(more.open).toBe(false)
-    expect(more.querySelector('summary').textContent).toBe('1 more course')
+    const moreBtn = more.querySelector('.moreCoursesSummary')
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(moreBtn.textContent).toBe('1 more course')
+    expect(more.querySelector('.courseWrap')).toBeNull()
+    await click(moreBtn)
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('true')
     const secondary = more.querySelector('.courseWrap')
     expect(secondary.textContent).toContain('Python practice')
     expect(secondary.textContent).toContain('4.5'); expect(secondary.textContent).toContain('32'); expect(secondary.textContent).toContain('English'); expect(secondary.textContent).toContain('Beginner'); expect(secondary.textContent).toContain('Paid · Check current price')
@@ -1005,7 +1028,7 @@ describe('editorial Learning Roadmap', () => {
     const missing = skill('r').querySelector('.courseWrap')
     expect(missing.textContent).toContain('Untitled course')
     expect(missing.textContent).not.toMatch(/Free|English|Mixed|NaN|undefined/)
-    expect(skill('r').querySelector('details.moreCourses')).toBeNull()
+    expect(skill('r').querySelector('.moreCourses')).toBeNull()
     expect(skill('pandas').textContent).toContain(translations.en.results.noCourses)
     trackSpy.mockRestore()
   })
@@ -1073,6 +1096,8 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.learningPanel').textContent).toContain('Career-specific course data is unavailable. Showing the existing fallback roadmap for Data Analyst.')
     expect(container.querySelector('.roadmapHint').textContent).toContain('Cloud Engineer')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 5')
+    expect(courseTitles()).toContain('Python на русском')
+    await click(skill('python').querySelector('.moreCoursesSummary'))
     expect(courseTitles()).toContain('Python practice')
   })
 
@@ -1489,6 +1514,7 @@ describe('Copy roadmap URLs and visible guest expiry notice', () => {
     const writeText = jest.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await act(async () => localRoot.render(<AppProvider initialLanguage="en"><Results results={sampleResult} /></AppProvider>))
+    await act(async () => localContainer.querySelector('.actionsDisclosure > button').click())
     const copyBtn = [...localContainer.querySelectorAll('button')].find(b => b.textContent.includes(translations.en.results.copyRoadmap))
     await act(async () => copyBtn.click())
     expect(writeText).toHaveBeenCalledTimes(1)
