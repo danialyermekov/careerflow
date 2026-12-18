@@ -18,7 +18,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock
 
-from domain.postings import VACANCY_LEVELS, distinct_postings, is_fresh, matches_level
+from domain.postings import VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level
 from ingestion.classify import RULES_SINCE
 from ingestion.history import TOTAL, daily_counts
 
@@ -43,7 +43,7 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
     """The (totals, skills, snapshot) that `list_market` reads from `vacancy_daily`, counted from postings."""
     totals: list[dict] = []
     skills: dict[tuple[date, str], int] = defaultdict(int)
-    listed_days = [row['last_seen_at'].date() for row in rows]
+    listed_days = [market_day(row['last_seen_at']) for row in rows]
     last_day = min(max(listed_days), today) if listed_days else today
     day = since
     while day <= last_day:
@@ -62,8 +62,8 @@ def _snapshot(rows: list[dict], country: str, day: date) -> dict:
     snapshot: dict = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
     if not rows:
         return snapshot
-    latest = max(row['last_seen_at'] for row in rows if row['last_seen_at'].date() <= day)
-    current = [row for row in rows if row['last_seen_at'].date() == day and is_fresh(row, latest)]
+    latest = max(row['last_seen_at'] for row in rows if market_day(row['last_seen_at']) <= day)
+    current = [row for row in rows if market_day(row['last_seen_at']) == day and is_fresh(row, latest)]
     for row in distinct_postings(current):
         snapshot['open'] += 1
         snapshot['country' if row['location_country'] == country else 'remote'] += 1

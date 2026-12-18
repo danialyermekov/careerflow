@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from core.config import DATABASE_URL
-from domain.postings import STALE_AFTER, distinct_postings
+from domain.postings import STALE_AFTER, day_start, distinct_postings, market_day
 
 metadata = sa.MetaData(schema='careerflow')
 uuid_type = sa.Uuid(as_uuid=False)
@@ -275,7 +275,7 @@ def _open_to(country: str):
 
 def _fresh(at: datetime):
     """Postings that still count on the day of `at`: published at most STALE_AFTER days before it (domain.postings)."""
-    day = datetime(at.year, at.month, at.day, tzinfo=at.tzinfo or timezone.utc)
+    day = day_start(market_day(at))
     return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= day - STALE_AFTER
 
 def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
@@ -285,7 +285,7 @@ def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
     latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
     if latest is None:
         return [sa.false()]
-    start = datetime(latest.year, latest.month, latest.day, tzinfo=latest.tzinfo or timezone.utc)
+    start = day_start(market_day(latest))
     return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
 
 _OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format', 'skills_partial'})
@@ -449,7 +449,7 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
         latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
         snapshot = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
         if latest is not None:
-            start = datetime(latest.year, latest.month, latest.day, tzinfo=timezone.utc)
+            start = day_start(market_day(latest))
             rows = conn.execute(sa.select(vacancies.c.location_country, vacancies.c.source, vacancies.c.profession,
                                           vacancies.c.company, vacancies.c.title, vacancies.c.published_at,
                                           vacancies.c.first_seen_at)

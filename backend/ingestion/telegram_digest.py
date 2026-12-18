@@ -19,7 +19,7 @@ import httpx
 from application.market_history import MarketHistory, build
 from application.profession_pages import salary_summary
 from application.telegram_bot import JUNIOR_SHOWN, JUNIORS, PROFILE, digest_text, webhook_secret
-from domain.postings import is_junior, shareable
+from domain.postings import is_junior, market_day, shareable
 
 COUNTRY = 'KZ'
 DAYS = 7
@@ -56,7 +56,7 @@ def new_sources(first_seen: dict[str, datetime], series: list[dict], since: date
     their arrival inflates 7-day open and skill changes, so weekly deltas are hidden and these sources are noted."""
     start = series[0]['day'] if series else since
     end = series[-1]['day'] if series else until
-    added = [(seen, source) for source, seen in first_seen.items() if start < seen.date() <= end]
+    added = [(seen, source) for source, seen in first_seen.items() if start < market_day(seen) <= end]
     return [source for _, source in sorted(added)]
 
 

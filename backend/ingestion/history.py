@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from domain.postings import STALE_AFTER, distinct_postings, posted_at
+from domain.postings import STALE_AFTER, distinct_postings, market_day, posted_at
 from infrastructure.database import _open_to, vacancies, vacancy_daily
 
 TOTAL = ''  # the skill value of a profession's own row
@@ -26,10 +26,10 @@ def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
     """(open, new) per (profession, skill) and per (profession, TOTAL) for one day."""
     open_count: Counter = Counter()
     new_count: Counter = Counter()
-    listed = [row for row in rows if row['first_seen_at'].date() <= day <= row['last_seen_at'].date()
-              and posted_at(row).date() >= day - STALE_AFTER]
+    listed = [row for row in rows if market_day(row['first_seen_at']) <= day <= market_day(row['last_seen_at'])
+              and market_day(posted_at(row)) >= day - STALE_AFTER]
     for row in distinct_postings(listed):
-        first = row['first_seen_at'].date()
+        first = market_day(row['first_seen_at'])
         keys = [(row['profession'], TOTAL)] + [(row['profession'], skill) for skill in dict.fromkeys(row['skills'] or ())]
         open_count.update(keys)
         if first == day:
@@ -42,7 +42,7 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime, r
 
     With `rebuild`, every day back to the oldest stored vacancy is recounted, e.g. after the counting rules change.
     Days older than the stored vacancies keep their rows."""
-    today = now.date()
+    today = market_day(now)
     written = 0
     for country in countries:
         rows = [dict(row._mapping) for row in connection.execute(
@@ -53,7 +53,7 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime, r
             continue
         stored = {row.day for row in connection.execute(
             sa.select(vacancy_daily.c.day).where(vacancy_daily.c.country == country).distinct())}
-        start = min(row['first_seen_at'].date() for row in rows)
+        start = min(market_day(row['first_seen_at']) for row in rows)
         days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
         for day in days:
             if day != today and day in stored and not rebuild:

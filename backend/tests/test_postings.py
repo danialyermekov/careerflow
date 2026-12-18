@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import sqlalchemy as sa
 
-from domain.postings import STALE_AFTER, distinct_postings, is_fresh
+from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
 from infrastructure import database
 from ingestion import history
 
@@ -65,7 +65,7 @@ def test_queries_leave_out_stale_postings_and_reposts(isolated_db):
 
 def test_rebuild_recounts_stored_days(isolated_db):
     now = database.now()
-    yesterday = now.date() - timedelta(days=1)
+    yesterday = market_day(now) - timedelta(days=1)
     with isolated_db.begin() as connection:
         connection.execute(sa.insert(database.vacancies), [
             row('a', published=now - timedelta(days=2), first_seen_at=now - timedelta(days=1), last_seen_at=now),
@@ -103,7 +103,16 @@ def test_every_count_uses_the_postings_open_on_the_latest_day(isolated_db):
     listed = sorted(item['source_id'] for item in database.list_recent_vacancies(None, 'KZ', since))
     assert listed == ['beta', 'today']
     assert len(database.list_vacancy_skills('KZ', since)) == 2
-    _, _, snapshot = database.list_market('KZ', 'Data Analyst', now.date() - timedelta(days=7))
+    _, _, snapshot = database.list_market('KZ', 'Data Analyst', market_day(now) - timedelta(days=7))
     assert snapshot['open'] == 2
-    counts = history.daily_counts([dict(item) for item in rows], now.date())
+    counts = history.daily_counts([dict(item) for item in rows], market_day(now))
     assert counts[('Data Analyst', history.TOTAL)][0] == 2
+
+
+def test_a_collect_after_midnight_in_kazakhstan_counts_for_the_day_that_started():
+    from datetime import date
+    from domain.postings import day_start
+    night = datetime(2026, 12, 18, 22, 50, tzinfo=timezone.utc)  # 03:50 on the 19th in Almaty
+    assert market_day(night) == date(2026, 12, 19)
+    assert day_start(date(2026, 12, 19)) == datetime(2026, 12, 18, 19, tzinfo=timezone.utc)
+    assert market_day(datetime(2026, 12, 18, 18, 59)) == date(2026, 12, 18)  # a time without a zone is UTC
