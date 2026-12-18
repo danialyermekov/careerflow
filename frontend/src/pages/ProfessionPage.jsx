@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount } from '../components/MarketChart'
+import HiringCompanies from '../components/HiringCompanies'
 import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
@@ -80,6 +82,8 @@ export function ProfessionIndex() {
 // One profession: demand by day, the skills its vacancies ask for, stated salaries and open postings.
 export default function ProfessionPage({ page }) {
   const { t, lang } = useApp()
+  const [companySearch, setCompanySearch] = useState(null)
+  const selectCompany = company => setCompanySearch({ value: company, nonce: Date.now() })
   const profession = professionFromPage(page)
   const market = useMarket(profession, 30)
   if (!profession) return <ProfessionIndex />
@@ -113,7 +117,8 @@ export default function ProfessionPage({ page }) {
           </tr>)}</tbody>
         </table>
       </section>
-      <MarketVacancyList profession={profession} place={null} level={null} />
+      <HiringCompanies profession={profession} onSelectCompany={selectCompany} />
+      <MarketVacancyList profession={profession} place={null} level={null} externalSearch={companySearch} />
       <TelegramFollow profession={profession} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>

@@ -79,6 +79,9 @@
 
 /* Dense CLI-aligned data tables */
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-ui); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.tableWrap { width: 100%; overflow-x: auto; }
+.companySkillsCol { text-align: left !important; }
+.companySkillsCell { text-align: left !important; color: var(--text-2) !important; font-family: var(--font-mono); font-size: var(--text-micro) !important; }
 .table th, .table td { padding: 10px 12px; border-top: 1px solid var(--border-subtle); text-align: right; font-weight: 400; vertical-align: middle; }
 .table tbody tr { height: 42px; transition: background var(--transition); }
 .table td { font-family: var(--font-mono); font-size: var(--text-caption); font-variant-numeric: tabular-nums; color: var(--text); }
@@ -465,6 +468,7 @@
   .stats div { padding: 12px; }
   .stats dd { font-size: var(--text-h2); }
   .table th, .table td { padding: 10px 8px; }
+  .companySkillsCol, .companySkillsCell { display: none; }
   .table[data-collapsed] tbody tr:nth-child(n+6) { display: none; }
   .bar { width: 48px; margin-right: 8px; }
   .phoneMore { display: inline-flex; align-items: center; }

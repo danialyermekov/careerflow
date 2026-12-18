@@ -116,7 +116,7 @@ function buildLocationTag(job, lang, text) {
 }
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
-export default function MarketVacancyList({ profession, place, level }) {
+export default function MarketVacancyList({ profession, place, level, externalSearch = null }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
@@ -154,7 +154,18 @@ export default function MarketVacancyList({ profession, place, level }) {
   const [bucket, setBucket] = useState('all')
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, counts: null, cities: [] })
   const acRef = useRef(null)
+  const sectionRef = useRef(null)
   const didMountUrlSync = useRef(false)
+
+  useEffect(() => {
+    if (!externalSearch?.nonce) return
+    const next = String(externalSearch.value || '').trim()
+    setSearchInput(next)
+    setQ(next)
+    if (sectionRef.current && typeof sectionRef.current.scrollIntoView === 'function') {
+      sectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [externalSearch?.nonce])
 
   useEffect(() => {
     let active = true
@@ -425,7 +436,7 @@ export default function MarketVacancyList({ profession, place, level }) {
     setHideApplied(false)
   }
 
-  return <section className={styles.card} aria-labelledby="market-vacancies">
+  return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
       {status !== 'loading' || items.length ? <span className={styles.muted}>

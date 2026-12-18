@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
-from domain.postings import effective_work_format, eligibility, normalize_city
+from domain.postings import company_group_key, effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
@@ -134,6 +134,24 @@ class MarketVacancies:
         counts.pop(None, None)
         counts.pop('', None)
         return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+
+    def companies(
+        self,
+        profession: str | None = None,
+        place: str | None = None,
+        level: str | None = None,
+        city: str | None = None,
+        work_format: str | None = None,
+        source: str | None = None,
+        eligibility_filter: str | None = None,
+        limit: int = 20,
+    ) -> list[dict]:
+        """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills and sources."""
+        rows = self._filtered(
+            profession, place, level,
+            city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter,
+        )
+        return aggregate_companies(rows, limit=limit)
 
     def get(
         self,
@@ -282,6 +300,49 @@ class MarketVacancies:
                 for row, job_skills, matched, missing, nice, matchable in page
             ],
         }
+
+
+def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1) -> list[dict]:
+    """Group postings by normalized company name and return open count, with_salary, top 3 skills and sources."""
+    groups: dict[str, dict] = {}
+    for row in rows:
+        raw = ' '.join(str(row.get('company') or '').split())
+        if not raw:
+            continue
+        key = company_group_key(raw) or raw.lower()
+        group = groups.setdefault(key, {
+            'names': Counter(),
+            'open': 0,
+            'with_salary': 0,
+            'skills': Counter(),
+            'sources': set(),
+        })
+        group['names'][raw] += 1
+        group['open'] += 1
+        if (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0:
+            group['with_salary'] += 1
+        for skill in set(row.get('skills') or []):
+            if skill:
+                group['skills'][skill] += 1
+        src = row.get('source')
+        if src:
+            group['sources'].add(src)
+
+    items: list[dict] = []
+    for group in groups.values():
+        if group['open'] < min_open:
+            continue
+        display = min(group['names'].items(), key=lambda pair: (-pair[1], len(pair[0]), pair[0].lower()))[0]
+        top_skills = [skill for skill, _ in sorted(group['skills'].items(), key=lambda pair: (-pair[1], pair[0]))[:3]]
+        items.append({
+            'company': display,
+            'open': group['open'],
+            'with_salary': group['with_salary'],
+            'top_skills': top_skills,
+            'sources': sorted(group['sources']),
+        })
+    items.sort(key=lambda item: (-item['open'], -item['with_salary'], item['company'].lower()))
+    return items[:limit]
 
 
 def _salary_sort_key(row: dict) -> tuple[bool, float, float]:

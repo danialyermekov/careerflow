@@ -16,6 +16,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
+  api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [] })
   api.matchMarketVacancies.mockResolvedValue({ total: 0, offset: 0, counts: { all: 0, exact: 0, one: 0, almost: 0, matched: 0 }, items: [] })
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
@@ -415,4 +416,27 @@ test('skill match mode exposes missing_max and fit sort under More filters', asy
   expect(api.matchMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({
     skills: ['Python', 'SQL'], missingMax: 1, sort: 'fit',
   }))
+})
+
+test('Who is hiring table shows top companies and clicking one filters the vacancy list', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketCompanies.mockResolvedValue({
+    country: 'KZ',
+    items: [
+      { company: 'Kaspi.kz', open: 14, with_salary: 9, top_skills: ['sql', 'python', 'kafka'], sources: ['hh'] },
+      { company: 'Halyk Bank', open: 8, with_salary: 3, top_skills: ['java', 'sql'], sources: ['hh', 'freehire'] },
+    ],
+  })
+  await render(<MarketPage />, 'ru')
+  const section = container.querySelector('[aria-labelledby="market-companies"]')
+  expect(section).not.toBeNull()
+  expect(section.textContent).toContain('Kaspi.kz')
+  expect(section.textContent).toContain('14')
+  expect(section.textContent).toContain('SQL, Python, Kafka')
+
+  const kaspiBtn = [...section.querySelectorAll('tbody th button')].find(btn => btn.textContent === 'Kaspi.kz')
+  await act(async () => kaspiBtn.click())
+  const search = container.querySelector('[aria-labelledby="market-vacancies"] input[type="search"]')
+  expect(search.value).toBe('Kaspi.kz')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Kaspi.kz' }))
 })

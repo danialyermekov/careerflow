@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketJuniors, getMarketProfessions, getMarketSalaries, getVacancyMatches } from './api'
+import { getMarket, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -51,5 +51,12 @@ export function useJuniorMarket(experience = '') {
 // Per-profession summary for /professions (open count, median salary, junior share, top 3 skills).
 export function useMarketProfessions() {
   return useLoad(() => getMarketProfessions(), 'market-professions',
+    data => !!data && Array.isArray(data.items))
+}
+
+// Top hiring companies for /market and /professions/<slug>.
+export function useMarketCompanies(profession, { place = '', level = '' } = {}, limit = 30) {
+  return useLoad(() => getMarketCompanies({ profession: profession || undefined, place: place || undefined, level: level || undefined, limit }),
+    `companies\u0001${profession || ''}\u0001${place}\u0001${level}\u0001${limit}`,
     data => !!data && Array.isArray(data.items))
 }

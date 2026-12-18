@@ -153,6 +153,30 @@ def market_postings_match(request: MarketVacancyMatchRequest):
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
 
 
+@router.get('/market/companies')
+def market_companies(
+    profession: str | None = Query(None, min_length=1, max_length=100),
+    place: Literal['country', 'remote'] | None = None,
+    level: LevelFilter | None = None,
+    city: str | None = Query(None, max_length=60),
+    work_format: WorkFormatFilter | None = None,
+    source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
+    eligibility: EligibilityFilter | None = None,
+    limit: int = Query(20, ge=1, le=50),
+):
+    """Top hiring companies over open postings matching the market filters."""
+    try:
+        items = market_vacancies.companies(
+            profession=profession, place=place, level=level,
+            city=city, work_format=work_format, source=source,
+            eligibility_filter=eligibility, limit=limit,
+        )
+        return {'country': COUNTRY, 'items': items}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market companies', error)
+        raise HTTPException(503, 'Companies data is unavailable right now.') from None
+
+
 @router.get('/market/professions')
 def market_professions():
     """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills."""
