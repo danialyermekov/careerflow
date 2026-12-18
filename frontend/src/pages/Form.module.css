@@ -96,13 +96,27 @@
 .resetButton:hover:not(:disabled) { color: var(--text); background: transparent; }
 .submit:disabled, .demoButton:disabled, .resetButton:disabled, .resumeUploadBtn:disabled { opacity: .45; cursor: not-allowed; }
 .submit[aria-busy="true"]:disabled, .resumeUploadBtn[aria-busy="true"]:disabled { opacity: .65; cursor: wait; }
-.guide { margin-top: 20px; padding: var(--space-3) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-2); font-size: var(--text-ui); }
-.guide summary { font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-ui); color: var(--text); cursor: pointer; }
-.guide ol { margin: 12px 0; padding-left: 20px; display: grid; gap: 6px; line-height: var(--leading-body); }
-.guide a { display: inline-block; margin-top: 4px; color: var(--text-2); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
-.guide a:hover { color: var(--text); }
+.guide { margin-top: 20px; padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-2); font-size: var(--text-caption); }
+.guideHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.guideHead h2 { margin: 0; font-family: var(--font-sans); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.guideHead a { color: var(--text-2); font-size: var(--text-caption); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.guideHead a:hover { color: var(--text); text-decoration-color: currentColor; }
+.guideList { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; line-height: var(--leading-body); }
+.guideList li { display: flex; align-items: flex-start; gap: 8px; }
+.guideStepNum {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
 
 @media (max-width: 767px) {
+  .guideList { grid-template-columns: 1fr; gap: 10px; }
   .header { display: block; }
   .demoActions { margin-top: 14px; justify-content: flex-start; }
   .pageLayout { padding: 88px var(--gutter) 56px; }

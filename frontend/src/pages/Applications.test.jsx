@@ -64,6 +64,7 @@ test('changing the status, the reason and the note saves them', async () => {
   const [, reason] = container.querySelectorAll('select')
   await change(reason, 'english')
   expect(api.updateApplication).toHaveBeenLastCalledWith('1', { reason: 'english' })
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Note').click())
   await change(container.querySelector('textarea'), 'Call on Monday')
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Save note').click())
   expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'Call on Monday' })

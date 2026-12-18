@@ -51,6 +51,8 @@ export default function LearnPage({ skill: skillProp, page }) {
     : page === 'learn/python' ? 'python' : urlSkill
 
   const [plan, setPlan] = useState({ status: 'loading' })
+  const [schemaOpen, setSchemaOpen] = useState(true)
+  const [filesOpen, setFilesOpen] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [progress, setProgress] = useState(() => loadProgress(skill))
   const headingRef = useRef(null)
@@ -180,19 +182,33 @@ export default function LearnPage({ skill: skillProp, page }) {
 
         <section aria-labelledby="learn-tasks">
           <h3 id="learn-tasks">{text.tasks}</h3>
-          {data?.dataset?.schema && <details className={styles.database} open>
-            <summary>{text.database} · {text.tables}</summary>
-            <p>{data.dataset.description}</p>
-            {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
-          </details>}
-          {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <details className={styles.database}>
-            <summary>{text.python.sampleFiles}</summary>
-            <p>{data.dataset.description}</p>
-            {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
-              <h4>{filename}</h4>
-              <pre><code>{content}</code></pre>
-            </div>)}
-          </details>}
+          {data?.dataset?.schema && <section className={styles.database} aria-label={`${text.database} · ${text.tables}`}>
+            <div className={styles.databaseHead}>
+              <span className={styles.databaseTitle}>{text.database} · {text.tables}</span>
+              <button type="button" className={styles.databaseToggle} aria-expanded={schemaOpen} onClick={() => setSchemaOpen(open => !open)}>
+                {schemaOpen ? '−' : '+'}
+              </button>
+            </div>
+            {schemaOpen && <div className={styles.databaseBody}>
+              <p>{data.dataset.description}</p>
+              {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
+            </div>}
+          </section>}
+          {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <section className={styles.database} aria-label={text.python.sampleFiles}>
+            <div className={styles.databaseHead}>
+              <span className={styles.databaseTitle}>{text.python.sampleFiles}</span>
+              <button type="button" className={styles.databaseToggle} aria-expanded={filesOpen} onClick={() => setFilesOpen(open => !open)}>
+                {filesOpen ? '−' : '+'}
+              </button>
+            </div>
+            {filesOpen && <div className={styles.databaseBody}>
+              <p>{data.dataset.description}</p>
+              {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
+                <h4>{filename}</h4>
+                <pre><code>{content}</code></pre>
+              </div>)}
+            </div>}
+          </section>}
           {topic.tasks.length ? topic.tasks.map((task, position) => isPython
             ? <PythonTask key={task.id} task={task} number={position + 1} topicSummary={topic.summary}
                 datasetFiles={data.dataset?.files} solved={solved.has(task.id)} draft={activeProgress.drafts[task.id]}

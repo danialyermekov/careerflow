@@ -83,8 +83,8 @@ test('shows topics, materials in order and the schema without data', async () =>
   const materials = [...container.querySelectorAll('article ul li a')].map(link => link.getAttribute('href'))
   expect(materials).toEqual(['https://stepik.org/lesson/1/step/1', 'https://www.postgresql.org/docs/current/queries.html'])
   expect(container.textContent).toContain(text.signup)
-  expect(container.querySelector('details pre').textContent).toContain('CREATE TABLE customers')
-  expect(container.querySelector('details').textContent).not.toContain('INSERT')
+  expect(container.querySelector('.database pre').textContent).toContain('CREATE TABLE customers')
+  expect(container.querySelector('.database').textContent).not.toContain('INSERT')
   await act(async () => button(text.next).click())
   expect(container.querySelector('#learn-topic').textContent).toBe('2. Keys')
   expect(container.textContent).toContain(text.noTasks)
@@ -138,7 +138,7 @@ test('runs Python tasks, displays print output, handles timeouts, and isolates p
   const text = translations.en.learn
   expect(container.querySelector('h1').textContent).toBe(text.python.title)
   expect(container.textContent).toContain(text.progress(0, 1))
-  expect(container.querySelector('details').textContent).toContain('orders.csv')
+  expect(container.querySelector('.database').textContent).toContain('orders.csv')
 
   const editor = container.querySelector('textarea')
   expect(editor.value).toContain('def total_with_vat')
@@ -198,10 +198,10 @@ test('shows table schema beside SQL tasks, toggles hints, and unlocks Show solut
 
   // Table schema is rendered inside the tasks section, open by default.
   const tasksSection = container.querySelector('section[aria-labelledby="learn-tasks"]')
-  const schemaDetails = tasksSection.querySelector('details')
-  expect(schemaDetails).not.toBeNull()
-  expect(schemaDetails.open).toBe(true)
-  expect(schemaDetails.textContent).toContain('CREATE TABLE customers')
+  const schemaPanel = tasksSection.querySelector('.database')
+  expect(schemaPanel).not.toBeNull()
+  expect(schemaPanel.querySelector('button').getAttribute('aria-expanded')).toBe('true')
+  expect(schemaPanel.textContent).toContain('CREATE TABLE customers')
 
   // Hint toggles open/closed.
   const hintBtn = button(text.hint)
