@@ -315,7 +315,7 @@ def list_recent_vacancies(profession: str | None, country: str, since: datetime)
             conn,
             columns,
             lambda cols: sa.select(*cols).where(*conditions)
-            .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000),
+            .order_by(vacancies.c.published_at.desc().nulls_last()).limit(8000 if profession else 40000),
         )
         return distinct_postings(dict(row._mapping) for row in rows)
 

@@ -113,15 +113,26 @@ def normalize_city(raw: str | None, country: str = 'KZ') -> str | None:
 
 
 def eligibility(row: dict, country: str) -> str | None:
-    """Why a resident of `country` may apply: 'kz' (the job is in the country), 'worldwide' (open to every
-    country) or 'kz_listed' (remote, the country is among those the posting accepts). None when neither holds."""
+    """Why a resident of `country` may apply: the country's code in lowercase ('kz', 'ru': the job is in the country),
+    'worldwide' (open to every country) or '<code>_listed' (remote, the country is among those the posting accepts).
+    None when neither holds."""
+    code = country.lower()
     if row.get('location_country') == country:
-        return 'kz'
+        return code
     if row.get('worldwide'):
         return 'worldwide'
     if country in (row.get('eligible_countries') or ()):
-        return 'kz_listed'
+        return f'{code}_listed'
     return None
+
+
+MARKETS = ('KZ', 'RU')  # candidate markets the site and the CLI can show
+MARKET_CURRENCY = {'KZ': 'KZT', 'RU': 'RUB'}  # the currency a market's salary threshold is given in
+
+
+def eligibility_values(country: str) -> tuple[str, ...]:
+    code = country.lower()
+    return (code, 'worldwide', f'{code}_listed')
 
 
 def effective_work_format(row: dict) -> str | None:

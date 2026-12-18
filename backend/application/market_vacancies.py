@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
-from domain.postings import company_group_key, effective_work_format, eligibility, normalize_city
+from domain.postings import MARKET_CURRENCY, company_group_key, effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
@@ -124,7 +124,9 @@ class MarketVacancies:
         if terms:
             rows = [row for row in rows if not _matches_any_term(row, terms)]
         if min_salary is not None:
-            rows = [row for row in rows if (val := monthly_upper_kzt(row)) is not None and val >= min_salary]
+            # The threshold is in the market's currency (tenge for Kazakhstan, roubles for Russia).
+            threshold = min_salary * CURRENCY_TO_KZT[MARKET_CURRENCY.get(self.country, 'KZT')]
+            rows = [row for row in rows if (val := monthly_upper_kzt(row)) is not None and val >= threshold]
         return rows
 
     def cities(self, profession: str | None, place: str | None, level: str | None, **filters) -> list[dict]:
