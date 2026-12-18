@@ -23,6 +23,7 @@ import argparse
 import json
 import math
 import re
+import ssl
 import sys
 import time
 import urllib.error
@@ -138,13 +139,24 @@ def load_curated(path: Path = CURATED_PATH) -> list[dict]:
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def browser_tls() -> ssl.SSLContext:
+    """Certificates verified as a browser does. Python 3.13 also turns on VERIFY_X509_STRICT, which rejects chains
+    browsers accept (Alison's CA lacks a critical Basic Constraints flag), so live courses looked dead."""
+    context = ssl.create_default_context()
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
+
+
+BROWSER_TLS = browser_tls()
+
+
 def link_alive(url: str, opener: Callable[[str], tuple[int, str]] | None = None) -> bool:
     """False for links that are gone: 404, 410, an unknown host, or a redirect up to a catalog or home page
     (Hexlet and Yandex send removed courses to their catalog). A site refusing bots still counts as alive."""
     def status(target: str) -> tuple[int, str]:
         request = urllib.request.Request(target, headers={'User-Agent': 'Mozilla/5.0 ' + USER_AGENT})
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=30, context=BROWSER_TLS) as response:
                 return response.status, response.geturl()
         except urllib.error.HTTPError as error:
             return error.code, target

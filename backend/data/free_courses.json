@@ -1577,18 +1577,6 @@
  },
  {
   "skills": [
-   "excel"
-  ],
-  "title": "Видеокурсы по Excel",
-  "platform": "Microsoft Support",
-  "url": "https://support.microsoft.com/ru-ru/office/excel-video-training-9bc05390-e94c-46af-a5b3-d7c22f6990bb",
-  "language": "ru",
-  "level": "Beginner",
-  "certificate": false,
-  "description": "Официальные короткие видеоуроки Microsoft: таблицы, формулы, функции, диаграммы и сводные таблицы."
- },
- {
-  "skills": [
    "databricks"
   ],
   "title": "Databricks Fundamentals",
@@ -1622,5 +1610,17 @@
   "level": "Beginner",
   "certificate": false,
   "description": "Adobe's official free tutorials, from first steps to retouching, selections, layers and masks."
+ },
+ {
+  "skills": [
+   "figma"
+  ],
+  "title": "Figma Design for beginners",
+  "platform": "Figma Learn",
+  "url": "https://help.figma.com/hc/en-us/sections/30880632542743-Figma-Design-for-beginners",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Figma's free beginner course: frames, shapes, text, auto layout, components and prototyping, by building a small app design."
  }
 ]
