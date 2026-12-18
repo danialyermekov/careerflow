@@ -34,6 +34,8 @@ def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime) -
         statement = insert(vacancies)
         updated = {column: statement.excluded[column] for column in rows[0]
                    if column not in {'source', 'source_id', 'first_seen_at'}}
+        if 'description' in updated:
+            updated['description'] = sa.func.coalesce(statement.excluded['description'], vacancies.c.description)
         connection.execute(statement.on_conflict_do_update(index_elements=['source', 'source_id'], set_=updated), rows)
     return len(items)
 

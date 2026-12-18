@@ -5,7 +5,15 @@
 .salary p { margin: 0 0 6px; color: var(--text-2); font-size: var(--text-ui); }
 .median { color: var(--text) !important; font-size: var(--text-h2) !important; font-weight: 650; font-variant-numeric: tabular-nums; }
 .median span { color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
-.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.index li { display: flex; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.index a { color: var(--text); font-weight: 550; }
-.index span { color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; }
+.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.indexCard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); transition: border-color var(--transition); }
+.indexCard:hover { border-color: var(--border-hover); }
+.indexHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.indexLink { color: var(--text); font-weight: 600; font-size: var(--text-ui); text-decoration: none; }
+.indexLink::after { content: ''; position: absolute; inset: 0; }
+.indexCard:hover .indexLink { text-decoration: underline; text-underline-offset: 3px; }
+.indexOpen { color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.indexStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: var(--text-caption); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.indexStats strong { color: var(--text); font-weight: 600; }
+.indexSkills { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; }
+.indexSkills span { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-2); font-size: var(--text-caption); }

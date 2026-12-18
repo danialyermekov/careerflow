@@ -52,7 +52,7 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
             </span>
             <span className={styles.careerRowMeta}>{secondary(profession)}</span>
           </button>
-          {selected?.name === profession.name && <button type="button" className={styles.careerOpen} onClick={onOpenDetails}><span aria-hidden="true">✓ </span>{t.review.openCareer(profLabel(profession.name))}</button>}
+          {selected?.name === profession.name && <button type="button" className={styles.careerOpen} onClick={onOpenDetails}>{t.review.openCareer(profLabel(profession.name))}</button>}
         </li>)}
       </ol>}
   </section>

@@ -64,7 +64,10 @@
 .marketChart { margin-bottom: 16px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 
 .trackGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
-.trackGrid article { display: grid; align-content: start; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.trackGrid article { position: relative; display: grid; align-content: start; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.trackLink { color: var(--text); text-decoration: none; }
+.trackLink::after { content: ''; position: absolute; inset: 0; }
+.trackGrid article:hover .trackLink { text-decoration: underline; text-underline-offset: 4px; }
 
 .closing { display: grid; justify-items: start; gap: 12px; padding-top: 112px; padding-bottom: 96px; }
 .closing h2 { margin: 0; font-size: var(--text-h1); font-weight: 650; line-height: var(--leading-tight); letter-spacing: -.025em; }

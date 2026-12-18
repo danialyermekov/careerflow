@@ -405,7 +405,8 @@ describe('editorial results navigation and Best Match', () => {
     expect(html).not.toContain('score-circles')
     expect(html).not.toContain('score-fill')
     expect(html).toContain(translations.en.review.manualProgress)
-    expect(html).toContain(translations.en.results.courseCatalogNote)
+    expect(html).not.toContain(translations.en.results.courseCatalogNote)
+    expect(html).not.toContain(translations.en.review.normalization)
     expect(html).toContain('family=Inter')
     await act(async () => button(translations.en.shell.nav.best).click())
     await act(async () => container.querySelector(`button[aria-label="${translations.en.results.askAiRecommendation}"]`).click())
@@ -418,7 +419,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(aside.querySelector('.sidebarScores')).toBeNull()
     expect(aside.querySelector('.roadmapPreview')).toBeNull()
     expect(container.querySelector('.contextTools')).toBeNull()
-    expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestNote)).toHaveLength(2)
+    expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestResultsNotice)).toHaveLength(2)
     const actions = container.querySelector('.actionsDisclosure')
     expect(actions).not.toBeNull()
     await act(async () => actions.querySelector('summary').click())
@@ -531,13 +532,15 @@ describe('editorial All Professions master-detail', () => {
     expect(detail()).toBeNull()
     await act(async () => container.querySelector('.careerSort button[data-sort="trend"]').click())
     const cta = container.querySelector('.careerRowSelected .careerOpen')
-    expect(cta.textContent).toContain(translations.en.review.openCareer(names[1]))
+    expect(cta.textContent).toBe(translations.en.review.openCareer(names[1]))
+    expect(cta.textContent).not.toContain('✓')
     expect(container.querySelectorAll('.allPanel .careerOpen')).toHaveLength(1)
     await act(async () => cta.click())
     expect(container.querySelector('.bestName').textContent).toBe(names[1])
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
     expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
+    expect(container.querySelector('[data-rank-index] button')).toBeNull()
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     expect(container.querySelector('.bestName').parentElement.textContent).toContain('2 of the 3')
     expect(container.querySelector('.bestPanel').textContent).toContain('Skill-1')
@@ -1116,8 +1119,8 @@ describe('editorial History and Feedback', () => {
     expect(cards).toHaveLength(2)
     expect(cards[0].textContent).toContain(translations.en.review.currentRecommendation); expect(cards[0].querySelector('.historyRecordScore strong').textContent).toBe('80.0 / 100')
     expect(cards[0].textContent).toContain('Computer Science'); expect(cards[0].textContent).toContain('3.4')
-    expect(container.querySelector('.historyPreviousTitle').textContent).toBe('Previous recommendation')
-    expect(cards[1].textContent).not.toContain('Previous recommendation'); expect(cards[1].textContent).toContain('Data Analyst'); expect(cards[1].textContent).toContain('Currently viewing: Cloud Engineer'); expect(cards[1].textContent).toContain('80.0 / 100')
+    expect(container.querySelector('.historyPreviousTitle').textContent).toBe('Earlier analyses')
+    expect(cards[1].textContent).not.toContain('Earlier analyses'); expect(cards[1].textContent).toContain('Data Analyst'); expect(cards[1].textContent).toContain('80.0 / 100')
     expect(new Date(cards[1].querySelector('time').dateTime).getTime()).toBe(new Date(previous.createdAt).getTime())
     expect(container.querySelector('.historyFeedbackLayout .feedbackColumn form')).not.toBeNull()
     await click(cards[1].querySelector('button'))
@@ -1133,7 +1136,6 @@ describe('editorial History and Feedback', () => {
     const current = container.querySelector('.historyRecord')
     expect(current.querySelector('h3').textContent).toBe('Data Analyst')
     expect(current.querySelector('.historyRecordScore strong').textContent).toBe('80.0 / 100')
-    expect(current.textContent).toContain('Currently viewing: Cloud Engineer')
     expect(current.textContent).not.toContain('Run time unavailable')
     await click(current.querySelector('button'))
     expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
@@ -1152,7 +1154,7 @@ describe('editorial History and Feedback', () => {
     auth.useAuth.mockReturnValue({ user: null }); api.getRecommendationHistory.mockClear()
     await act(async () => root.render(<AppProvider><Results results={{ ...result, persistent: false }} /></AppProvider>)); await openHistory()
     expect(container.querySelector('.historyPanel').textContent).not.toContain(translations.en.beta.guestShortNote)
-    expect(container.querySelector('.sessionNotice').textContent).toContain(translations.en.beta.guestNote)
+    expect(container.querySelector('.sessionNotice').textContent).toContain(translations.en.beta.guestResultsNotice)
     expect(container.querySelector('.historyPanel .historyClear')).toBeNull()
     expect(api.getRecommendationHistory).not.toHaveBeenCalled()
   })
@@ -1354,7 +1356,7 @@ describe('assistant actions on the page', () => {
     { action: 'track_application', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', company: 'Acme' },
     { action: 'update_application', application_id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills' },
   ]
-  let container, root, onEditProfile
+  let container, root, onEditProfile, onRecalculate
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
@@ -1371,9 +1373,9 @@ describe('assistant actions on the page', () => {
     api.filterCourses.mockResolvedValue({ roadmap_with_courses: result.roadmap_with_courses })
     api.addApplication.mockResolvedValue({ id: 'n1', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', status: 'applied', history: [] })
     api.updateApplication.mockResolvedValue({ id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills', history: [] })
-    onEditProfile = jest.fn()
+    onEditProfile = jest.fn(); onRecalculate = jest.fn()
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
-    await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} /></AppProvider>))
+    await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} onRecalculate={onRecalculate} /></AppProvider>))
     await act(async () => container.querySelector('[data-assistant-open]').click())
     await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.modeKey).click())
     await act(async () => saveLLMSettings('gemini', 'test-only-secret'))
@@ -1394,7 +1396,7 @@ describe('assistant actions on the page', () => {
     expect(card(1).textContent).toContain(text.set_course_filters('', '', { filters: text.filterValues.price.free }))
     expect(card(3).textContent).toContain(text.track_application('', '', { vacancy: 'Junior Analyst · Acme' }))
     expect(card(4).textContent).toContain(text.update_application('', '', { vacancy: 'BI Analyst', change: 'Rejected (skills)' }))
-    expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled()
+    expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled(); expect(onRecalculate).not.toHaveBeenCalled()
   })
 
   test('prioritize_skills moves the skills and their categories to the top of the roadmap', async () => {
@@ -1410,9 +1412,10 @@ describe('assistant actions on the page', () => {
     expect(price.value).toBe('free')
   })
 
-  test('add_skills opens the profile form with only the new skills added', async () => {
+  test('add_skills redoes the analysis with only the new skills added', async () => {
     await confirm(2)
-    expect(onEditProfile).toHaveBeenCalledWith({ skills: ['SQL', 'Docker'] })
+    expect(onRecalculate).toHaveBeenCalledWith({ skills: ['SQL', 'Docker'], lang: 'en' })
+    expect(onEditProfile).not.toHaveBeenCalled()
   })
 
   test('tracker actions call the API and link to the tracker', async () => {
@@ -1427,5 +1430,77 @@ describe('assistant actions on the page', () => {
     api.addApplication.mockRejectedValue(new Error('offline'))
     await confirm(3)
     expect(card(3).textContent).toContain(translations.en.experience.actions.failed)
+  })
+})
+
+describe('Copy roadmap URLs and visible guest expiry notice', () => {
+  let localContainer, localRoot
+  const sampleResult = {
+    session_id: 'guest-copy-1',
+    top_profession: 'Data Analyst',
+    alternative_profession: 'Data Scientist',
+    final_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.7 },
+    skill_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.7 },
+    demand_scores: { 'Data Analyst': { market_share: 0.2 }, 'Data Scientist': { market_share: 0.1 } },
+    scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 },
+    full_roadmap: { programming: ['python'] },
+    roadmap_with_courses: {
+      programming: {
+        python: {
+          courses: [{ title: 'Python Basics', platform: 'Stepik', rating: 4.9, reviews: 500, course_url: 'https://stepik.org/course/67' }],
+        },
+      },
+    },
+    roadmaps_by_profession: {
+      'Data Analyst': {
+        full: { programming: ['python'] },
+        gap: { programming: ['python'] },
+        roadmap_with_courses: {
+          programming: {
+            python: {
+              courses: [{ title: 'Python Basics', platform: 'Stepik', rating: 4.9, reviews: 500, course_url: 'https://stepik.org/course/67' }],
+            },
+          },
+        },
+      },
+    },
+    _formData: { skills: ['SQL'], lang: 'en' },
+    persistent: false,
+  }
+
+  beforeEach(() => {
+    global.IS_REACT_ACT_ENVIRONMENT = true
+    api.getRecommendationState.mockResolvedValue({ progress: {}, filters: {} })
+    api.getVacancyMatches.mockResolvedValue({ profession: 'Data Analyst', total: 0, days: 30, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: null, skills: [] } })
+    api.getMarket.mockResolvedValue({ series: [], snapshot: { open: 0, country: 0, remote: 0, sources: {} }, professions: [], skills: [] })
+    localContainer = document.createElement('div')
+    document.body.appendChild(localContainer)
+    localRoot = createRoot(localContainer)
+  })
+  afterEach(() => {
+    act(() => localRoot.unmount())
+    localContainer.remove()
+    jest.clearAllMocks()
+  })
+
+  test('Copy roadmap includes course links', async () => {
+    const writeText = jest.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await act(async () => localRoot.render(<AppProvider initialLanguage="en"><Results results={sampleResult} /></AppProvider>))
+    const copyBtn = [...localContainer.querySelectorAll('button')].find(b => b.textContent.includes(translations.en.results.copyRoadmap))
+    await act(async () => copyBtn.click())
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toContain('Python Basics (Stepik): https://stepik.org/course/67')
+  })
+
+  test.each(['en', 'ru', 'kk'])('guest results visibly show 2-hour lifetime notice and sign-in link in %s', async lang => {
+    await act(async () => localRoot.render(<AppProvider initialLanguage={lang}><Results results={sampleResult} /></AppProvider>))
+    const notice = localContainer.querySelector('.guestNotice')
+    expect(notice).not.toBeNull()
+    expect(notice.tagName).toBe('P')
+    expect(notice.textContent).toContain(translations[lang].beta.guestResultsNotice)
+    const link = notice.querySelector('a[href="#login"]')
+    expect(link).not.toBeNull()
+    expect(link.textContent).toBe(translations[lang].beta.signInToSave)
   })
 })

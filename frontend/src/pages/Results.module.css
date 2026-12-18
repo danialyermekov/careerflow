@@ -145,9 +145,9 @@
 .sessionNotice:empty { display: none; }
 .sessionNotice p { margin: 0; font-size: var(--text-ui); }
 .demoBadge { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-hover); border-radius: var(--radius-full); background: var(--accent-light); color: var(--accent); font-size: var(--text-caption); }
-.guestNotice { flex: 1; min-width: 0; }
-.guestNotice > summary { display: list-item; min-height: 36px; padding-block: 8px; cursor: pointer; font-size: var(--text-ui); }
-.guestNotice p { margin: 0 0 12px; max-width: var(--measure); }
+.guestNotice { flex: 1; min-width: 0; color: var(--text-2); }
+.guestSignIn { color: var(--text); font-weight: 550; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; white-space: nowrap; }
+.guestSignIn:hover { text-decoration-color: currentColor; }
 .profileNotice { margin: 0; padding: 16px 24px; border-top: 1px solid var(--border); color: var(--text-2); line-height: var(--leading-body); }
 .methodNote { max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); margin: 12px 0; }
 .featureDetails { width: 100%; border-top: 1px solid var(--border); margin-top: 12px; font-size: var(--text-ui); line-height: var(--leading-body); }
@@ -216,7 +216,7 @@
 .careerScore strong { font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-ui); color: var(--text-2); }
 .careerKeySkills small, .careerScore small { font-size: var(--text-caption); color: var(--text-3); }
 .careerRowMeta { padding-left: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; color: var(--text-2); width: 100%; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
-.careerOpen { display: inline-flex; align-items: center; min-height: var(--control-md); margin: 0 16px 16px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--radius-sm); color: var(--primary-contrast); background: var(--primary); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); text-align: left; cursor: pointer; transition: background var(--transition); }
+.careerOpen { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-md); margin: 0 16px 16px 60px; padding: 0 16px; border: 1px solid var(--primary); border-radius: var(--radius-sm); color: var(--primary-contrast); background: var(--primary); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); cursor: pointer; transition: background var(--transition), border-color var(--transition); }
 .careerOpen:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .careerOpen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -440,7 +440,8 @@
 .historyRecordMeta, .historyProfile { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); overflow-wrap: anywhere; }
 .historyRecordMeta strong { font-weight: 550; color: var(--text-2); }
 .historyCurrent .historyRecordMeta strong { color: var(--text); }
-.historyRecordHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+/* One layout for every card: the name wraps in its column, the score keeps the right one. */
+.historyRecordHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
 .historyRecord h3 { font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.01em; margin: 0 0 4px; overflow-wrap: anywhere; }
 .historyRecord time { font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); }
 .historyRecordScore { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
@@ -665,15 +666,15 @@
   .careerKeySkills { grid-column: 2; }
   .careerScore { grid-column: 3; }
   .careerRowMeta { font-size: var(--text-caption); padding-left: 40px; gap: 6px 12px; }
+  .careerOpen { margin: 0 16px 16px 56px; }
   .historyRecord, .historyFeedback { padding: var(--space-4); }
-  .historyRecordScore { align-items: flex-start; }
+  .historyRecordScore strong { font-size: var(--text-h3); }
   .chatSidebar { width: 100% !important; }
   .chatResizeHandle { display: none; }
   .chatHeader { padding: 16px 20px; }
 }
 
 @media (max-width: 520px) {
-  .barButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .scoringTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .scoringTable tbody, .scoringTable tfoot { display: block; }
   .scoringTable tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
@@ -682,4 +683,30 @@
   .scoringTable tbody td::before { content: attr(data-label); color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
   .scoringTable tfoot tr { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--border); }
   .scoringTable tfoot th, .scoringTable tfoot td { padding: 0; border: 0; }
+}
+
+.actionHint { display: block; max-width: 240px; padding: 0 10px 6px; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-tight); }
+
+/* ─── Phones ───────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  /* Four tabs fit as a 2 × 2 grid, so none hides past the edge. */
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .tab { justify-content: center; padding: 0 8px; }
+  /* The assistant keeps the conversation in view: a slimmer header, context and composer. */
+  .chatHeader { padding: 10px 16px; }
+  .chatTitle { font-size: var(--text-h3); }
+  .advisorProvider { margin-top: 2px; font-size: var(--text-caption); }
+  .advisorContext { padding: 8px 16px; font-size: var(--text-caption); }
+  .advisorModal :global(.advisorModes) { margin: 8px 16px; }
+  .advisorModal :global(.freePreview) { padding: 4px 16px 0; gap: 12px; }
+  .advisorModal :global(.byokDescription) { padding: 0 16px 8px; }
+  .advisorByok > section { margin: 0 16px 8px; }
+  .chatMessages { padding: 0 16px; min-height: 0; }
+  .advisorModal :global([data-advisor-composer]) { padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  .advisorModal :global(.previewForm) { padding-top: 8px; gap: 8px; }
+  .advisorPrivacy, .advisorModal :global(.previewDisclosure) { font-size: 11px; }
+  /* Suggestions: one row that scrolls sideways, cut by a fade instead of a hidden second row. */
+  .advisorModal :global(.previewSuggestions), .chatSuggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; mask-image: linear-gradient(to right, #000 85%, transparent); }
+  .advisorModal :global(.previewSuggestions button), .suggestion { flex: 0 0 auto; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .advisorModal :global(.previewSuggestions)::-webkit-scrollbar, .chatSuggestions::-webkit-scrollbar { display: none; }
 }

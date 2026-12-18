@@ -43,7 +43,9 @@
 .acItem { display: block; width: 100%; min-height: var(--control-md); padding: 8px 14px; text-align: left; border: 0; background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); cursor: pointer; }
 .acItem:hover, .acItemActive { background: var(--bg-tertiary); }
 .acItem:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.skillQuick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.targetRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); font-size: var(--text-caption); color: var(--text-2); }
+.targetSelect { min-height: var(--control-sm); padding: 0 8px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; }
+.skillQuick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--space-3); }
 .skillQuickBtn { min-height: var(--control-sm); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-tight); cursor: pointer; }
 .skillQuickBtn:hover { border-color: var(--border-hover); color: var(--text); background: var(--bg-tertiary); }
 .skillQuickBtnAdded { border-color: var(--border-control); background: var(--panel-strong); color: var(--text); }

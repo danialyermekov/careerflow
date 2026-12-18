@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from application.vacancy_import import text_of
 from ingestion.classify import extract_skill_sections, profession_for_title
 from ingestion.record import Vacancy
 
@@ -46,7 +47,7 @@ def parse(job: dict) -> Vacancy | None:
     eligible |= {code for code, name in COUNTRY_NAMES.items() if name in restrictions}
     seniority = job.get('seniority') or []
     published = job.get('pubDate')
-    skills, nice_skills = extract_skill_sections(title, job.get('description'))
+    skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('companyName'))
     return Vacancy(
         source=NAME,
         source_id=job['guid'],
@@ -65,6 +66,7 @@ def parse(job: dict) -> Vacancy | None:
         salary_currency=job.get('currency') or None,
         salary_period=job.get('salaryPeriod') or None,
         published_at=datetime.fromtimestamp(published, timezone.utc) if published else None,
+        description=text_of(job.get('description')) or None,
     )
 
 

@@ -24,12 +24,13 @@ def identities(monkeypatch):
 AT = datetime(2026, 12, 17, tzinfo=timezone.utc)
 
 
-def store_vacancy(source='hh', source_id='101', title='Data Analyst', skills=('sql', 'python', 'tableau')):
+def store_vacancy(source='hh', source_id='101', title='Data Analyst', skills=('sql', 'python', 'tableau'),
+                  description=None):
     with database.get_connection() as conn:
         conn.execute(database.vacancies.insert().values(
             source=source, source_id=source_id, title=title, company='Kaspi.kz', url=f'https://hh.kz/vacancy/{source_id}',
             profession='Data Analyst', skills=list(skills), nice_skills=[], location_country='KZ', is_remote=False,
-            worldwide=False, eligible_countries=['KZ'], first_seen_at=AT, last_seen_at=AT))
+            worldwide=False, eligible_countries=['KZ'], description=description, first_seen_at=AT, last_seen_at=AT))
 
 
 def test_signed_out_visitors_have_no_tracker(client):
@@ -119,3 +120,27 @@ def test_summary_without_profile_skills_or_applications():
     offer = summary([{'status': 'offer', 'skills': [], 'history': [{'status': 'applied'}, {'status': 'interview'}, {'status': 'offer'}]},
                      {'status': 'applied', 'skills': [], 'history': [{'status': 'applied'}]}], ['sql'])
     assert offer['reached'] == {'interview': 1, 'offer': 1} and offer['answer_rate'] == 0.5
+
+
+def test_tracking_from_results_copies_stored_vacancy_description_without_external_fetch(client, identities, monkeypatch):
+    from api.routes import applications as routes
+    a, _ = identities
+    store_vacancy(source_id='202', description='Build SQL dashboards and Python ETL pipelines.')
+    called = []
+    monkeypatch.setattr(routes, 'hh_vacancy', lambda vacancy_id: called.append(vacancy_id) or None)
+    created = client.post('/applications', json={'source': 'hh', 'source_id': '202'}, headers=a)
+    assert created.status_code == 201
+    assert created.json()['description'] == 'Build SQL dashboards and Python ETL pipelines.'
+    assert called == []
+
+
+def test_tracking_from_results_falls_back_to_server_hh_when_stored_description_missing(client, identities, monkeypatch):
+    from api.routes import applications as routes
+    a, _ = identities
+    store_vacancy(source_id='203', description=None)
+    monkeypatch.setattr(routes, 'hh_vacancy', lambda vacancy_id: {
+        'name': 'Data Analyst', 'description': '<p>SQL &amp; Power BI</p>', 'key_skills': [],
+    } if vacancy_id == '203' else None)
+    created = client.post('/applications', json={'source': 'hh', 'source_id': '203'}, headers=a)
+    assert created.status_code == 201
+    assert created.json()['description'] == 'SQL & Power BI'

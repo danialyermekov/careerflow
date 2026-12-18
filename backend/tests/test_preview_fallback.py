@@ -81,3 +81,12 @@ def test_assistant_courses_never_load_the_catalog(monkeypatch):
         def find_courses(self, skill, lang):
             return [{'title': f'{skill} in memory'}]
     assert StoredCourses(Runtime(Finder())).find_courses('power bi') == [{'title': 'power bi in memory'}]
+
+
+def test_assistant_courses_fall_back_to_another_language(monkeypatch):
+    from infrastructure import database
+    stored = {'en': {'powerbi': []}, 'ru': {'powerbi': [{'title': 'Power BI по-русски'}]}}
+    monkeypatch.setattr(database, 'get_skill_courses', lambda skills, lang: stored.get(lang, {}))
+    assert StoredCourses(Runtime()).find_courses('powerbi', 'en') == [{'title': 'Power BI по-русски'}]
+    stored['ru'] = {'powerbi': []}
+    assert StoredCourses(Runtime()).find_courses('powerbi', 'en') == []

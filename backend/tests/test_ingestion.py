@@ -120,6 +120,7 @@ def test_himalayas_job_maps_to_vacancy():
         is_remote=True, worldwide=False, eligible_countries=('KZ',), seniority='Senior', salary_min=60000,
         salary_max=80000, salary_currency='EUR', salary_period='annual',
         published_at=datetime.fromtimestamp(1797105031, timezone.utc),
+        description='Airflow, dbt and Snowflake.',
     )
     assert himalayas.parse({**HIMALAYAS_JOB, 'locationRestrictions': []}).worldwide is True
     assert himalayas.parse({**HIMALAYAS_JOB, 'title': 'Truck Dispatcher'}) is None
@@ -251,7 +252,8 @@ def test_freehire_job_maps_to_vacancy():
         skills=('python', 'sql', 'airflow'), nice_skills=('kafka',), is_remote=False, worldwide=False,
         location_country='KZ', eligible_countries=('KZ',), seniority='Mid-level', salary_min=900000,
         salary_max=1200000, salary_currency='KZT', salary_period='month',
-        published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc))
+        published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc),
+        description='Требования:\n\n• Python, SQL, Airflow\nБудет плюсом:\n\n• Kafka')
 
 
 def test_freehire_skips_closed_directly_collected_and_fills_short_postings():

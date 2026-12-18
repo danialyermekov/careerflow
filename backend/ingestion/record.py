@@ -24,3 +24,4 @@ class Vacancy:
     salary_period: str | None = None
     published_at: datetime | None = None
     nice_skills: tuple[str, ...] = field(default=())  # listed only as nice to have
+    description: str | None = None  # cleaned posting text for the private application tracker

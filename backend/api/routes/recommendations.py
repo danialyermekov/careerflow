@@ -119,6 +119,13 @@ def clear_recommendation_history(user=Depends(require_user)):
     return database.delete_recommendation_history(user_id=user['id'])
 
 
+@router.delete('/recommendation/history/{session_id}', response_model=DeletedResponse)
+def delete_recommendation_session(session_id: str, user=Depends(require_user)):
+    if not database.delete_recommendation_session(session_id=session_id, user_id=user['id']):
+        raise HTTPException(404, 'Recommendation session not found.')
+    return {'deleted': True}
+
+
 @router.get('/recommendation/{session_id}/state', response_model=RecommendationStateResponse, response_model_exclude_unset=True)
 def recommendation_state(session_id: str, request: Request, user=Depends(optional_user)):
     if user is None:

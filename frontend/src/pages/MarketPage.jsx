@@ -12,6 +12,7 @@ import { professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
+const PHONE_ROWS = 5
 const PLACES = ['', 'country', 'remote']
 const LEVELS = ['', 'junior']
 
@@ -37,6 +38,11 @@ export default function MarketPage() {
   const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('profession') || '')
   const [place, setPlace] = useState(() => initialFilter('place', PLACES))
   const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
+  // On a phone the two lists show their first rows only (CSS), until the button opens them.
+  const [opened, setOpened] = useState(() => new Set())
+  const openList = list => setOpened(previous => new Set([...previous, list]))
+  const moreRows = (list, rows) => rows > PHONE_ROWS && !opened.has(list)
+    ? <button type="button" className={styles.phoneMore} onClick={() => openList(list)}>{text.showMore(rows - PHONE_ROWS)}</button> : null
   const filtered = !!(place || level)
   const overall = useMarket('', days)
   // The whole unfiltered market is already loaded for the profession list; other views load on their own.
@@ -60,13 +66,17 @@ export default function MarketPage() {
   const signed = value => `${value > 0 ? '+' : ''}${count(value)}`
   const pointsOf = value => Math.round(value * 1000) / 10
   const since = data?.counted_since
-  // Reconstructed days are estimates; changes are measured from the first counted day only.
-  const firstCounted = data ? data.series.findIndex(point => !point.reconstructed) : -1
-  const countedDays = data ? data.series.length - Math.max(firstCounted, 0) : 0
-  const shortHistory = since && countedDays < 2
-  const professionChange = row => firstCounted < 0 ? 0 : row.series[row.series.length - 1] - row.series[firstCounted]
-  const showProfessionChange = firstCounted >= 0 && countedDays >= 2
-  const showSkillChange = firstCounted === 0 && countedDays >= 2
+  // Changes are measured from the first comparable day the server names: not a reconstructed day, and not before
+  // a newly connected source (hh.kz), whose postings would otherwise read as market growth.
+  const comparedFrom = data?.compared_from || since
+  const baseIndex = data && comparedFrom ? data.series.findIndex(point => point.day === comparedFrom) : -1
+  const showChange = baseIndex >= 0 && baseIndex < data.series.length - 1
+  const shortHistory = !!comparedFrom && !showChange
+  const professionChange = row => row.series[row.series.length - 1] - row.series[baseIndex]
+  const showProfessionChange = showChange
+  const showSkillChange = showChange
+  // With a week of history or less, 7, 14 and 30 days show the same thing.
+  const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
 
   return <main className={styles.page}>
     <header className={styles.header}>
@@ -88,10 +98,10 @@ export default function MarketPage() {
       <div className={styles.filter}><span>{text.level}</span>
         <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
           onChange={value => setFilter('level', value)} /></div>
-      <div className={styles.filter}><span>{text.period}</span>
+      {!fewDays && <div className={styles.filter}><span>{text.period}</span>
         <div className={styles.periods} role="group" aria-label={text.period}>
           {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
-        </div></div>
+        </div></div>}
     </div>
     {level === 'junior' && <p className={styles.muted}>{text.juniorNote} <a href="/juniors">{t.shell.juniorsPage.title} →</a></p>}
 
@@ -108,12 +118,12 @@ export default function MarketPage() {
       <section className={styles.card}>
         <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} />
       </section>
-      {shortHistory && <p className={styles.muted}>{text.shortHistory(formatDay(since, lang))}</p>}
+      {shortHistory && <p className={styles.muted}>{text.shortHistory(formatDay(comparedFrom, lang))}</p>}
 
       <div className={styles.grid}>
         {!profession && <section className={styles.card} aria-labelledby="market-professions">
           <h2 id="market-professions">{text.professionsTitle}</h2>
-          <table className={styles.table}>
+          <table className={styles.table} data-collapsed={!opened.has('professions') || undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
@@ -121,11 +131,12 @@ export default function MarketPage() {
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>
           </table>
-          {showProfessionChange && <p className={styles.muted}>{text.changeNote}</p>}
+          {moreRows('professions', data.professions.length)}
+          {showProfessionChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>}
         <section className={styles.card} aria-labelledby="market-skills">
           <h2 id="market-skills">{text.skillsTitle}</h2>
-          <table className={styles.table}>
+          <table className={styles.table} data-collapsed={!opened.has('skills') || undefined}>
             <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share}</th>{showSkillChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.skills.map(row => <tr key={row.skill}>
               <th scope="row">{skillLabel(row.skill)}</th>
@@ -133,7 +144,8 @@ export default function MarketPage() {
               {showSkillChange && <td data-change={Math.sign(pointsOf(row.change))}>{text.points(pointsOf(row.change))}</td>}
             </tr>)}</tbody>
           </table>
-          {showSkillChange && <p className={styles.muted}>{text.changeNote}</p>}
+          {moreRows('skills', data.skills.length)}
+          {showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>
       </div>
       <MarketVacancyList profession={profession || null} place={place || null} level={level || null} />

@@ -46,3 +46,9 @@ test.each(['ru', 'kk'])('language changes preserve the actual public URL without
   expect(document.querySelector('link[rel="canonical"]').href).toBe(seo.origin + '/about')
   expect(document.querySelector('link[hreflang]')).toBeNull()
 })
+test('My applications and editing skills get their own tab title', () => {
+  updatePageMetadata('applications', translations.ru, 'ru')
+  expect(document.title).toBe(`${translations.ru.applications.title} — CareerFlow`)
+  updatePageMetadata('form', translations.en, 'en', translations.en.shell.editSkills)
+  expect(document.title).toBe(`${translations.en.shell.editSkills} — CareerFlow`)
+})

@@ -123,8 +123,9 @@ function AppInner() {
   }, [results, authLoading, user])
 
   useEffect(() => {
-    if (page !== 'results' || !results) updatePageMetadata(page, t, lang)
-  }, [page, results, t, lang])
+    // Editing an earlier profile is not "Create your profile".
+    if (page !== 'results' || !results) updatePageMetadata(page, t, lang, page === 'form' && profileDraft ? t.shell.editSkills : undefined)
+  }, [page, results, t, lang, profileDraft])
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
 
@@ -275,7 +276,7 @@ function AppInner() {
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
           >
             <Suspense fallback={resultsFallback}>
-              <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+              <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
             </Suspense>
           </motion.div>
         )}

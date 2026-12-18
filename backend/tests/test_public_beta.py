@@ -28,7 +28,9 @@ def test_full_user_isolation_and_ownership(client, identities):
     session = result.json()['session_id']
     assert result.json()['persistent'] is True
     assert client.get(f'/recommendation/{session}/state', headers=a).status_code == 200
-    assert len(client.get('/recommendation/history', headers=a).json()['items']) == 1
+    history_items = client.get('/recommendation/history', headers=a).json()['items']
+    assert len(history_items) == 1
+    assert history_items[0]['skillsCount'] == len(TEST_PROFILE['skills'])
     assert client.get('/recommendation/history', headers=b).json()['items'] == []
     assert client.get(f'/recommendation/{session}/state?user_id={A}', headers=b).status_code == 404
     progress = {'doneSkills': ['libraries::pytorch'], 'categoryOrder': ['libraries'], 'skillOrders': {'libraries': ['pytorch']}}
@@ -48,6 +50,22 @@ def test_full_user_isolation_and_ownership(client, identities):
     assert client.get(f'/recommendation/{session}/state', headers=a).status_code == 404
     with database.get_connection() as conn:
         assert conn.scalar(sa.select(sa.func.count()).select_from(database.roadmap)) == 0
+
+
+def test_delete_single_history_session_checks_ownership(client, identities):
+    a, b = identities
+    first = client.post('/recommend', json=TEST_PROFILE, headers=a).json()['session_id']
+    second = client.post('/recommend', json=TEST_PROFILE, headers=a).json()['session_id']
+    assert client.delete(f'/recommendation/history/{first}').status_code == 401
+    assert client.delete(f'/recommendation/history/{first}', headers=b).status_code == 404
+    assert client.delete('/recommendation/history/not-a-uuid', headers=a).status_code == 404
+    assert len(client.get('/recommendation/history', headers=a).json()['items']) == 2
+    deleted = client.delete(f'/recommendation/history/{first}', headers=a)
+    assert deleted.status_code == 200 and deleted.json() == {'deleted': True}
+    assert client.get(f'/recommendation/{first}/state', headers=a).status_code == 404
+    assert client.delete(f'/recommendation/history/{first}', headers=a).status_code == 404
+    remaining = client.get('/recommendation/history', headers=a).json()['items']
+    assert [item['id'] for item in remaining] == [second]
 
 def test_guest_credentials_and_expiry(client, monkeypatch):
     result = client.post('/recommend', json=TEST_PROFILE).json()

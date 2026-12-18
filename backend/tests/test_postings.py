@@ -86,3 +86,24 @@ def test_rebuild_recounts_stored_days(isolated_db):
     with isolated_db.begin() as connection:
         history.record(connection, ['KZ'], now, rebuild=True)
     assert stored() == 1
+
+
+def test_every_count_uses_the_postings_open_on_the_latest_day(isolated_db):
+    now = database.now()
+    yesterday = now - timedelta(days=1)
+    rows = [row('today', published=now - timedelta(days=3), first_seen_at=yesterday, last_seen_at=now),
+            # closed yesterday: the 30-day window used to keep it
+            row('closed', company='Gone', published=now - timedelta(days=3), first_seen_at=yesterday, last_seen_at=yesterday),
+            # an older copy of a posting listed today, published later: it used to win the dedup and hide today's one
+            row('old copy', company='Beta', published=now - timedelta(days=1), first_seen_at=yesterday, last_seen_at=yesterday),
+            row('beta', company='Beta', published=now - timedelta(days=4), first_seen_at=yesterday, last_seen_at=now)]
+    with isolated_db.begin() as connection:
+        connection.execute(sa.insert(database.vacancies), rows)
+    since = now - timedelta(days=30)
+    listed = sorted(item['source_id'] for item in database.list_recent_vacancies(None, 'KZ', since))
+    assert listed == ['beta', 'today']
+    assert len(database.list_vacancy_skills('KZ', since)) == 2
+    _, _, snapshot = database.list_market('KZ', 'Data Analyst', now.date() - timedelta(days=7))
+    assert snapshot['open'] == 2
+    counts = history.daily_counts([dict(item) for item in rows], now.date())
+    assert counts[('Data Analyst', history.TOTAL)][0] == 2

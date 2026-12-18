@@ -31,6 +31,11 @@
 .bar i { display: block; height: 100%; background: var(--text-3); }
 .cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
 .cardHead h2 { margin: 0; }
+.jobFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; }
+.jobSearch { flex: 1 1 220px; min-width: 0; min-height: var(--control-md); padding: 6px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
+.jobSelect { min-height: var(--control-md); padding: 6px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
+.jobCheck { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-md); padding: 0 2px; color: var(--text-2); font-size: var(--text-ui); cursor: pointer; user-select: none; white-space: nowrap; }
+.jobCheck input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
 .jobs { margin: 0; padding: 0; list-style: none; }
 .jobs li { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
 .jobs li:first-child { border-top: 0; }
@@ -43,6 +48,7 @@
 .jobSource { flex-shrink: 0; color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; }
 .more { margin-top: 12px; min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-ui); font-weight: 550; cursor: pointer; }
 .more:hover:not(:disabled) { background: var(--bg-tertiary); }
+.phoneMore { display: none; margin-top: 8px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 550; cursor: pointer; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
 .cta h2 { margin-bottom: 4px; }
 .cta p { margin: 0; max-width: var(--measure); color: var(--text-2); line-height: var(--leading-body); }
@@ -53,12 +59,19 @@
 .error { color: var(--color-error); }
 @media (max-width: 640px) {
   .page { padding-top: 32px; }
-  .stats { grid-template-columns: 1fr; }
-  .stats div + div { border-left: 0; border-top: 1px solid var(--border); }
+  /* Data first: compact filters, the three figures in one row, lists cut to five rows. */
+  .page { gap: var(--space-4); }
+  .controls { gap: 8px 12px; }
+  .periods button { padding: 0 8px; }
+  .stats div { padding: 10px 12px; }
+  .stats dd { font-size: var(--text-h3); }
+  .table[data-collapsed] tbody tr:nth-child(n+6) { display: none; }
+  .phoneMore { display: inline-flex; align-items: center; }
   .controls select { min-width: 0; width: 100%; }
   .controls label { flex: 1 1 100%; }
   .periods { flex-wrap: wrap; }
   .card { padding: 16px; }
   .jobs li { flex-direction: column; gap: 6px; }
   .jobSide { justify-items: start; }
+  .jobSearch, .jobSelect { width: 100%; flex-basis: 100%; }
 }

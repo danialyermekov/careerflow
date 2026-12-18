@@ -19,28 +19,42 @@ def skill(day, name, open_):
     return {'day': day, 'skill': name, 'open_vacancies': open_}
 
 
-def test_build_sums_professions_per_day_and_compares_first_and_last_day():
+def test_build_sums_professions_per_day_and_compares_from_the_first_counted_day():
     totals = [total(D1, 'Data Analyst', 90, reconstructed=True), total(D1, 'Data Engineer', 10, reconstructed=True),
               total(D2, 'Data Analyst', 100, 4), total(D2, 'Data Engineer', 20, 3), total(D3, 'Data Analyst', 105, 6),
               total(D3, 'Data Engineer', 15, 1), total(D1, 'QA Engineer', 5, reconstructed=True)]
-    skills = [skill(D1, 'sql', 50), skill(D3, 'sql', 48), skill(D1, 'tableau', 10), skill(D3, 'tableau', 30),
-              skill(D3, 'rust', 1), skill(D2, 'sql', 999)]
+    skills = [skill(D1, 'sql', 999), skill(D2, 'sql', 60), skill(D3, 'sql', 48), skill(D2, 'tableau', 20),
+              skill(D3, 'tableau', 30), skill(D3, 'rust', 1)]
     result = build(totals, skills, {'open': 120}, 30)
     assert [(p['day'], p['open'], p['new'], p['reconstructed']) for p in result['series']] == [
         (D1, 105, 0, True), (D2, 120, 7, False), (D3, 120, 7, False)]
-    assert (result['updated'], result['counted_since']) == (D3, D2)
+    # The reconstructed first day is an estimate: changes start from the first counted day.
+    assert (result['updated'], result['counted_since'], result['compared_from']) == (D3, D2, D2)
     assert result['professions'] == [
-        {'profession': 'Data Analyst', 'open': 105, 'change': 15, 'series': [90, 100, 105]},
-        {'profession': 'Data Engineer', 'open': 15, 'change': 5, 'series': [10, 20, 15]}]  # QA closed: left out
+        {'profession': 'Data Analyst', 'open': 105, 'change': 5, 'series': [90, 100, 105]},
+        {'profession': 'Data Engineer', 'open': 15, 'change': -5, 'series': [10, 20, 15]}]  # QA closed: left out
     assert result['skills'] == [
-        {'skill': 'sql', 'open': 48, 'share': 0.4, 'change': round(0.4 - 50 / 105, 4)},
-        {'skill': 'tableau', 'open': 30, 'share': 0.25, 'change': round(0.25 - 10 / 105, 4)}]  # rust under 2%
+        {'skill': 'sql', 'open': 48, 'share': 0.4, 'change': round(0.4 - 60 / 120, 4)},
+        {'skill': 'tableau', 'open': 30, 'share': 0.25, 'change': round(0.25 - 20 / 120, 4)}]  # rust under 2%
     assert result['snapshot'] == {'open': 120}
 
 
+def test_a_source_joining_inside_the_window_moves_the_comparison_to_its_first_day():
+    """hh.kz joined on 16 December 2026: its postings are not market growth."""
+    totals = [total(D1, 'Project Manager', 40), total(D2, 'Project Manager', 130), total(D3, 'Project Manager', 128)]
+    skills = [skill(D1, 'jira', 20), skill(D2, 'jira', 52), skill(D3, 'jira', 64)]
+    result = build(totals, skills, {}, 30, {'freehire': D1 - timedelta(days=40), 'hh': D2})
+    assert result['compared_from'] == D2
+    assert [(row['profession'], row['change']) for row in result['professions']] == [('Project Manager', -2)]
+    assert result['skills'][0]['change'] == round(64 / 128 - 52 / 130, 4)
+    # Joined on the last day: nothing is comparable yet.
+    assert build(totals, skills, {}, 30, {'hh': D3})['professions'][0]['change'] == 0
+    assert build(totals, skills, {}, 30, {'hh': D3})['compared_from'] == D3
+
+
 def test_build_without_history():
-    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'series': [],
-                                             'professions': [], 'skills': [], 'snapshot': {'open': 0}}
+    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None,
+                                             'series': [], 'professions': [], 'skills': [], 'snapshot': {'open': 0}}
 
 
 def test_history_is_cached_per_profession_and_window():

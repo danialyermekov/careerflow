@@ -65,8 +65,12 @@ def add_application(payload: JobApplicationCreate, response: Response, user=Depe
             vacancy = database.get_vacancy(payload.source, payload.source_id)
             if not vacancy:
                 raise HTTPException(404, 'This vacancy is no longer listed. Add it by its title and link instead.')
+            description = (payload.description or '').strip() or (vacancy.get('description') or '').strip() or None
+            if description is None and vacancy.get('url'):
+                found = vacancy_import.read(vacancy['url'], stored=lambda *_: vacancy, hh=hh_vacancy, page=web_page.fetch)
+                description = (found or {}).get('description') or None
             values = {**job_applications.from_vacancy(vacancy), 'published_at': vacancy.get('published_at'),
-                      'description': (payload.description or '').strip() or None}
+                      'description': description}
         elif payload.title and payload.title.strip():
             values = {**job_applications.from_entry(payload.title, payload.company, payload.url, payload.description,
                                                     payload.skills or ()), 'published_at': payload.published_at}

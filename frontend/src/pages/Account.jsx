@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useApp } from '../context/AppContext'
-import { getRecommendationHistory, deleteAccount, clearRecommendationHistory } from '../utils/api'
+import { getRecommendationHistory, deleteAccount, clearRecommendationHistory, deleteRecommendationSession, getTelegramLink, startTelegramLink } from '../utils/api'
 import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
-import { clearLastResult, notifyHistoryCleared } from '../utils/lastResult'
-import { formatDate, formatMatchScore } from '../utils/scoring'
+import { clearLastResult, notifyHistoryCleared, readLastResult } from '../utils/lastResult'
+import { formatDateTime, formatMatchScore } from '../utils/scoring'
+
+function authProviderLabel(user, t) {
+  const raw = user?.app_metadata?.provider || user?.identities?.[0]?.provider || (user?.email ? 'email' : '')
+  const key = String(raw).toLowerCase()
+  if (key === 'google') return 'Google'
+  if (key === 'github') return 'GitHub'
+  if (key === 'email') return t.beta.providerEmail
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '—'
+}
 
 function GoogleIcon() {
   return (
@@ -87,12 +96,19 @@ export default function Account() {
   const [status, setStatus] = useState('loading')
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [deletingId, setDeletingId] = useState('')
+  const [telegram, setTelegram] = useState(null)
+  const [telegramConnecting, setTelegramConnecting] = useState(false)
+  const [telegramUrl, setTelegramUrl] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
     if (user) {
       setStatus('loading')
       getRecommendationHistory().then(data => { if (active) { setItems(data.items); setStatus('ready') } }).catch(() => { if (active) setStatus('error') })
+      Promise.resolve(typeof getTelegramLink === 'function' ? getTelegramLink() : null)
+        .then(data => { if (active && data) setTelegram(data) })
+        .catch(() => {})
     }
     return () => { active = false }
   }, [user, revision])
@@ -107,7 +123,32 @@ export default function Account() {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
     try { await clearRecommendationHistory(); setItems([]); clearLastResult(); notifyHistoryCleared() } catch { setError(t.beta.loadError) }
   }
+  const removeItem = async item => {
+    if (!window.confirm(t.beta.deleteHistoryItemConfirm)) return
+    setDeletingId(item.id); setError('')
+    try {
+      await deleteRecommendationSession(item.id)
+      setItems(prev => {
+        const next = prev.filter(entry => entry.id !== item.id)
+        if (readLastResult() === item.results?.session_id) clearLastResult()
+        if (!next.length) notifyHistoryCleared()
+        return next
+      })
+    } catch { setError(t.beta.deleteHistoryError) }
+    finally { setDeletingId('') }
+  }
+  const connectTelegram = async () => {
+    const tab = window.open('', '_blank')
+    setTelegramConnecting(true); setError('')
+    try {
+      const { url } = await startTelegramLink()
+      setTelegramUrl(url)
+      if (tab) { tab.opener = null; tab.location.href = url } else window.location.href = url
+    } catch { tab?.close(); setError(t.applications?.telegram?.error || t.beta.loadError) }
+    finally { setTelegramConnecting(false) }
+  }
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email
+  const provider = authProviderLabel(user, t)
   return (
     <main className="betaPage productPage">
       <header className="publicHeading">
@@ -118,6 +159,33 @@ export default function Account() {
         <a href="/#profile" className="v3PrimaryBtn">{t.results.newAnalysis}</a>
       </header>
 
+      <section className="betaCard" aria-label={t.beta.account}>
+        <dl className="accountDetails">
+          <div>
+            <dt>{t.beta.signInMethod}</dt>
+            <dd>{provider}</dd>
+          </div>
+          <div>
+            <dt>{t.beta.telegramStatus}</dt>
+            <dd>
+              <span>{telegram?.linked ? t.beta.telegramLinked : t.beta.telegramNotLinked}</span>
+              {telegram?.linked
+                ? <a href="/#applications">{t.beta.telegramManage}</a>
+                : telegram?.available
+                  ? <button type="button" className="accountInlineBtn" disabled={telegramConnecting} onClick={connectTelegram}>
+                      {telegramConnecting ? t.beta.loading : t.beta.telegramConnect}
+                    </button>
+                  : <a href="/#applications">{t.beta.telegramConnect}</a>}
+            </dd>
+          </div>
+        </dl>
+        {telegramUrl && !telegram?.linked && (
+          <p className="accountTelegramLink">
+            <a href={telegramUrl} target="_blank" rel="noopener noreferrer">{t.applications?.telegram?.openBot || t.beta.telegramConnect} ↗</a>
+          </p>
+        )}
+      </section>
+
       <section className="betaCard" aria-labelledby="account-history-title" aria-busy={status === 'loading' || undefined}>
         <h2 id="account-history-title">{t.results.historyTitle}</h2>
         <p className="publicNote">{t.beta.historyNote}</p>
@@ -127,9 +195,12 @@ export default function Account() {
         {items.length > 0 && (
           <ul className="accountHistoryList">
             {items.map(item => {
-              const profession = item.selectedProfession || item.top_profession || item.results?.top_profession
+              const profession = item.top_profession || item.results?.top_profession || item.selectedProfession
               const score = item.results?.final_scores?.[profession]
               const doneCount = item.progress?.done?.length ?? 0
+              const skillsCount = typeof item.skillsCount === 'number'
+                ? item.skillsCount
+                : Array.isArray(item.results?._formData?.skills) ? item.results._formData.skills.length : null
               const hasValidDate = item.createdAt && !Number.isNaN(new Date(item.createdAt).getTime())
               return (
                 <li key={item.id} className="accountHistoryRow">
@@ -137,11 +208,21 @@ export default function Account() {
                     <a className="accountHistoryLink" href={`/#results/${item.results.session_id}`}>
                       {t.professions[profession] || profession}
                     </a>
-                    {hasValidDate && <time dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>}
+                    {hasValidDate && <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>}
                   </div>
                   <span className="accountHistoryMeta">
+                    {skillsCount != null && <span>{t.shell.skillsCount(skillsCount)}</span>}
                     {typeof score === 'number' && <strong>{formatMatchScore(score, lang)}</strong>}
                     <span>{doneCount} {t.beta.savedProgress}</span>
+                    <button
+                      type="button"
+                      className="accountHistoryDelete"
+                      disabled={deletingId === item.id}
+                      aria-label={t.beta.deleteHistoryItem}
+                      onClick={() => removeItem(item)}
+                    >
+                      {deletingId === item.id ? t.beta.loading : t.beta.deleteItem}
+                    </button>
                   </span>
                 </li>
               )

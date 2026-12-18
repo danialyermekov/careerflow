@@ -40,6 +40,7 @@ def test_plan_is_complete_in_every_language(skill):
             assert isinstance(item.get('signup', False), bool)
         for task in topic['tasks']:
             assert set(task['prompt']) == set(learning.LANGS) and all(task['prompt'].values())
+            assert set(task['hint']) == set(learning.LANGS) and all(task['hint'].values())
 
 
 @pytest.mark.parametrize('skill', PLANS)
@@ -101,6 +102,7 @@ def test_api_serves_localized_plans_without_solutions(client):
     assert langs == sorted(langs, key=('kk', 'ru', 'en').index)
     task = topic['tasks'][0]
     assert task['expected']['columns'] == 2 and task['expected']['rows'][0] == ['Aigerim', 'Almaty']
+    assert task['hint']
 
     py_body = client.get('/learning-plans/python', params={'lang': 'kk'}).json()
     assert 'solution' not in json.dumps(py_body)
@@ -113,6 +115,14 @@ def test_api_serves_localized_plans_without_solutions(client):
     assert py_task['function'] == 'total_with_vat'
     assert py_task['starter'].startswith('def total_with_vat')
     assert py_task['cases'][0]['expected'] == 11200
+    assert py_task['hint']
+
+    sql_sol = client.get(f"/learning-plans/sql/tasks/{task['id']}/solution")
+    assert sql_sol.status_code == 200 and 'SELECT' in sql_sol.json()['solution']
+    py_sol = client.get(f"/learning-plans/python/tasks/{py_task['id']}/solution")
+    assert py_sol.status_code == 200 and 'def total_with_vat' in py_sol.json()['solution']
+    assert client.get('/learning-plans/sql/tasks/no-such-task/solution').status_code == 404
+    assert client.get('/learning-plans/cobol/tasks/any/solution').status_code == 404
 
     assert client.get('/learning-plans/cobol').status_code == 404
     assert client.get('/learning-plans/python', params={'lang': 'de'}).status_code == 422

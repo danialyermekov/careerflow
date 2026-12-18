@@ -4,9 +4,16 @@ import { parseResume } from '../utils/api'
 import { ButtonSpinner } from '../components/Skeleton'
 import styles from './Form.module.css'
 import { DEMO_PROFILE } from '../utils/demoProfile'
+import { CANONICAL_SKILLS } from '../data/skills'
+import { PROFESSION_NAMES } from '../data/professionPages'
+import { skillLabel } from '../components/VacancyMatches'
+import { useMarket } from '../utils/useMarketData'
 
-// Autocomplete suggestions list - add as many as you want here
-const SKILL_SUGGESTIONS = [
+const QUICK_SKILLS = ['Python', 'SQL', 'React', 'Git', 'PostgreSQL']
+const PROFESSION_SKILLS_SHOWN = 10
+
+// Every skill the vacancy collector recognises, then common tools it folds into them (Pandas, Keras...).
+const EXTRA_SUGGESTIONS = [
   'Python', 'Java', 'JavaScript', 'TypeScript', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'Swift',
   'SQL', 'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Elasticsearch',
   'TensorFlow', 'PyTorch', 'Keras', 'scikit-learn', 'XGBoost', 'LightGBM', 'CatBoost',
@@ -18,6 +25,16 @@ const SKILL_SUGGESTIONS = [
   'R', 'MATLAB', 'Scala', 'Julia',
   'API Design', 'REST', 'GraphQL', 'Microservices', 'System Design', 'Agile', 'Scrum',
 ]
+const SKILL_SUGGESTIONS = [...new Map([...CANONICAL_SKILLS.map(skillLabel), ...EXTRA_SUGGESTIONS]
+  .map(skill => [skill.toLowerCase(), skill])).values()]
+
+// Enter on a half-typed word takes the suggestion it starts ("Statist" -> "Statistics"); a word that is no
+// suggestion's start stays as typed, so skills outside the list can still be added.
+export const completeSkill = (typed, suggestions) => {
+  const text = typed.trim().toLowerCase()
+  if (!text || suggestions.some(skill => skill.toLowerCase() === text)) return typed
+  return suggestions.find(skill => skill.toLowerCase().startsWith(text)) || typed
+}
 
 const ROLE_PATTERNS = [
   'Data Scientist',
@@ -45,6 +62,11 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   const [parsedResume, setParsedResume] = useState({ skills: [], role: '', fileName: '' })
   const [resumeNotice, setResumeNotice] = useState('')
   const [resumeLoading, setResumeLoading] = useState(false)
+  const [target, setTarget] = useState('')
+  const targetMarket = useMarket(target || null)
+  const targetSkills = targetMarket.status === 'done'
+    ? targetMarket.data.skills.slice(0, PROFESSION_SKILLS_SHOWN).map(item => skillLabel(item.skill)) : []
+  const quickSkills = target ? targetSkills : QUICK_SKILLS
 
   const acRef      = useRef(null)
   const inputRef   = useRef(null)
@@ -124,7 +146,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     if (['Enter', ',', 'Tab'].includes(e.key)) {
       if (e.key === 'Tab' && !skillInput.trim()) return
       e.preventDefault()
-      if (skillInput.trim()) addSkill(skillInput)
+      if (skillInput.trim()) addSkill(e.key === 'Enter' ? completeSkill(skillInput, acFiltered) : skillInput)
     }
     if (e.key === 'Backspace' && !skillInput && form.skills.length) {
       set('skills', form.skills.slice(0, -1))
@@ -321,9 +343,21 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                 </span>)}
               </div>
 
-              {/* Quick suggestions - popular skills */}
+              {/* Quick suggestions: popular skills, or the skills a chosen profession's vacancies ask for most */}
+              <div className={styles.targetRow}>
+                <label htmlFor="target-profession">{t.form.target.label}</label>
+                <select id="target-profession" className={styles.targetSelect} value={target} onChange={e => setTarget(e.target.value)}>
+                  <option value="">{t.form.target.none}</option>
+                  {PROFESSION_NAMES.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+                {target && targetSkills.length > 0 && (
+                  <button type="button" className={styles.skillQuickBtn} onClick={() => mergeSkills(targetSkills)}>{t.form.target.addAll}</button>
+                )}
+              </div>
+              {target && targetMarket.status === 'loading' && <p className={styles.hint}>{t.form.target.loading}</p>}
+              {target && targetMarket.status === 'done' && <p className={styles.hint}>{t.form.target.hint}</p>}
               <div className={styles.skillQuick}>
-                {['Python', 'SQL', 'React','Git','PostgreSQL'].map(s => {
+                {quickSkills.map(s => {
                   const already = form.skills.map(x => x.toLowerCase()).includes(s.toLowerCase())
                   return (
                     <button

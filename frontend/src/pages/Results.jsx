@@ -23,6 +23,7 @@ import HistoryFeedbackPanel from './results/HistoryFeedbackPanel'
 import AdvisorDrawer from './results/AdvisorDrawer'
 import VacancyMatches, { skillLabel } from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
+import { professionPath } from '../data/professionPages'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
@@ -93,7 +94,7 @@ const formatCoursePrice = (course, t) => {
   const labels = t.results.courseFilters || {}
   const numeric = Number(course?.price)
   if (type === 'free' && course?.access === 'audit') return t.results.freeAudit
-  if (type === 'free') return labels.free || 'Free'
+  if (type === 'free') return labels.freeCourse || labels.free || 'Free'
   if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${t.review.pointsValue(numeric)} ${course.currency}`
   if (type === 'paid' || numeric > 0) return `${labels.paid || 'Paid'} · ${t.results.verifyPrice}`
   return ''
@@ -705,7 +706,7 @@ function ScoringFormulaHeader({ results, profession, t }) {
 // Practice pages linked from the learning plan and the PDF.
 const PRACTICE_PAGES = { sql: '/learn', python: '/learn/python' }
 
-export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
+export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider } = useApp()
   const { user } = useAuth()
   const [stateLoaded, setStateLoaded] = useState(false)
@@ -721,6 +722,23 @@ export default function Results({ results: initialResults, formData, onBack, onR
     updatePageMetadata('results', t, lang, titles[tab])
   }, [tab, t, lang])
   const feedbackDisclosure = useRef(null)
+  // The More menu is a <details>: it closes on a click outside it, on Escape, after a choice and on a tab change.
+  const moreMenu = useRef(null)
+  useEffect(() => {
+    const close = event => {
+      const menu = moreMenu.current
+      if (!menu?.open) return
+      if (event.type === 'keydown') {
+        if (event.key !== 'Escape') return
+        menu.open = false
+        menu.querySelector('summary')?.focus()
+      } else if (!menu.contains(event.target)) menu.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
+  }, [])
+  useEffect(() => { if (moreMenu.current) moreMenu.current.open = false }, [tab])
   const careerHeading = useRef(null)
   const detailFocusRequested = useRef(false)
   useEffect(() => {
@@ -1042,7 +1060,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
   
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // 'end' keeps the newest message and its action buttons just above the composer.
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages])
 
   useEffect(() => {
@@ -1226,8 +1245,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
       const current = Array.isArray(profile.skills) ? profile.skills : []
       const known = new Set(current.map(skillKey))
       const added = (action.skills || []).filter(skill => !known.has(skillKey(skill))).map(cap)
-      if (!added.length || !onEditProfile) return false
-      onEditProfile({ ...profile, skills: [...current, ...added] })
+      if (!added.length || !(onRecalculate || onEditProfile)) return false
+      // The button says "add and redo the analysis", so it runs the analysis; without that handler the form opens.
+      const next = { ...profile, skills: [...current, ...added] }
+      if (onRecalculate) onRecalculate({ ...next, lang })
+      else onEditProfile(next)
     } else if (action.action === 'track_application' && user && action.source && action.source_id) {
       return trackApplication({ source: action.source, source_id: action.source_id })
         .then(() => { track('application_added', 'assistant', action.source); return true })
@@ -1246,7 +1268,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
       lines.push(catLabel(cat).toUpperCase())
       skills.forEach(s => {
         lines.push(`  - ${cap(s.skill)}`)
-        s.courses.forEach(c => lines.push(`    ${c.title} (${c.platform})`))
+        s.courses.forEach(c => {
+          const url = getCourseProviderUrl(c)
+          lines.push(`    ${c.title} (${c.platform})${url ? `: ${url}` : ''}`)
+        })
       })
     })
     copyText(`${t.results.roadmap}: ${profLabel(activeProfName)}\n\n` + lines.join('\n'))
@@ -1357,7 +1382,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [courseFilters, lang, gapSkillsList, rawRoadmap])
 
   const handleShare = () => {
-    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'} · CareerFlow · https://careerflow.live`
+    const text = `${t.results.selectedCareer}: ${profLabel(activeProfName)} · ${t.review.scoreTitle}: ${activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'} · CareerFlow · https://careerflow.live${professionPath(activeProfName)}`
     if (navigator.share) {
       navigator.share({ title: 'CareerFlow', text }).catch(() => {})
     } else {
@@ -1601,7 +1626,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               <strong class="rm-title">${esc(c.title)}</strong>
               <span class="rm-meta">${esc(c.platform)} · ${esc(t.results.courseLanguages?.[c.language] || c.language)} · ${esc(t.results.courseFilters?.levels?.[c.level] || c.level)} · ${esc(formatCoursePrice(c, t))} ${rating}${reviews}</span>
               <span class="rm-meta">${esc(c.certificate ? t.results.courseFilters.withCertificate : t.results.courseFilters.withoutCertificate)}</span>
-              <a href="${getCourseProviderUrl(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${esc(c.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', c.platform || t.results.courseFilters.platform))}</a>
+              <a class="rm-practice" href="${getCourseProviderUrl(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">${esc(c.url ? t.results.openCourse : t.results.openCourseSearch.replace('{provider}', c.platform || t.results.courseFilters.platform))}: ${getCourseProviderUrl(c).replace(/^https?:\/\//, '').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>
             </div>`
           }).join('')}
         </div>
@@ -1703,7 +1728,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="section-title">${t.results.pdfAllScores}</div>
       <div class="all-scores">${allScoreLines}</div>
       <div class="section-title">${t.results.pdfScores}</div>
-      <div class="scores">${scoreLines}</div><p>${esc(t.review.normalization)}</p><a href="${window.location.origin}/#methodology">${esc(t.review.sources)}</a>
+      <div class="scores">${scoreLines}</div>
       <div class="section-title">${t.results.pdfSkillGap}</div>
       <div class="gap-summary">${gapRows}</div><p>${esc(t.review.coverageNote)}</p>
       ${marketSection}
@@ -1711,7 +1736,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <div class="section-title">${t.results.pdfProgress}</div>
       <div class="progress-line"><span>${esc(t.results.roadmapProgress(doneRoadmapSteps, totalRoadmapSteps))}</span><p>${esc(t.review.manualProgress)}</p></div>
       ${closerSection}
-      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p><p>${esc(t.results.courseCatalogNote)}</p>
+      <div class="section-title">${t.results.pdfRoadmap}</div><p>${esc(t.review.roadmapNote)}</p>
       ${roadmapSections}
       <div class="footer">${t.results.pdfGenerated}</div>
     </div>
@@ -1778,9 +1803,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
       knownNow: nowCoverage?.known.length ?? null,
       totalNow: nowCoverage?.total ?? null,
       vacanciesBefore: previous.results?.demand_scores?.[activeProfName]?.vacancies ?? null,
-      vacanciesNow: activeProf?.vacancy_count ?? matches?.data?.total ?? null,
+      vacanciesNow: market?.data?.snapshot?.open ?? matches?.data?.total ?? activeProf?.vacancy_count ?? null,
     }
-  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total])
+  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
 
   const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
@@ -1812,14 +1837,15 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button type="button" className={styles.barButton} onClick={handleShare}>
             {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
-          <details className={styles.actionsDisclosure}>
+          <details className={styles.actionsDisclosure} ref={moreMenu}>
           <summary>{t.shell.more}</summary>
-          <div className={styles.actionsMenu}>
+          <div className={styles.actionsMenu} onClick={event => { if (event.target.closest('button:not(:disabled)')) moreMenu.current.open = false }}>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
           <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
             <CheckIcon size={14}/>
             {savedCurrent ? t.results.savedResult : t.results.saveResult}
           </button>
+          <small className={styles.actionHint}>{user ? t.results.saveResultHint : t.results.saveResultGuest}</small>
           <button className={styles.actionBtn} onClick={handleCopyRoadmap}>
             {copied === 'roadmap' ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
@@ -1851,7 +1877,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <h1 className="visuallyHidden" ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
         {hasNotice ? <div className={styles.sessionNotice}>
             {isDemo && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
-            {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
+            {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
+              <a className={styles.guestSignIn} href="#login" onClick={() => {
+                if (!['#login', '#account'].includes(window.location.hash)) {
+                  sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
+                }
+              }}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
             {persistenceError && <p role="alert">{t.beta.saveError}</p>}
           </div> : <span hidden />}
@@ -1859,7 +1890,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>
 
           {/* ─ BEST MATCH ─ */}
-          {tab === 'history' && <HistoryFeedbackPanel results={results} profession={activeProfName} history={history} loading={historyLoading} user={user} t={t} lang={lang} profLabel={profLabel}
+          {tab === 'history' && <HistoryFeedbackPanel results={results} history={history} loading={historyLoading} user={user} t={t} lang={lang} profLabel={profLabel}
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}

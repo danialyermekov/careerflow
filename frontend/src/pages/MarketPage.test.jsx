@@ -19,8 +19,9 @@ afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMo
 
 const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
 const day = (date, open, reconstructed = false) => ({ day: date, open, new: reconstructed ? 0 : 3, reconstructed })
+const counted = series => series.find(point => !point.reconstructed)?.day ?? null
 const market = (series, extra = {}) => ({
-  days: 30, updated: '2026-12-17T06:00:00Z', counted_since: series.find(point => !point.reconstructed)?.day ?? null, series,
+  days: 30, updated: '2026-12-17T06:00:00Z', counted_since: counted(series), compared_from: counted(series), series,
   professions: [
     { profession: 'Data Analyst', open: 103, change: -3, series: [106, 100, 103].slice(-series.length) },
     { profession: 'QA Engineer', open: 199, change: -4, series: [203, 190, 199].slice(-series.length) },
@@ -64,19 +65,44 @@ test('filters by place and entry level, keeps them in the address and explains t
   window.history.replaceState({}, '', '/')
 })
 
-test('hides changes until two days were counted, then measures them from the first counted day', async () => {
+test('hides changes until two days were counted, then measures them from the first comparable day', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645)]))
   await render(<MarketPage />)
   const text = translations.en.shell.marketPage
-  expect(container.textContent).not.toContain(text.columns.change)
+  expect([...container.querySelectorAll('thead th')].map(node => node.textContent)).not.toContain(text.columns.change)
   expect(container.textContent).toContain(text.shortHistory('December 16'))
+})
 
+test('changes are measured from the day the server names, after a reconstructed day', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700, true), day('2026-12-16', 3645), day('2026-12-17', 3660)]))
-  await act(async () => container.querySelector('[aria-pressed="false"]').click())
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
   const professions = container.querySelector('[aria-labelledby="market-professions"]')
   expect([...professions.querySelectorAll('tbody td[data-change]')].map(node => node.textContent)).toEqual(['+3', '+9'])
-  // The first day of the window is reconstructed, so skill changes stay hidden.
-  expect(container.querySelector('[aria-labelledby="market-skills"]').textContent).not.toContain(text.columns.change)
+  expect(professions.textContent).toContain(text.changeNote('December 16'))
+  expect(container.querySelector('[aria-labelledby="market-skills"]').textContent).toContain(text.columns.change)
+})
+
+test('a source connected on the last day hides changes instead of showing its postings as growth', async () => {
+  const series = [day('2026-12-15', 3300), day('2026-12-16', 3400), day('2026-12-17', 3650)]
+  api.getMarket.mockResolvedValue(market(series, { compared_from: '2026-12-17' }))
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  expect([...container.querySelectorAll('thead th')].map(node => node.textContent)).not.toContain(text.columns.change)
+  expect(container.textContent).toContain(text.shortHistory('December 17'))
+})
+
+test('the period choice appears only once history is longer than a week', async () => {
+  const text = translations.en.shell.marketPage
+  const period = () => container.querySelector(`[role="group"][aria-label="${text.period}"]`)
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 3700), day('2026-12-16', 3645)]))
+  await render(<MarketPage />)
+  expect(period()).toBeNull()
+  act(() => root.unmount()); root = createRoot(container)
+  const week = Array.from({ length: 8 }, (_, index) => day(`2026-12-${String(10 + index).padStart(2, '0')}`, 3600 + index))
+  api.getMarket.mockResolvedValue(market(week))
+  await render(<MarketPage />)
+  expect(period()).not.toBeNull()
 })
 
 test('each profession in the table links to its own page', async () => {
@@ -87,7 +113,7 @@ test('each profession in the table links to its own page', async () => {
 })
 
 test('choosing a profession loads its own history and the period can be changed', async () => {
-  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarket.mockResolvedValue(market(Array.from({ length: 8 }, (_, index) => day(`2026-12-${10 + index}`, 3600))))
   await render(<MarketPage />, 'ru')
   const select = container.querySelector('select')
   await act(async () => {
@@ -146,4 +172,69 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   await act(async () => list.querySelector('button').click())
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 1, limit: 20 })
   expect([...list.querySelectorAll('li a')].map(a => a.textContent)).toEqual(['Junior Analyst', 'Intern'])
+})
+
+test('long lists are cut to five rows on a phone until the reader opens them', async () => {
+  const skills = ['sql', 'python', 'git', 'docker', 'excel', 'tableau', 'java'].map((skill, index) => ({ skill, open: 100 - index, share: .1, change: 0 }))
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)], { skills }))
+  await render(<MarketPage />)
+  const card = container.querySelector('[aria-labelledby="market-skills"]')
+  expect(card.querySelector('table').hasAttribute('data-collapsed')).toBe(true)
+  const more = [...card.querySelectorAll('button')].find(button => button.textContent === translations.en.shell.marketPage.showMore(2))
+  await act(async () => more.click())
+  expect(card.querySelector('table').hasAttribute('data-collapsed')).toBe(false)
+  expect([...card.querySelectorAll('button')].some(button => button.textContent.startsWith('Show'))).toBe(false)
+})
+
+test('vacancy list formats salaries and sends server-side search, salary and source filters with pagination', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockImplementation(async params => {
+    if (params.q === 'Kaspi' && params.hasSalary && params.source === 'hh') {
+      return params.offset === 0
+        ? { total: 2, offset: 0, items: [job('Kaspi Analyst', { company: 'Kaspi.kz', source: 'hh', salary_min: 900000, salary_currency: 'KZT', salary_period: 'month' })] }
+        : { total: 2, offset: 1, items: [job('Kaspi Senior', { company: 'Kaspi.kz', source: 'hh', salary_min: 1200000, salary_currency: 'KZT', salary_period: 'month' })] }
+    }
+    return {
+      total: 1, offset: 0,
+      items: [job('Analyst', { salary_min: 800000, salary_max: 1000000, salary_currency: 'KZT', salary_period: 'month', source: 'hh' })],
+    }
+  })
+  await render(<MarketPage />, 'ru')
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  expect(list.textContent).toMatch(/800\s?000/)
+  expect(list.textContent).toContain('/мес.')
+
+  const search = list.querySelector('input[type="search"]')
+  const sourceSelect = list.querySelector('select')
+  const salaryCheck = list.querySelector('input[type="checkbox"]')
+  await act(async () => {
+    const nativeInput = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    nativeInput.call(search, 'Kaspi')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  await act(async () => {
+    sourceSelect.value = 'hh'
+    sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await act(async () => { salaryCheck.click() })
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
+  })
+  const moreBtn = list.querySelector('button')
+  await act(async () => moreBtn.click())
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 1, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
+  })
+})
+
+test('landing links all 20 profession cards to /professions/<slug>', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
+  await render(<Hero onStart={() => {}} onDemo={() => {}} />, 'en')
+  const links = [...container.querySelectorAll('#career-tracks a')]
+  expect(links).toHaveLength(20)
+  expect(links.every(link => link.getAttribute('href').startsWith('/professions/'))).toBe(true)
+  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
+  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/ui-ux-designer')
 })

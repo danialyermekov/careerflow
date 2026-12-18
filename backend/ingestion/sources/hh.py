@@ -21,7 +21,10 @@ from datetime import datetime
 
 import httpx
 
-from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title
+import re
+
+from application.vacancy_import import text_of
+from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title, without_company_skills
 from ingestion.record import Vacancy
 
 NAME = 'hh'
@@ -36,6 +39,15 @@ ROLES = ('96', '160', '156', '165', '164', '10', '150', '148', '124', '113', '11
          '73', '34')
 EXPERIENCE = ('noExperience', 'between1And3', 'between3And6', 'moreThan6')
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
+# The level a title states wins over the one read from required experience: hh files a "Senior Data Analyst"
+# asking for 3-6 years under the same experience as a middle one.
+TITLE_LEVELS = (
+    ('Senior', re.compile(r'(?<!\w)(?:senior|sr\.?|lead|team\s*lead|tech\s*lead|principal|staff|head|chief|'
+                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид)(?!\w)', re.IGNORECASE)),
+    ('Mid-level', re.compile(r'(?<!\w)(?:middle|mid)(?!\w)', re.IGNORECASE)),
+    ('Entry-level', re.compile(r'(?<!\w)(?:junior|jr\.?|intern(?:ship)?|trainee|младш\w*|стаж[её]р\w*|джун\w*)(?!\w)',
+                               re.IGNORECASE)),
+)
 YEARS = {'noExperience': 'none', 'between1And3': '1-3', 'between3And6': '3-6', 'moreThan6': '6+'}
 PERIODS = {'MONTH': 'month', 'HOUR': 'hour'}
 CURRENCIES = {'RUR': 'RUB'}
@@ -108,11 +120,12 @@ def parse(item: dict) -> Vacancy | None:
     url = item.get('alternate_url')
     if not profession or not url or item.get('archived'):
         return None
+    company = (item.get('employer') or {}).get('name') or None
     if '_skills' in item:
-        skills, nice_skills = item['_skills']
+        skills, nice_skills = (without_company_skills(tuple(found), company) for found in item['_skills'])
     else:
         key_skills = ', '.join(str(skill.get('name') or '') for skill in item.get('key_skills') or [])
-        skills, nice_skills = extract_skill_sections(title, item.get('description'))
+        skills, nice_skills = extract_skill_sections(title, item.get('description'), company=company)
         tagged = tuple(skill for skill in extract_skills(key_skills) if skill not in skills)
         skills, nice_skills = skills + tagged, tuple(skill for skill in nice_skills if skill not in tagged)
     formats = {str(entry.get('id')) for entry in item.get('work_format') or []}
@@ -120,12 +133,11 @@ def parse(item: dict) -> Vacancy | None:
     salary = item.get('salary_range') or item.get('salary') or {}
     mode = (salary.get('mode') or {}).get('id')
     currency = str(salary.get('currency') or '').upper()
-    employer = item.get('employer') or {}
     return Vacancy(
         source=NAME,
         source_id=str(item['id']),
         title=title,
-        company=employer.get('name') or None,
+        company=company,
         url=url,
         profession=profession,
         skills=tuple(skills),
@@ -134,7 +146,7 @@ def parse(item: dict) -> Vacancy | None:
         worldwide=False,
         location_country=None if remote else 'KZ',
         eligible_countries=('KZ',),
-        seniority=SENIORITY.get((item.get('experience') or {}).get('id') or ''),
+        seniority=seniority(title, (item.get('experience') or {}).get('id') or ''),
         experience=YEARS.get((item.get('experience') or {}).get('id') or ''),
         salary_min=_int(salary.get('from')),
         salary_max=_int(salary.get('to')),
@@ -142,7 +154,18 @@ def parse(item: dict) -> Vacancy | None:
         # Older postings have no mode; hh's salary was monthly before modes existed.
         salary_period=PERIODS.get(mode or 'MONTH') if salary.get('from') or salary.get('to') else None,
         published_at=_date(item.get('published_at')),
+        description=text_of(item.get('description')) or None,
     )
+
+
+def seniority(title: str, experience: str) -> str | None:
+    """The level a title names (the first of TITLE_LEVELS that matches), else the one hh's experience implies.
+
+    A posting asking for no experience stays entry level: "Senior" there is a misnomer, not a requirement."""
+    if experience == 'noExperience':
+        return SENIORITY[experience]
+    named = next((label for label, pattern in TITLE_LEVELS if pattern.search(title)), None)
+    return named or SENIORITY.get(experience)
 
 
 def _title(item: dict) -> str:
