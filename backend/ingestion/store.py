@@ -22,8 +22,13 @@ def merge_duplicates(items: Iterable[Vacancy]) -> list[Vacancy]:
     for item in items:
         key = (item.source, item.source_id)
         if key in merged:
-            countries = tuple(sorted(set(merged[key].eligible_countries) | set(item.eligible_countries)))
-            item = replace(merged[key], eligible_countries=countries)
+            # Each country search judges the posting for its own candidates: a Moscow office job is "not open" to the
+            # Kazakhstan search and in Russia to the Russian one. The merged row keeps what any search found.
+            first = merged[key]
+            item = replace(first, eligible_countries=tuple(sorted(set(first.eligible_countries) | set(item.eligible_countries))),
+                           worldwide=first.worldwide or item.worldwide,
+                           location_country=first.location_country or item.location_country,
+                           location_city=first.location_city or item.location_city)
         merged[key] = item
     return list(merged.values())
 
@@ -45,16 +50,23 @@ def purge(connection: sa.Connection, now: datetime) -> int:
     return result.rowcount or 0
 
 
-def purge_unseen(connection: sa.Connection, source: str, seen_at: datetime) -> int:
-    """Delete `source`'s postings this run did not see (for sources whose terms require closed postings to go)."""
-    result = connection.execute(sa.delete(vacancies).where(vacancies.c.source == source, vacancies.c.last_seen_at < seen_at))
+def purge_unseen(connection: sa.Connection, source: str, seen_at: datetime, url_prefixes: Iterable[str] | None = None) -> int:
+    """Delete `source`'s postings this run did not see (for sources whose terms require closed postings to go).
+    With `url_prefixes`, only postings whose link starts with one of them: the sites this run read in full."""
+    conditions = [vacancies.c.source == source, vacancies.c.last_seen_at < seen_at]
+    if url_prefixes is not None:
+        conditions.append(sa.or_(*[vacancies.c.url.startswith(prefix) for prefix in url_prefixes]))
+    result = connection.execute(sa.delete(vacancies).where(*conditions))
     return result.rowcount or 0
 
 
-def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
-    """source_id -> (skills, nice skills) of `source`'s stored postings, so a run reads only new postings in full."""
-    query = sa.select(vacancies.c.source_id, vacancies.c.skills, vacancies.c.nice_skills).where(vacancies.c.source == source)
-    return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ())) for row in connection.execute(query)}
+def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """source_id -> (skills, nice skills, countries that may apply) of `source`'s stored postings, so a run reads only
+    new postings in full and keeps what was read from the text of the others."""
+    query = sa.select(vacancies.c.source_id, vacancies.c.skills, vacancies.c.nice_skills,
+                      vacancies.c.eligible_countries).where(vacancies.c.source == source)
+    return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ()), tuple(row.eligible_countries or ()))
+            for row in connection.execute(query)}
 
 
 def _row(item: Vacancy, seen_at: datetime) -> dict:

@@ -1,6 +1,8 @@
-"""HeadHunter (hh.kz) through its API, with CareerFlow's approved application (December 2026).
+"""HeadHunter (hh.kz, hh.ru) through its API, with CareerFlow's approved application (December 2026).
 
-Searched: vacancies located in Kazakhstan (`area=40`) in the IT professional roles below. The API needs the
+Searched: vacancies located in each collected country (Kazakhstan `area=40` on hh.kz, Russia `area=113` on hh.ru)
+in the IT professional roles below. A Russian posting counts for Kazakhstan only when it is remote and its text says
+a candidate there may take it (ingestion.eligibility). The API needs the
 application token (HH_ACCESS_TOKEN; it does not expire) and an `HH-User-Agent` with the developer's contact
 (HH_CONTACT_EMAIL); without them the source is skipped, not failed.
 
@@ -17,20 +19,23 @@ posting's detail is read once, when it first appears, and its stored skills are 
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 import re
 
 from domain.postings import normalize_city
+from ingestion.eligibility import open_to_kazakhstan
+from application.vacancy_import import text_of
 from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title, without_company_skills
 from ingestion.record import Vacancy
 
 NAME = 'hh'
 API = 'https://api.hh.ru'
-AREA = '40'  # Kazakhstan
-HOST = 'hh.kz'  # links (alternate_url) point at the Kazakhstan site
+AREAS = {'KZ': '40', 'RU': '113'}
+HOSTS = {'KZ': 'hh.kz', 'RU': 'hh.ru'}  # links (alternate_url) point at the country's own site
+AREA, HOST = AREAS['KZ'], HOSTS['KZ']
 PER_PAGE = 100
 DEPTH = 2000  # the API returns at most this many results of one search
 # Professional roles of the "Information technology" category that map to CareerFlow professions; left out:
@@ -38,6 +43,8 @@ DEPTH = 2000  # the API returns at most this many results of one search
 ROLES = ('96', '160', '156', '165', '164', '10', '150', '148', '124', '113', '114', '112', '116', '121', '104', '107',
          '73', '34')
 EXPERIENCE = ('noExperience', 'between1And3', 'between3And6', 'moreThan6')
+RECENT = timedelta(days=30)  # a search still too deep by experience is split by publication time, newest month first
+MIN_WINDOW = timedelta(hours=1)  # narrower windows are not split further
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
 # The level a title states wins over the one read from required experience: hh files a "Senior Data Analyst"
 # asking for 3-6 years under the same experience as a middle one.
@@ -59,9 +66,9 @@ class Client:
         self._client, self._pause, self._sleep = client, pause, sleep
         self._headers = {'Authorization': f'Bearer {token}', 'HH-User-Agent': f'CareerFlow/1.0 ({contact})'}
 
-    def get(self, path: str, params: dict | None = None) -> httpx.Response:
+    def get(self, path: str, params: dict | None = None, host: str = HOST) -> httpx.Response:
         for attempt in range(3):
-            response = self._client.get(f'{API}{path}', params={**(params or {}), 'host': HOST}, headers=self._headers)
+            response = self._client.get(f'{API}{path}', params={**(params or {}), 'host': host}, headers=self._headers)
             self._sleep(self._pause)
             if response.status_code != 429 and response.status_code < 500:
                 break
@@ -71,47 +78,84 @@ class Client:
         return response
 
 
-def search(api: Client) -> Iterator[dict]:
-    """Every open posting of the IT roles in Kazakhstan, once each. A role with more postings than one search can
-    reach is read once per experience level instead."""
+def search(api: Client, country: str = 'KZ') -> Iterator[dict]:
+    """Every open posting of the IT roles in `country`, once each, marked with the country as `_country`. A search
+    finding more postings than one search can reach (DEPTH) is split by experience level, then by publication time."""
     seen: set[str] = set()
+    host = HOSTS[country]
     for role in ROLES:
-        base = {'area': AREA, 'professional_role': role, 'per_page': PER_PAGE, 'order_by': 'publication_time'}
-        first = api.get('/vacancies', {**base, 'page': 0}).json()
-        searches = [base] if first.get('found', 0) <= DEPTH else [{**base, 'experience': level} for level in EXPERIENCE]
-        for params in searches:
+        base = {'area': AREAS[country], 'professional_role': role, 'per_page': PER_PAGE, 'order_by': 'publication_time'}
+        for params, first in _reachable(api, base, host):
             page, pages = 0, None
             while pages is None or page < pages:
-                data = first if params is base and page == 0 else api.get('/vacancies', {**params, 'page': page}).json()
+                data = first if page == 0 else api.get('/vacancies', {**params, 'page': page}, host=host).json()
                 pages = min(data.get('pages') or 0, DEPTH // PER_PAGE)
                 for item in data.get('items') or []:
                     if item.get('id') and item['id'] not in seen:
                         seen.add(item['id'])
-                        yield item
+                        yield {**item, '_country': country}
                 page += 1
 
 
-def fetch(api: Client, stored: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] | None = None,
-          unmatched: Counter | None = None) -> Iterator[dict]:
-    """Search results, each with the skills it needs: stored ones for postings seen before (`stored`: source_id ->
-    (skills, nice skills)), otherwise the full posting is read. Titles no CareerFlow profession matches are counted
-    in `unmatched` as (hh role, title) and skipped."""
+def _reachable(api: Client, params: dict, host: str,
+               window: tuple[datetime | None, datetime] | None = None) -> Iterator[tuple[dict, dict]]:
+    """Searches covering `params` that each find at most DEPTH postings, with the first page of each."""
+    first = api.get('/vacancies', {**params, 'page': 0}, host=host).json()
+    if first.get('found', 0) <= DEPTH:
+        yield params, first
+        return
+    if 'experience' not in params:
+        for level in EXPERIENCE:
+            yield from _reachable(api, {**params, 'experience': level}, host)
+        return
+    start, end = window or (None, datetime.now(timezone.utc))
+    if start is not None and end - start <= MIN_WINDOW:
+        yield params, first  # cannot be split further: its first DEPTH postings are read
+        return
+    middle = end - RECENT if start is None else start + (end - start) / 2
+    for part in ((start, middle), (middle, end)):
+        dates = {'date_to': _stamp(part[1]), **({'date_from': _stamp(part[0])} if part[0] else {})}
+        yield from _reachable(api, {**params, **dates}, host, part)
+
+
+def _stamp(at: datetime) -> str:
+    return at.strftime('%Y-%m-%dT%H:%M:%S%z')
+
+
+def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counter | None = None,
+          countries: tuple[str, ...] = ('KZ',), new_limit: int | None = None,
+          deferred: Counter | None = None) -> Iterator[dict]:
+    """Search results of every country, each with the skills it needs: stored ones for postings seen before
+    (`stored`: source_id -> (skills, nice skills[, countries that may apply])), otherwise the full posting is read.
+    Titles no CareerFlow profession matches are counted in `unmatched` as (hh role, title) and skipped.
+
+    At most `new_limit` postings are read in full per run (a first run over Russia meets tens of thousands); the
+    rest are counted in `deferred` by country and read by the next runs, newest first."""
     stored = stored or {}
-    for item in search(api):
-        if item.get('archived'):
-            continue
-        if not profession_for_title(_title(item)):
-            if unmatched is not None:
-                role = ((item.get('professional_roles') or [{}])[0]).get('name') or '?'
-                unmatched[(role, _title(item).lower())] += 1
-            continue
-        if item['id'] in stored:
-            yield {**item, '_skills': stored[item['id']]}
-            continue
-        detail = api.get(f'/vacancies/{item["id"]}')
-        if detail.status_code == 404:
-            continue
-        yield {**item, **detail.json()}
+    budget = new_limit
+    for country in countries:
+        for item in search(api, country):
+            if item.get('archived'):
+                continue
+            if not profession_for_title(_title(item)):
+                if unmatched is not None:
+                    role = ((item.get('professional_roles') or [{}])[0]).get('name') or '?'
+                    unmatched[(role, _title(item).lower())] += 1
+                continue
+            if item['id'] in stored:
+                known = stored[item['id']]
+                yield {**item, '_skills': tuple(known[:2]), **({'_eligible': tuple(known[2])} if len(known) > 2 else {})}
+                continue
+            if budget is not None and budget <= 0:
+                if deferred is not None:
+                    deferred[country] += 1
+                continue
+            if budget is not None:
+                budget -= 1
+            detail = api.get(f'/vacancies/{item["id"]}', host=HOSTS[country])
+            if detail.status_code == 404:
+                continue
+            yield {**item, **detail.json()}
 
 
 def parse(item: dict) -> Vacancy | None:
@@ -139,7 +183,8 @@ def parse(item: dict) -> Vacancy | None:
     else:
         work_format = 'office'
         remote = False
-    city = normalize_city((item.get('area') or {}).get('name'))
+    country = item.get('_country') or 'KZ'
+    city = normalize_city((item.get('area') or {}).get('name'), country)
     salary = item.get('salary_range') or item.get('salary') or {}
     mode = (salary.get('mode') or {}).get('id')
     currency = str(salary.get('currency') or '').upper()
@@ -154,10 +199,10 @@ def parse(item: dict) -> Vacancy | None:
         nice_skills=tuple(nice_skills),
         is_remote=remote,
         worldwide=False,
-        location_country=None if remote else 'KZ',
+        location_country=None if remote else country,
         location_city=city,
         work_format=work_format,
-        eligible_countries=('KZ',),
+        eligible_countries=_eligible(item, country, remote),
         seniority=seniority(title, (item.get('experience') or {}).get('id') or ''),
         experience=YEARS.get((item.get('experience') or {}).get('id') or ''),
         salary_min=_int(salary.get('from')),
@@ -167,6 +212,18 @@ def parse(item: dict) -> Vacancy | None:
         salary_period=PERIODS.get(mode or 'MONTH') if salary.get('from') or salary.get('to') else None,
         published_at=_date(item.get('published_at')),
     )
+
+
+def _eligible(item: dict, country: str, remote: bool) -> tuple[str, ...]:
+    """Countries whose residents may apply: the posting's own, and Kazakhstan for a remote posting elsewhere whose
+    text says so. That is decided once, when the posting is read in full, and kept (`_eligible`) on later runs."""
+    if country == 'KZ':
+        return ('KZ',)
+    if '_eligible' in item:
+        return tuple(sorted(set(item['_eligible']) | {country}))
+    if remote and open_to_kazakhstan(text_of(item.get('description'))):
+        return tuple(sorted({country, 'KZ'}))
+    return (country,)
 
 
 def seniority(title: str, experience: str) -> str | None:
