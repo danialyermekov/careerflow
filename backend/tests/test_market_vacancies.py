@@ -289,3 +289,40 @@ def test_extra_filters_eligibility_fresh_exclude_min_salary_sort_and_missing_max
     assert client.get('/market/vacancies', params={'exclude': ','.join(f'w{i}' for i in range(11))}).status_code == 422
     assert client.post('/market/vacancies/match', json={'skills': ['sql'], 'missing_max': 4}).status_code == 422
     assert client.post('/market/vacancies/match', json={'skills': ['sql'], 'exclude': ','.join(f'w{i}' for i in range(11))}).status_code == 422
+
+
+def test_market_companies_aggregates_normalizes_and_filters(client, monkeypatch):
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('DA 1', company='Kaspi.kz', country='KZ', location_city='almaty', work_format='office',
+                source='hh', skills=['sql', 'python', 'tableau'], salary_min=700000, salary_currency='KZT', salary_period='month'),
+        posting('DA 2', company='ТОО Kaspi', country='KZ', location_city='almaty', work_format='office',
+                source='freehire', skills=['sql', 'python', 'excel']),
+        posting('DA 3', company='KASPI', country='KZ', location_city='astana', work_format='hybrid',
+                source='hh', skills=['sql', 'power bi'], salary_min=800000, salary_currency='KZT', salary_period='month'),
+        posting('Remote Eng', company='Remote Labs Inc', country=None, worldwide=True, work_format='remote',
+                source='himalayas', skills=['python', 'aws', 'docker', 'go'], seniority='Entry-level'),
+        posting('Nameless', company='   ', country='KZ', source='hh', skills=['sql']),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    body = client.get('/market/companies').json()
+    assert body['country'] == 'KZ'
+    assert len(body['items']) == 2
+    kaspi = body['items'][0]
+    assert kaspi['open'] == 3
+    assert kaspi['with_salary'] == 2
+    assert kaspi['sources'] == ['freehire', 'hh']
+    assert kaspi['top_skills'][:2] == ['sql', 'python']
+    assert len(kaspi['top_skills']) == 3
+
+    remote = client.get('/market/companies', params={'place': 'remote', 'eligibility': 'worldwide'}).json()
+    assert [row['company'] for row in remote['items']] == ['Remote Labs Inc']
+    assert remote['items'][0]['open'] == 1 and remote['items'][0]['with_salary'] == 0
+
+    almaty_office = client.get('/market/companies', params={'city': 'almaty', 'work_format': 'office'}).json()
+    assert len(almaty_office['items']) == 1 and almaty_office['items'][0]['open'] == 2
+
+    assert client.get('/market/companies', params={'limit': 51}).status_code == 422
+    assert client.get('/market/companies', params={'limit': 0}).status_code == 422

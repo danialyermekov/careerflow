@@ -7,6 +7,7 @@ import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import MarketVacancyList from '../components/MarketVacancyList'
+import HiringCompanies from '../components/HiringCompanies'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
@@ -39,6 +40,8 @@ export default function MarketPage() {
   const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('profession') || '')
   const [place, setPlace] = useState(() => initialFilter('place', PLACES))
   const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
+  const [companySearch, setCompanySearch] = useState(null)
+  const selectCompany = company => setCompanySearch({ value: company, nonce: Date.now() })
   // On a phone the two lists show their first rows only (CSS), until the button opens them.
   const [opened, setOpened] = useState(() => new Set())
   const openList = list => setOpened(previous => new Set([...previous, list]))
@@ -155,7 +158,8 @@ export default function MarketPage() {
           {showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>
       </div>
-      <MarketVacancyList profession={profession || null} place={place || null} level={level || null} />
+      <HiringCompanies profession={profession || null} place={place} level={level} onSelectCompany={selectCompany} />
+      <MarketVacancyList profession={profession || null} place={place || null} level={level || null} externalSearch={companySearch} />
       {profession && <TelegramFollow profession={profession} />}
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
         <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>

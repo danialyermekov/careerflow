@@ -188,6 +188,7 @@ _LOOK_ALIKES = str.maketrans('асеорхукнвмт', 'aceopxykhbmt')
 _NOT_WORD = re.compile(r'[^\w+#]+')
 _LEGAL_FORM = re.compile(r'\b(?:ао|тоо|ооо|оао|зао|ип|кгу|ркп|гу|llp|llc|jsc|inc|ltd|limited|plc|gmbh|тм|tm)\b')
 _DEPARTMENT = re.compile(r'\.\s.*$|,\s.*$')  # "Заммлер Казахстан. ИТ Департамент", "Beeline, ТМ"
+_DOMAIN_SUFFIX = re.compile(r'\.(?:kz|com|io|ru|org|net|ai|tech|dev)\b', re.IGNORECASE)
 
 
 def _loose(text: str) -> str:
@@ -198,6 +199,12 @@ def company_key(company: str | None) -> str:
     name = re.sub(r'\([^)]*\)|[«»"“”]', ' ', (company or '').lower())
     name = _DEPARTMENT.sub('', name.strip())
     return _loose(_LEGAL_FORM.sub(' ', ' '.join(_NOT_WORD.sub(' ', name).split())))
+
+
+def company_group_key(company: str | None) -> str:
+    """Normalized company key for employer leaderboards: merges legal forms, case and domain suffixes (ТОО Kaspi == Kaspi.kz)."""
+    cleaned = _DOMAIN_SUFFIX.sub('', (company or '').strip())
+    return company_key(cleaned)
 
 
 def posting_key(row: dict) -> tuple[str, str, str]:

@@ -6,6 +6,7 @@ Counts follow the market page: postings seen on the latest collected day, not st
 from collections import Counter
 from collections.abc import Iterable
 
+from application.market_vacancies import aggregate_companies
 from application.profession_pages import salary_summary
 from domain.postings import distinct_postings, is_fresh, is_junior, is_junior_or_early
 
@@ -28,7 +29,7 @@ def junior_market(rows: Iterable[dict], country: str, include_one_to_three: bool
                    for name, open_ in totals.items() if open_ >= MIN_PROFESSION_OPEN and junior_totals[name]]
     professions.sort(key=lambda row: (-row['share'], -row['junior'], row['profession']))
     skills = Counter(skill for row in juniors for skill in set(row.get('skills') or []))
-    companies = Counter(' '.join(row['company'].split()) for row in juniors if (row.get('company') or '').strip())
+    companies = aggregate_companies(juniors, limit=COMPANIES_SHOWN, min_open=2)
     return {
         'updated': latest.date().isoformat() if latest else None,
         'open': len(current),
@@ -41,6 +42,6 @@ def junior_market(rows: Iterable[dict], country: str, include_one_to_three: bool
         'professions': professions,
         'skills': [{'skill': skill, 'share': round(count / len(juniors), 3)}
                    for skill, count in skills.most_common(SKILLS_SHOWN)],
-        'companies': [{'company': name, 'open': count} for name, count in companies.most_common(COMPANIES_SHOWN) if count > 1],
+        'companies': [{'company': row['company'], 'open': row['open']} for row in companies],
         'salary': salary_summary(juniors),
     }

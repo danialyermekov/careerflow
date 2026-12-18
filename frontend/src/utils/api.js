@@ -355,6 +355,20 @@ export async function getMarketProfessions() {
   return res.json()
 }
 
+export async function getMarketCompanies({ profession, place, level, city, workFormat, source, eligibility, limit = 30 } = {}) {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (profession) query.set('profession', profession)
+  if (place) query.set('place', place)
+  if (level) query.set('level', level)
+  if (city) query.set('city', city)
+  if (workFormat) query.set('work_format', workFormat)
+  if (source) query.set('source', source)
+  if (eligibility) query.set('eligibility', eligibility)
+  const res = await fetch(`${BASE}/market/companies?${query}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 // A learning plan: topics, free materials and practice tasks with their expected results (never the solutions).
 export async function getLearningPlan(skill, lang) {
   const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)
