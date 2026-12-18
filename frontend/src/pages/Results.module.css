@@ -243,6 +243,25 @@
 /* ─── Learning Roadmap ─────────────────────────────────────────────────────── */
 .learningPanel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .roadmapOverview { display: block; }
+.roadmapOverviewHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.roadmapViewToggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.roadmapViewToggle button {
+  min-height: var(--control-sm);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition);
+}
+.roadmapViewToggle button:hover { color: var(--text); }
+.roadmapViewToggle button[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text); font-weight: 600; }
 .roadmapHint { font-family: var(--font-sans); font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; color: var(--text); margin: 0 0 6px; }
 .roadmapOverview p { max-width: var(--measure); color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); margin: 0; }
 .roadmapProgressPanel { display: block; margin: 0; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
@@ -290,8 +309,8 @@
 .planMore .courseFilterPanel { padding-inline: 0; border: 0; }
 .nextStepContext { margin-top: 12px; }
 .nextStep { margin-top: 12px; color: var(--text); font-size: var(--text-ui); }
-.dependencyPanel { margin: 12px 0 0; padding: 0; background: transparent; border: 0; }
-.dependencyPanel > summary { min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--text); font-size: var(--text-ui); font-weight: 550; }
+.dependencyPanel { padding: var(--space-5); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.dependencyHead h3 { margin: 0 0 4px; font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 600; color: var(--text); }
 .dependencyTree { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; margin-top: 16px; }
 .dependencyNode { padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; min-width: 0; }
 .dependencyNodeTop { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; margin-bottom: 8px; }
@@ -406,11 +425,22 @@
 .courseOpenPrimary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); white-space: nowrap; text-decoration: none; transition: background var(--transition), border-color var(--transition); }
 .courseOpenPrimary:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
 .moreCourses { border-top: 1px solid var(--border); padding-top: 4px; }
-.moreCoursesSummary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; cursor: pointer; list-style: none; }
-.moreCoursesSummary::-webkit-details-marker { display: none; }
-.moreCoursesSummary::before { content: '▸'; color: var(--text-3); }
-.moreCourses[open] > .moreCoursesSummary::before { content: '▾'; }
-.moreCoursesSummary:hover { color: var(--text); }
+.moreCoursesSummary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+.moreCoursesSummary:hover { color: var(--text); border-color: var(--border-hover); background: var(--bg-elevated); }
 .moreCoursesList { display: flex; flex-direction: column; margin-top: 4px; }
 .courseCopyBtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-sm); width: var(--control-sm); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-2); cursor: pointer; }
 .courseCopyBtn:hover { background: var(--bg-tertiary); color: var(--accent); border-color: var(--accent); }
@@ -526,8 +556,8 @@
 .historyEmpty { max-width: none !important; width: 100%; padding: 14px 18px; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; line-height: var(--leading-body); }
 .historyPanel .historyClear { min-height: var(--control-md); padding: 0 12px; width: auto; align-self: flex-start; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); border: 1px solid var(--border-control); cursor: pointer; }
 .historyPanel .historyClear:hover { background: var(--bg-tertiary); color: var(--text); border-color: var(--border-hover); }
-.historyFeedback { padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.historyFeedback > summary { min-height: 32px; padding-block: 4px; font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-heading); color: var(--text); cursor: pointer; }
+.historyFeedback { padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.historyFeedbackTitle { margin: 0 0 10px; font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); color: var(--text); }
 
 /* ─── AI Assistant Modal / Drawer ──────────────────────────────────────────── */
 .advisorModal { position: fixed; inset: 0; margin: 0; padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: transparent; color: var(--text); overflow: hidden; }
@@ -624,7 +654,8 @@
 .thinkingDots i:nth-child(2) { animation-delay: .15s; }
 .thinkingDots i:nth-child(3) { animation-delay: .3s; }
 .thoughtBlock { margin-bottom: 8px; padding: 8px; background: var(--bg-secondary); border-left: 2px solid var(--border-hover); border-radius: var(--radius-xs); font-size: var(--text-caption); color: var(--text-3); }
-.thoughtBlock summary { cursor: pointer; font-weight: 550; color: var(--text-2); user-select: none; }
+.thoughtToggle { padding: 0; border: 0; background: none; font-family: var(--font-mono); font-size: var(--text-caption); font-weight: 500; color: var(--text-2); cursor: pointer; }
+.thoughtToggle:hover { color: var(--text); }
 .thoughtContent { margin-top: 6px; white-space: pre-wrap; }
 .msgCopyBtn {
   display: inline-flex;

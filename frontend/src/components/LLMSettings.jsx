@@ -6,9 +6,13 @@ import styles from './LLMSettings.module.css'
 export default function LLMSettings() {
   const { t, llmProvider } = useApp()
   const [provider, setProvider] = useState(llmProvider || LLM_PROVIDERS[0].id)
+  const [editing, setEditing] = useState(!llmProvider)
   const [error, setError] = useState('')
   const inputRef = useRef(null)
-  useEffect(() => { setProvider(llmProvider || LLM_PROVIDERS[0].id) }, [llmProvider])
+  useEffect(() => {
+    setProvider(llmProvider || LLM_PROVIDERS[0].id)
+    if (!llmProvider) setEditing(true)
+  }, [llmProvider])
 
   const save = event => {
     event.preventDefault()
@@ -16,24 +20,26 @@ export default function LLMSettings() {
       saveLLMSettings(provider, inputRef.current.value)
       inputRef.current.value = ''
       setError('')
+      setEditing(false)
     } catch (err) {
       setError(t.llm.errors[err.message] || t.llm.errors.key_invalid)
     }
   }
   const remove = () => {
     clearLLMSettings()
-    inputRef.current.value = ''
+    if (inputRef.current) inputRef.current.value = ''
     setError('')
+    setEditing(true)
   }
 
   return (
     <section className={styles.settings} aria-label={t.llm.configure}>
       {llmProvider && <div className={styles.status}>
         <span role="status">{LLM_PROVIDERS.find(p => p.id === llmProvider)?.name} · •••••••• {t.llm.configured}</span>
+        <button type="button" onClick={() => setEditing(open => !open)}>{t.llm.change}</button>
         <button type="button" onClick={remove}>{t.llm.remove}</button>
       </div>}
-      <details open={!llmProvider}>
-        <summary hidden={!llmProvider}>{t.llm.change}</summary>
+      {editing && <>
         <form onSubmit={save} autoComplete="off">
           <label htmlFor="llm-provider">{t.llm.provider}</label>
           <select id="llm-provider" value={provider} onChange={event => setProvider(event.target.value)}>
@@ -46,7 +52,7 @@ export default function LLMSettings() {
         </form>
         <p>{t.llm.sessionOnly}</p>
         <p>{t.llm.requestOnly} <a href="/privacy">{t.experience.privacyLink}</a></p>
-      </details>
+      </>}
       {error && <p role="alert">{error}</p>}
     </section>
   )

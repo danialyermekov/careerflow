@@ -28,6 +28,11 @@ function usePageSize() {
 }
 
 const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
+const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
+const LEVELS = ['junior', 'middle', 'senior', 'lead', 'unknown']
+const SENIORITY_GROUP = { intern: 'junior', 'entry-level': 'junior', 'mid-level': 'middle', senior: 'senior', manager: 'lead', director: 'lead' }
+const jobLevel = job => SENIORITY_GROUP[String(job.seniority || '').toLowerCase()] || 'unknown'
+const jobPlace = job => (job.location_country === 'KZ' ? 'country' : 'remote')
 const SKILL_LABELS = {
   sql: 'SQL', aws: 'AWS', gcp: 'GCP', llm: 'LLM', dbt: 'dbt', vba: 'VBA', sas: 'SAS', php: 'PHP', 'c#': 'C#', 'c++': 'C++',
   powerbi: 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'angular.js': 'Angular', 'next.js': 'Next.js', 'node.js': 'Node.js',
@@ -73,7 +78,10 @@ function VacancyCard({ job, lang, t }) {
   const hasMeta = Boolean(job.company || seniority || salary)
   return <li className={styles.row}>
     <div className={styles.jobMain}>
-      <h3 className={styles.jobTitle}>{job.title}</h3>
+      {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
+      <h3 className={styles.jobTitle}>
+        <a className={styles.jobLink} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{job.title}</a>
+      </h3>
       {hasMeta && <p className={styles.meta}>
         {job.company && <span className={styles.company} title={job.company}>{job.company}</span>}
         {job.company && (seniority || salary) && <span className={styles.metaSep} aria-hidden="true">·</span>}
@@ -88,9 +96,8 @@ function VacancyCard({ job, lang, t }) {
     <div className={styles.gaps} data-empty={!job.missing_skills.length || undefined}>{job.missing_skills.length
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
       : <span className={styles.none}>{t.nothingToLearn}</span>}</div>
-    {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
     <div className={styles.actions}>
-      <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{t.openOn(source)} ↗</a>
+      <span className={styles.sourceBadge}>{source}</span>
       <ApplyButton job={job} place="results" />
     </div>
   </li>
@@ -107,17 +114,28 @@ function pageItems(current, total) {
 export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
   const { lang, t } = useApp()
   const text = t.vacancies
+  const ftext = text.filters
   const pagText = t.shell.vacanciesPagination
   const own = useVacancyMatches(matches ? null : profession, skills)
   const state = matches || own
-  const [view, setView] = useState('ready')
+  const [view, setView] = useState('matched')
+  const [level, setLevel] = useState('')
+  const [place, setPlace] = useState('')
+  const [source, setSource] = useState('')
+  const [query, setQuery] = useState('')
+  const [hasSalary, setHasSalary] = useState(false)
   const [page, setPage] = useState(1)
   const listRef = useRef(null)
   const focusPending = useRef(false)
   const data = state.data
   useEffect(() => {
     if (data) {
-      setView(data.ready.length || !data.almost.length ? 'ready' : 'almost')
+      setView('matched')
+      setLevel('')
+      setPlace('')
+      setSource('')
+      setQuery('')
+      setHasSalary(false)
       setPage(1)
     }
   }, [data])
@@ -127,8 +145,39 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     setPage(1)
   }
 
+  const updateFilter = setter => value => {
+    setter(value)
+    setPage(1)
+  }
+
+  const resetFilters = () => {
+    setLevel('')
+    setPlace('')
+    setSource('')
+    setQuery('')
+    setHasSalary(false)
+    setPage(1)
+  }
+
+  const allJobs = data ? [...(data.ready || []), ...(data.almost || [])] : []
+  const qNorm = query.trim().toLowerCase()
+  const hasFilters = Boolean(level || place || source || qNorm || hasSalary)
+  const scopedJobs = allJobs.filter(job => {
+    if (level && jobLevel(job) !== level) return false
+    if (place && jobPlace(job) !== place) return false
+    if (source && job.source !== source) return false
+    if (hasSalary && !(job.salary_min > 0 || job.salary_max > 0)) return false
+    if (qNorm && !`${job.title || ''} ${job.company || ''}`.toLowerCase().includes(qNorm)) return false
+    return true
+  })
+
+  const exactJobs = scopedJobs.filter(job => (job.missing_skills || []).length === 0)
+  const oneJobs = scopedJobs.filter(job => (job.missing_skills || []).length === 1)
+  const almostJobs = scopedJobs.filter(job => (job.missing_skills || []).length >= 2)
+  const buckets = { matched: scopedJobs, exact: exactJobs, one: oneJobs, almost: almostJobs }
+
   const pageSize = usePageSize()
-  const jobs = data ? data[view] : []
+  const jobs = buckets[view] || []
   const totalPages = Math.max(1, Math.ceil(jobs.length / pageSize))
   const currentPage = Math.min(page, totalPages)
   const start = (currentPage - 1) * pageSize
@@ -151,12 +200,22 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     listRef.current?.focus({ preventScroll: true })
   }, [currentPage])
 
+  const emptyMessage = hasFilters
+    ? text.filteredEmpty
+    : view === 'exact'
+      ? text.exactEmpty
+      : view === 'one'
+        ? text.oneEmpty
+        : text.almostEmpty
+
   return <section className={styles.panel} aria-labelledby="vacancy-matches-title" aria-busy={state.status === 'loading'}>
     <header className={styles.head}>
       <h2 id="vacancy-matches-title">{text.title}</h2>
       {data && !!data.total && <div className={styles.toggle} role="group" aria-label={text.title}>
-        <button type="button" aria-pressed={view === 'ready'} onClick={() => switchView('ready')}>{text.ready(data.ready.length)}</button>
-        <button type="button" aria-pressed={view === 'almost'} onClick={() => switchView('almost')}>{text.almost(data.almost.length)}</button>
+        <button type="button" aria-pressed={view === 'matched'} onClick={() => switchView('matched')}>{text.allMatched(scopedJobs.length)}</button>
+        <button type="button" aria-pressed={view === 'exact'} onClick={() => switchView('exact')}>{text.exact(exactJobs.length)}</button>
+        <button type="button" aria-pressed={view === 'one'} onClick={() => switchView('one')}>{text.oneAway(oneJobs.length)}</button>
+        <button type="button" aria-pressed={view === 'almost'} onClick={() => switchView('almost')}>{text.almost(almostJobs.length)}</button>
       </div>}
     </header>
     {state.status === 'loading' && <SkeletonCards count={3} rows={2} label={text.loading} />}
@@ -164,6 +223,34 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
+      <div className={styles.filters}>
+        <input
+          type="search"
+          className={styles.filterSearch}
+          aria-label={ftext.searchLabel}
+          placeholder={ftext.searchPlaceholder}
+          value={query}
+          onChange={event => updateFilter(setQuery)(event.target.value)}
+        />
+        <select className={styles.filterSelect} aria-label={ftext.level} value={level} onChange={event => updateFilter(setLevel)(event.target.value)}>
+          <option value="">{ftext.allLevels}</option>
+          {LEVELS.map(key => <option key={key} value={key}>{t.shell.seniority[key]}</option>)}
+        </select>
+        <select className={styles.filterSelect} aria-label={ftext.place} value={place} onChange={event => updateFilter(setPlace)(event.target.value)}>
+          <option value="">{ftext.allPlaces}</option>
+          <option value="country">{ftext.country}</option>
+          <option value="remote">{ftext.remote}</option>
+        </select>
+        <select className={styles.filterSelect} aria-label={ftext.source} value={source} onChange={event => updateFilter(setSource)(event.target.value)}>
+          <option value="">{ftext.allSources}</option>
+          {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
+        </select>
+        <label className={styles.filterCheck}>
+          <input type="checkbox" checked={hasSalary} onChange={event => updateFilter(setHasSalary)(event.target.checked)} />
+          <span>{ftext.withSalary}</span>
+        </label>
+        {hasFilters && <button type="button" className={styles.filterReset} onClick={resetFilters}>{ftext.reset}</button>}
+      </div>
       {jobs.length
         ? <>
           <div className={styles.table}>
@@ -192,7 +279,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
             </nav>
           </div>}
         </>
-        : <EmptyState message={view === 'ready' ? text.readyEmpty : text.almostEmpty} />}
+        : <EmptyState message={emptyMessage} />}
     </>}
     <p className={styles.sourceNote}>{text.sourceNote}</p>
   </section>

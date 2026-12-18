@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
@@ -22,19 +23,29 @@ function Breakdown({ breakdown, total, text, lang }) {
   if (!breakdown || !total) return null
   const share = count => Math.round(count / total * 100)
   const seniority = SENIORITY.filter(key => breakdown.seniority?.[key])
-  return <section className={styles.card} aria-labelledby="breakdown-title">
+  const sources = Object.entries(breakdown.sources || {}).sort((a, b) => b[1] - a[1])
+  return <section className={`${styles.card} ${styles.breakdownStrip}`} aria-labelledby="breakdown-title">
     <h2 id="breakdown-title">{text.whoIsWanted}</h2>
-    <ul className={styles.bars}>{seniority.map(key => <li key={key} data-unknown={key === 'unknown'}>
-      <span>{text.seniority[key]}</span>
-      <span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${share(breakdown.seniority[key])}%` }} /></span>
-      <span className={styles.num}>{formatNumber(breakdown.seniority[key], lang)}</span>
-    </li>)}</ul>
-    {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
-    <dl className={styles.pairs}>
-      {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
-    </dl>
-    {!!Object.keys(breakdown.sources || {}).length && <p className={styles.note}>{text.sources}: {Object.entries(breakdown.sources)
-      .sort((a, b) => b[1] - a[1]).map(([source, count]) => `${SOURCE_NAMES[source] || source} ${formatNumber(count, lang)}`).join(' · ')}</p>}
+    <div className={styles.breakdownCols}>
+      <div className={styles.breakdownCol}>
+        <ul className={styles.bars}>{seniority.map(key => <li key={key} data-unknown={key === 'unknown'}>
+          <span>{text.seniority[key]}</span>
+          <span className={styles.barTrack} aria-hidden="true"><i style={{ width: `${share(breakdown.seniority[key])}%` }} /></span>
+          <span className={styles.num}>{formatNumber(breakdown.seniority[key], lang)}</span>
+        </li>)}</ul>
+        {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
+      </div>
+      <dl className={styles.pairs}>
+        {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
+      </dl>
+      {!!sources.length && <div className={styles.breakdownSources}>
+        <span className={styles.sourcesLabel}>{text.sources}</span>
+        <ul>{sources.map(([source, count]) => <li key={source}>
+          <span>{SOURCE_NAMES[source] || source}</span>
+          <span className={styles.num}>{formatNumber(count, lang)}</span>
+        </li>)}</ul>
+      </div>}
+    </div>
   </section>
 }
 
@@ -131,6 +142,25 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
   progressImpact, hasMarkedSkills = false, previousVisit = null }) {
   const { lang } = useApp()
   const text = t.shell
+  const [formulaOpen, setFormulaOpen] = useState(false)
+  const formulaBtnRef = useRef(null)
+  const closeFormula = () => {
+    setFormulaOpen(false)
+    formulaBtnRef.current?.focus()
+  }
+  useEffect(() => {
+    if (!formulaOpen) return undefined
+    const onKey = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setFormulaOpen(false)
+        formulaBtnRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [formulaOpen])
+
   const coverage = profession.skillCoverage
   const known = coverage?.known.length ?? 0
   const percent = coverage?.total ? Math.round(known / coverage.total * 100) : null
@@ -163,18 +193,28 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <span>{text.newSince(formatDay(market.data.counted_since, lang))}</span>
       </div>}
       <div className={styles.stat} data-rank-index>
-        <strong className={styles.index}>{formatMatchScore(profession.final_score, lang)}</strong>
+        <div className={styles.rankValueRow}>
+          <strong className={styles.index}>{formatMatchScore(profession.final_score, lang)}</strong>
+          <button ref={formulaBtnRef} type="button" className={styles.formulaTrigger} aria-haspopup="dialog" aria-expanded={formulaOpen}
+            onClick={() => setFormulaOpen(true)}>{text.howCalculated}</button>
+        </div>
         <span>{text.rankIndex}</span>
       </div>
       <div className={styles.chartCell}>
         <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} />
       </div>
     </section>
-    <details className={`${styles.card} ${styles.formula}`}>
-      <summary>{text.howCalculated}</summary>
-      <p className={styles.note}>{text.rankIndexNote}</p>
-      {scoring}
-    </details>
+
+    {formulaOpen && <div className={styles.formulaOverlay} role="presentation" onClick={event => { if (event.target === event.currentTarget) closeFormula() }}>
+      <div className={styles.formulaDialog} role="dialog" aria-modal="true" aria-labelledby="formula-dialog-title">
+        <header className={styles.formulaDialogHead}>
+          <h3 id="formula-dialog-title">{text.howCalculated}</h3>
+          <button type="button" className={styles.formulaClose} onClick={closeFormula} aria-label={t.results.close}>×</button>
+        </header>
+        <p className={styles.note}>{text.rankIndexNote}</p>
+        {scoring}
+      </div>
+    </div>}
 
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
@@ -206,9 +246,9 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
             </button>
           </li>)}</ul>
         </section>}
-        <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
       </aside>
     </div>
+    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
     {vacancies}
   </div>
 }

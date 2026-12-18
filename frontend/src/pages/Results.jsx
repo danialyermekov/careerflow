@@ -309,10 +309,11 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
   if (!enriched.length) return null
 
   return (
-    <div className={styles.nextStepContext}>
-    <details className={styles.dependencyPanel}><summary>{t.results.dependencyTree}</summary>
-      <p className={styles.methodNote}>{t.review.dependencyShort}</p>
-      <details className={styles.featureDetails}><summary>{t.review.dependencyHelp}</summary><p className={styles.methodNote}>{t.review.dependencyNote}</p></details>
+    <section className={styles.dependencyPanel} aria-label={t.results.dependencyTree}>
+      <header className={styles.dependencyHead}>
+        <h3>{t.results.dependencyTree}</h3>
+        <p className={styles.methodNote}>{t.review.dependencyShort} {t.review.dependencyNote}</p>
+      </header>
       <div className={styles.dependencyTree}>
         {enriched.map(item => (
           <div key={`${item.cat}-${item.skill}`} data-skill={item.skill} className={`${styles.dependencyNode} ${item.isDone ? styles.dependencyDone : item.ready ? styles.dependencyReady : styles.dependencyLocked}`}>
@@ -333,7 +334,39 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
           </div>
         ))}
       </div>
-    </details></div>
+    </section>
+  )
+}
+
+function ExtraCourses({ courses, cat, skill, t, onOpen, copiedMsg, onCopy }) {
+  const [open, setOpen] = useState(false)
+  if (!courses.length) return null
+  return (
+    <div className={styles.moreCourses}>
+      <button type="button" className={styles.moreCoursesSummary} aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        {open ? t.plan.hideExtraCourses : t.results.moreCourses(courses.length)}
+      </button>
+      {open && (
+        <div className={styles.moreCoursesList}>
+          {courses.map((course, index) => {
+            const copyKey = `course-${cat}-${skill}-${index + 1}`
+            return <CourseCard key={`${course.title}-${index}`} course={course} t={t} onOpen={onOpen} copied={copiedMsg === copyKey} onCopy={e => onCopy(e, course, copyKey)} />
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ThoughtToggle({ thoughts, label }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={styles.thoughtBlock}>
+      <button type="button" className={styles.thoughtToggle} aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        {label}
+      </button>
+      {open && <div className={styles.thoughtContent}>{thoughts}</div>}
+    </div>
   )
 }
 
@@ -351,15 +384,15 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
     .filter((value, index, arr) => arr.findIndex(item => normalizeFilterValue(item) === normalizeFilterValue(value)) === index)
 
   return (
-    <details className={styles.courseFilterPanel} aria-busy={loading} open={activeCount > 0 || undefined}>
-      <summary className={styles.compareHeader}>
+    <section className={styles.courseFilterPanel} aria-label={labels.title} aria-busy={loading}>
+      <div className={styles.compareHeader}>
         <span>{labels.title}</span>
         <small role="status">
           {loading
             ? t.review.loadingCourses
             : labels.active(activeCount)}
         </small>
-      </summary>
+      </div>
       <div className={styles.courseFilterGrid}>
         <label>
           <span>{labels.certificate}</span>
@@ -416,7 +449,7 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
           <button type="button" className={styles.resetFilters} onClick={onReset}>{labels.reset}</button>
         </div>
       )}
-    </details>
+    </section>
   )
 }
 
@@ -735,24 +768,26 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const titles = { best: t.results.title, all: t.results.allScores, roadmap: t.results.roadmap, history: t.review.historyTab }
     updatePageMetadata('results', t, lang, titles[tab])
   }, [tab, t, lang])
-  const feedbackDisclosure = useRef(null)
-  // The More menu is a <details>: it closes on a click outside it, on Escape, after a choice and on a tab change.
+  const feedbackSection = useRef(null)
   const moreMenu = useRef(null)
+  const moreTrigger = useRef(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   useEffect(() => {
+    if (!moreOpen) return undefined
     const close = event => {
-      const menu = moreMenu.current
-      if (!menu?.open) return
       if (event.type === 'keydown') {
         if (event.key !== 'Escape') return
-        menu.open = false
-        menu.querySelector('summary')?.focus()
-      } else if (!menu.contains(event.target)) menu.open = false
+        setMoreOpen(false)
+        moreTrigger.current?.focus()
+      } else if (!moreMenu.current?.contains(event.target)) {
+        setMoreOpen(false)
+      }
     }
     document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', close)
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
-  }, [])
-  useEffect(() => { if (moreMenu.current) moreMenu.current.open = false }, [tab])
+  }, [moreOpen])
+  useEffect(() => { setMoreOpen(false) }, [tab])
   const careerHeading = useRef(null)
   const detailFocusRequested = useRef(false)
   useEffect(() => {
@@ -1855,20 +1890,22 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button type="button" className={styles.barButton} onClick={handleShare}>
             {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
-          <details className={styles.actionsDisclosure} ref={moreMenu}>
-          <summary>{t.shell.more}</summary>
-          <div className={styles.actionsMenu} onClick={event => { if (event.target.closest('button:not(:disabled)')) moreMenu.current.open = false }}>
-          <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); feedbackDisclosure.current.open = true }}>{t.product.shareFeedback}</button>
-          <button className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
+          <div className={styles.actionsDisclosure} ref={moreMenu}>
+          <button ref={moreTrigger} type="button" className={styles.barButton} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>
+            {t.shell.more}
+          </button>
+          {moreOpen && <div className={styles.actionsMenu} role="menu" onClick={event => { if (event.target.closest('button:not(:disabled)')) setMoreOpen(false) }}>
+          <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); setTimeout(() => feedbackSection.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0) }}>{t.product.shareFeedback}</button>
+          <button type="button" className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
             <CheckIcon size={14}/>
             {savedCurrent ? t.results.savedResult : t.results.saveResult}
           </button>
           <small className={styles.actionHint}>{user ? t.results.saveResultHint : t.results.saveResultGuest}</small>
-          <button className={styles.actionBtn} onClick={handleCopyRoadmap}>
+          <button type="button" className={styles.actionBtn} onClick={handleCopyRoadmap}>
             {copied === 'roadmap' ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
           </button>
-          <button className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading} aria-busy={pdfLoading || undefined}>
+          <button type="button" className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading} aria-busy={pdfLoading || undefined}>
             {pdfLoading
               ? <ButtonSpinner />
               : <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -1878,14 +1915,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
             }
             {t.results.downloadPdf}
           </button>
-          <button className={styles.actionBtnNew} onClick={() => { onNewAnalysis?.(); onRetry ? onRetry() : onBack?.() }}>
+          <button type="button" className={styles.actionBtnNew} onClick={() => { onNewAnalysis?.(); onRetry ? onRetry() : onBack?.() }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 5v14M5 12l7-7 7 7"/>
             </svg>
             {t.results.newAnalysis}
           </button>
+          </div>}
           </div>
-          </details>
         </>}
         profile={<>
           <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}</p>
@@ -1954,21 +1991,18 @@ export default function Results({ results: initialResults, formData, onBack, onR
                     copied={copiedMsg === `course-${cat}-${item.skill}-0`}
                     onCopy={e => handleCopyCourse(e, primaryCourse, `course-${cat}-${item.skill}-0`)}
                   />}
-                  {extraCourses.length > 0 && <details className={styles.moreCourses}>
-                    <summary className={styles.moreCoursesSummary}>{t.results.moreCourses(extraCourses.length)}</summary>
-                    <div className={styles.moreCoursesList}>
-                      {extraCourses.map((course, index) => {
-                        const copyKey = `course-${cat}-${item.skill}-${index + 1}`
-                        return <CourseCard key={`${course.title}-${index}`} course={course} t={t} onOpen={setActiveCourse} copied={copiedMsg === copyKey} onCopy={e => handleCopyCourse(e, course, copyKey)} />
-                      })}
-                    </div>
-                  </details>}
+                  <ExtraCourses courses={extraCourses} cat={cat} skill={item.skill} t={t} onOpen={setActiveCourse} copiedMsg={copiedMsg} onCopy={handleCopyCourse} />
                 </div>
               }}
             />
           )}
         </div>
-        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}><details ref={feedbackDisclosure} className={styles.historyFeedback}><summary>{t.product.shareFeedback}</summary><Feedback sessionId={results.session_id} editorial={tab === 'history'} secondarySubmit={tab === 'history'} /></details></div>
+        <div className={tab === 'history' ? styles.feedbackColumn : undefined} hidden={tab !== 'history'}>
+          <section ref={feedbackSection} className={styles.historyFeedback} aria-labelledby="history-feedback-title">
+            <h3 id="history-feedback-title" className={styles.historyFeedbackTitle}>{t.product.shareFeedback}</h3>
+            <Feedback sessionId={results.session_id} editorial={tab === 'history'} secondarySubmit={tab === 'history'} />
+          </section>
+        </div>
         </div>
       </div>
       </AppShell>
@@ -2001,10 +2035,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
             <div key={i} className={`${styles.msg} ${m.role === 'user' ? styles.msgUser : styles.msgAi}`}>
               <div className={styles.msgOuter}>
                 {m.thoughts && !m.streaming && (
-                  <details className={styles.thoughtBlock}>
-                    <summary>{t.results.thoughts}</summary>
-                    <div className={styles.thoughtContent}>{m.thoughts}</div>
-                  </details>
+                  <ThoughtToggle thoughts={m.thoughts} label={t.results.thoughts} />
                 )}
                 <div className={`${styles.msgBubble} ${m.streaming ? styles.msgStreaming : ''}`}>
                   <span role={m.error ? 'alert' : undefined}>{i === 0 ? t.results.initialChat(profLabel(top_profession)) : m.content}</span>
