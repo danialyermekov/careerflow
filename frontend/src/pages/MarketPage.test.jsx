@@ -185,3 +185,56 @@ test('long lists are cut to five rows on a phone until the reader opens them', a
   expect(card.querySelector('table').hasAttribute('data-collapsed')).toBe(false)
   expect([...card.querySelectorAll('button')].some(button => button.textContent.startsWith('Show'))).toBe(false)
 })
+
+test('vacancy list formats salaries and sends server-side search, salary and source filters with pagination', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockImplementation(async params => {
+    if (params.q === 'Kaspi' && params.hasSalary && params.source === 'hh') {
+      return params.offset === 0
+        ? { total: 2, offset: 0, items: [job('Kaspi Analyst', { company: 'Kaspi.kz', source: 'hh', salary_min: 900000, salary_currency: 'KZT', salary_period: 'month' })] }
+        : { total: 2, offset: 1, items: [job('Kaspi Senior', { company: 'Kaspi.kz', source: 'hh', salary_min: 1200000, salary_currency: 'KZT', salary_period: 'month' })] }
+    }
+    return {
+      total: 1, offset: 0,
+      items: [job('Analyst', { salary_min: 800000, salary_max: 1000000, salary_currency: 'KZT', salary_period: 'month', source: 'hh' })],
+    }
+  })
+  await render(<MarketPage />, 'ru')
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  expect(list.textContent).toMatch(/800\s?000/)
+  expect(list.textContent).toContain('/мес.')
+
+  const search = list.querySelector('input[type="search"]')
+  const sourceSelect = list.querySelector('select')
+  const salaryCheck = list.querySelector('input[type="checkbox"]')
+  await act(async () => {
+    const nativeInput = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    nativeInput.call(search, 'Kaspi')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  await act(async () => {
+    sourceSelect.value = 'hh'
+    sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await act(async () => { salaryCheck.click() })
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
+  })
+  const moreBtn = list.querySelector('button')
+  await act(async () => moreBtn.click())
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 1, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
+  })
+})
+
+test('landing links all 20 profession cards to /professions/<slug>', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
+  await render(<Hero onStart={() => {}} onDemo={() => {}} />, 'en')
+  const links = [...container.querySelectorAll('#career-tracks a')]
+  expect(links).toHaveLength(20)
+  expect(links.every(link => link.getAttribute('href').startsWith('/professions/'))).toBe(true)
+  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
+  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/ui-ux-designer')
+})

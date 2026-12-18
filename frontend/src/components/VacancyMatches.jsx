@@ -47,7 +47,7 @@ const SKILL_LABELS = {
 }
 export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
 
-function salaryText(job, lang, t) {
+export function salaryText(job, lang, t) {
   if (!job.salary_min && !job.salary_max) return null
   const format = value => {
     try {
@@ -68,18 +68,26 @@ function workplace(job, t) {
 
 function VacancyCard({ job, lang, t }) {
   const source = SOURCE_NAMES[job.source] || job.source
-  const meta = [job.company, t.seniority[job.seniority] || job.seniority, salaryText(job, lang, t)].filter(Boolean)
+  const seniority = t.seniority[job.seniority] || job.seniority
+  const salary = salaryText(job, lang, t)
+  const hasMeta = Boolean(job.company || seniority || salary)
   return <li className={styles.row}>
     <div className={styles.jobMain}>
       <h3 className={styles.jobTitle}>{job.title}</h3>
-      {!!meta.length && <p className={styles.meta}>{meta.join(' · ')}</p>}
+      {hasMeta && <p className={styles.meta}>
+        {job.company && <span className={styles.company} title={job.company}>{job.company}</span>}
+        {job.company && (seniority || salary) && <span className={styles.metaSep} aria-hidden="true">·</span>}
+        {seniority && <span className={styles.metaItem}>{seniority}</span>}
+        {seniority && salary && <span className={styles.metaSep} aria-hidden="true">·</span>}
+        {salary && <span className={styles.metaItem}>{salary}</span>}
+      </p>}
       {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
       {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
     </div>
     <span className={styles.place} data-empty={!workplace(job, t) || undefined}>{workplace(job, t) || '—'}</span>
     <div className={styles.gaps} data-empty={!job.missing_skills.length || undefined}>{job.missing_skills.length
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
-      : <span className={styles.none}>—</span>}</div>
+      : <span className={styles.none}>{t.nothingToLearn}</span>}</div>
     {/* Remote OK's API terms require a followed link back, so no rel="nofollow". */}
     <div className={styles.actions}>
       <a className={styles.open} href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('vacancy_opened', 'results', job.source)}>{t.openOn(source)} ↗</a>
@@ -158,9 +166,17 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
       <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
       {jobs.length
         ? <>
-          <ul ref={listRef} tabIndex={-1} className={styles.list}>
-            {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} />)}
-          </ul>
+          <div className={styles.table}>
+            <div className={styles.tableHead}>
+              <span>{t.shell.columns.title}</span>
+              <span>{t.shell.columns.place}</span>
+              <span>{t.shell.columns.missing}</span>
+              <span className={styles.actionsHead}>{t.shell.columns.source}</span>
+            </div>
+            <ul ref={listRef} tabIndex={-1} className={styles.list}>
+              {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} />)}
+            </ul>
+          </div>
           {totalPages > 1 && <div className={styles.paginationBar}>
             <p className={styles.pageRange} aria-live="polite">{pagText.showing(fmt(start + 1), fmt(start + visibleJobs.length), fmt(jobs.length))}</p>
             <nav className={styles.pagination} aria-label={pagText.nav}>

@@ -5,7 +5,7 @@ import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
-import { useMarket, useMarketSalaries } from '../utils/useMarketData'
+import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
 import { PROFESSION_NAMES, professionFromPage, professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -35,19 +35,42 @@ function Salaries({ profession }) {
   </section>
 }
 
-// All professions with links to their pages; the open counts appear once the market has loaded.
+// All professions with links to their pages, enriched with cached market summary (open now, median salary, junior share, top 3 skills).
 export function ProfessionIndex() {
   const { t, lang } = useApp()
   const text = t.shell.professionPage
-  const market = useMarket('', 30)
-  const open = Object.fromEntries(market.status === 'done' ? market.data.professions.map(row => [row.profession, row.open]) : [])
-  const names = [...PROFESSION_NAMES].sort((a, b) => (open[b] || 0) - (open[a] || 0))
+  const overview = useMarketProfessions()
+  const market = useMarket(overview.status === 'error' ? '' : null, 30)
+  const byName = Object.fromEntries(
+    overview.status === 'done'
+      ? overview.data.items.map(row => [row.profession, row])
+      : market.status === 'done'
+        ? market.data.professions.map(row => [row.profession, { profession: row.profession, open: row.open }])
+        : []
+  )
+  const names = [...PROFESSION_NAMES].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
   return <main className={styles.page}>
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
-    <ul className={own.index}>{names.map(name => <li key={name}>
-      <a href={professionPath(name)}>{t.professions[name] || name}</a>
-      {open[name] > 0 && <span>{text.openCount(formatCount(open[name], lang))}</span>}
-    </li>)}</ul>
+    <ul className={own.index}>{names.map(name => {
+      const info = byName[name]
+      const openCount = info?.open || 0
+      const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
+      const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
+      const topSkills = info?.top_skills || []
+      return <li key={name} className={own.indexCard}>
+        <div className={own.indexHead}>
+          <a className={own.indexLink} href={professionPath(name)}>{t.professions[name] || name}</a>
+          {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
+        </div>
+        {(medianText || juniorPct != null) && <div className={own.indexStats}>
+          {medianText && <strong>{medianText}</strong>}
+          {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
+        </div>}
+        {topSkills.length > 0 && <p className={own.indexSkills} aria-label={text.topSkillsLabel}>
+          {topSkills.map(skill => <span key={skill}>{skillLabel(skill)}</span>)}
+        </p>}
+      </li>
+    })}</ul>
     <p className={styles.muted}>{t.shell.marketPage.sourcesNote}</p>
   </main>
 }
