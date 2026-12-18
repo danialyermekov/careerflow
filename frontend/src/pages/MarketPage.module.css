@@ -446,6 +446,62 @@
   transition: background var(--transition), border-color var(--transition);
 }
 .more:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-hover); }
+.listFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+}
+.listFooter .more { margin-top: 0; }
+.exportWrap { position: relative; margin-left: auto; }
+.exportBtn {
+  min-height: var(--control-sm);
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.exportBtn:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-hover); }
+.exportBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.exportMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 25;
+  min-width: 156px;
+  display: grid;
+  padding: 4px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.exportMenu button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+.exportMenu button:hover { background: var(--bg-tertiary); }
+.exportNote {
+  padding: 4px 10px 3px;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 3px;
+  color: var(--text-3);
+  font-size: var(--text-micro);
+}
 .phoneMore { display: none; margin-top: 8px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 500; cursor: pointer; }
 .desktopMore { display: inline-flex; align-items: center; margin-top: 10px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 500; cursor: pointer; transition: background var(--transition), border-color var(--transition); }
 .desktopMore:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
