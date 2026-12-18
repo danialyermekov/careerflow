@@ -24,6 +24,7 @@ import httpx
 import re
 
 from application.vacancy_import import text_of
+from domain.postings import normalize_city
 from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title, without_company_skills
 from ingestion.record import Vacancy
 
@@ -129,7 +130,17 @@ def parse(item: dict) -> Vacancy | None:
         tagged = tuple(skill for skill in extract_skills(key_skills) if skill not in skills)
         skills, nice_skills = skills + tagged, tuple(skill for skill in nice_skills if skill not in tagged)
     formats = {str(entry.get('id')) for entry in item.get('work_format') or []}
-    remote = 'REMOTE' in formats or (item.get('schedule') or {}).get('id') == 'remote'
+    schedule_id = (item.get('schedule') or {}).get('id')
+    if 'HYBRID' in formats:
+        work_format = 'hybrid'
+        remote = False
+    elif 'REMOTE' in formats or schedule_id == 'remote':
+        work_format = 'remote'
+        remote = True
+    else:
+        work_format = 'office'
+        remote = False
+    city = normalize_city((item.get('area') or {}).get('name'))
     salary = item.get('salary_range') or item.get('salary') or {}
     mode = (salary.get('mode') or {}).get('id')
     currency = str(salary.get('currency') or '').upper()
@@ -145,6 +156,8 @@ def parse(item: dict) -> Vacancy | None:
         is_remote=remote,
         worldwide=False,
         location_country=None if remote else 'KZ',
+        location_city=city,
+        work_format=work_format,
         eligible_countries=('KZ',),
         seniority=seniority(title, (item.get('experience') or {}).get('id') or ''),
         experience=YEARS.get((item.get('experience') or {}).get('id') or ''),

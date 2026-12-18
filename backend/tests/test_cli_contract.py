@@ -27,8 +27,10 @@ SALARIES = {'profession', 'open', 'with_salary', 'period', 'groups'}
 SALARY_GROUP = {'currency', 'count', 'median', 'p25', 'p75'}
 
 VACANCIES = {'total', 'offset', 'items'}
-VACANCY = {'title', 'company', 'url', 'source', 'location_country', 'seniority', 'salary_min', 'salary_max',
-           'salary_currency', 'salary_period', 'published_at', 'profession', 'skills'}
+VACANCY = {'title', 'company', 'url', 'source', 'location_country', 'location_city', 'work_format', 'seniority',
+           'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'published_at', 'profession', 'skills'}
+SKILLS_HISTORY = {'country', 'profession', 'days', 'updated', 'compared_from', 'dates', 'totals', 'reconstructed', 'skills'}
+SKILLS_HISTORY_ITEM = {'skill', 'open', 'share', 'change', 'series', 'shares'}
 
 
 def missing(expected, body):
@@ -49,6 +51,9 @@ def test_market_history_keeps_the_fields_the_cli_reads(client, isolated_db, fres
     assert body['professions'] and not missing(HISTORY_PROFESSION, body['professions'][0])
     one = client.get('/market/history', params={'profession': 'Data Analyst', 'days': 7}).json()
     assert one['skills'] and not missing(HISTORY_SKILL, one['skills'][0])
+    sh = client.get('/market/skills/history', params={'profession': 'Data Analyst', 'days': 7}).json()
+    assert not missing(SKILLS_HISTORY, sh)
+    assert sh['skills'] and not missing(SKILLS_HISTORY_ITEM, sh['skills'][0])
 
 
 def test_market_juniors_keeps_the_fields_the_cli_reads(client, monkeypatch):
@@ -67,7 +72,7 @@ def test_market_salaries_keeps_the_fields_the_cli_reads(client, monkeypatch):
     monkeypatch.setattr(vacancy_routes.market_vacancies, 'load', lambda profession: [
         salary_posting(2000) for _ in range(MIN_SAMPLE)])
     monkeypatch.setattr(vacancy_routes.market_vacancies, '_cache', {})
-    body = client.get('/market/salaries', params={'profession': 'Data Analyst'}).json()
+    body = client.get('/market/salaries', params={'profession': 'Data Analyst', 'place': 'remote'}).json()
     assert not missing(SALARIES, body)
     assert body['groups'] and not missing(SALARY_GROUP, body['groups'][0])
 
@@ -82,8 +87,9 @@ def test_market_vacancies_keeps_the_fields_and_filters_the_cli_uses(client, monk
     assert response.status_code == 200, response.text
     body = response.json()
     assert not missing(VACANCIES, body)
-    for level in ('junior', 'junior-1-3'):
+    for level in ('junior', 'junior-1-3', 'middle', 'senior', 'lead'):
         assert client.get('/market/vacancies', params={'level': level}).status_code == 200
+    assert client.get('/market/vacancies', params={'city': 'astana', 'work_format': 'office'}).status_code == 200
     items = client.get('/market/vacancies').json()['items']
     assert items and not missing(VACANCY, items[0])
 

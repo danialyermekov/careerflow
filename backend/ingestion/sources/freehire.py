@@ -16,6 +16,7 @@ from datetime import datetime
 import httpx
 
 from application.vacancy_import import text_of
+from domain.postings import normalize_city
 from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title
 from ingestion.record import Vacancy
 
@@ -75,7 +76,20 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
     enrichment = job.get('enrichment') or {}
     countries = [code.upper() for code in job.get('countries') or []]
     searched = job.get('_searched_country')
-    remote = job.get('work_mode') == 'remote' or job.get('remote') is True
+    raw_mode = str(job.get('work_mode') or '').strip().lower()
+    if raw_mode == 'hybrid':
+        work_format = 'hybrid'
+        remote = False
+    elif raw_mode == 'remote' or job.get('remote') is True:
+        work_format = 'remote'
+        remote = True
+    elif raw_mode in {'onsite', 'on-site', 'office'}:
+        work_format = 'office'
+        remote = False
+    else:
+        work_format = None
+        remote = False
+    city = _extract_city(job)
     skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('company'))
     if len(skills) < 2:
         # Short postings (Telegram channels, some hh.ru ads) say little; freehire's own tags fill in.
@@ -94,6 +108,8 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         is_remote=remote,
         worldwide=False,  # freehire lists the countries a remote job accepts; it never says "anywhere"
         location_country=countries[0] if not remote and len(countries) == 1 else None,
+        location_city=city,
+        work_format=work_format,
         eligible_countries=tuple(sorted({searched} if searched else set())),
         seniority=SENIORITY.get(str(seniority).lower()) if seniority else None,
         salary_min=_int(enrichment.get('salary_min')),
@@ -117,6 +133,19 @@ def _canonical(names: list[str]) -> tuple[str, ...]:
         for skill in ((token,) if token in SKILL_PATTERNS else extract_skills(token)):
             found[skill] = None
     return tuple(found)
+
+
+def _extract_city(job: dict) -> str | None:
+    """Pick the first recognized KZ city from `cities` or `location`."""
+    for entry in job.get('cities') or []:
+        city = normalize_city(str(entry))
+        if city:
+            return city
+    for part in str(job.get('location') or '').split(','):
+        city = normalize_city(part)
+        if city:
+            return city
+    return None
 
 
 def _int(value) -> int | None:

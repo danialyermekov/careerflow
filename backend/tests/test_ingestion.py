@@ -117,7 +117,7 @@ def test_himalayas_job_maps_to_vacancy():
     assert item == Vacancy(
         source='himalayas', source_id=HIMALAYAS_JOB['guid'], title='Senior Data Engineer', company='Acme',
         url=HIMALAYAS_JOB['applicationLink'], profession='Data Engineer', skills=('airflow', 'snowflake', 'dbt'),
-        is_remote=True, worldwide=False, eligible_countries=('KZ',), seniority='Senior', salary_min=60000,
+        is_remote=True, worldwide=False, work_format='remote', eligible_countries=('KZ',), seniority='Senior', salary_min=60000,
         salary_max=80000, salary_currency='EUR', salary_period='annual',
         published_at=datetime.fromtimestamp(1797105031, timezone.utc),
         description='Airflow, dbt and Snowflake.',
@@ -250,10 +250,12 @@ def test_freehire_job_maps_to_vacancy():
         source='freehire', source_id='data-engineer-acme-ab12', title='Data Engineer (Middle)', company='Acme KZ',
         url='https://freehire.me/jobs/data-engineer-acme-ab12', profession='Data Engineer',
         skills=('python', 'sql', 'airflow'), nice_skills=('kafka',), is_remote=False, worldwide=False,
-        location_country='KZ', eligible_countries=('KZ',), seniority='Mid-level', salary_min=900000,
+        location_country='KZ', location_city=None, work_format='office', eligible_countries=('KZ',), seniority='Mid-level', salary_min=900000,
         salary_max=1200000, salary_currency='KZT', salary_period='month',
         published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc),
         description='Требования:\n\n• Python, SQL, Airflow\nБудет плюсом:\n\n• Kafka')
+    hybrid = freehire.parse({**FREEHIRE_JOB, 'work_mode': 'hybrid', 'cities': ['Astana'], 'location': 'Астана'})
+    assert hybrid is not None and hybrid.work_format == 'hybrid' and hybrid.location_city == 'astana' and not hybrid.is_remote
 
 
 def test_freehire_skips_closed_directly_collected_and_fills_short_postings():

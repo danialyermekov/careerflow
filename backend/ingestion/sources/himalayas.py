@@ -59,6 +59,7 @@ def parse(job: dict) -> Vacancy | None:
         nice_skills=nice_skills,
         is_remote=True,
         worldwide=not restrictions,
+        work_format='remote',
         eligible_countries=tuple(sorted(eligible)),
         seniority=seniority[0] if seniority else None,
         salary_min=_int(job.get('minSalary')),

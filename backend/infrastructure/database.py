@@ -118,6 +118,8 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('skills', sa.JSON, nullable=False),  # required by the posting
     sa.Column('nice_skills', sa.JSON, nullable=False, server_default='[]'),  # listed only as nice to have
     sa.Column('location_country', sa.String(2)),
+    sa.Column('location_city', sa.String(60)),
+    sa.Column('work_format', sa.String(16)),
     sa.Column('is_remote', sa.Boolean, nullable=False),
     sa.Column('worldwide', sa.Boolean, nullable=False),
     sa.Column('eligible_countries', sa.JSON, nullable=False),
@@ -268,6 +270,22 @@ def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
     start = datetime(latest.year, latest.month, latest.day, tzinfo=latest.tzinfo or timezone.utc)
     return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
 
+_OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format'})
+
+
+def _execute_vacancy_select(conn: sa.Connection, columns: list, build_query):
+    """Run a vacancy SELECT, falling back without newly added optional columns if migration 0017 is not yet applied."""
+    try:
+        return conn.execute(build_query(columns)).all()
+    except (sa.exc.ProgrammingError, sa.exc.OperationalError) as error:
+        msg = str(error).lower()
+        if not any(col in msg for col in _OPTIONAL_VACANCY_COLUMNS):
+            raise
+        conn.rollback()
+        safe_columns = [c for c in columns if c.name not in _OPTIONAL_VACANCY_COLUMNS]
+        return conn.execute(build_query(safe_columns)).all()
+
+
 def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[dict]:
     """Postings of a profession (every profession for None) open now (`_open_now`) that a resident of `country`
     can apply to.
@@ -278,9 +296,13 @@ def list_recent_vacancies(profession: str | None, country: str, since: datetime)
         if profession is not None:
             conditions.append(vacancies.c.profession == profession)
         columns = [column for column in vacancies.c if column.name != 'description']
-        query = (sa.select(*columns).where(*conditions)
-                 .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
-        return distinct_postings(dict(row._mapping) for row in conn.execute(query))
+        rows = _execute_vacancy_select(
+            conn,
+            columns,
+            lambda cols: sa.select(*cols).where(*conditions)
+            .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000),
+        )
+        return distinct_postings(dict(row._mapping) for row in rows)
 
 def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
     """Profession and required skills of every posting open now (`_open_now`) that a resident of `country` can apply to."""
@@ -374,12 +396,19 @@ def list_source_first_seen(country: str) -> dict[str, datetime]:
 def list_market_postings(country: str, since: datetime) -> list[dict]:
     """Every stored posting listed since `since` that a resident of `country` can apply to, with the fields the
     market page filters and counts by. Stale postings are kept: whether one counts depends on the day."""
-    query = sa.select(vacancies.c.source, vacancies.c.profession, vacancies.c.skills, vacancies.c.company,
-                      vacancies.c.title, vacancies.c.seniority, vacancies.c.experience, vacancies.c.location_country, vacancies.c.published_at,
-                      vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
-        vacancies.c.last_seen_at >= since, _open_to(country))
+    columns = [
+        vacancies.c.source, vacancies.c.profession, vacancies.c.skills, vacancies.c.company,
+        vacancies.c.title, vacancies.c.seniority, vacancies.c.experience, vacancies.c.location_country,
+        vacancies.c.location_city, vacancies.c.work_format, vacancies.c.is_remote,
+        vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at,
+    ]
     with get_engine().connect() as conn:
-        return [dict(row._mapping) for row in conn.execute(query)]
+        rows = _execute_vacancy_select(
+            conn,
+            columns,
+            lambda cols: sa.select(*cols).where(vacancies.c.last_seen_at >= since, _open_to(country)),
+        )
+        return [dict(row._mapping) for row in rows]
 
 def list_market(country: str, profession: str | None, since) -> tuple[list[dict], list[dict], dict]:
     """Market history from `since` (a date) for the market page: per-profession daily totals, per-skill daily open
