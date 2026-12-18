@@ -31,10 +31,24 @@
 a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .meta, .history { margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .history { color: var(--text-3); font-family: var(--font-mono); font-size: var(--text-micro); }
-.noteBox { margin-top: 10px; }
-.noteBox summary { width: fit-content; color: var(--text-2); font-size: var(--text-caption); font-weight: 500; cursor: pointer; }
-.noteBox summary:hover { color: var(--text); }
-.noteBox textarea { display: block; width: 100%; max-width: 560px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); resize: vertical; }
+.rowToggleBar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rowToggleBtn {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+.rowToggleBtn:hover { color: var(--text); border-color: var(--border-hover); background: var(--bg-tertiary); }
+.rowToggleBtn[aria-expanded="true"] { border-color: var(--border-control); background: var(--bg-elevated); color: var(--text); }
+.noteBox { margin-top: 8px; }
+.noteBox textarea { display: block; width: 100%; max-width: 560px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); resize: vertical; }
 .noteBox textarea:focus { border-color: var(--border-focus); outline: none; }
 .controls { display: grid; gap: 10px; flex-shrink: 0; width: 200px; }
 .controls label, .form label, .importForm label { display: grid; gap: 5px; color: var(--text-3); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }

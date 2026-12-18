@@ -82,8 +82,9 @@
 .sectionHeader p { color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
 
 .previewSection { scroll-margin-top: 76px; }
-.preview { display: grid; grid-template-columns: 236px minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
-.previewSide { display: grid; align-content: start; gap: 12px; padding: var(--space-5); border-right: 1px solid var(--border); background: var(--bg-secondary); }
+.preview { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
+.previewSide { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); background: var(--bg-secondary); }
+.previewSide .note { margin-left: auto; }
 .previewSide .demoCta { justify-self: start; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chips li {
@@ -203,8 +204,7 @@
   .flow li:nth-child(3) { padding-left: 0; border-left: 0; }
   .trackGrid article:nth-child(4n) { border-right: 1px solid var(--border-subtle); }
   .trackGrid article:nth-child(2n) { border-right: 0; }
-  .preview { grid-template-columns: 1fr; }
-  .previewSide { border-right: 0; border-bottom: 1px solid var(--border); }
+  .previewSide .note { margin-left: 0; }
 }
 @media (max-width: 767px) {
   .hero { padding-top: 32px; padding-bottom: 32px; }

@@ -140,6 +140,8 @@ function MissingSkills({ summary, text }) {
 
 function ApplicationRow({ item, text, lang }) {
   const [note, setNote] = useState(item.note || '')
+  const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
+  const [descOpen, setDescOpen] = useState(false)
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
   const save = async changes => {
@@ -164,18 +166,24 @@ function ApplicationRow({ item, text, lang }) {
       {item.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
         {item.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
       {history && <p className={styles.history}>{history}</p>}
-      {item.description && <details className={styles.noteBox}>
-        <summary>{text.description}</summary>
+      <div className={styles.rowToggleBar}>
+        {item.description && <button type="button" className={styles.rowToggleBtn} aria-expanded={descOpen} onClick={() => setDescOpen(open => !open)}>
+          {text.description}
+        </button>}
+        <button type="button" className={styles.rowToggleBtn} aria-expanded={noteOpen} onClick={() => setNoteOpen(open => !open)}>
+          {text.note}
+        </button>
+      </div>
+      {item.description && descOpen && <div className={styles.noteBox}>
         <p className={styles.description}>{item.description}</p>
-      </details>}
-      <details className={styles.noteBox} open={!!item.note || undefined}>
-        <summary>{text.note}</summary>
+      </div>}
+      {noteOpen && <div className={styles.noteBox}>
         <label className={styles.visuallyHidden} htmlFor={`${id}-note`}>{text.note}</label>
         <textarea id={`${id}-note`} value={note} maxLength={2000} rows={2} placeholder={text.notePlaceholder}
           onChange={event => setNote(event.target.value)} />
         <button type="button" className={styles.secondary} disabled={busy || note === (item.note || '')}
           onClick={() => save({ note })}>{text.saveNote}</button>
-      </details>
+      </div>}
       {error && <p className={styles.error} role="alert">{text.saveError}</p>}
     </div>
     <div className={styles.controls}>
@@ -201,6 +209,7 @@ function AddForm({ text, lang }) {
   const [form, setForm] = useState(BLANK)
   // What the server read from the link; kept while the link in the form is the one it was read from.
   const [found, setFound] = useState(null)
+  const [foundDescOpen, setFoundDescOpen] = useState(true)
   const [status, setStatus] = useState('idle')
   const read = async event => {
     event.preventDefault()
@@ -248,10 +257,12 @@ function AddForm({ text, lang }) {
       <p className={styles.muted}>{[text.importedFrom(found.site), found.published_at && text.published(day(found.published_at, lang))].filter(Boolean).join(' · ')}</p>
       {found.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
         {found.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
-      {found.description && <details className={styles.noteBox}>
-        <summary>{text.description}</summary>
-        <p className={styles.description}>{found.description}</p>
-      </details>}
+      {found.description && <div className={styles.noteBox}>
+        <button type="button" className={styles.rowToggleBtn} aria-expanded={foundDescOpen} onClick={() => setFoundDescOpen(open => !open)}>
+          {text.description}
+        </button>
+        {foundDescOpen && <p className={styles.description}>{found.description}</p>}
+      </div>}
     </div>}
     <form className={styles.form} onSubmit={submit}>
       {field('title', 'text', true)}

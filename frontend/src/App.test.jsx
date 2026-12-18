@@ -246,7 +246,8 @@ test('profile keyboard skill entry can leave an empty combobox and reset a norma
   await act(async () => button('Reset form').click())
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).toBeNull()
   expect(input.value).toBe('')
-  expect(container.querySelector('details').firstElementChild.tagName).toBe('SUMMARY')
+  expect(container.querySelector('details')).toBeNull()
+  expect(container.querySelector('.guide')).not.toBeNull()
 })
 
 test.each(['ru', 'kk'])('profile in %s submits only skills and the interface language', async lang => {
