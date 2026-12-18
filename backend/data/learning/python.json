@@ -1,6 +1,10 @@
 {
   "skill": "python",
-  "title": {"en": "Python", "ru": "Python", "kk": "Python"},
+  "title": {
+    "en": "Python",
+    "ru": "Python",
+    "kk": "Python"
+  },
   "intro": {
     "en": "Python is the primary language in data analytics, machine learning, data engineering, QA automation and many backend roles in Kazakhstan. The 12 topics move from basic types and collections to files, classes and pandas; code runs right in your browser and is checked on multiple test inputs.",
     "ru": "Python — основной язык в аналитике данных, машинном обучении, дата-инжиниринге, автотестах и заметной части бэкенд-вакансий в Казахстане. 12 тем ведут от базовых типов и коллекций до файлов, классов и pandas; код выполняется прямо в браузере и проверяется на нескольких тестовых наборах.",
@@ -31,12 +35,48 @@
         "kk": "int, float және bool типтерімен жұмыс, арифметика, дөңгелектеу және логикалық өрнектер."
       },
       "materials": [
-        {"title": "Енгізу, шығару және сандар — Python тілі 2.0", "url": "https://stepik.org/lesson/793596/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Команды print() и input(), переменные — Поколение Python", "url": "https://stepik.org/lesson/265077/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Числовые типы данных: int, float — Поколение Python", "url": "https://stepik.org/lesson/265105/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Тип данных bool — Поколение Python", "url": "https://stepik.org/lesson/440563/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "An Informal Introduction to Python", "url": "https://docs.python.org/3/tutorial/introduction.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Variables and Types", "url": "https://www.learnpython.org/en/Variables_and_Types", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Енгізу, шығару және сандар — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/793596/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Команды print() и input(), переменные — Поколение Python",
+          "url": "https://stepik.org/lesson/265077/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Числовые типы данных: int, float — Поколение Python",
+          "url": "https://stepik.org/lesson/265105/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Тип данных bool — Поколение Python",
+          "url": "https://stepik.org/lesson/440563/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "An Informal Introduction to Python",
+          "url": "https://docs.python.org/3/tutorial/introduction.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Variables and Types",
+          "url": "https://www.learnpython.org/en/Variables_and_Types",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -50,11 +90,35 @@
           "starter": "def total_with_vat(price, vat_percent=12):\n    pass\n",
           "solution": "def total_with_vat(price, vat_percent=12):\n    return round(price * (1 + vat_percent / 100))\n",
           "cases": [
-            {"args": [10000]},
-            {"args": [35000, 0]},
-            {"args": [1999, 12]},
-            {"args": [2500, 16]}
-          ]
+            {
+              "args": [
+                10000
+              ]
+            },
+            {
+              "args": [
+                35000,
+                0
+              ]
+            },
+            {
+              "args": [
+                1999,
+                12
+              ]
+            },
+            {
+              "args": [
+                2500,
+                16
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Multiply price by (1 + vat_percent / 100) and wrap the result in round().",
+            "ru": "Умножьте price на (1 + vat_percent / 100) и передайте результат в round().",
+            "kk": "price мәнін (1 + vat_percent / 100) санына көбейтіп, нәтижені round() ішіне беріңіз."
+          }
         },
         {
           "id": "types-free-delivery",
@@ -67,11 +131,36 @@
           "starter": "def is_free_delivery(order_total, city):\n    pass\n",
           "solution": "def is_free_delivery(order_total, city):\n    return bool(order_total >= 15000 or (city == 'Almaty' and order_total >= 10000))\n",
           "cases": [
-            {"args": [12000, "Almaty"]},
-            {"args": [12000, "Astana"]},
-            {"args": [15000, "Shymkent"]},
-            {"args": [9999, "Almaty"]}
-          ]
+            {
+              "args": [
+                12000,
+                "Almaty"
+              ]
+            },
+            {
+              "args": [
+                12000,
+                "Astana"
+              ]
+            },
+            {
+              "args": [
+                15000,
+                "Shymkent"
+              ]
+            },
+            {
+              "args": [
+                9999,
+                "Almaty"
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Combine the two conditions with or: order_total >= 15000 or (city == 'Almaty' and order_total >= 10000).",
+            "ru": "Объедините два условия через or: order_total >= 15000 or (city == 'Almaty' and order_total >= 10000).",
+            "kk": "Екі шартты or арқылы біріктіріңіз: order_total >= 15000 or (city == 'Almaty' and order_total >= 10000)."
+          }
         }
       ]
     },
@@ -88,11 +177,41 @@
         "kk": "strip, lower/upper, split/join, кесінділер және f-жолдар арқылы мәтінді өңдеу."
       },
       "materials": [
-        {"title": "Жолдар (str) — Python тілі 2.0", "url": "https://stepik.org/lesson/795739/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Срезы — Поколение Python", "url": "https://stepik.org/lesson/302627/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Методы строк. Часть 1 — Поколение Python", "url": "https://stepik.org/lesson/296416/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Text Sequence Type — str", "url": "https://docs.python.org/3/library/stdtypes.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Basic String Operations", "url": "https://www.learnpython.org/en/Basic_String_Operations", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Жолдар (str) — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795739/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Срезы — Поколение Python",
+          "url": "https://stepik.org/lesson/302627/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Методы строк. Часть 1 — Поколение Python",
+          "url": "https://stepik.org/lesson/296416/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Text Sequence Type — str",
+          "url": "https://docs.python.org/3/library/stdtypes.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Basic String Operations",
+          "url": "https://www.learnpython.org/en/Basic_String_Operations",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -106,11 +225,32 @@
           "starter": "def normalize_email(raw):\n    pass\n",
           "solution": "def normalize_email(raw):\n    cleaned = raw.strip().lower()\n    parts = cleaned.split('@')\n    if len(parts) != 2 or not parts[0] or not parts[1]:\n        return None\n    return cleaned\n",
           "cases": [
-            {"args": ["  Aigerim@Example.KZ  "]},
-            {"args": ["invalid-email"]},
-            {"args": ["@example.kz"]},
-            {"args": ["user@sub@example.kz"]}
-          ]
+            {
+              "args": [
+                "  Aigerim@Example.KZ  "
+              ]
+            },
+            {
+              "args": [
+                "invalid-email"
+              ]
+            },
+            {
+              "args": [
+                "@example.kz"
+              ]
+            },
+            {
+              "args": [
+                "user@sub@example.kz"
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Call raw.strip().lower(), split on '@', and check that there are 2 non-empty parts.",
+            "ru": "Вызовите raw.strip().lower(), разделите по '@' и проверьте, что получились ровно 2 непустые части.",
+            "kk": "raw.strip().lower() шақырып, '@' бойынша бөліп, бос емес дәл 2 бөлік шыққанын тексеріңіз."
+          }
         },
         {
           "id": "strings-parse-sku",
@@ -123,10 +263,27 @@
           "starter": "def parse_sku(code):\n    pass\n",
           "solution": "def parse_sku(code):\n    parts = code.strip().upper().split('-')\n    return f'{parts[0]}:{parts[1]}'\n",
           "cases": [
-            {"args": ["  el-4500-kz "]},
-            {"args": ["fn-0092-alm-warehouse"]},
-            {"args": ["st-15"]}
-          ]
+            {
+              "args": [
+                "  el-4500-kz "
+              ]
+            },
+            {
+              "args": [
+                "fn-0092-alm-warehouse"
+              ]
+            },
+            {
+              "args": [
+                "st-15"
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Chain strip(), upper(), and split('-'), then join parts[0] and parts[1] with ':'.",
+            "ru": "Примените strip(), upper() и split('-'), затем соедините parts[0] и parts[1] через ':'.",
+            "kk": "strip(), upper() және split('-') қолданып, parts[0] мен parts[1] бөліктерін ':' арқылы қосыңыз."
+          }
         }
       ]
     },
@@ -143,12 +300,48 @@
         "kk": "Бастапқы деректерді бүлдірмей тізбектерді индекстеу, кесу, телнұсқаларды жою және сұрыптау."
       },
       "materials": [
-        {"title": "Тізбектер (Lists) — Python тілі 2.0", "url": "https://stepik.org/lesson/795741/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Введение в списки — Поколение Python", "url": "https://stepik.org/lesson/324750/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Сортировка списков — Поколение Python", "url": "https://stepik.org/lesson/310445/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Введение в кортежи — Поколение Python", "url": "https://stepik.org/lesson/443989/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Data Structures — Lists and Tuples", "url": "https://docs.python.org/3/tutorial/datastructures.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Lists", "url": "https://www.learnpython.org/en/Lists", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Тізбектер (Lists) — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795741/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Введение в списки — Поколение Python",
+          "url": "https://stepik.org/lesson/324750/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Сортировка списков — Поколение Python",
+          "url": "https://stepik.org/lesson/310445/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Введение в кортежи — Поколение Python",
+          "url": "https://stepik.org/lesson/443989/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Data Structures — Lists and Tuples",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Lists",
+          "url": "https://www.learnpython.org/en/Lists",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -162,11 +355,49 @@
           "starter": "def top_unique_prices(prices, n=3):\n    pass\n",
           "solution": "def top_unique_prices(prices, n=3):\n    return sorted(set(prices), reverse=True)[:n]\n",
           "cases": [
-            {"args": [[60000, 450000, 120000, 450000, 35000, 85000]]},
-            {"args": [[1500, 1500], 3]},
-            {"args": [[10, 50, 30, 20], 2]},
-            {"args": [[]]}
-          ]
+            {
+              "args": [
+                [
+                  60000,
+                  450000,
+                  120000,
+                  450000,
+                  35000,
+                  85000
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  1500,
+                  1500
+                ],
+                3
+              ]
+            },
+            {
+              "args": [
+                [
+                  10,
+                  50,
+                  30,
+                  20
+                ],
+                2
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Deduplicate with set(prices), sort with reverse=True, and slice [:n].",
+            "ru": "Уберите дубли через set(prices), отсортируйте с reverse=True и возьмите срез [:n].",
+            "kk": "Қайталануларды set(prices) арқылы алып тастап, reverse=True-мен сұрыптап, [:n] кесіндісін алыңыз."
+          }
         },
         {
           "id": "lists-daily-changes",
@@ -179,11 +410,43 @@
           "starter": "def daily_changes(counts):\n    pass\n",
           "solution": "def daily_changes(counts):\n    return [counts[i] - counts[i - 1] for i in range(1, len(counts))]\n",
           "cases": [
-            {"args": [[120, 135, 130, 142]]},
-            {"args": [[50]]},
-            {"args": [[]]},
-            {"args": [[10, 10, 7]]}
-          ]
+            {
+              "args": [
+                [
+                  120,
+                  135,
+                  130,
+                  142
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  50
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            },
+            {
+              "args": [
+                [
+                  10,
+                  10,
+                  7
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Loop from index 1 to len(counts) - 1 and compute counts[i] - counts[i - 1].",
+            "ru": "Пройдите по индексам от 1 до len(counts) - 1 и посчитайте counts[i] - counts[i - 1].",
+            "kk": "1-ден len(counts) - 1-ге дейінгі индекстер бойынша өтіп, counts[i] - counts[i - 1] есептеңіз."
+          }
         }
       ]
     },
@@ -200,11 +463,41 @@
         "kk": "Сөздіктер (dict.get) арқылы жазбаларды біріктіру және жиындармен жылдам операциялар."
       },
       "materials": [
-        {"title": "Сөздіктер (Dictionaries) — Python тілі 2.0", "url": "https://stepik.org/lesson/795745/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Введение в словари в Python — Поколение Python", "url": "https://stepik.org/lesson/488832/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Методы словарей — Поколение Python", "url": "https://stepik.org/lesson/446696/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Введение в множества в Python — Поколение Python", "url": "https://stepik.org/lesson/481524/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Dictionaries", "url": "https://www.learnpython.org/en/Dictionaries", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Сөздіктер (Dictionaries) — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795745/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Введение в словари в Python — Поколение Python",
+          "url": "https://stepik.org/lesson/488832/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Методы словарей — Поколение Python",
+          "url": "https://stepik.org/lesson/446696/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Введение в множества в Python — Поколение Python",
+          "url": "https://stepik.org/lesson/481524/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Dictionaries",
+          "url": "https://www.learnpython.org/en/Dictionaries",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -218,10 +511,41 @@
           "starter": "def merge_stock(first, second):\n    pass\n",
           "solution": "def merge_stock(first, second):\n    merged = dict(first)\n    for sku, qty in second.items():\n        merged[sku] = merged.get(sku, 0) + qty\n    return {sku: qty for sku, qty in merged.items() if qty > 0}\n",
           "cases": [
-            {"args": [{"laptop": 3, "desk": 0}, {"laptop": 2, "chair": 5}]},
-            {"args": [{"pen": 4}, {"pen": -4, "notebook": 10}]},
-            {"args": [{}, {}]}
-          ]
+            {
+              "args": [
+                {
+                  "laptop": 3,
+                  "desk": 0
+                },
+                {
+                  "laptop": 2,
+                  "chair": 5
+                }
+              ]
+            },
+            {
+              "args": [
+                {
+                  "pen": 4
+                },
+                {
+                  "pen": -4,
+                  "notebook": 10
+                }
+              ]
+            },
+            {
+              "args": [
+                {},
+                {}
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Copy first into a new dict, add quantities from second using merged.get(sku, 0), and drop non-positive totals.",
+            "ru": "Скопируйте first в новый словарь, прибавьте количества из second через merged.get(sku, 0) и уберите неположительные значения.",
+            "kk": "first сөздігін көшіріп, second мәндерін merged.get(sku, 0) арқылы қосыңыз да, оң емес мәндерді алып тастаңыз."
+          }
         },
         {
           "id": "dicts-missing-skills",
@@ -234,10 +558,46 @@
           "starter": "def missing_skills(required, known):\n    pass\n",
           "solution": "def missing_skills(required, known):\n    have = {s.strip().lower() for s in known}\n    need = {s.strip().lower() for s in required}\n    return sorted(need - have)\n",
           "cases": [
-            {"args": [["Python", "SQL", "Docker", "SQL"], ["python"]]},
-            {"args": [["FastAPI", "PostgreSQL"], ["fastapi", "postgresql", "git"]]},
-            {"args": [[], ["python"]]}
-          ]
+            {
+              "args": [
+                [
+                  "Python",
+                  "SQL",
+                  "Docker",
+                  "SQL"
+                ],
+                [
+                  "python"
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  "FastAPI",
+                  "PostgreSQL"
+                ],
+                [
+                  "fastapi",
+                  "postgresql",
+                  "git"
+                ]
+              ]
+            },
+            {
+              "args": [
+                [],
+                [
+                  "python"
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Normalize both lists into lowercase sets (strip().lower()), then return sorted(need - have).",
+            "ru": "Приведите оба списка к множествам в нижнем регистре (strip().lower()) и верните sorted(need - have).",
+            "kk": "Екі тізімді кіші әріптегі жиындарға келтіріп (strip().lower()), sorted(need - have) қайтарыңыз."
+          }
         }
       ]
     },
@@ -254,12 +614,48 @@
         "kk": "if/elif/else арқылы тармақталу және for мен while циклдері арқылы тізбектерді өңдеу."
       },
       "materials": [
-        {"title": "Шартты операторлар — Python тілі 2.0", "url": "https://stepik.org/lesson/795601/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "For циклі — Python тілі 2.0", "url": "https://stepik.org/lesson/795738/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Выбор из двух — Поколение Python", "url": "https://stepik.org/lesson/265081/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Цикл for — Поколение Python", "url": "https://stepik.org/lesson/265118/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "More Control Flow Tools", "url": "https://docs.python.org/3/tutorial/controlflow.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Loops", "url": "https://www.learnpython.org/en/Loops", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Шартты операторлар — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795601/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "For циклі — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795738/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Выбор из двух — Поколение Python",
+          "url": "https://stepik.org/lesson/265081/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Цикл for — Поколение Python",
+          "url": "https://stepik.org/lesson/265118/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "More Control Flow Tools",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Loops",
+          "url": "https://www.learnpython.org/en/Loops",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -273,11 +669,32 @@
           "starter": "def price_band(price):\n    pass\n",
           "solution": "def price_band(price):\n    if price < 20000:\n        return 'budget'\n    if price <= 100000:\n        return 'mid'\n    return 'premium'\n",
           "cases": [
-            {"args": [18000]},
-            {"args": [20000]},
-            {"args": [100000]},
-            {"args": [450000]}
-          ]
+            {
+              "args": [
+                18000
+              ]
+            },
+            {
+              "args": [
+                20000
+              ]
+            },
+            {
+              "args": [
+                100000
+              ]
+            },
+            {
+              "args": [
+                450000
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Use if price < 20000 -> 'budget', elif price <= 100000 -> 'mid', else 'premium'.",
+            "ru": "Проверьте if price < 20000 -> 'budget', elif price <= 100000 -> 'mid', иначе 'premium'.",
+            "kk": "if price < 20000 -> 'budget', elif price <= 100000 -> 'mid', әйтпесе 'premium' шартын тексеріңіз."
+          }
         },
         {
           "id": "loops-positive-streak",
@@ -290,11 +707,50 @@
           "starter": "def longest_positive_streak(values):\n    pass\n",
           "solution": "def longest_positive_streak(values):\n    best = current = 0\n    for v in values:\n        if v > 0:\n            current += 1\n            if current > best:\n                best = current\n        else:\n            current = 0\n    return best\n",
           "cases": [
-            {"args": [[3, 5, 0, 2, 4, 1, -1, 8]]},
-            {"args": [[0, -2, 0]]},
-            {"args": [[]]},
-            {"args": [[1, 2, 3, 4]]}
-          ]
+            {
+              "args": [
+                [
+                  3,
+                  5,
+                  0,
+                  2,
+                  4,
+                  1,
+                  -1,
+                  8
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  0,
+                  -2,
+                  0
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            },
+            {
+              "args": [
+                [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Track current and best streak counters; increment current when v > 0 and reset it to 0 otherwise.",
+            "ru": "Ведите счётчики current и best: при v > 0 увеличивайте current и обновляйте best, иначе сбрасывайте current в 0.",
+            "kk": "current және best санауыштарын ұстаңыз: v > 0 болса current-ті арттырып best-ті жаңартыңыз, әйтпесе 0-ге түсіріңіз."
+          }
         }
       ]
     },
@@ -311,11 +767,41 @@
         "kk": "Әдепкі мәндері, қайтарылатын нәтижесі және құрама сұрыптау кілттері бар функциялар."
       },
       "materials": [
-        {"title": "Функция және рекурсия — Python тілі 2.0", "url": "https://stepik.org/lesson/795742/step/1", "lang": "kk", "kind": "lesson", "source": "Stepik"},
-        {"title": "Функции с возвратом значения. Часть 1 — Поколение Python", "url": "https://stepik.org/lesson/331754/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Позиционные и именованные аргументы — Поколение Python", "url": "https://stepik.org/lesson/503029/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Defining Functions", "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Functions", "url": "https://www.learnpython.org/en/Functions", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Функция және рекурсия — Python тілі 2.0",
+          "url": "https://stepik.org/lesson/795742/step/1",
+          "lang": "kk",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Функции с возвратом значения. Часть 1 — Поколение Python",
+          "url": "https://stepik.org/lesson/331754/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Позиционные и именованные аргументы — Поколение Python",
+          "url": "https://stepik.org/lesson/503029/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Defining Functions",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Functions",
+          "url": "https://www.learnpython.org/en/Functions",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -329,11 +815,54 @@
           "starter": "def checkout_total(items, discount_percent=0, delivery_fee=1500):\n    pass\n",
           "solution": "def checkout_total(items, discount_percent=0, delivery_fee=1500):\n    if not items:\n        return 0\n    subtotal = sum(price * qty for price, qty in items)\n    discounted = round(subtotal * (1 - discount_percent / 100))\n    return discounted + (delivery_fee if discounted < 20000 else 0)\n",
           "cases": [
-            {"args": [[[5000, 2], [3000, 1]]]},
-            {"args": [[[12000, 2]], 10]},
-            {"args": [[[10000, 2]], 10, 2000]},
-            {"args": [[]]}
-          ]
+            {
+              "args": [
+                [
+                  [
+                    5000,
+                    2
+                  ],
+                  [
+                    3000,
+                    1
+                  ]
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  [
+                    12000,
+                    2
+                  ]
+                ],
+                10
+              ]
+            },
+            {
+              "args": [
+                [
+                  [
+                    10000,
+                    2
+                  ]
+                ],
+                10,
+                2000
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Return 0 for empty items; otherwise sum(price * qty), apply round(subtotal * (1 - discount_percent / 100)), then add delivery_fee.",
+            "ru": "Для пустого items верните 0; иначе посчитайте sum(price * qty), округлите скидку через round() и добавьте delivery_fee.",
+            "kk": "Бос items үшін 0 қайтарыңыз; әйтпесе sum(price * qty) есептеп, жеңілдікті round() арқылы қолданып, delivery_fee қосыңыз."
+          }
         },
         {
           "id": "functions-rank-vacancies",
@@ -346,9 +875,35 @@
           "starter": "def rank_vacancies(vacancies):\n    pass\n",
           "solution": "def rank_vacancies(vacancies):\n    ordered = sorted(vacancies, key=lambda item: (-item['salary'], item['title']))\n    return [item['title'] for item in ordered]\n",
           "cases": [
-            {"args": [[{"title": "QA Engineer", "salary": 450000}, {"title": "Data Analyst", "salary": 550000}, {"title": "Backend Developer", "salary": 550000}]]},
-            {"args": [[]]}
-          ]
+            {
+              "args": [
+                [
+                  {
+                    "title": "QA Engineer",
+                    "salary": 450000
+                  },
+                  {
+                    "title": "Data Analyst",
+                    "salary": 550000
+                  },
+                  {
+                    "title": "Backend Developer",
+                    "salary": 550000
+                  }
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Sort vacancies with key=lambda item: (-item['salary'], item['title']) and return the list of titles.",
+            "ru": "Отсортируйте вакансии с key=lambda item: (-item['salary'], item['title']) и верните список названий.",
+            "kk": "Бос орындарды key=lambda item: (-item['salary'], item['title']) арқылы сұрыптап, атаулар тізімін қайтарыңыз."
+          }
         }
       ]
     },
@@ -365,10 +920,34 @@
         "kk": "list, set және dict comprehensions көмегімен жиындарды ықшам түрлендіру және сүзу."
       },
       "materials": [
-        {"title": "Списочные выражения — Поколение Python", "url": "https://stepik.org/lesson/326725/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Вложенные словари и генераторы словарей — Поколение Python", "url": "https://stepik.org/lesson/446698/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "List Comprehensions", "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "List Comprehensions Tutorial", "url": "https://www.learnpython.org/en/List_Comprehensions", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Списочные выражения — Поколение Python",
+          "url": "https://stepik.org/lesson/326725/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Вложенные словари и генераторы словарей — Поколение Python",
+          "url": "https://stepik.org/lesson/446698/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "List Comprehensions",
+          "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "List Comprehensions Tutorial",
+          "url": "https://www.learnpython.org/en/List_Comprehensions",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -382,9 +961,27 @@
           "starter": "def invert_emails(users):\n    pass\n",
           "solution": "def invert_emails(users):\n    return {email.strip().lower(): uid for uid, email in users.items() if isinstance(email, str) and email.strip()}\n",
           "cases": [
-            {"args": [{"u1": " Aigerim@Example.kz ", "u2": null, "u3": "   ", "u4": "daniyar@example.kz"}]},
-            {"args": [{}]}
-          ]
+            {
+              "args": [
+                {
+                  "u1": " Aigerim@Example.kz ",
+                  "u2": null,
+                  "u3": "   ",
+                  "u4": "daniyar@example.kz"
+                }
+              ]
+            },
+            {
+              "args": [
+                {}
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Use a dict comprehension over users.items(), keeping entries where isinstance(email, str) and email.strip().",
+            "ru": "Используйте генератор словаря по users.items(), оставляя только непустые строки email (isinstance и strip()).",
+            "kk": "users.items() бойынша сөздік генераторын қолданып, тек бос емес email жолдарын (isinstance және strip()) қалдырыңыз."
+          }
         }
       ]
     },
@@ -401,10 +998,34 @@
         "kk": "Нақты ерекше жағдайларды (ValueError, KeyError) ұстау және кіріс деректерін қауіпсіз талдау."
       },
       "materials": [
-        {"title": "Ошибки и исключения — Python: основы и применение", "url": "https://stepik.org/lesson/24463/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Errors and Exceptions", "url": "https://docs.python.org/3/tutorial/errors.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Built-in Exceptions", "url": "https://docs.python.org/3/library/exceptions.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "Exception Handling", "url": "https://www.learnpython.org/en/Exception_Handling", "lang": "en", "kind": "interactive", "source": "LearnPython.org"}
+        {
+          "title": "Ошибки и исключения — Python: основы и применение",
+          "url": "https://stepik.org/lesson/24463/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Errors and Exceptions",
+          "url": "https://docs.python.org/3/tutorial/errors.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Built-in Exceptions",
+          "url": "https://docs.python.org/3/library/exceptions.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "Exception Handling",
+          "url": "https://www.learnpython.org/en/Exception_Handling",
+          "lang": "en",
+          "kind": "interactive",
+          "source": "LearnPython.org"
+        }
       ],
       "tasks": [
         {
@@ -418,9 +1039,33 @@
           "starter": "def parse_amounts(raw_items):\n    pass\n",
           "solution": "def parse_amounts(raw_items):\n    out = []\n    for item in raw_items:\n        try:\n            val = int(str(item).strip())\n        except (ValueError, TypeError):\n            continue\n        if val >= 0:\n            out.append(val)\n    return out\n",
           "cases": [
-            {"args": [[" 1500 ", "n/a", "-20", "0", "4200", "12.5", ""]]},
-            {"args": [["bad", "-1"]]}
-          ]
+            {
+              "args": [
+                [
+                  " 1500 ",
+                  "n/a",
+                  "-20",
+                  "0",
+                  "4200",
+                  "12.5",
+                  ""
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  "bad",
+                  "-1"
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Wrap int(str(item).strip()) in try/except (ValueError, TypeError) and append only values >= 0.",
+            "ru": "Оберните int(str(item).strip()) в try/except (ValueError, TypeError) и добавляйте только значения >= 0.",
+            "kk": "int(str(item).strip()) өрнегін try/except (ValueError, TypeError) ішіне алып, тек >= 0 мәндерін қосыңыз."
+          }
         }
       ]
     },
@@ -437,10 +1082,34 @@
         "kk": "with open контекстік менеджері және стандартты csv мен json модульдері арқылы файлдарды оқу."
       },
       "materials": [
-        {"title": "Файловый ввод и вывод — Поколение Python", "url": "https://stepik.org/lesson/519124/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Распространённые форматы текстовых файлов: CSV, JSON — Python: основы и применение", "url": "https://stepik.org/lesson/24473/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "csv — CSV File Reading and Writing", "url": "https://docs.python.org/3/library/csv.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "json — JSON encoder and decoder", "url": "https://docs.python.org/3/library/json.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+        {
+          "title": "Файловый ввод и вывод — Поколение Python",
+          "url": "https://stepik.org/lesson/519124/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Распространённые форматы текстовых файлов: CSV, JSON — Python: основы и применение",
+          "url": "https://stepik.org/lesson/24473/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "csv — CSV File Reading and Writing",
+          "url": "https://docs.python.org/3/library/csv.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "json — JSON encoder and decoder",
+          "url": "https://docs.python.org/3/library/json.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        }
       ],
       "tasks": [
         {
@@ -457,9 +1126,22 @@
             "march_orders.csv": "order_id,city,status,amount\n1,Astana,delivered,9000\n2,Astana,cancelled,5000\n3,Karaganda,delivered,14000\n"
           },
           "cases": [
-            {"args": ["orders.csv"]},
-            {"args": ["march_orders.csv"]}
-          ]
+            {
+              "args": [
+                "orders.csv"
+              ]
+            },
+            {
+              "args": [
+                "march_orders.csv"
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Read csv_path with csv.DictReader, filter row['status'] == 'delivered', and sum int(row['amount']) per city.",
+            "ru": "Прочитайте csv_path через csv.DictReader, отфильтруйте row['status'] == 'delivered' и сложите int(row['amount']) по городам.",
+            "kk": "csv_path файлын csv.DictReader арқылы оқып, row['status'] == 'delivered' жолдарын сүзіп, қала бойынша int(row['amount']) қосыңыз."
+          }
         },
         {
           "id": "files-json-services",
@@ -472,9 +1154,23 @@
           "starter": "import json\n\ndef fast_active_services(json_path='services.json', max_latency=200):\n    pass\n",
           "solution": "import json\n\ndef fast_active_services(json_path='services.json', max_latency=200):\n    with open(json_path, encoding='utf-8') as handle:\n        payload = json.load(handle)\n    return sorted(\n        item['name'] for item in payload.get('services', [])\n        if item.get('active') and item.get('latency_ms', 0) <= max_latency\n    )\n",
           "cases": [
-            {"args": ["services.json"]},
-            {"args": ["services.json", 120]}
-          ]
+            {
+              "args": [
+                "services.json"
+              ]
+            },
+            {
+              "args": [
+                "services.json",
+                120
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Load json_path with json.load, keep active services with latency_ms <= max_latency, and return sorted names.",
+            "ru": "Загрузите json_path через json.load, отберите активные сервисы с latency_ms <= max_latency и верните отсортированные имена.",
+            "kk": "json_path файлын json.load арқылы оқып, latency_ms <= max_latency болатын белсенді сервистердің сұрыпталған аттарын қайтарыңыз."
+          }
         }
       ]
     },
@@ -491,9 +1187,27 @@
         "kk": "Counter арқылы жиілікті санау, defaultdict арқылы топтау және итераторлармен жұмыс."
       },
       "materials": [
-        {"title": "Итераторы и генераторы — Python: основы и применение", "url": "https://stepik.org/lesson/24464/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "collections — Container datatypes", "url": "https://docs.python.org/3/library/collections.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "itertools — Functions creating iterators", "url": "https://docs.python.org/3/library/itertools.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+        {
+          "title": "Итераторы и генераторы — Python: основы и применение",
+          "url": "https://stepik.org/lesson/24464/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "collections — Container datatypes",
+          "url": "https://docs.python.org/3/library/collections.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "itertools — Functions creating iterators",
+          "url": "https://docs.python.org/3/library/itertools.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        }
       ],
       "tasks": [
         {
@@ -507,9 +1221,43 @@
           "starter": "from collections import Counter\n\ndef top_vacancy_skills(postings, limit=3):\n    pass\n",
           "solution": "from collections import Counter\n\ndef top_vacancy_skills(postings, limit=3):\n    counts = Counter(skill for skills in postings for skill in set(skills))\n    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]\n    return [[skill, count] for skill, count in ordered]\n",
           "cases": [
-            {"args": [[["python", "sql", "python"], ["sql", "docker"], ["python", "sql", "git"], ["docker", "git"]], 3]},
-            {"args": [[], 3]}
-          ]
+            {
+              "args": [
+                [
+                  [
+                    "python",
+                    "sql",
+                    "python"
+                  ],
+                  [
+                    "sql",
+                    "docker"
+                  ],
+                  [
+                    "python",
+                    "sql",
+                    "git"
+                  ],
+                  [
+                    "docker",
+                    "git"
+                  ]
+                ],
+                3
+              ]
+            },
+            {
+              "args": [
+                [],
+                3
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Count each skill once per posting using Counter and set(skills), then sort by (-count, skill) and take [:limit].",
+            "ru": "Считайте каждый навык один раз на вакансию через Counter и set(skills), затем отсортируйте по (-count, skill) и возьмите [:limit].",
+            "kk": "Әр бос орындағы дағдыны Counter және set(skills) арқылы бір рет санап, (-count, skill) бойынша сұрыптап [:limit] алыңыз."
+          }
         }
       ]
     },
@@ -526,10 +1274,35 @@
         "kk": "Кластарда деректер мен инварианттарды инкапсуляциялау: __init__, әдістер және dataclasses."
       },
       "materials": [
-        {"title": "Введение в классы — Python: основы и применение", "url": "https://stepik.org/lesson/24461/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik"},
-        {"title": "Конструктор __init__ — ООП Python: Часть 1", "url": "https://stepik.org/lesson/1993919/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
-        {"title": "Classes", "url": "https://docs.python.org/3/tutorial/classes.html", "lang": "en", "kind": "docs", "source": "Python Docs"},
-        {"title": "dataclasses — Data Classes", "url": "https://docs.python.org/3/library/dataclasses.html", "lang": "en", "kind": "docs", "source": "Python Docs"}
+        {
+          "title": "Введение в классы — Python: основы и применение",
+          "url": "https://stepik.org/lesson/24461/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik"
+        },
+        {
+          "title": "Конструктор __init__ — ООП Python: Часть 1",
+          "url": "https://stepik.org/lesson/1993919/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik",
+          "signup": true
+        },
+        {
+          "title": "Classes",
+          "url": "https://docs.python.org/3/tutorial/classes.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        },
+        {
+          "title": "dataclasses — Data Classes",
+          "url": "https://docs.python.org/3/library/dataclasses.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "Python Docs"
+        }
       ],
       "tasks": [
         {
@@ -543,9 +1316,72 @@
           "starter": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        pass\n\n    def spend(self, amount):\n        pass\n",
           "solution": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n        return self.balance\n\n    def spend(self, amount):\n        if amount <= self.balance:\n            self.balance -= amount\n            return True\n        return False\n",
           "cases": [
-            {"args": [1000], "methods": [["deposit", [2500]], ["spend", [3000]], ["spend", [1000]], ["deposit", [0]]]},
-            {"args": [], "methods": [["spend", [1]], ["deposit", [500]], ["spend", [500]], ["deposit", [0]]]}
-          ]
+            {
+              "args": [
+                1000
+              ],
+              "methods": [
+                [
+                  "deposit",
+                  [
+                    2500
+                  ]
+                ],
+                [
+                  "spend",
+                  [
+                    3000
+                  ]
+                ],
+                [
+                  "spend",
+                  [
+                    1000
+                  ]
+                ],
+                [
+                  "deposit",
+                  [
+                    0
+                  ]
+                ]
+              ]
+            },
+            {
+              "args": [],
+              "methods": [
+                [
+                  "spend",
+                  [
+                    1
+                  ]
+                ],
+                [
+                  "deposit",
+                  [
+                    500
+                  ]
+                ],
+                [
+                  "spend",
+                  [
+                    500
+                  ]
+                ],
+                [
+                  "deposit",
+                  [
+                    0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Store self.balance in __init__, add in deposit, and check amount <= self.balance in spend before subtracting.",
+            "ru": "Храните self.balance в __init__, прибавляйте в deposit, а в spend проверяйте amount <= self.balance перед списанием.",
+            "kk": "__init__ ішінде self.balance сақтап, deposit-те қосыңыз, ал spend-те алудан бұрын amount <= self.balance екенін тексеріңіз."
+          }
         }
       ]
     },
@@ -562,11 +1398,44 @@
         "kk": "Тікелей браузерде DataFrame сүзу, бос мәндерді толтыру және groupby арқылы топтау."
       },
       "materials": [
-        {"title": "Объект DataFrame — Pandas для анализа данных", "url": "https://stepik.org/lesson/2235108/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
-        {"title": "Фильтрация строк — Pandas для анализа данных", "url": "https://stepik.org/lesson/2235722/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
-        {"title": "Метод GroupBy — Pandas для анализа данных", "url": "https://stepik.org/lesson/2236882/step/1", "lang": "ru", "kind": "lesson", "source": "Stepik", "signup": true},
-        {"title": "10 minutes to pandas", "url": "https://pandas.pydata.org/docs/user_guide/10min.html", "lang": "en", "kind": "docs", "source": "pandas"},
-        {"title": "How to calculate summary statistics", "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/06_calculate_statistics.html", "lang": "en", "kind": "docs", "source": "pandas"}
+        {
+          "title": "Объект DataFrame — Pandas для анализа данных",
+          "url": "https://stepik.org/lesson/2235108/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik",
+          "signup": true
+        },
+        {
+          "title": "Фильтрация строк — Pandas для анализа данных",
+          "url": "https://stepik.org/lesson/2235722/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik",
+          "signup": true
+        },
+        {
+          "title": "Метод GroupBy — Pandas для анализа данных",
+          "url": "https://stepik.org/lesson/2236882/step/1",
+          "lang": "ru",
+          "kind": "lesson",
+          "source": "Stepik",
+          "signup": true
+        },
+        {
+          "title": "10 minutes to pandas",
+          "url": "https://pandas.pydata.org/docs/user_guide/10min.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "pandas"
+        },
+        {
+          "title": "How to calculate summary statistics",
+          "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/06_calculate_statistics.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "pandas"
+        }
       ],
       "tasks": [
         {
@@ -577,16 +1446,31 @@
             "kk": "pandas көмегімен city_delivery_summary(csv_path='orders.csv') функциясын жазыңыз: CSV оқып, status == 'delivered' жолдарын қалдырып, city бойынша топтап, revenue кемуімен сұрыпталған ['city', 'orders', 'revenue'] бағандары бар DataFrame қайтарыңыз."
           },
           "function": "city_delivery_summary",
-          "packages": ["pandas"],
+          "packages": [
+            "pandas"
+          ],
           "starter": "import pandas as pd\n\ndef city_delivery_summary(csv_path='orders.csv'):\n    pass\n",
           "solution": "import pandas as pd\n\ndef city_delivery_summary(csv_path='orders.csv'):\n    df = pd.read_csv(csv_path)\n    delivered = df[df['status'] == 'delivered']\n    summary = delivered.groupby('city', as_index=False).agg(orders=('order_id', 'count'), revenue=('amount', 'sum'))\n    return summary.sort_values(['revenue', 'city'], ascending=[False, True]).reset_index(drop=True)\n",
           "files": {
             "q2_orders.csv": "order_id,city,status,amount\n1,Astana,delivered,50000\n2,Almaty,delivered,20000\n3,Astana,delivered,30000\n4,Almaty,cancelled,90000\n"
           },
           "cases": [
-            {"args": ["orders.csv"]},
-            {"args": ["q2_orders.csv"]}
-          ]
+            {
+              "args": [
+                "orders.csv"
+              ]
+            },
+            {
+              "args": [
+                "q2_orders.csv"
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Read orders.csv with pd.read_csv, filter status == 'delivered', and groupby('city')['amount'].agg(['count', 'sum']).",
+            "ru": "Прочитайте orders.csv через pd.read_csv, отфильтруйте status == 'delivered' и сделайте groupby('city')['amount'].agg(...).",
+            "kk": "orders.csv файлын pd.read_csv арқылы оқып, status == 'delivered' сүзіп, groupby('city')['amount'].agg(...) орындаңыз."
+          }
         },
         {
           "id": "pandas-fill-salaries",
@@ -596,13 +1480,66 @@
             "kk": "pandas көмегімен impute_salaries_by_role(rows) функциясын жазыңыз: {'profession': str, 'salary': number_or_none} сөздіктер тізіміндегі бос salary мәндерін сол мамандықтың медианасымен толтырып, int-ке дейін дөңгелектелген барлық жалақылар тізімін қайтарыңыз."
           },
           "function": "impute_salaries_by_role",
-          "packages": ["pandas"],
+          "packages": [
+            "pandas"
+          ],
           "starter": "import pandas as pd\n\ndef impute_salaries_by_role(rows):\n    pass\n",
           "solution": "import pandas as pd\n\ndef impute_salaries_by_role(rows):\n    df = pd.DataFrame(rows)\n    medians = df.groupby('profession')['salary'].transform('median')\n    filled = df['salary'].fillna(medians)\n    return filled.round().astype(int).tolist()\n",
           "cases": [
-            {"args": [[{"profession": "DA", "salary": 400000}, {"profession": "DA", "salary": 600000}, {"profession": "DA", "salary": null}, {"profession": "BE", "salary": 700000}, {"profession": "BE", "salary": null}]]},
-            {"args": [[{"profession": "QA", "salary": 300000}, {"profession": "QA", "salary": 400000}, {"profession": "QA", "salary": 800000}, {"profession": "QA", "salary": null}]]}
-          ]
+            {
+              "args": [
+                [
+                  {
+                    "profession": "DA",
+                    "salary": 400000
+                  },
+                  {
+                    "profession": "DA",
+                    "salary": 600000
+                  },
+                  {
+                    "profession": "DA",
+                    "salary": null
+                  },
+                  {
+                    "profession": "BE",
+                    "salary": 700000
+                  },
+                  {
+                    "profession": "BE",
+                    "salary": null
+                  }
+                ]
+              ]
+            },
+            {
+              "args": [
+                [
+                  {
+                    "profession": "QA",
+                    "salary": 300000
+                  },
+                  {
+                    "profession": "QA",
+                    "salary": 400000
+                  },
+                  {
+                    "profession": "QA",
+                    "salary": 800000
+                  },
+                  {
+                    "profession": "QA",
+                    "salary": null
+                  }
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Compute group medians with df.groupby('profession')['salary'].transform('median') and fill missing values with fillna.",
+            "ru": "Посчитайте медианы по профессиям через df.groupby('profession')['salary'].transform('median') и заполните пропуски через fillna.",
+            "kk": "Мамандық бойынша медиананы df.groupby('profession')['salary'].transform('median') арқылы тауып, бос мәндерді fillna-мен толтырыңыз."
+          }
         }
       ]
     }

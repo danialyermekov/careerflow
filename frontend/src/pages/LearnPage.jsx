@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { getLearningPlan } from '../utils/api'
+import { getLearningPlan, getLearningTaskSolution } from '../utils/api'
 import { checkResult, runQuery, tableDefinitions } from '../utils/sqlPractice'
 import { DEFAULT_TIMEOUT_MS, preloadPython, runPythonTask } from '../utils/pythonPractice'
 import { track } from '../utils/usage'
@@ -183,11 +183,24 @@ export default function LearnPage({ skill: skillProp, page }) {
 
         <section aria-labelledby="learn-tasks">
           <h3 id="learn-tasks">{text.tasks}</h3>
+          {data?.dataset?.schema && <details className={styles.database} open>
+            <summary>{text.database} · {text.tables}</summary>
+            <p>{data.dataset.description}</p>
+            {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
+          </details>}
+          {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <details className={styles.database}>
+            <summary>{text.python.sampleFiles}</summary>
+            <p>{data.dataset.description}</p>
+            {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
+              <h4>{filename}</h4>
+              <pre><code>{content}</code></pre>
+            </div>)}
+          </details>}
           {topic.tasks.length ? topic.tasks.map((task, position) => isPython
-            ? <PythonTask key={task.id} task={task} number={position + 1}
+            ? <PythonTask key={task.id} task={task} number={position + 1} topicSummary={topic.summary}
                 datasetFiles={data.dataset?.files} solved={solved.has(task.id)} draft={activeProgress.drafts[task.id]}
                 onDraft={value => saveDraft(task.id, value)} onSolved={() => markSolved(task.id)} text={text} />
-            : <SqlTask key={task.id} task={task} number={position + 1}
+            : <SqlTask key={task.id} task={task} number={position + 1} topicSummary={topic.summary}
                 schema={data.dataset.schema} solved={solved.has(task.id)} draft={activeProgress.drafts[task.id]}
                 onDraft={value => saveDraft(task.id, value)} onSolved={() => markSolved(task.id)} text={text} />)
             : <p className={styles.muted}>{text.noTasks}</p>}
@@ -200,31 +213,53 @@ export default function LearnPage({ skill: skillProp, page }) {
       </article>
     </div>}
 
-    {data?.dataset?.schema && <details className={styles.database}>
-      <summary>{text.database}</summary>
-      <p>{data.dataset.description}</p>
-      <h3>{text.tables}</h3>
-      {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
-    </details>}
-
-    {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <details className={styles.database}>
-      <summary>{text.python.sampleFiles}</summary>
-      <p>{data.dataset.description}</p>
-      {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
-        <h3>{filename}</h3>
-        <pre><code>{content}</code></pre>
-      </div>)}
-    </details>}
-
     <p className={styles.muted}>{privacy} <a href="/#profile">{t.shell.marketPage.ctaButton} →</a></p>
   </main>
 }
 
-function SqlTask({ task, number, schema, solved, draft, onDraft, onSolved, text }) {
+function useTaskHelp(skill, task, solved) {
+  const [hintOpen, setHintOpen] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [solutionOpen, setSolutionOpen] = useState(false)
+  const [solution, setSolution] = useState({ status: task.solution ? 'done' : 'idle', code: task.solution || '' })
+  const canReveal = attempts > 0 || solved
+
+  const toggleSolution = async () => {
+    if (!canReveal) return
+    if (solutionOpen) {
+      setSolutionOpen(false)
+      return
+    }
+    setSolutionOpen(true)
+    if (solution.status === 'done' || solution.status === 'loading') return
+    setSolution({ status: 'loading', code: '' })
+    try {
+      const data = await getLearningTaskSolution(skill, task.id)
+      setSolution({ status: 'done', code: data.solution || '' })
+    } catch {
+      setSolution({ status: 'error', code: '' })
+    }
+  }
+
+  return {
+    hintOpen,
+    toggleHint: () => setHintOpen(open => !open),
+    recordAttempt: () => setAttempts(count => count + 1),
+    canReveal,
+    solutionOpen,
+    solution,
+    toggleSolution,
+  }
+}
+
+function SqlTask({ task, number, topicSummary, schema, solved, draft, onDraft, onSolved, text }) {
   const [query, setQuery] = useState(draft ?? 'SELECT ')
   const [state, setState] = useState({ status: solved ? 'solved' : 'idle' })
+  const help = useTaskHelp('sql', task, solved)
+  const hintText = task.hint || topicSummary
   const run = async () => {
     if (!query.trim() || state.status === 'running') return
+    help.recordAttempt()
     setState({ status: 'running' })
     let result
     try {
@@ -254,8 +289,20 @@ function SqlTask({ task, number, schema, solved, draft, onDraft, onSolved, text 
     <div className={styles.taskActions}>
       <button type="button" className={styles.primary} onClick={run} disabled={state.status === 'running'}>
         {state.status === 'running' ? text.running : text.run}</button>
-      <span id={`${id}-hint`} className={styles.muted}>{text.shortcut}</span>
+      {hintText && <button type="button" onClick={help.toggleHint} aria-expanded={help.hintOpen}>
+        {help.hintOpen ? text.hideHint : text.hint}</button>}
+      <button type="button" onClick={help.toggleSolution} disabled={!help.canReveal}
+        title={!help.canReveal ? text.solutionAfterAttempt : undefined} aria-expanded={help.solutionOpen}>
+        {help.solutionOpen ? text.hideSolution : text.showSolution}</button>
+      <span id={`${id}-hint`} className={`${styles.muted} ${styles.shortcut}`}>{text.shortcut}</span>
     </div>
+    {help.hintOpen && hintText && <p className={styles.hintBox}>{hintText}</p>}
+    {help.solutionOpen && <div className={styles.solutionBox}>
+      <span className={styles.outputLabel}>{text.solutionTitle}</span>
+      {help.solution.status === 'loading' && <p className={styles.muted}>{text.running}</p>}
+      {help.solution.status === 'error' && <p className={styles.wrong}>{text.solutionError}</p>}
+      {help.solution.status === 'done' && <pre><code>{help.solution.code}</code></pre>}
+    </div>}
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct}</p>}
       {state.status === 'wrong' && <p className={styles.wrong}>{message}</p>}
@@ -265,15 +312,18 @@ function SqlTask({ task, number, schema, solved, draft, onDraft, onSolved, text 
   </div>
 }
 
-function PythonTask({ task, number, datasetFiles, solved, draft, onDraft, onSolved, text }) {
+function PythonTask({ task, number, topicSummary, datasetFiles, solved, draft, onDraft, onSolved, text }) {
   const starter = task.starter || ''
   const [code, setCode] = useState(draft ?? starter)
   const [state, setState] = useState({ status: solved ? 'solved' : 'idle' })
+  const help = useTaskHelp('python', task, solved)
+  const hintText = task.hint || topicSummary
   const pyText = text.python
   const busy = state.status === 'loading' || state.status === 'running'
 
   const run = async () => {
     if (!code.trim() || busy) return
+    help.recordAttempt()
     setState({ status: 'loading' })
     let result
     try {
@@ -330,8 +380,20 @@ function PythonTask({ task, number, datasetFiles, solved, draft, onDraft, onSolv
     <div className={styles.taskActions}>
       <button type="button" className={styles.primary} onClick={run} disabled={busy}>{buttonLabel}</button>
       {code !== starter && <button type="button" onClick={reset} disabled={busy}>{pyText.reset}</button>}
-      <span id={`${id}-hint`} className={styles.muted}>{pyText.shortcut}</span>
+      {hintText && <button type="button" onClick={help.toggleHint} aria-expanded={help.hintOpen}>
+        {help.hintOpen ? text.hideHint : text.hint}</button>}
+      <button type="button" onClick={help.toggleSolution} disabled={!help.canReveal}
+        title={!help.canReveal ? text.solutionAfterAttempt : undefined} aria-expanded={help.solutionOpen}>
+        {help.solutionOpen ? text.hideSolution : text.showSolution}</button>
+      <span id={`${id}-hint`} className={`${styles.muted} ${styles.shortcut}`}>{pyText.shortcut}</span>
     </div>
+    {help.hintOpen && hintText && <p className={styles.hintBox}>{hintText}</p>}
+    {help.solutionOpen && <div className={styles.solutionBox}>
+      <span className={styles.outputLabel}>{text.solutionTitle}</span>
+      {help.solution.status === 'loading' && <p className={styles.muted}>{text.running}</p>}
+      {help.solution.status === 'error' && <p className={styles.wrong}>{text.solutionError}</p>}
+      {help.solution.status === 'done' && <pre><code>{help.solution.code}</code></pre>}
+    </div>}
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct} {pyText.passedAll(state.result.total)}</p>}
       {state.status === 'wrong' && <p className={styles.wrong}>{state.message}</p>}

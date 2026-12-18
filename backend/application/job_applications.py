@@ -43,6 +43,8 @@ def summary(applications: Iterable[dict], user_skills: Iterable[str]) -> dict:
     reached = Counter()
     for item in items:  # how far each application got, from its history: an offer also passed an interview
         seen = {event['status'] for event in item.get('history') or []} | {item['status']}
+        if 'offer' in seen:  # an application moved straight to an offer still went through an interview
+            seen.add('interview')
         reached.update(seen & {'interview', 'offer'})
     answered = sum(1 for item in items if ({event['status'] for event in item.get('history') or []} | {item['status']}) & RESPONDED)
     known = canonical_skills(user_skills)

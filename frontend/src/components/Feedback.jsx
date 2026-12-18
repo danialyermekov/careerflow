@@ -4,12 +4,12 @@ import { submitFeedback } from '../utils/api'
 import { ButtonSpinner } from './Skeleton'
 import styles from './Feedback.module.css'
 
-export default function Feedback({ sessionId, editorial = false, secondarySubmit = false }) {
+export default function Feedback({ sessionId, editorial = false, secondarySubmit = false, initialType = 'review', heading }) {
   const { t } = useApp()
   const text = t.product
   const ratingId = useId()
   const [rating, setRating] = useState('')
-  const [type, setType] = useState('review')
+  const [type, setType] = useState(initialType)
   const [title, setTitle] = useState('')
   const [steps, setSteps] = useState('')
   const [consent, setConsent] = useState(false)
@@ -31,7 +31,7 @@ export default function Feedback({ sessionId, editorial = false, secondarySubmit
     } catch { setStatus('error') }
   }
   return <section className={editorial ? styles.editorial : 'betaCard'} aria-label={text.feedback}>
-    {!editorial && <h2>{text.shareFeedback}</h2>}
+    {!editorial && <h2>{heading || text.shareFeedback}</h2>}
     <form onSubmit={submit} aria-busy={status === 'loading'}>
       <label>{text.type}<select value={type} onChange={e => { setType(e.target.value); setRating(''); setTitle(''); setMessage(''); setSteps(''); setConsent(false); setStatus('') }}>
         {['review', 'feature', 'bug'].map(key => <option key={key} value={key}>{text[key]}</option>)}

@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
@@ -132,18 +131,13 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
   progressImpact, hasMarkedSkills = false, previousVisit = null }) {
   const { lang } = useApp()
   const text = t.shell
-  const formula = useRef(null)
   const coverage = profession.skillCoverage
   const known = coverage?.known.length ?? 0
   const percent = coverage?.total ? Math.round(known / coverage.total * 100) : null
   const series = market?.data?.series || []
   const counted = series.filter(point => !point.reconstructed)
-  const openCount = profession.vacancy_count ?? matches?.data?.total ?? null
-  const showFormula = () => {
-    formula.current.open = true
-    formula.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    formula.current.querySelector('summary')?.focus({ preventScroll: true })
-  }
+  // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
+  const openCount = market?.data?.snapshot?.open ?? matches?.data?.total ?? profession.vacancy_count ?? null
 
   return <div className={styles.bestPanel}>
     <header className={styles.head}>
@@ -170,13 +164,13 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
       </div>}
       <div className={styles.stat} data-rank-index>
         <strong className={styles.index}>{formatMatchScore(profession.final_score, lang)}</strong>
-        <span>{text.rankIndex} · <button type="button" className={styles.inlineLink} onClick={showFormula}>{text.howCalculated}</button></span>
+        <span>{text.rankIndex}</span>
       </div>
       <div className={styles.chartCell}>
         <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} />
       </div>
     </section>
-    <details className={`${styles.card} ${styles.formula}`} ref={formula}>
+    <details className={`${styles.card} ${styles.formula}`}>
       <summary>{text.howCalculated}</summary>
       <p className={styles.note}>{text.rankIndexNote}</p>
       {scoring}
@@ -185,7 +179,6 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
         <SkillDemand matches={matches} />
-        {vacancies}
       </div>
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
@@ -213,5 +206,6 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
       </aside>
     </div>
+    {vacancies}
   </div>
 }

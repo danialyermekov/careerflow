@@ -8,6 +8,8 @@ the links. Chromium comes from Playwright, installed with the `digest` extra (on
 import html
 from datetime import date
 
+from domain.postings import week_change
+
 from application.telegram_bot import local_name, skill_label, source_label
 
 WIDTH = 720           # CSS pixels; the PNG is twice that
@@ -140,8 +142,7 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     snapshot = market.get('snapshot') or {}
     updated = market.get('updated')
     added_sources = market.get('new_sources') or []
-    counted = [point for point in market.get('series') or [] if not point.get('reconstructed')]
-    change = counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 and not added_sources else None
+    change = week_change(market)
 
     week = ''
     if change is not None:

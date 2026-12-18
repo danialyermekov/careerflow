@@ -95,6 +95,7 @@
 
 /* Account recommendation history list */
 .accountHistoryList { list-style: none; padding: 0 !important; margin: 14px 0 0 !important; border-top: 1px solid var(--border); }
+.betaCard .accountHistoryRow { max-width: none; }
 .accountHistoryRow { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 12px 10px; margin: 0 -10px !important; border-bottom: 1px solid var(--border); border-radius: var(--radius-sm); transition: background var(--transition); }
 .accountHistoryRow:last-child { border-bottom: 0; }
 .accountHistoryRow:hover { background: var(--bg-tertiary); }
@@ -103,8 +104,17 @@
 .accountHistoryLink::after { content: ''; position: absolute; inset: 0; }
 .accountHistoryRow:hover .accountHistoryLink { text-decoration: underline !important; text-underline-offset: 3px; }
 .accountHistoryMain time { font-size: var(--text-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.accountHistoryMeta { display: inline-flex; align-items: baseline; gap: 12px; font-size: var(--text-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.accountHistoryMeta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--text-caption); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .accountHistoryMeta strong { font-weight: 650; color: var(--text-2); }
+.betaCard button.accountHistoryDelete { position: relative; z-index: 1; min-height: 28px; padding: 0 10px; font-size: var(--text-caption); color: var(--text-3); border-color: var(--border); }
+.betaCard button.accountHistoryDelete:hover:not(:disabled) { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: var(--color-error-highlight); }
+.accountDetails { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0; }
+.accountDetails div { display: grid; gap: 4px; align-content: start; }
+.accountDetails dt { font-size: var(--text-caption); color: var(--text-3); }
+.accountDetails dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--text-ui); color: var(--text); font-weight: 550; }
+.betaCard button.accountInlineBtn { min-height: 28px; padding: 0 10px; font-size: var(--text-caption); }
+.accountDetails a { font-size: var(--text-caption); font-weight: 550; color: var(--text-2); }
+.accountTelegramLink { margin-top: 10px; font-size: var(--text-caption); color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
 .advisorFlowNote { width: min(var(--content-width), 100%); margin: 104px auto -88px; padding-inline: var(--gutter); color: var(--text-2); line-height: var(--leading-body); }
 .advisorModes { display: flex; gap: 2px; padding: 2px; margin: 16px 24px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }

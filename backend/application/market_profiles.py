@@ -1,4 +1,4 @@
-"""Professions and their skill profiles, built from the vacancies collected in the last 30 days.
+"""Professions and their skill profiles, built from the vacancies open now (database._open_now).
 
 A profession is offered when at least MIN_JOBS current vacancies carry it. Its profile is the share of
 those vacancies that require each skill. A user's fit with a profession combines two questions: how much

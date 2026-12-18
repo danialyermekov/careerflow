@@ -60,7 +60,29 @@ test('says so when too few postings state a salary', async () => {
   expect(container.textContent).toContain(translations.en.shell.professionPage.salaryNone)
 })
 
-test('the index links every profession, busiest first', async () => {
+test('the index links every profession, busiest first, and shows open count, median salary, junior share and top 3 skills', async () => {
+  api.getMarketProfessions.mockResolvedValue({
+    country: 'KZ',
+    items: [
+      { profession: 'QA Engineer', slug: 'qa-engineer', open: 199, junior: 40, junior_share: 0.201, top_skills: ['sql', 'python', 'jira'], salary: { currency: 'KZT', count: 12, median: 650000, p25: 500000, p75: 800000 } },
+      { profession: 'Data Analyst', slug: 'data-analyst', open: 103, junior: 15, junior_share: 0.146, top_skills: ['sql', 'python', 'powerbi'], salary: { currency: 'USD', count: 10, median: 2500, p25: 1800, p75: 3200 } },
+    ],
+  })
+  await render(<ProfessionPage page="professions" />, 'ru')
+  const links = [...container.querySelectorAll('main ul a')]
+  expect(links).toHaveLength(PROFESSION_NAMES.length)
+  expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
+  const firstCard = container.querySelector('main ul li').textContent
+  expect(firstCard).toContain('199 открыто сейчас')
+  expect(firstCard).toMatch(/650\s?000/)
+  expect(firstCard).toContain('20% джуниорам')
+  expect(firstCard).toContain('SQL')
+  expect(firstCard).toContain('Python')
+  expect(firstCard).toContain('Jira')
+})
+
+test('the index falls back to market summary when /market/professions is unavailable', async () => {
+  api.getMarketProfessions.mockRejectedValue(new Error('404'))
   api.getMarket.mockResolvedValue(market)
   await render(<ProfessionPage page="professions" />)
   const links = [...container.querySelectorAll('main ul a')]

@@ -127,6 +127,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
     sa.Column('salary_period', sa.String(10)),
+    sa.Column('description', sa.Text),  # cleaned posting text for the private application tracker; never sent to AI or Telegram
     sa.Column('published_at', sa.DateTime(timezone=True)),
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
@@ -253,28 +254,39 @@ def _open_to(country: str):
                   sa.cast(vacancies.c.eligible_countries, sa.Text).contains(f'"{country}"'))
 
 def _fresh(at: datetime):
-    """Postings no older than STALE_AFTER at `at`; see domain.postings."""
-    return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= at - STALE_AFTER
+    """Postings that still count on the day of `at`: published at most STALE_AFTER days before it (domain.postings)."""
+    day = datetime(at.year, at.month, at.day, tzinfo=at.tzinfo or timezone.utc)
+    return sa.func.coalesce(vacancies.c.published_at, vacancies.c.first_seen_at) >= day - STALE_AFTER
+
+def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
+    """Conditions for the postings open now: listed on the latest collected day (and not before `since`) and not
+    stale on that day. The market snapshot, the history's last day, vacancy matches, profession pages and the
+    junior page all count this same set, so they show one number."""
+    latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
+    if latest is None:
+        return [sa.false()]
+    start = datetime(latest.year, latest.month, latest.day, tzinfo=latest.tzinfo or timezone.utc)
+    return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
 
 def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[dict]:
-    """Current postings of a profession (every profession for None) seen since `since` that a resident of
-    `country` can apply to.
+    """Postings of a profession (every profession for None) open now (`_open_now`) that a resident of `country`
+    can apply to.
 
     Stale postings are left out and reposts of one company and title count once (domain.postings)."""
-    conditions = [vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country)]
-    if profession is not None:
-        conditions.append(vacancies.c.profession == profession)
-    query = (sa.select(vacancies).where(*conditions)
-             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
     with get_engine().connect() as conn:
+        conditions = _open_now(conn, country, since)
+        if profession is not None:
+            conditions.append(vacancies.c.profession == profession)
+        columns = [column for column in vacancies.c if column.name != 'description']
+        query = (sa.select(*columns).where(*conditions)
+                 .order_by(vacancies.c.published_at.desc().nulls_last()).limit(2000 if profession else 10000))
         return distinct_postings(dict(row._mapping) for row in conn.execute(query))
 
 def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
-    """Profession and required skills of every current posting seen since `since` that a resident of `country` can apply to."""
-    query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
-                      vacancies.c.published_at, vacancies.c.first_seen_at).where(
-        vacancies.c.last_seen_at >= since, _fresh(now()), _open_to(country))
+    """Profession and required skills of every posting open now (`_open_now`) that a resident of `country` can apply to."""
     with get_engine().connect() as conn:
+        query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
+                          vacancies.c.published_at, vacancies.c.first_seen_at).where(*_open_now(conn, country, since))
         return [{'profession': row['profession'], 'skills': row['skills']}
                 for row in distinct_postings(dict(row._mapping) for row in conn.execute(query))]
 
@@ -294,15 +306,21 @@ def get_skill_courses(skills: list[str] | set[str] | tuple[str, ...], lang: str)
 
 
 def upsert_skill_courses(entries: list[tuple[str, str, list]], connection: sa.Connection | None = None,
-                         updated_at: datetime | None = None) -> int:
-    """Store `(skill, lang, courses)` rows, updating existing ones. Returns rows written."""
+                         updated_at: datetime | None = None, keep_existing: bool = False) -> int:
+    """Store `(skill, lang, courses)` rows, updating existing ones. Returns rows written.
+
+    With `keep_existing`, a row already stored is left as it is: fills of missing skills (at request time from
+    the older catalog, or the daily backfill) must never replace the weekly free-course choice, as they did on
+    17 December 2026 when nine English rows (Power BI, Tableau, Excel...) were overwritten with empty lists."""
     if not entries:
         return 0
     stamp = updated_at or now()
     rows = [{'skill': skill, 'lang': lang, 'courses_json': courses, 'updated_at': stamp}
             for skill, lang, courses in entries]
     stmt = insert(skill_courses)
-    upsert_stmt = stmt.on_conflict_do_update(
+    upsert_stmt = stmt.on_conflict_do_nothing(
+        index_elements=[skill_courses.c.skill, skill_courses.c.lang],
+    ) if keep_existing else stmt.on_conflict_do_update(
         index_elements=[skill_courses.c.skill, skill_courses.c.lang],
         set_={'courses_json': stmt.excluded.courses_json, 'updated_at': stmt.excluded.updated_at},
     )
@@ -381,7 +399,7 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
     with get_engine().connect() as conn:
         totals = [dict(row._mapping) for row in conn.execute(totals_query)]
         skills = [dict(row._mapping) for row in conn.execute(skills_query)]
-        latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(*open_vacancies))
+        latest = conn.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(_open_to(country)))
         snapshot = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
         if latest is not None:
             start = datetime(latest.year, latest.month, latest.day, tzinfo=timezone.utc)
@@ -496,6 +514,7 @@ def list_recommendation_history(user_id, limit=12):
         rows = conn.execute(sa.select(sessions).where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit)).mappings().all()
     return [{'id': row['id'], 'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat(),
         'top_profession': row['top_profession'], 'selectedProfession': row['progress_json'].get('selectedProfession') or row['top_profession'],
+        'skillsCount': len((row['profile_json'] or {}).get('skills') or []),
         'results': row['result_json'], 'progress': {'done': row['progress_json'].get('doneSkills', []),
         'categoryOrder': row['progress_json'].get('categoryOrder', []), 'skillOrders': row['progress_json'].get('skillOrders', {})}} for row in rows]
 
@@ -537,6 +556,15 @@ def delete_recommendation_history(user_id):
     with get_connection() as conn:
         conn.execute(sessions.delete().where(sessions.c.user_id == user_id))
     return {'deleted': True}
+
+def delete_recommendation_session(session_id: str, user_id: str) -> bool:
+    try:
+        session_id = str(UUID(session_id))
+    except ValueError:
+        return False
+    with get_connection() as conn:
+        result = conn.execute(sessions.delete().where(sessions.c.id == session_id, sessions.c.user_id == user_id))
+    return bool(result.rowcount)
 
 def save_feedback(payload, user_id=None):
     from core.config import DEVELOPER_USER_IDS

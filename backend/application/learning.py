@@ -153,13 +153,20 @@ def localized_plan(skill: str, lang: str) -> dict | None:
             'summary': topic['summary'][lang],
             'materials': sorted(topic['materials'], key=lambda item: order.index(item['lang'])),
             'tasks': [
-                {'id': task['id'], 'prompt': task['prompt'][lang], 'ordered': task['ordered'], 'expected': task['expected']}
+                {
+                    'id': task['id'],
+                    'prompt': task['prompt'][lang],
+                    'ordered': task['ordered'],
+                    'expected': task['expected'],
+                    **({'hint': task['hint'][lang]} if task.get('hint') else {}),
+                }
                 if is_sql else {
                     'id': task['id'],
                     'prompt': task['prompt'][lang],
                     'function': task['function'],
                     'starter': task['starter'],
                     'cases': task['expected_cases'],
+                    **({'hint': task['hint'][lang]} if task.get('hint') else {}),
                     **({'files': task['files']} if task.get('files') else {}),
                     **({'packages': task['packages']} if task.get('packages') else {}),
                 }
@@ -167,6 +174,18 @@ def localized_plan(skill: str, lang: str) -> dict | None:
             ],
         } for topic in plan['topics']],
     }
+
+
+def task_solution(skill: str, task_id: str) -> str | None:
+    """Reference solution for a single task, returned only on explicit request after an attempt."""
+    plan = load_plan(skill)
+    if plan is None:
+        return None
+    for topic in plan['topics']:
+        for task in topic['tasks']:
+            if task['id'] == task_id:
+                return task['solution']
+    return None
 
 
 def matches(expected: dict, rows: list[list], ordered: bool) -> bool:

@@ -88,7 +88,7 @@ def test_application_details_migration_only_adds_columns():
 def test_cli_auth_migration_is_private_and_cascades_with_the_user():
     output = StringIO()
     config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
-    command.upgrade(config, '0014_application_details:0015_cli_auth', sql=True)
+    command.upgrade(config, '0015_vacancy_description:0016_cli_auth', sql=True)
     sql = output.getvalue()
     assert sql.count('REFERENCES careerflow.users (id) ON DELETE CASCADE') == 2
     assert 'CREATE TABLE careerflow.cli_device_codes' in sql

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from application.application_reminders import NEXT
 
 from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
-from domain.postings import shareable
+from domain.postings import shareable, week_change
 
 LANGS = ('ru', 'kk', 'en')
 COUNTRY = 'KZ'
@@ -338,16 +338,14 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
     text = TEXT[lang]
     name = html.escape(local_name(profession, lang))
     lines = [text['title'].format(name=name), '']
-    series = market.get('series') or []
     snapshot = market.get('snapshot') or {}
     open_now = snapshot.get('open', 0)
     if not open_now and not new_postings:
         lines.append(text['empty'])
     else:
         added_sources = market.get('new_sources') or []
-        counted = [point for point in series if not point.get('reconstructed')]
-        if len(counted) >= 2 and not added_sources:
-            change = counted[-1]['open'] - counted[0]['open']
+        change = week_change(market)
+        if change is not None:
             lines.append(text['open'].format(open=_count(open_now), change=_signed(change)))
         else:
             lines.append(text['open_short'].format(open=_count(open_now)))

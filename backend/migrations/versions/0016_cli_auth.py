@@ -7,8 +7,8 @@ is stored, while `user_code` (`XXXX-XXXX`) is shown to the user on `/cli` to con
 from alembic import op
 import sqlalchemy as sa
 
-revision = '0015_cli_auth'
-down_revision = '0014_application_details'
+revision = '0016_cli_auth'
+down_revision = '0015_vacancy_description'
 branch_labels = None
 depends_on = None
 

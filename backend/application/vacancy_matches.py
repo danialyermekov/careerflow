@@ -74,7 +74,9 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: s
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
         item['matched_skills'] = [skill for skill in job_skills if skill in known]
         item['missing_skills'] = missing
-        item['nice_skills'] = [skill for skill in dict.fromkeys(row.get('nice_skills') or []) if skill not in job_skills]
+        # Nice-to-have skills the user already has are no news to them.
+        item['nice_skills'] = [skill for skill in dict.fromkeys(row.get('nice_skills') or [])
+                               if skill not in job_skills and skill not in known]
         (ready if len(missing) <= READY_MAX_MISSING else almost).append(item)
     return {'total': total, 'ready': _best(ready), 'almost': _best(almost),
             'market': market_profile(mentions, total, known, unlocks),

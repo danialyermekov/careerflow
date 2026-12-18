@@ -4,12 +4,17 @@ Two kinds of posting inflate demand without being real openings:
 - stale postings, published long ago and still listed (evergreen "always hiring" ads, forgotten or
   ghost postings). A posting counts while it is at most `STALE_AFTER` old; its age is taken from
   `published_at`, or from `first_seen_at` when the source gives no date.
-- reposts and copies: the same company and title in one profession, listed again under a new id.
-  They count once, as the most recently published copy.
+- reposts and copies: the same company and title in one profession, listed again under a new id or by
+  another source. They count once, as the most recently published copy. Titles and company names are
+  compared loosely: case, punctuation, Latin and Cyrillic look-alikes ("1C" and "1С"), legal forms and a
+  department after the name ("BI Group. BI Service") do not tell two postings apart.
+
+Freshness is decided by day: a posting counts on a day when it was published at most STALE_AFTER days before.
+The daily history, the market snapshot and the juniors page use this one rule, so their counts agree.
 """
 import re
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 STALE_AFTER = timedelta(days=60)
 
@@ -37,8 +42,10 @@ def posted_at(row: dict) -> datetime:
     return row.get('published_at') or row['first_seen_at']
 
 
-def is_fresh(row: dict, at: datetime) -> bool:
-    return posted_at(row) >= at - STALE_AFTER
+def is_fresh(row: dict, at: datetime | date) -> bool:
+    """Whether the posting still counts on the day of `at`."""
+    day = at.date() if isinstance(at, datetime) else at
+    return posted_at(row).date() >= day - STALE_AFTER
 
 
 def is_junior(row: dict) -> bool:
@@ -59,10 +66,24 @@ def is_junior_or_early(row: dict) -> bool:
     return row.get('experience') == '1-3' and (row.get('seniority') or '').lower() not in SENIOR_LABELS
 
 
+_LOOK_ALIKES = str.maketrans('асеорхукнвмт', 'aceopxykhbmt')
+_NOT_WORD = re.compile(r'[^\w+#]+')
+_LEGAL_FORM = re.compile(r'\b(?:ао|тоо|ооо|оао|зао|ип|кгу|ркп|гу|llp|llc|jsc|inc|ltd|limited|plc|gmbh|тм|tm)\b')
+_DEPARTMENT = re.compile(r'\.\s.*$|,\s.*$')  # "Заммлер Казахстан. ИТ Департамент", "Beeline, ТМ"
+
+
+def _loose(text: str) -> str:
+    return ' '.join(_NOT_WORD.sub(' ', text.lower().translate(_LOOK_ALIKES)).split())
+
+
+def company_key(company: str | None) -> str:
+    name = re.sub(r'\([^)]*\)|[«»"“”]', ' ', (company or '').lower())
+    name = _DEPARTMENT.sub('', name.strip())
+    return _loose(_LEGAL_FORM.sub(' ', ' '.join(_NOT_WORD.sub(' ', name).split())))
+
+
 def posting_key(row: dict) -> tuple[str, str, str]:
-    company = ' '.join((row.get('company') or '').lower().split())
-    title = ' '.join((row.get('title') or '').lower().split())
-    return row.get('profession') or '', company, title
+    return row.get('profession') or '', company_key(row.get('company')), _loose(row.get('title') or '')
 
 
 def distinct_postings(rows: Iterable[dict]) -> list[dict]:
@@ -83,3 +104,16 @@ def distinct_postings(rows: Iterable[dict]) -> list[dict]:
 
 def _published(row: dict) -> datetime:
     return row.get('published_at') or row.get('first_seen_at') or datetime.min
+
+def week_change(market: dict) -> int | None:
+    """Open vacancies on the last day less those on the first comparable day (market_history.build's
+    `compared_from`); None when no two days compare or a source joined this week."""
+    series = market.get('series') or []
+    if not series or market.get('new_sources'):
+        return None
+    base = market.get('compared_from')
+    if base is None:  # built before compared_from existed: the first counted day
+        counted = [point for point in series if not point.get('reconstructed')]
+        return counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 else None
+    start = next((point for point in series if point['day'] == base), None)
+    return None if start is None or start is series[-1] else series[-1]['open'] - start['open']

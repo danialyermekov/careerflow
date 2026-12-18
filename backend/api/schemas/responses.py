@@ -186,6 +186,7 @@ class MarketResponse(BaseModel):
     days: int
     updated: date | None = None
     counted_since: date | None = None  # first day counted on the day itself; earlier days are reconstructed
+    compared_from: date | None = None  # changes compare the last day with this one (see application.market_history)
     series: list[MarketDay]
     professions: list[MarketProfession]
     skills: list[MarketSkillTrend]
@@ -209,6 +210,7 @@ class HistoryItem(BaseModel):
     updatedAt: str
     top_profession: str
     selectedProfession: str
+    skillsCount: int | None = None
     results: RecommendationResponse
     progress: dict[str, JsonValue]
 
