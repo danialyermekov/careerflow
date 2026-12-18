@@ -27,7 +27,7 @@ test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable
   const text = translations[lang].vacancies
   api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 12, days: 30,
     ready: [job('etl'), job('platform', { source: 'remoteok', url: 'https://remoteok.com/1', worldwide: true })],
-    almost: [job('streaming', { missing_skills: ['kafka', 'spark'] })] })
+    almost: [job('streaming', { missing_skills: ['kafka', 'spark'], eligibility: 'kz_listed' })] })
   await render(lang)
   expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['Python', 'SQL'])
   expect(container.textContent).toContain(text.summary(12, 'Data Engineer', 30))
@@ -36,6 +36,7 @@ test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable
   expect(container.textContent).toContain(text.almost(1))
   expect(container.textContent).toContain('Airflow')
   expect(container.textContent).toContain(text.worldwide)
+  expect(container.textContent).toContain(text.kzListed)
   const links = [...container.querySelectorAll('a')]
   expect(links.map(link => link.textContent)).toEqual(['etl', 'platform', 'streaming'])
   expect(links.every(link => link.rel === 'noopener noreferrer' && link.target === '_blank')).toBe(true)

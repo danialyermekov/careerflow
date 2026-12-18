@@ -66,6 +66,7 @@ export function salaryText(job, lang, t) {
 }
 
 function workplace(job, t) {
+  if (job.eligibility === 'kz_listed') return t.kzListed
   if (job.worldwide) return t.worldwide
   if (job.is_remote === false) return job.location_country === 'KZ' ? t.onsiteKz : null
   return t.remote

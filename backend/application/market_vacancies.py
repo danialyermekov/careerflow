@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
-from domain.postings import effective_work_format, normalize_city
+from domain.postings import effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
@@ -86,6 +86,7 @@ class MarketVacancies:
         return {'total': len(rows), 'offset': offset, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
+             'eligibility': eligibility(row, self.country),
              'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
              'published_at': _iso(row.get('published_at') or row['first_seen_at'])} for row in page]}
@@ -160,6 +161,7 @@ class MarketVacancies:
                 {
                     **{field: row.get(field) for field in PUBLIC_FIELDS},
                     'work_format': effective_work_format(row),
+                    'eligibility': eligibility(row, self.country),
                     'profession': row['profession'],
                     'skills': job_skills[:SKILLS_SHOWN],
                     'matched_skills': matched,

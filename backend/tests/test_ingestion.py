@@ -354,3 +354,38 @@ def test_russian_bonus_lines_spring_microservices_and_oracle():
 def test_freehire_tags_with_hyphens_map_to_our_skills():
     assert set(freehire._canonical(['ci-cd', 'csharp', 'cpp', 'windows-server', 'machine-learning', 'plsql'])) == {
         'ci/cd', 'c#', 'c++', 'windows server', 'machine learning', 'oracle'}
+
+
+REMOTE_JOB = {**FREEHIRE_JOB, 'source': 'jobgether', 'work_mode': 'remote', 'countries': ['kz', 'in', 'ae'],
+              'description': '<p>Python, SQL and Airflow.</p>'}
+
+
+@pytest.mark.parametrize('location,description,expected', [
+    ('Warsaw, Poland', '', 'no'),
+    ('Remote - India', '', 'no'),
+    ('Uzbekistan', '', 'no'),
+    ('', 'This is a fully remote job, the offer is available from: Asia, South Asia, APAC, India', 'no'),
+    ('', 'This is a fully remote job, the offer is available from: Anywhere', 'anywhere'),
+    ('Remote - Global', '', 'anywhere'),
+    ('Armenia, Georgia, Kazakhstan, Uzbekistan', '', 'listed'),
+    ('Алматы', '', 'listed'),
+    ('Грузия, Сербия, Армения, Казахстан', '', 'listed'),
+    ('Asia', '', 'listed'),
+    ('', '', 'listed'),
+    ('Remote', 'Candidates must be located in the United States.', 'no'),
+    ('', 'US-only role, paid in USD.', 'no'),
+    ('', 'You must be based in Kazakhstan, Georgia or Armenia.', 'listed'),
+])
+def test_freehire_reads_who_may_apply_from_the_posting(location, description, expected):
+    assert freehire.open_to_searched({'location': location}, description) == expected
+    item = freehire.parse({**REMOTE_JOB, 'location': location, 'description': f'<p>Python, SQL. {description}</p>'})
+    assert item is not None
+    assert (item.worldwide, item.eligible_countries) == {
+        'anywhere': (True, ()), 'listed': (False, ('KZ',)), 'no': (False, ())}[expected]
+
+
+def test_freehire_office_job_elsewhere_is_not_counted_for_kazakhstan():
+    item = freehire.parse({**FREEHIRE_JOB, 'source': 'linkedin', 'countries': ['kz', 'pl'], 'location': 'Warsaw, Poland'})
+    assert item is not None and item.eligible_countries == () and item.location_country is None
+    local = freehire.parse({**FREEHIRE_JOB, 'source': 'linkedin', 'location': 'Астана'})
+    assert local is not None and local.location_country == 'KZ' and local.eligible_countries == ('KZ',)
