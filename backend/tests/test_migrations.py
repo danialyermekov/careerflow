@@ -121,3 +121,12 @@ def test_saved_searches_migration_is_private_and_cascades_with_the_user():
     assert 'ENABLE ROW LEVEL SECURITY' in sql
     assert 'REVOKE ALL ON TABLE careerflow.saved_searches FROM PUBLIC, anon, authenticated' in sql
     assert 'DROP TABLE' not in sql
+
+
+def test_skills_partial_migration_only_adds_a_column_with_a_default():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0018_saved_searches:0019_skills_partial', sql=True)
+    sql = output.getvalue()
+    assert 'ALTER TABLE careerflow.vacancies ADD COLUMN skills_partial BOOLEAN DEFAULT false NOT NULL' in sql
+    assert 'DROP' not in sql

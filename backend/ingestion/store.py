@@ -33,11 +33,14 @@ def merge_duplicates(items: Iterable[Vacancy]) -> list[Vacancy]:
     return list(merged.values())
 
 
-def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime) -> int:
+def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, partial_column: bool = True) -> int:
     """Insert new postings and refresh stored ones. A posting stored with a text it no longer carries (the texts
     of sources other than Himalayas are not kept since December 2026) loses it here."""
     for start in range(0, len(items), BATCH):
         rows = [_row(item, seen_at) for item in items[start:start + BATCH]]
+        if not partial_column:  # 0019_skills_partial not migrated yet: the run stores no partial postings then
+            for row in rows:
+                row.pop('skills_partial', None)
         statement = insert(vacancies)
         updated = {column: statement.excluded[column] for column in rows[0]
                    if column not in {'source', 'source_id', 'first_seen_at'}}
@@ -65,6 +68,8 @@ def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tup
     new postings in full and keeps what was read from the text of the others."""
     query = sa.select(vacancies.c.source_id, vacancies.c.skills, vacancies.c.nice_skills,
                       vacancies.c.eligible_countries).where(vacancies.c.source == source)
+    if partial_column(connection):  # postings read from a snippet only are read in full again
+        query = query.where(vacancies.c.skills_partial.is_(False))
     return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ()), tuple(row.eligible_countries or ()))
             for row in connection.execute(query)}
 
@@ -77,3 +82,9 @@ def _row(item: Vacancy, seen_at: datetime) -> dict:
     row['first_seen_at'] = seen_at
     row['last_seen_at'] = seen_at
     return row
+
+
+def partial_column(connection: sa.Connection) -> bool:
+    """Whether careerflow.vacancies has skills_partial (migration 0019)."""
+    return any(column['name'] == 'skills_partial'
+               for column in sa.inspect(connection).get_columns('vacancies', schema='careerflow'))
