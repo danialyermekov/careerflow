@@ -40,7 +40,19 @@ async def indexing_and_canonical_host(request: Request, call_next):
     if (not public and not asset) or response.status_code >= 400 or {'code', 'error'} & request.query_params.keys():
         response.headers['X-Robots-Tag'] = 'noindex, follow'
         response.headers['Cache-Control'] = 'no-store'
+        if market_data(request) and response.status_code == 200 and not {'code', 'error'} & request.query_params.keys():
+            response.headers['Cache-Control'] = MARKET_CACHE
     return response
+
+
+# Market data changes once a day after the collector and is the same for everyone, so browsers and any CDN in front
+# may reuse a response for five minutes and serve a stale one for ten more while they refetch it.
+MARKET_CACHE = 'public, max-age=300, stale-while-revalidate=600'
+
+
+def market_data(request: Request) -> bool:
+    return request.method in {'GET', 'HEAD'} and request.url.path.startswith('/market/') and \
+        'authorization' not in request.headers
 
 
 @health_router.get('/health', response_model=StatusResponse)
