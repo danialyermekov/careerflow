@@ -5,12 +5,12 @@ Screen {
 }
 
 /* ─── Full-screen pixel splash & help modal ────────────────────────── */
-SplashScreen, HelpScreen {
+SplashScreen, HelpScreen, ProfessionPickerScreen, LoginScreen {
     background: #0A0A0B 88%;
     align: center middle;
 }
 
-#splash-box, #help-box {
+#splash-box, #help-box, #picker-box, #login-box {
     width: auto;
     height: auto;
     padding: 2 4;
@@ -18,6 +18,79 @@ SplashScreen, HelpScreen {
     content-align: center middle;
     border: heavy #3F3F46;
     background: #0A0A0B;
+}
+
+#login-box {
+    width: 64;
+    max-width: 90%;
+    padding: 1 3;
+    border: heavy #71717A;
+    align: left top;
+    content-align: left top;
+}
+
+#login-title {
+    width: 100%;
+    color: #FAFAFA;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#login-code {
+    width: 100%;
+    content-align: center middle;
+    text-align: center;
+    padding: 1 2;
+    margin: 1 0;
+    border: solid #16A34A;
+    background: #111113;
+    color: #FAFAFA;
+    text-style: bold;
+}
+
+#login-status {
+    width: 100%;
+    color: #A1A1AA;
+    margin-bottom: 1;
+}
+
+#login-actions {
+    height: 3;
+    width: 100%;
+}
+
+#picker-box {
+    width: 64;
+    max-width: 90%;
+    height: 24;
+    max-height: 85%;
+    padding: 1 2;
+    border: heavy #71717A;
+    align: left top;
+    content-align: left top;
+}
+
+#picker-title {
+    width: 100%;
+    color: #FAFAFA;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#picker-input {
+    width: 100%;
+    margin-bottom: 1;
+}
+
+#picker-table {
+    height: 1fr;
+    width: 100%;
+}
+
+#picker-hint {
+    width: 100%;
+    color: #71717A;
+    margin-top: 1;
 }
 
 #help-box {
@@ -97,6 +170,7 @@ SplashScreen, HelpScreen {
 }
 
 .tab-btn {
+    width: auto;
     min-width: 11;
     height: 1;
     border: none;
@@ -104,6 +178,7 @@ SplashScreen, HelpScreen {
     color: #A1A1AA;
     margin: 0 1 0 0;
     padding: 0 1;
+    text-wrap: nowrap;
 }
 
 .tab-btn:hover {
@@ -111,7 +186,7 @@ SplashScreen, HelpScreen {
     color: #FAFAFA;
 }
 
-.tab-btn.-active {
+.tab-btn.-selected, .tab-btn.-selected:focus, .tab-btn.-selected:hover {
     background: #FAFAFA;
     color: #0A0A0B;
     text-style: bold;
@@ -132,7 +207,7 @@ SplashScreen, HelpScreen {
 }
 
 .-narrow .tab-btn {
-    min-width: 7;
+    min-width: 6;
     margin: 0 1 0 0;
     padding: 0 1;
 }
@@ -224,6 +299,7 @@ SplashScreen, HelpScreen {
 }
 
 .pill {
+    width: auto;
     min-width: 6;
     height: 1;
     border: none;
@@ -231,6 +307,7 @@ SplashScreen, HelpScreen {
     color: #A1A1AA;
     margin-right: 1;
     padding: 0 1;
+    text-wrap: nowrap;
 }
 
 .pill:hover {
@@ -238,7 +315,7 @@ SplashScreen, HelpScreen {
     color: #FAFAFA;
 }
 
-.pill.-active {
+.pill.-selected, .pill.-selected:focus, .pill.-selected:hover {
     background: #16A34A;
     color: #0A0A0B;
     text-style: bold;
@@ -247,6 +324,10 @@ SplashScreen, HelpScreen {
 .pill-muted {
     background: #18181B;
     color: #D4D4D8;
+}
+
+#vf-sort-btn {
+    min-width: 18;
 }
 
 .kpi-row {
@@ -377,9 +458,34 @@ DataTable > .datatable--cursor {
     text-style: bold;
 }
 
-#vac-open-btn {
+#vac-open-btn, #vac-track-btn, #apps-open-btn, #apps-login-btn, #match-vac-btn {
     margin-top: 1;
     width: 100%;
+}
+
+.-hidden {
+    display: none;
+}
+
+#vf-prof-reset {
+    min-width: 3;
+    padding: 0 1;
+}
+
+#apps-status-bar {
+    height: auto;
+    margin-top: 1;
+}
+
+.apps-status-row {
+    height: 1;
+    margin-bottom: 1;
+}
+
+#match-run-btn {
+    width: auto;
+    min-width: 10;
+    padding: 0 2;
 }
 
 Footer {

@@ -1,5 +1,7 @@
 """CareerFlow multi-zone pixel TUI powered by Textual and careerflow.live."""
+import asyncio
 import contextlib
+import time
 import webbrowser
 from typing import Any, ClassVar
 
@@ -17,9 +19,11 @@ from textual.widgets import Button, ContentSwitcher, DataTable, Footer, Input, S
 from careerflow_cli import __version__
 from careerflow_cli.api import ApiError, CareerFlowClient, source_name
 from careerflow_cli.art import render_splash_logo
+from careerflow_cli.auth_store import clear_token, save_token
 from careerflow_cli.charts import (
     AMBER,
     GREEN,
+    RED,
     TEXT,
     TEXT_MUTED,
     TEXT_SOFT,
@@ -32,7 +36,8 @@ from careerflow_cli.charts import (
 )
 from careerflow_cli.config import LANGS, UserConfig, load_config, save_config
 from careerflow_cli.i18n import fmt_short_day, tr
-from careerflow_cli.professions import local_profession, profession_slug
+from careerflow_cli.personal import STATUS_STYLES, default_device_name, extract_profile_skills
+from careerflow_cli.professions import ALIASES, PROFESSIONS, local_profession, profession_slug
 
 ALL_PROFESSIONS = '__all__'
 TELEGRAM_JUNIORS_URL = 'https://t.me/careerflow_live_bot?start=juniors'
@@ -125,22 +130,230 @@ class HelpScreen(ModalScreen[None]):
         self.dismiss(None)
 
 
+class ProfessionPickerScreen(ModalScreen[str | None]):
+    """Fast searchable profession picker modal for filtering Vacancies (`p`)."""
+
+    def __init__(
+        self,
+        professions: list[dict[str, Any]],
+        *,
+        current: str | None = None,
+        lang: str = 'en',
+    ) -> None:
+        super().__init__()
+        self._lang = lang
+        self._current = current
+        by_name = {str(row['profession']): int(row.get('open', 0)) for row in professions if row.get('profession')}
+        ordered = [str(row['profession']) for row in professions if row.get('profession')]
+        for name in PROFESSIONS:
+            if name not in by_name:
+                ordered.append(name)
+        self._entries: list[tuple[str, int]] = [(name, by_name.get(name, 0)) for name in ordered]
+        self._row_keys: list[str] = []
+
+    def compose(self) -> ComposeResult:
+        strings = tr(self._lang)
+        with Vertical(id='picker-box'):
+            yield Static(str(strings['picker_title']), id='picker-title')
+            yield Input(placeholder=str(strings['picker_placeholder']), id='picker-input')
+            yield DataTable(id='picker-table', cursor_type='row')
+            yield Static('Enter: select · ↑/↓: move · Esc: cancel', id='picker-hint')
+
+    def on_mount(self) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        table.add_columns('Profession', 'Open')
+        self._populate('')
+        self.query_one('#picker-input', Input).focus()
+
+    def _populate(self, query: str) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        table.clear()
+        self._row_keys = []
+        needle = query.strip().lower()
+        alias_target = ALIASES.get(needle)
+        all_label = str(tr(self._lang)['all_professions'])
+        total_open = sum(cnt for _, cnt in self._entries)
+        if not needle or all_label.lower().startswith(needle) or 'all'.startswith(needle):
+            table.add_row(all_label, fmt_count(total_open) if total_open else '—', key=ALL_PROFESSIONS)
+            self._row_keys.append(ALL_PROFESSIONS)
+        ranked: list[tuple[int, str, str, int]] = []
+        for canonical, count in self._entries:
+            display = local_profession(canonical, self._lang)
+            slug = profession_slug(canonical)
+            if needle:
+                if alias_target == canonical:
+                    prio = 0
+                elif canonical.lower().startswith(needle) or display.lower().startswith(needle) or slug.startswith(needle):
+                    prio = 1
+                elif needle in canonical.lower() or needle in display.lower() or needle in slug:
+                    prio = 2
+                else:
+                    continue
+            else:
+                prio = 3
+            ranked.append((prio, canonical, display, count))
+        ranked.sort(key=lambda item: (item[0], -item[3], item[1]))
+        for _, canonical, display, count in ranked:
+            marker = '● ' if canonical == self._current else ''
+            table.add_row(f'{marker}{display}', fmt_count(count) if count else '—', key=canonical)
+            self._row_keys.append(canonical)
+        if self._row_keys:
+            table.move_cursor(row=0)
+
+    def _select_highlighted(self) -> None:
+        table = self.query_one('#picker-table', DataTable)
+        if not self._row_keys:
+            return
+        idx = max(0, min(table.cursor_row, len(self._row_keys) - 1))
+        self.dismiss(self._row_keys[idx])
+
+    @on(Input.Changed, '#picker-input')
+    def _on_filter(self, event: Input.Changed) -> None:
+        self._populate(event.value)
+
+    @on(Input.Submitted, '#picker-input')
+    def _on_submit(self) -> None:
+        self._select_highlighted()
+
+    @on(DataTable.RowSelected, '#picker-table')
+    def _on_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.row_key.value is not None:
+            self.dismiss(str(event.row_key.value))
+
+    def on_key(self, event: Key) -> None:
+        if event.key == 'escape':
+            event.stop()
+            self.dismiss(None)
+            return
+        table = self.query_one('#picker-table', DataTable)
+        if event.key == 'down':
+            event.stop()
+            table.action_cursor_down()
+        elif event.key == 'up':
+            event.stop()
+            table.action_cursor_up()
+        elif not isinstance(self.focused, Input):
+            if event.key == 'j':
+                event.stop()
+                table.action_cursor_down()
+            elif event.key == 'k':
+                event.stop()
+                table.action_cursor_up()
+
+
+class LoginScreen(ModalScreen[bool]):
+    """In-TUI device-code login modal backed by POST /cli/auth/start and /cli/auth/poll."""
+
+    def __init__(self, client: CareerFlowClient, *, lang: str = 'en', open_browser: bool = True) -> None:
+        super().__init__()
+        self._client = client
+        self._lang = lang
+        self._open_browser = open_browser
+        self._verify_url: str = ''
+
+    def compose(self) -> ComposeResult:
+        strings = tr(self._lang)
+        with Vertical(id='login-box'):
+            yield Static(str(strings['login_title']), id='login-title')
+            yield Static(str(strings['login_connecting']), id='login-prompt')
+            yield Static('---- ----', id='login-code')
+            yield Static('', id='login-status')
+            with Horizontal(id='login-actions'):
+                yield Button(str(strings['login_open_browser']), id='login-open-btn', classes='action-btn action-btn-primary -hidden')
+                yield Button(str(strings['login_cancel']), id='login-cancel-btn', classes='action-btn')
+
+    def on_mount(self) -> None:
+        self._start_and_poll()
+
+    @work(exclusive=True, group='tui-login')
+    async def _start_and_poll(self) -> None:
+        strings = tr(self._lang)
+        try:
+            started = await self._client.cli_auth_start(default_device_name())
+        except ApiError as error:
+            msg = str(strings['login_unavailable']) if error.status_code in {404, 405} else str(error)
+            self.query_one('#login-prompt', Static).update(f'[{RED}]{msg}[/]')
+            self.query_one('#login-code', Static).update('—')
+            return
+
+        user_code = str(started['user_code'])
+        device_code = str(started['device_code'])
+        url = str(started.get('verification_uri_complete') or f'{self._client.base_url}/cli?code={user_code}')
+        interval = max(1, int(started.get('interval') or 5))
+        expires_in = max(30, int(started.get('expires_in') or 600))
+        self._verify_url = url
+
+        self.query_one('#login-prompt', Static).update(str(strings['login_prompt']))
+        self.query_one('#login-code', Static).update(user_code)
+        self.query_one('#login-open-btn', Button).remove_class('-hidden')
+        status_text = Text()
+        status_text.append(url, style=f'underline {GREEN} link {url}')
+        status_text.append('\n' + str(strings['login_waiting']), style=TEXT_MUTED)
+        self.query_one('#login-status', Static).update(status_text)
+        if self._open_browser:
+            with contextlib.suppress(webbrowser.Error, OSError):
+                webbrowser.open(url)
+
+        deadline = time.monotonic() + expires_in
+        while time.monotonic() < deadline:
+            await asyncio.sleep(interval)
+            try:
+                polled = await self._client.cli_auth_poll(device_code)
+            except ApiError as error:
+                self.query_one('#login-status', Static).update(f'[{RED}]{error}[/]')
+                return
+            status = polled.get('status')
+            if status == 'pending':
+                continue
+            if status == 'approved' and polled.get('token'):
+                token = str(polled['token'])
+                save_token(token, self._client.base_url)
+                self._client.set_token(token)
+                self.dismiss(True)
+                return
+            if status == 'denied':
+                self.query_one('#login-status', Static).update(f'[{RED}]Sign-in declined in browser.[/]')
+                return
+            self.query_one('#login-status', Static).update(f'[{RED}]Sign-in code expired.[/]')
+            return
+
+    @on(Button.Pressed, '#login-open-btn')
+    def _on_open_browser(self) -> None:
+        if self._verify_url:
+            with contextlib.suppress(webbrowser.Error, OSError):
+                webbrowser.open(self._verify_url)
+
+    @on(Button.Pressed, '#login-cancel-btn')
+    def _on_cancel(self) -> None:
+        self.dismiss(False)
+
+    def on_key(self, event: Key) -> None:
+        if event.key == 'escape':
+            event.stop()
+            self.dismiss(False)
+
+
 class CareerFlowApp(App[None]):
     """Multi-zone CareerFlow terminal dashboard."""
 
     CSS_PATH = 'styles.tcss'
     TITLE = 'CareerFlow Terminal'
     BINDINGS: ClassVar[list[Binding]] = [
-        Binding('1', 'switch_tab("pane-market")', 'Market'),
-        Binding('2', 'switch_tab("pane-juniors")', 'Juniors'),
-        Binding('3', 'switch_tab("pane-vacancies")', 'Vacancies'),
-        Binding('4', 'switch_tab("pane-match")', 'Match'),
+        Binding('1', 'switch_tab("pane-market")', 'Market', show=False),
+        Binding('2', 'switch_tab("pane-juniors")', 'Juniors', show=False),
+        Binding('3', 'switch_tab("pane-vacancies")', 'Vacancies', show=False),
+        Binding('4', 'switch_tab("pane-match")', 'Match', show=False),
+        Binding('5', 'switch_tab("pane-applications")', 'Apps', show=False),
         Binding('j', 'cursor_down', 'Down', show=False),
         Binding('k', 'cursor_up', 'Up', show=False),
         Binding('slash', 'focus_search', 'Search'),
         Binding('o', 'open_selected', 'Open URL'),
+        Binding('p', 'pick_profession', 'Role'),
+        Binding('v', 'view_vacancies', 'Vacancies'),
+        Binding('a', 'track_vacancy', 'Track'),
         Binding('e', 'toggle_experience', '1-3 yrs'),
         Binding('t', 'open_telegram', 'Telegram'),
+        Binding('u', 'open_account', 'Login'),
         Binding('l', 'cycle_lang', 'Lang'),
         Binding('question_mark', 'show_help', 'Help'),
         Binding('r', 'refresh_data', 'Refresh'),
@@ -152,6 +365,7 @@ class CareerFlowApp(App[None]):
         *,
         client: CareerFlowClient | None = None,
         api_url: str | None = None,
+        token: str | None = None,
         show_splash: bool = True,
         initial_tab: str = 'pane-market',
         lang: str | None = None,
@@ -162,7 +376,7 @@ class CareerFlowApp(App[None]):
         self._lang = lang if lang in LANGS else self._config.lang
         resolved_url = api_url or self._config.api_url or None
         self._owns_client = client is None
-        self.client = client or CareerFlowClient(base_url=resolved_url)
+        self.client = client or CareerFlowClient(base_url=resolved_url, token=token)
         self._show_splash = show_splash
         self._initial_tab = initial_tab
         self._splash: SplashScreen | None = None
@@ -177,6 +391,8 @@ class CareerFlowApp(App[None]):
 
         # Market tab state
         self._all_professions: list[dict[str, Any]] = []
+        self._market_professions: list[dict[str, Any]] = []
+        self._populating_profs: bool = False
         self._selected_profession: str | None = None
         self._market_place: str = self._config.default_place
         self._market_level: str = ''
@@ -185,6 +401,7 @@ class CareerFlowApp(App[None]):
 
         # Juniors tab state
         self._juniors_experience: str = ''
+        self._juniors_selected_prof: str | None = None
 
         # Vacancies tab state (decoupled from Market selection!)
         self._vac_profession: str | None = None
@@ -203,6 +420,14 @@ class CareerFlowApp(App[None]):
         self._match_professions: list[tuple[str, float]] = []
         self._match_selected_prof: str | None = None
         self._match_primary_url: str | None = None
+        self._profile_skills_checked: bool = False
+
+        # Applications tab state
+        self._apps_items: list[dict[str, Any]] = []
+        self._apps_summary: dict[str, Any] = {}
+        self._apps_status_filter: str = ''
+        self._apps_selected: dict[str, Any] | None = None
+        self._apps_loaded: bool = False
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in {'toggle_experience', 'open_telegram'}:
@@ -211,16 +436,35 @@ class CareerFlowApp(App[None]):
             except (NoMatches, IndexError):
                 return False
             return pane == 'pane-juniors'
+        if action == 'track_vacancy':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane == 'pane-vacancies'
+        if action == 'pick_profession':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane == 'pane-vacancies'
+        if action == 'view_vacancies':
+            try:
+                pane = self._base().query_one('#switcher', ContentSwitcher).current
+            except (NoMatches, IndexError):
+                return False
+            return pane in {'pane-match', 'pane-market', 'pane-juniors'}
         return True
 
     def compose(self) -> ComposeResult:
         with Horizontal(id='hud'):
             yield Static('[bold #FAFAFA]▀▄ CF[/]  CAREERFLOW', id='hud-brand')
             with Horizontal(id='hud-tabs'):
-                yield Button('[1] MARKET', id='tab-market', classes='tab-btn -active')
+                yield Button('[1] MARKET', id='tab-market', classes='tab-btn -selected')
                 yield Button('[2] JUNIORS', id='tab-juniors', classes='tab-btn')
                 yield Button('[3] VACANCIES', id='tab-vacancies', classes='tab-btn')
                 yield Button('[4] MATCH', id='tab-match', classes='tab-btn')
+                yield Button('[5] APPS', id='tab-applications', classes='tab-btn')
             yield Static('loading...', id='hud-ticker')
 
         with ContentSwitcher(initial=self._initial_tab, id='switcher'):
@@ -233,7 +477,7 @@ class CareerFlowApp(App[None]):
                         yield DataTable(id='market-prof-table', cursor_type='row')
                     with Vertical(classes='col-right-wide'):
                         with Horizontal(classes='toolbar'):
-                            yield Button('All places', id='mf-place-all', classes='pill -active')
+                            yield Button('All places', id='mf-place-all', classes='pill -selected')
                             yield Button('KZ', id='mf-place-kz', classes='pill')
                             yield Button('Remote', id='mf-place-remote', classes='pill')
                             yield Button('Junior', id='mf-level-junior', classes='pill')
@@ -256,7 +500,7 @@ class CareerFlowApp(App[None]):
             # ─── TAB 2: JUNIORS ───────────────────────────────────────
             with Container(id='pane-juniors', classes='tab-pane'):
                 with Horizontal(classes='toolbar'):
-                    yield Button('Juniors only', id='jf-junior', classes='pill -active')
+                    yield Button('Juniors only', id='jf-junior', classes='pill -selected')
                     yield Button('Plus 1-3 yrs', id='jf-1-3', classes='pill')
                     yield Button('Telegram (t)', id='jf-telegram', classes='pill pill-muted')
                 with Horizontal(classes='kpi-row'):
@@ -280,10 +524,11 @@ class CareerFlowApp(App[None]):
             with Container(id='pane-vacancies', classes='tab-pane'):
                 with Horizontal(classes='toolbar-input'):
                     yield Input(placeholder='Filter loaded postings... (Esc to leave)', id='vac-search')
-                    yield Button('All roles', id='vf-prof-clear', classes='pill pill-muted')
+                    yield Button('Role: All (p)', id='vf-prof-clear', classes='pill pill-muted')
+                    yield Button('✕', id='vf-prof-reset', classes='pill -hidden')
                     yield Button('Load more', id='vac-more-btn', classes='pill')
                 with Horizontal(classes='toolbar'):
-                    yield Button('All', id='vf-place-all', classes='pill -active')
+                    yield Button('All', id='vf-place-all', classes='pill -selected')
                     yield Button('KZ', id='vf-place-kz', classes='pill')
                     yield Button('Remote', id='vf-place-remote', classes='pill')
                     yield Button('Junior', id='vf-level-junior', classes='pill')
@@ -296,6 +541,7 @@ class CareerFlowApp(App[None]):
                     with VerticalScroll(id='vac-detail-zone', classes='zone col-vac-detail') as vdet_zone:
                         vdet_zone.border_title = 'POSTING INSPECTOR'
                         yield Static('Select a vacancy to inspect.', id='vac-detail-body')
+                        yield Button('Add to applications (a)', id='vac-track-btn', classes='action-btn action-btn-primary')
                         yield Button('Open original posting (o)', id='vac-open-btn', classes='action-btn')
 
             # ─── TAB 4: MATCH ─────────────────────────────────────────
@@ -318,6 +564,40 @@ class CareerFlowApp(App[None]):
                     with VerticalScroll(id='match-gap-zone', classes='zone col-half-r') as mgap_zone:
                         mgap_zone.border_title = 'SKILL GAP & FREE COURSES'
                         yield Static(str(tr(self._lang)['match_hint']), id='match-gap-body')
+                        yield Button('View vacancies (v)', id='match-vac-btn', classes='action-btn action-btn-primary -hidden')
+
+            # ─── TAB 5: APPLICATIONS ──────────────────────────────────
+            with Container(id='pane-applications', classes='tab-pane'):
+                with Horizontal(classes='toolbar'):
+                    yield Button('All', id='af-all', classes='pill -selected')
+                    yield Button('Applied', id='af-applied', classes='pill')
+                    yield Button('Interview', id='af-interview', classes='pill')
+                    yield Button('Offer', id='af-offer', classes='pill')
+                    yield Button('Rejected', id='af-rejected', classes='pill')
+                    yield Button('No reply', id='af-no_response', classes='pill')
+                    yield Button('Sign out', id='apps-logout-btn', classes='pill pill-muted -hidden')
+                with Horizontal(classes='kpi-row'):
+                    yield Static(_kpi_markup('Tracked', '—'), id='akpi-total', classes='kpi-tile')
+                    yield Static(_kpi_markup('Interviews', '—'), id='akpi-interviews', classes='kpi-tile')
+                    yield Static(_kpi_markup('Offers', '—'), id='akpi-offers', classes='kpi-tile')
+                    yield Static(_kpi_markup('Answer rate', '—'), id='akpi-rate', classes='kpi-tile kpi-tile-last')
+                with Horizontal(classes='split-h'):
+                    with Vertical(id='apps-list-zone', classes='zone col-vac-list') as alist_zone:
+                        alist_zone.border_title = 'APPLICATIONS'
+                        yield DataTable(id='apps-table', cursor_type='row')
+                    with VerticalScroll(id='apps-detail-zone', classes='zone col-vac-detail') as adet_zone:
+                        adet_zone.border_title = 'APPLICATION INSPECTOR'
+                        yield Static(str(tr(self._lang)['apps_signed_out']), id='apps-detail-body')
+                        yield Button('Sign in to CareerFlow (u)', id='apps-login-btn', classes='action-btn action-btn-primary')
+                        with Vertical(id='apps-status-bar', classes='-hidden'):
+                            with Horizontal(classes='apps-status-row'):
+                                yield Button('Applied', id='ast-applied', classes='pill')
+                                yield Button('Interview', id='ast-interview', classes='pill')
+                                yield Button('Offer', id='ast-offer', classes='pill')
+                            with Horizontal(classes='apps-status-row'):
+                                yield Button('Rejected', id='ast-rejected', classes='pill')
+                                yield Button('No reply', id='ast-no_response', classes='pill')
+                        yield Button('Open original posting (o)', id='apps-open-btn', classes='action-btn -hidden')
 
         yield Footer()
 
@@ -365,12 +645,14 @@ class CareerFlowApp(App[None]):
         strings = tr(self._lang)
         tabs_dict = strings['tabs_short'] if self._narrow else strings['tabs']
         assert isinstance(tabs_dict, dict)
-        brand = '[bold #FAFAFA]▀▄ CF[/]' if self._narrow else '[bold #FAFAFA]▀▄ CF[/]  CAREERFLOW'
+        compact_brand = self._narrow or self.size.width < 136
+        brand = '[bold #FAFAFA]▀▄ CF[/]' if compact_brand else '[bold #FAFAFA]▀▄ CF[/]  CAREERFLOW'
         base.query_one('#hud-brand', Static).update(brand)
         base.query_one('#tab-market', Button).label = f"[1]{tabs_dict['market']}" if self._narrow else f"[1] {tabs_dict['market']}"
         base.query_one('#tab-juniors', Button).label = f"[2]{tabs_dict['juniors']}" if self._narrow else f"[2] {tabs_dict['juniors']}"
         base.query_one('#tab-vacancies', Button).label = f"[3]{tabs_dict['vacancies']}" if self._narrow else f"[3] {tabs_dict['vacancies']}"
         base.query_one('#tab-match', Button).label = f"[4]{tabs_dict['match']}" if self._narrow else f"[4] {tabs_dict['match']}"
+        base.query_one('#tab-applications', Button).label = f"[5]{tabs_dict['applications']}" if self._narrow else f"[5] {tabs_dict['applications']}"
         self._render_ticker()
 
     def _render_ticker(self) -> None:
@@ -381,7 +663,7 @@ class CareerFlowApp(App[None]):
         upd_tpl = str(tr(self._lang)['updated'])
         upd = upd_tpl.format(day=day) if day else ''
         ticker = self._base().query_one('#hud-ticker', Static)
-        if self._narrow:
+        if self._narrow or self.size.width < 142:
             ticker.update(
                 f'[bold #16A34A]{fmt_count(open_n)}[/]·[bold #FAFAFA]{fmt_count(jun_n)}[/] · {upd}'
             )
@@ -392,10 +674,25 @@ class CareerFlowApp(App[None]):
 
     def _apply_language_labels(self) -> None:
         strings = tr(self._lang)
+        zones = strings['zones']
+        assert isinstance(zones, dict)
         self._update_hud_chrome()
+        self.query_one('#market-prof-zone', Vertical).border_title = str(zones['professions'])
+        self.query_one('#market-skills-zone', VerticalScroll).border_title = str(zones['skills'])
+        self.query_one('#market-sources-zone', VerticalScroll).border_title = str(zones['sources'])
+        self.query_one('#juniors-prof-zone', Vertical).border_title = str(zones['juniors_prof'])
+        self.query_one('#juniors-skills-zone', VerticalScroll).border_title = str(zones['juniors_skills'])
+        self.query_one('#juniors-meta-zone', VerticalScroll).border_title = str(zones['juniors_meta'])
+        self.query_one('#vac-detail-zone', VerticalScroll).border_title = str(zones['vac_detail'])
+        self.query_one('#match-rank-zone', Vertical).border_title = str(zones['match_rank'])
+        self.query_one('#match-gap-zone', VerticalScroll).border_title = str(zones['match_gap'])
+        self.query_one('#apps-list-zone', Vertical).border_title = str(zones['apps_list'])
+        self.query_one('#apps-detail-zone', VerticalScroll).border_title = str(zones['apps_detail'])
+
         self.query_one('#market-prof-search', Input).placeholder = str(strings['prof_placeholder'])
         self.query_one('#vac-search', Input).placeholder = str(strings['vac_placeholder'])
         self.query_one('#match-input', Input).placeholder = str(strings['match_placeholder'])
+        self.query_one('#match-run-btn', Button).label = str(strings['match_btn'])
         self.query_one('#mf-place-all', Button).label = str(strings['all_places'])
         self.query_one('#mf-place-kz', Button).label = str(strings['kz'])
         self.query_one('#mf-place-remote', Button).label = str(strings['remote'])
@@ -409,7 +706,30 @@ class CareerFlowApp(App[None]):
         self.query_one('#vf-level-junior', Button).label = str(strings['junior'])
         self.query_one('#vf-salary-only', Button).label = str(strings['salary_only'])
         self.query_one('#vac-more-btn', Button).label = str(strings['load_more'])
+        self.query_one('#vac-track-btn', Button).label = str(strings['track_btn'])
         self.query_one('#vac-open-btn', Button).label = str(strings['open_btn'])
+        self.query_one('#apps-open-btn', Button).label = str(strings['open_btn'])
+        self.query_one('#apps-login-btn', Button).label = str(strings['login_btn'])
+        self.query_one('#apps-logout-btn', Button).label = str(strings['logout_btn'])
+        self._update_match_vac_btn()
+        self._sync_apps_auth_ui()
+        if not self._apps_loaded:
+            compact_kpi = self._short or self._narrow
+            self.query_one('#akpi-total', Static).update(_kpi_markup(str(strings['apps_total']), '—', compact=compact_kpi))
+            self.query_one('#akpi-interviews', Static).update(_kpi_markup(str(strings['apps_interviews']), '—', compact=compact_kpi))
+            self.query_one('#akpi-offers', Static).update(_kpi_markup(str(strings['apps_offers']), '—', compact=compact_kpi))
+            self.query_one('#akpi-rate', Static).update(_kpi_markup(str(strings['apps_answer_rate']), '—', compact=compact_kpi))
+        for suffix, key in (
+            ('all', 'apps_all'),
+            ('applied', 'apps_applied'),
+            ('interview', 'apps_interview'),
+            ('offer', 'apps_offer'),
+            ('rejected', 'apps_rejected'),
+            ('no_response', 'apps_no_response'),
+        ):
+            self.query_one(f'#af-{suffix}', Button).label = str(strings[key])
+            if suffix != 'all':
+                self.query_one(f'#ast-{suffix}', Button).label = str(strings[key])
         self._update_vac_prof_pill()
         self._update_vac_sort_pill()
 
@@ -418,10 +738,10 @@ class CareerFlowApp(App[None]):
             return
         mp = {'country': 'mf-place-kz', 'remote': 'mf-place-remote'}.get(self._market_place, 'mf-place-all')
         for pid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
-            self.query_one(f'#{pid}', Button).set_class(pid == mp, '-active')
+            self.query_one(f'#{pid}', Button).set_class(pid == mp, '-selected')
         vp = {'country': 'vf-place-kz', 'remote': 'vf-place-remote'}.get(self._vac_place, 'vf-place-all')
         for pid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
-            self.query_one(f'#{pid}', Button).set_class(pid == vp, '-active')
+            self.query_one(f'#{pid}', Button).set_class(pid == vp, '-selected')
 
     def _init_tables(self) -> None:
         prof_table = self.query_one('#market-prof-table', DataTable)
@@ -436,6 +756,9 @@ class CareerFlowApp(App[None]):
         m_table = self.query_one('#match-table', DataTable)
         m_table.add_columns('#', 'Profession', 'Fit', 'Bar')
 
+        a_table = self.query_one('#apps-table', DataTable)
+        a_table.add_columns('Title', 'Company', 'Status', 'Updated')
+
     def _active_table(self) -> DataTable[Any]:
         pane = self.query_one('#switcher', ContentSwitcher).current
         table_id = {
@@ -443,6 +766,7 @@ class CareerFlowApp(App[None]):
             'pane-juniors': '#juniors-prof-table',
             'pane-vacancies': '#vac-table',
             'pane-match': '#match-table',
+            'pane-applications': '#apps-table',
         }.get(pane, '#market-prof-table')
         return self.query_one(table_id, DataTable)
 
@@ -453,7 +777,7 @@ class CareerFlowApp(App[None]):
             self._active_table().focus()
 
     # ─── Navigation & global bindings ─────────────────────────────────
-    def action_switch_tab(self, pane_id: str) -> None:
+    def action_switch_tab(self, pane_id: str, *, skip_vac_autoload: bool = False) -> None:
         switcher = self.query_one('#switcher', ContentSwitcher)
         switcher.current = pane_id
         mapping = {
@@ -461,14 +785,20 @@ class CareerFlowApp(App[None]):
             'pane-juniors': 'tab-juniors',
             'pane-vacancies': 'tab-vacancies',
             'pane-match': 'tab-match',
+            'pane-applications': 'tab-applications',
         }
         for pid, btn_id in mapping.items():
-            self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-active')
+            self.query_one(f'#{btn_id}', Button).set_class(pid == pane_id, '-selected')
         self.refresh_bindings()
-        if pane_id == 'pane-vacancies' and not self._vac_items:
+        if pane_id == 'pane-vacancies' and not self._vac_items and not skip_vac_autoload:
             self._load_vacancies(reset=True)
-        if pane_id == 'pane-match' and self._saved_skills and self._match_result is None:
-            self._run_match(', '.join(self._saved_skills))
+        if pane_id == 'pane-match':
+            if self._saved_skills and self._match_result is None:
+                self._run_match(', '.join(self._saved_skills))
+            elif not self._saved_skills and self.client.is_authenticated and not self._profile_skills_checked:
+                self._load_profile_skills_for_match()
+        if pane_id == 'pane-applications':
+            self._load_applications(fresh=not self._apps_loaded)
         self._active_table().focus()
 
     def action_cursor_down(self) -> None:
@@ -521,27 +851,132 @@ class CareerFlowApp(App[None]):
         self.client.clear_cache()
         self.notify('Refreshing live data from careerflow.live...')
         self._load_initial(fresh=True)
-        if self.query_one('#switcher', ContentSwitcher).current == 'pane-vacancies':
+        pane = self.query_one('#switcher', ContentSwitcher).current
+        if pane == 'pane-vacancies':
             self._load_vacancies(reset=True, fresh=True)
+        elif pane == 'pane-applications':
+            self._load_applications(fresh=True)
+
+    def action_track_vacancy(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        if self.query_one('#switcher', ContentSwitcher).current != 'pane-vacancies':
+            return
+        if not self._vac_selected:
+            self.notify('Select a vacancy first.', severity='warning')
+            return
+        self._track_selected_vacancy(self._vac_selected)
+
+    def action_pick_profession(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        if self.query_one('#switcher', ContentSwitcher).current != 'pane-vacancies':
+            return
+        self._open_profession_picker()
+
+    def _open_profession_picker(self) -> None:
+        def _apply_choice(choice: str | None) -> None:
+            if choice is None:
+                return
+            self._vac_profession = None if choice == ALL_PROFESSIONS else choice
+            self._update_vac_prof_pill()
+            self._load_vacancies(reset=True)
+
+        self.push_screen(
+            ProfessionPickerScreen(self._all_professions, current=self._vac_profession, lang=self._lang),
+            callback=_apply_choice,
+        )
+
+    def _open_vacancies_for(self, profession: str | None, *, level: str | None = None) -> None:
+        self._vac_profession = profession
+        if level is not None:
+            self._vac_level = level
+            self.query_one('#vf-level-junior', Button).set_class(self._vac_level == 'junior', '-selected')
+        self._update_vac_prof_pill()
+        self.action_switch_tab('pane-vacancies', skip_vac_autoload=True)
+        self._load_vacancies(reset=True)
+
+    def action_view_vacancies(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        pane = self.query_one('#switcher', ContentSwitcher).current
+        if pane == 'pane-match':
+            if not self._match_selected_prof:
+                self.notify('Run a skill match first.', severity='warning')
+                return
+            self._open_vacancies_for(self._match_selected_prof)
+        elif pane == 'pane-market':
+            self._open_vacancies_for(self._selected_profession)
+        elif pane == 'pane-juniors':
+            self._open_vacancies_for(self._juniors_selected_prof, level='junior')
 
     def action_toggle_experience(self) -> None:
         if self.query_one('#switcher', ContentSwitcher).current != 'pane-juniors':
             return
         next_exp = '' if self._juniors_experience == '1-3' else '1-3'
         self._juniors_experience = next_exp
-        self.query_one('#jf-junior', Button).set_class(next_exp == '', '-active')
-        self.query_one('#jf-1-3', Button).set_class(next_exp == '1-3', '-active')
+        self.query_one('#jf-junior', Button).set_class(next_exp == '', '-selected')
+        self.query_one('#jf-1-3', Button).set_class(next_exp == '1-3', '-selected')
         self._load_juniors()
 
     def action_open_telegram(self) -> None:
         webbrowser.open(TELEGRAM_JUNIORS_URL)
         self.notify(f'Opened {TELEGRAM_JUNIORS_URL}')
 
+    def action_open_account(self) -> None:
+        if isinstance(self.focused, Input):
+            return
+        if self.client.is_authenticated:
+            self.action_switch_tab('pane-applications')
+        else:
+            self._open_login_modal()
+
+    def _open_login_modal(self) -> None:
+        def _after_login(signed_in: bool | None) -> None:
+            if not signed_in:
+                return
+            self._apps_loaded = False
+            self._profile_skills_checked = False
+            self._sync_apps_auth_ui()
+            self.notify('Signed in to CareerFlow.')
+            self._load_applications(fresh=True)
+            if not self._saved_skills:
+                self._load_profile_skills_for_match()
+
+        self.push_screen(LoginScreen(self.client, lang=self._lang), callback=_after_login)
+
+    @work(exclusive=True, group='tui-logout')
+    async def _logout_from_tui(self) -> None:
+        if self.client.is_authenticated:
+            with contextlib.suppress(ApiError):
+                await self.client.cli_auth_logout()
+        clear_token(self.client.base_url)
+        self.client.set_token(None)
+        self._apps_loaded = False
+        self._apps_items = []
+        self._apps_summary = {}
+        self._apps_selected = None
+        self._sync_apps_auth_ui()
+        self._load_applications(fresh=True)
+        self.notify('Signed out.')
+
+    def _sync_apps_auth_ui(self) -> None:
+        base = self._base()
+        authed = self.client.is_authenticated
+        has_sel = authed and self._apps_selected is not None
+        with contextlib.suppress(NoMatches):
+            base.query_one('#apps-login-btn', Button).set_class(authed, '-hidden')
+            base.query_one('#apps-logout-btn', Button).set_class(not authed, '-hidden')
+            base.query_one('#apps-status-bar', Vertical).set_class(not has_sel, '-hidden')
+            base.query_one('#apps-open-btn', Button).set_class(not has_sel, '-hidden')
+
     def action_open_selected(self) -> None:
         pane = self.query_one('#switcher', ContentSwitcher).current
         url: str | None = None
         if pane == 'pane-vacancies' and self._vac_selected:
             url = self._vac_selected.get('url')
+        elif pane == 'pane-applications' and self._apps_selected:
+            url = self._apps_selected.get('url')
         elif pane == 'pane-match' and self._match_primary_url:
             url = self._match_primary_url
         elif pane == 'pane-juniors':
@@ -560,8 +995,10 @@ class CareerFlowApp(App[None]):
     @work(exclusive=True, group='init')
     async def _load_initial(self, fresh: bool = False) -> None:
         try:
-            history = await self.client.market_history(place=self._market_place or None, fresh=fresh)
-            juniors = await self.client.market_juniors(experience=self._juniors_experience or None, fresh=fresh)
+            history, juniors = await asyncio.gather(
+                self.client.market_history(place=self._market_place or None, fresh=fresh),
+                self.client.market_juniors(experience=self._juniors_experience or None, fresh=fresh),
+            )
         except ApiError as error:
             if self._splash:
                 self._splash.set_status(f'error: {error} [press any key]')
@@ -569,6 +1006,7 @@ class CareerFlowApp(App[None]):
             return
 
         self._all_professions = list(history.get('professions') or [])
+        self._market_professions = list(self._all_professions)
         self._populate_professions_table()
         self._render_market_data(history, salary=None)
         self._render_juniors_data(juniors)
@@ -589,17 +1027,24 @@ class CareerFlowApp(App[None]):
         if self._splash and self._splash.is_current:
             self._splash.dismiss(None)
 
+    def _end_prof_populate(self) -> None:
+        self._populating_profs = False
+
     def _populate_professions_table(self) -> None:
+        self._populating_profs = True
         table = self._base().query_one('#market-prof-table', DataTable)
         table.clear()
         needle = self._prof_filter.strip().lower()
         strings = tr(self._lang)
         all_label = str(strings['all_professions'])
-        max_name = 14 if self._narrow else 24
-        total_open = sum(int(row.get('open', 0)) for row in self._all_professions)
+        max_name = max(12, min(22, int(self.size.width * 0.30) - 18))
+        rows = self._market_professions or self._all_professions
+        total_open = sum(int(row.get('open', 0)) for row in rows)
+        row_keys: list[str] = []
         if not needle or all_label.lower().startswith(needle) or 'all professions'.startswith(needle):
             table.add_row(all_label[:max_name], fmt_count(total_open), '', key=ALL_PROFESSIONS)
-        for row in self._all_professions:
+            row_keys.append(ALL_PROFESSIONS)
+        for row in rows:
             canonical = str(row['profession'])
             display = local_profession(canonical, self._lang)
             if needle and needle not in canonical.lower() and needle not in display.lower():
@@ -612,29 +1057,60 @@ class CareerFlowApp(App[None]):
                 Text(delta_str, style=delta_color),
                 key=canonical,
             )
+            row_keys.append(canonical)
+        target_key = self._selected_profession or ALL_PROFESSIONS
+        if target_key in row_keys:
+            table.move_cursor(row=row_keys.index(target_key))
+        self.call_after_refresh(self._end_prof_populate)
 
-    def _schedule_market_load(self, immediate: bool = False) -> None:
+    def _schedule_market_load(self, immediate: bool = False, *, refresh_professions: bool = False) -> None:
         if self._market_debounce is not None:
             self._market_debounce.stop()
             self._market_debounce = None
         if immediate:
-            self._load_market_view()
+            self._load_market_view(refresh_professions=refresh_professions)
         else:
-            self._market_debounce = self.set_timer(0.25, self._load_market_view)
+            self._market_debounce = self.set_timer(0.25, lambda: self._load_market_view(refresh_professions=refresh_professions))
 
     @work(exclusive=True, group='market-detail')
-    async def _load_market_view(self) -> None:
+    async def _load_market_view(self, *, refresh_professions: bool = False) -> None:
         try:
-            history = await self.client.market_history(
-                profession=self._selected_profession,
-                place=self._market_place or None,
-                level=self._market_level or None,
-            )
-            salary = (
-                await self.client.market_salaries(self._selected_profession)
-                if self._selected_profession
-                else None
-            )
+            if self._selected_profession:
+                if refresh_professions:
+                    history, salary, all_hist = await asyncio.gather(
+                        self.client.market_history(
+                            profession=self._selected_profession,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                        self.client.market_salaries(self._selected_profession),
+                        self.client.market_history(
+                            profession=None,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                    )
+                    self._market_professions = list(all_hist.get('professions') or [])
+                    self._populate_professions_table()
+                else:
+                    history, salary = await asyncio.gather(
+                        self.client.market_history(
+                            profession=self._selected_profession,
+                            place=self._market_place or None,
+                            level=self._market_level or None,
+                        ),
+                        self.client.market_salaries(self._selected_profession),
+                    )
+            else:
+                history = await self.client.market_history(
+                    profession=None,
+                    place=self._market_place or None,
+                    level=self._market_level or None,
+                )
+                salary = None
+                if history.get('professions') is not None:
+                    self._market_professions = list(history.get('professions') or [])
+                    self._populate_professions_table()
         except ApiError as error:
             self.notify(str(error), severity='error')
             return
@@ -769,15 +1245,18 @@ class CareerFlowApp(App[None]):
         table.clear()
         profs = data.get('professions') or []
         top_share = max((float(p.get('share', 0.0)) for p in profs), default=0.01) or 0.01
-        max_name = 17 if self._narrow else 26
-        bar_cells = 5 if self._narrow else 10
+        max_name = 17 if self._narrow else (20 if self.size.width < 136 else 26)
+        bar_cells = 5 if self._narrow else (7 if self.size.width < 136 else 10)
         for row in profs:
-            display = local_profession(str(row['profession']), self._lang)
+            canonical = str(row['profession'])
+            display = local_profession(canonical, self._lang)
             trimmed = display if len(display) <= max_name else display[:max_name - 1] + '…'
             share = float(row.get('share', 0.0))
             bars = max(1, round((share / top_share) * bar_cells))
             bar_text = Text('█' * bars + '░' * (bar_cells - bars) + f' {round(share * 100):>2}%', style=GREEN)
-            table.add_row(trimmed, fmt_count(row['junior']), fmt_count(row['open']), bar_text)
+            table.add_row(trimmed, fmt_count(row['junior']), fmt_count(row['open']), bar_text, key=canonical)
+        if profs and self._juniors_selected_prof is None:
+            self._juniors_selected_prof = str(profs[0]['profession'])
 
         skills = (data.get('skills') or [])[:10]
         skill_items = [
@@ -813,17 +1292,35 @@ class CareerFlowApp(App[None]):
     # ─── Vacancies tab ────────────────────────────────────────────────
     def _update_vac_prof_pill(self) -> None:
         btn = self.query_one('#vf-prof-clear', Button)
+        reset_btn = self.query_one('#vf-prof-reset', Button)
         if self._vac_profession:
-            btn.label = f'{local_profession(self._vac_profession, self._lang)} ✕'
-            btn.add_class('-active')
+            btn.label = f'{local_profession(self._vac_profession, self._lang)} (p)'
+            btn.add_class('-selected')
+            reset_btn.remove_class('-hidden')
         else:
             btn.label = str(tr(self._lang)['clear_prof'])
-            btn.remove_class('-active')
+            btn.remove_class('-selected')
+            reset_btn.add_class('-hidden')
+        btn.refresh(layout=True)
+
+    def _update_match_vac_btn(self) -> None:
+        btn = self.query_one('#match-vac-btn', Button)
+        strings = tr(self._lang)
+        if self._match_selected_prof:
+            role = local_profession(self._match_selected_prof, self._lang)
+            btn.label = str(strings['match_vac_btn']).format(role=role)
+            btn.remove_class('-hidden')
+        else:
+            btn.label = str(strings['match_vac_btn_default'])
+            btn.add_class('-hidden')
+        btn.refresh(layout=True)
 
     def _update_vac_sort_pill(self) -> None:
         strings = tr(self._lang)
         key = {'date': 'sort_date', 'salary': 'sort_salary', 'match': 'sort_match'}[self._vac_sort]
-        self.query_one('#vf-sort-btn', Button).label = str(strings[key])
+        btn = self.query_one('#vf-sort-btn', Button)
+        btn.label = str(strings[key])
+        btn.refresh(layout=True)
 
     @work(exclusive=True, group='vacancies')
     async def _load_vacancies(self, *, reset: bool = False, fresh: bool = False) -> None:
@@ -873,7 +1370,7 @@ class CareerFlowApp(App[None]):
 
         # Compute column widths dynamically from terminal size so Place & Source stay visible at 100x32!
         avail = max(40, int(self.size.width * 0.56) - 6)
-        place_w, src_w = 6, 10
+        place_w, src_w = 6, 11
         rest = max(20, avail - place_w - src_w - 8)
         title_w = max(14, int(rest * 0.66))
         comp_w = max(10, rest - title_w)
@@ -1040,7 +1537,8 @@ class CareerFlowApp(App[None]):
                     free = [c for c in skill_courses if (c.get('price_type') or '').lower() == 'free']
                     best = (free or skill_courses)[0] if (free or skill_courses) else None
                     if best:
-                        title = str(best.get('title') or 'Course')[:44]
+                        raw_title = str(best.get('title') or 'Course')
+                        title = raw_title if len(raw_title) <= 44 else raw_title[:43].rstrip() + '…'
                         plat = str(best.get('platform') or '')
                         url = str(best.get('course_url') or '')
                         out.append('  ->  ', style=TEXT_MUTED)
@@ -1055,6 +1553,164 @@ class CareerFlowApp(App[None]):
         else:
             out.append('You already cover all tracked core skills for this profession.', style=GREEN)
         self.query_one('#match-gap-body', Static).update(out)
+        self._update_match_vac_btn()
+
+    @work(exclusive=True, group='profile-skills')
+    async def _load_profile_skills_for_match(self) -> None:
+        self._profile_skills_checked = True
+        try:
+            skills = await extract_profile_skills(self.client)
+        except ApiError:
+            return
+        if not skills:
+            return
+        self._saved_skills = skills
+        joined = ', '.join(skills)
+        with contextlib.suppress(NoMatches):
+            self._base().query_one('#match-input', Input).value = joined
+        if self._match_result is None:
+            self._run_match(joined)
+
+    # ─── Applications tab & tracking ──────────────────────────────────
+    @work(exclusive=True, group='track-vacancy')
+    async def _track_selected_vacancy(self, item: dict[str, Any]) -> None:
+        if not self.client.is_authenticated:
+            self.notify('Sign in first with `careerflow login`.', severity='warning')
+            return
+        payload: dict[str, Any]
+        if item.get('source') and item.get('source_id'):
+            payload = {'source': item['source'], 'source_id': str(item['source_id']), 'status': 'applied'}
+        else:
+            payload = {
+                'title': str(item.get('title') or ''),
+                'company': item.get('company'),
+                'url': item.get('url'),
+                'status': 'applied',
+            }
+        try:
+            saved, created = await self.client.add_application(payload)
+        except ApiError as error:
+            self.notify(str(error), severity='error')
+            return
+        self._apps_loaded = False
+        msg = f"Added to applications: {saved.get('title')}" if created else f"Already tracked: {saved.get('title')}"
+        self.notify(msg)
+
+    @work(exclusive=True, group='applications')
+    async def _load_applications(self, *, fresh: bool = False) -> None:
+        base = self._base()
+        strings = tr(self._lang)
+        if not self.client.is_authenticated:
+            self._apps_items = []
+            self._apps_summary = {}
+            self._apps_selected = None
+            base.query_one('#apps-table', DataTable).clear()
+            base.query_one('#apps-detail-body', Static).update(str(strings['apps_signed_out']))
+            self._sync_apps_auth_ui()
+            return
+        try:
+            data = await self.client.list_applications(fresh=fresh)
+        except ApiError as error:
+            base.query_one('#apps-detail-body', Static).update(f'[{RED}]{error}[/]')
+            return
+        self._apps_loaded = True
+        self._apps_items = list(data.get('items') or [])
+        self._apps_summary = dict(data.get('summary') or {})
+        self._render_applications()
+
+    def _render_applications(self) -> None:
+        base = self._base()
+        strings = tr(self._lang)
+        compact_kpi = self._short or self._narrow
+        summary = self._apps_summary
+        reached = summary.get('reached') or {}
+        ans = summary.get('answer_rate')
+        ans_str = f'{round(float(ans) * 100)}%' if isinstance(ans, (int, float)) else '—'
+        base.query_one('#akpi-total', Static).update(
+            _kpi_markup(str(strings['apps_total']), fmt_count(summary.get('total', len(self._apps_items))), compact=compact_kpi)
+        )
+        base.query_one('#akpi-interviews', Static).update(
+            _kpi_markup(str(strings['apps_interviews']), fmt_count(reached.get('interview', 0)), accent='#3B82F6', compact=compact_kpi)
+        )
+        base.query_one('#akpi-offers', Static).update(
+            _kpi_markup(str(strings['apps_offers']), fmt_count(reached.get('offer', 0)), accent=GREEN, compact=compact_kpi)
+        )
+        base.query_one('#akpi-rate', Static).update(
+            _kpi_markup(str(strings['apps_answer_rate']), ans_str, compact=compact_kpi)
+        )
+
+        table = base.query_one('#apps-table', DataTable)
+        table.clear()
+        filtered = [
+            item for item in self._apps_items
+            if not self._apps_status_filter or item.get('status') == self._apps_status_filter
+        ]
+        title_w = 18 if self._narrow else 30
+        comp_w = 12 if self._narrow else 18
+        first: dict[str, Any] | None = None
+        for item in filtered:
+            raw_t = str(item.get('title') or '')
+            raw_c = str(item.get('company') or '—')
+            title = raw_t if len(raw_t) <= title_w else raw_t[:title_w - 1] + '…'
+            comp = raw_c if len(raw_c) <= comp_w else raw_c[:comp_w - 1] + '…'
+            st = str(item.get('status') or '')
+            upd = fmt_short_day(str(item.get('updated_at') or ''), self._lang) or '—'
+            table.add_row(title, comp, Text(st, style=STATUS_STYLES.get(st, TEXT)), upd, key=str(item['id']))
+            if first is None:
+                first = item
+        zone = base.query_one('#apps-list-zone', Vertical)
+        zone.border_title = f'APPLICATIONS ({len(filtered)}/{len(self._apps_items)})'
+        if first:
+            self._show_application_detail(first)
+        else:
+            self._apps_selected = None
+            base.query_one('#apps-detail-body', Static).update(str(strings['apps_empty']))
+            self._sync_apps_auth_ui()
+
+    def _show_application_detail(self, item: dict[str, Any]) -> None:
+        self._apps_selected = item
+        out = Text()
+        out.append(str(item.get('title') or '') + '\n', style='bold #FAFAFA')
+        meta = [item.get('company') or '', local_profession(str(item.get('profession') or ''), self._lang)]
+        out.append(' · '.join(p for p in meta if p) + '\n\n', style=TEXT_SOFT)
+        st = str(item.get('status') or '')
+        out.append('Status: ', style=TEXT_MUTED)
+        out.append(st + '\n', style=f'bold {STATUS_STYLES.get(st, TEXT)}')
+        if item.get('reason'):
+            out.append(f"Reason: {item['reason']}\n", style=AMBER)
+        if item.get('note'):
+            out.append(f"\nNote:\n  {item['note']}\n", style=TEXT)
+        skills = item.get('skills') or []
+        if skills:
+            out.append('\nSkills: ', style=TEXT_MUTED)
+            out.append(', '.join(skill_label(str(s)) for s in skills[:10]) + '\n', style=TEXT_SOFT)
+        history = item.get('history') or []
+        if history:
+            steps = ' → '.join(str(ev.get('status') or '') for ev in history)
+            out.append(f'\nHistory: {steps}\n', style=TEXT_MUTED)
+        url = str(item.get('url') or '')
+        if url:
+            out.append('\nURL: ', style=TEXT_MUTED)
+            out.append(url, style=f'underline #A1A1AA link {url}')
+        missing = (self._apps_summary.get('missing_in_rejections') or [])[:4]
+        if missing:
+            out.append('\n\nMissing in rejections: ', style=AMBER)
+            out.append(', '.join(f"{skill_label(m['skill'])} ({m['rejections']})" for m in missing), style=TEXT_SOFT)
+        self._base().query_one('#apps-detail-body', Static).update(out)
+        self._sync_apps_auth_ui()
+        for status_key in ('applied', 'interview', 'offer', 'rejected', 'no_response'):
+            with contextlib.suppress(NoMatches):
+                self._base().query_one(f'#ast-{status_key}', Button).set_class(status_key == st, '-selected')
+
+    @work(exclusive=True, group='app-status')
+    async def _update_application_status(self, app_id: str, new_status: str) -> None:
+        try:
+            updated = await self.client.update_application(app_id, {'status': new_status})
+        except ApiError as error:
+            self.notify(str(error), severity='error')
+            return
+        self.notify(f"Status updated: {updated.get('status')}")
+        self._load_applications(fresh=True)
 
     # ─── Event handlers ───────────────────────────────────────────────
     @on(Button.Pressed)
@@ -1065,6 +1721,7 @@ class CareerFlowApp(App[None]):
             'tab-juniors': 'pane-juniors',
             'tab-vacancies': 'pane-vacancies',
             'tab-match': 'pane-match',
+            'tab-applications': 'pane-applications',
         }
         if bid in tab_map:
             self.action_switch_tab(tab_map[bid])
@@ -1073,50 +1730,76 @@ class CareerFlowApp(App[None]):
         if bid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
             self._market_place = {'mf-place-all': '', 'mf-place-kz': 'country', 'mf-place-remote': 'remote'}[bid]
             for pid in ('mf-place-all', 'mf-place-kz', 'mf-place-remote'):
-                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-active')
-            self._schedule_market_load(immediate=True)
+                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-selected')
+            self._active_table().focus()
+            self._schedule_market_load(immediate=True, refresh_professions=True)
         elif bid == 'mf-level-junior':
             self._market_level = '' if self._market_level == 'junior' else 'junior'
-            event.button.set_class(self._market_level == 'junior', '-active')
-            self._schedule_market_load(immediate=True)
+            event.button.set_class(self._market_level == 'junior', '-selected')
+            self._active_table().focus()
+            self._schedule_market_load(immediate=True, refresh_professions=True)
         elif bid in ('jf-junior', 'jf-1-3'):
             self._juniors_experience = '' if bid == 'jf-junior' else '1-3'
-            self.query_one('#jf-junior', Button).set_class(bid == 'jf-junior', '-active')
-            self.query_one('#jf-1-3', Button).set_class(bid == 'jf-1-3', '-active')
+            self.query_one('#jf-junior', Button).set_class(bid == 'jf-junior', '-selected')
+            self.query_one('#jf-1-3', Button).set_class(bid == 'jf-1-3', '-selected')
+            self._active_table().focus()
             self._load_juniors()
         elif bid == 'jf-telegram':
             self.action_open_telegram()
         elif bid == 'vf-prof-clear':
-            if self._vac_profession:
-                self._vac_profession = None
-            elif self._selected_profession:
-                self._vac_profession = self._selected_profession
+            self._open_profession_picker()
+        elif bid == 'vf-prof-reset':
+            self._vac_profession = None
+            self._active_table().focus()
             self._update_vac_prof_pill()
             self._load_vacancies(reset=True)
         elif bid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
             self._vac_place = {'vf-place-all': '', 'vf-place-kz': 'country', 'vf-place-remote': 'remote'}[bid]
             for pid in ('vf-place-all', 'vf-place-kz', 'vf-place-remote'):
-                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-active')
+                self.query_one(f'#{pid}', Button).set_class(pid == bid, '-selected')
+            self._active_table().focus()
             self._load_vacancies(reset=True)
         elif bid == 'vf-level-junior':
             self._vac_level = '' if self._vac_level == 'junior' else 'junior'
-            event.button.set_class(self._vac_level == 'junior', '-active')
+            event.button.set_class(self._vac_level == 'junior', '-selected')
+            self._active_table().focus()
             self._load_vacancies(reset=True)
         elif bid == 'vf-salary-only':
             self._vac_salary_only = not self._vac_salary_only
-            event.button.set_class(self._vac_salary_only, '-active')
+            event.button.set_class(self._vac_salary_only, '-selected')
+            self._active_table().focus()
             self._render_vacancies_table()
         elif bid == 'vf-sort-btn':
             idx = (VAC_SORTS.index(self._vac_sort) + 1) % len(VAC_SORTS)
             self._vac_sort = VAC_SORTS[idx]
             self._update_vac_sort_pill()
+            self._active_table().focus()
             self._render_vacancies_table()
         elif bid == 'vac-more-btn':
             self._load_vacancies(reset=False)
-        elif bid == 'vac-open-btn':
+        elif bid == 'vac-track-btn':
+            self.action_track_vacancy()
+        elif bid in ('vac-open-btn', 'apps-open-btn'):
             self.action_open_selected()
+        elif bid == 'apps-login-btn':
+            self._open_login_modal()
+        elif bid == 'apps-logout-btn':
+            self._logout_from_tui()
+        elif bid.startswith('af-'):
+            target_status = '' if bid == 'af-all' else bid[3:]
+            self._apps_status_filter = target_status
+            for suffix in ('all', 'applied', 'interview', 'offer', 'rejected', 'no_response'):
+                self.query_one(f'#af-{suffix}', Button).set_class(f'af-{suffix}' == bid, '-selected')
+            self._active_table().focus()
+            self._render_applications()
+        elif bid.startswith('ast-'):
+            if self._apps_selected:
+                self._update_application_status(str(self._apps_selected['id']), bid[4:])
         elif bid == 'match-run-btn':
             self._run_match(self.query_one('#match-input', Input).value)
+        elif bid == 'match-vac-btn':
+            if self._match_selected_prof:
+                self._open_vacancies_for(self._match_selected_prof)
         elif bid in PRESETS:
             inp = self.query_one('#match-input', Input)
             inp.value = PRESETS[bid]
@@ -1139,6 +1822,8 @@ class CareerFlowApp(App[None]):
 
     @on(DataTable.RowHighlighted, '#market-prof-table')
     def _on_market_prof_highlight(self, event: DataTable.RowHighlighted) -> None:
+        if self._populating_profs:
+            return
         key = event.row_key.value
         if key is None:
             return
@@ -1154,6 +1839,13 @@ class CareerFlowApp(App[None]):
             return
         self._selected_profession = None if key == ALL_PROFESSIONS else str(key)
         self._schedule_market_load(immediate=True)
+
+    @on(DataTable.RowSelected, '#juniors-prof-table')
+    @on(DataTable.RowHighlighted, '#juniors-prof-table')
+    def _on_juniors_prof_pick(self, event: DataTable.RowSelected | DataTable.RowHighlighted) -> None:
+        key = event.row_key.value
+        if key is not None:
+            self._juniors_selected_prof = str(key)
 
     @on(DataTable.RowSelected, '#vac-table')
     @on(DataTable.RowHighlighted, '#vac-table')
@@ -1171,3 +1863,13 @@ class CareerFlowApp(App[None]):
         key = event.row_key.value
         if key is not None:
             self._show_match_gap(str(key))
+
+    @on(DataTable.RowSelected, '#apps-table')
+    @on(DataTable.RowHighlighted, '#apps-table')
+    def _on_app_pick(self, event: DataTable.RowSelected | DataTable.RowHighlighted) -> None:
+        key = event.row_key.value
+        if key is None:
+            return
+        found = next((item for item in self._apps_items if str(item.get('id')) == str(key)), None)
+        if found:
+            self._show_application_detail(found)

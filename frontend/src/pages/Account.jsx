@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared, readLastResult } from '../utils/lastResult'
 import { formatDateTime, formatMatchScore } from '../utils/scoring'
+import { CliDevicesSection } from './CliLogin'
 
 function authProviderLabel(user, t) {
   const raw = user?.app_metadata?.provider || user?.identities?.[0]?.provider || (user?.email ? 'email' : '')
@@ -230,6 +231,8 @@ export default function Account() {
           </ul>
         )}
       </section>
+
+      <CliDevicesSection />
 
       <div className="betaActions">
         <button type="button" onClick={signOut}>{t.beta.logout}</button>
