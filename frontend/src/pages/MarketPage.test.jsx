@@ -348,3 +348,71 @@ test('active vacancy filters show as removable chips with reset all and mobile t
     profession: null, place: null, level: null, offset: 0, limit: 20,
   })
 })
+
+test('extra vacancy filters send params, sync with URL, read initial URL and remove via chips', async () => {
+  window.history.replaceState({}, '', '/market?city=almaty&fresh=3&exclude=senior,1c&min_salary=600000')
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({
+    total: 1, offset: 0, cities: [{ city: 'almaty', count: 5 }],
+    items: [job('Analyst', { location_country: 'KZ', location_city: 'almaty', source: 'hh' })],
+  })
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  const ef = text.extraFilters
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+
+  // Initial URL params are read on mount and sent to the API.
+  expect(api.getMarketVacancies).toHaveBeenCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20,
+    city: 'almaty', freshDays: 3, exclude: 'senior,1c', minSalary: 600000,
+  })
+  expect(list.textContent).toContain(text.moreFiltersBtn(3))
+
+  // Open "More filters" and adjust eligibility & sort.
+  const moreBtn = [...list.querySelectorAll('button')].find(b => b.textContent === text.moreFiltersBtn(3))
+  await act(async () => moreBtn.click())
+  const change = async (el, value) => act(async () => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })) })
+  await change(list.querySelector(`select[aria-label="${ef.eligibilityLabel}"]`), 'worldwide')
+  await change(list.querySelector(`select[aria-label="${ef.sortLabel}"]`), 'salary')
+
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20,
+    city: 'almaty', freshDays: 3, exclude: 'senior,1c', minSalary: 600000,
+    eligibility: 'worldwide', sort: 'salary',
+  })
+  expect(window.location.search).toContain('city=almaty')
+  expect(window.location.search).toContain('fresh=3')
+  expect(window.location.search).toContain('eligibility=worldwide')
+  expect(window.location.search).toContain('sort=salary')
+
+  // Removing one excluded word chip updates exclude and URL cleanly.
+  const seniorChip = [...list.querySelectorAll('.filterChip')].find(btn => btn.textContent.includes(ef.excludeChip('senior')))
+  expect(seniorChip).toBeTruthy()
+  await act(async () => seniorChip.click())
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ exclude: '1c' }))
+  expect(window.location.search).toContain('exclude=1c')
+  expect(window.location.search).not.toContain('senior')
+})
+
+test('skill match mode exposes missing_max and fit sort under More filters', async () => {
+  sessionStorage.setItem('careerflow-profile-skills', JSON.stringify(['Python', 'SQL']))
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.matchMarketVacancies.mockResolvedValue({
+    total: 1, offset: 0, counts: { all: 1, exact: 1, one: 0, almost: 0, matched: 1 },
+    items: [job('Ready DS', { matched_skills: ['python', 'sql'], missing_skills: [], matchable: true })],
+  })
+  await render(<MarketPage />, 'en')
+  const text = translations.en.shell.marketPage
+  const ef = text.extraFilters
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  const moreBtn = [...list.querySelectorAll('button')].find(b => b.textContent === text.moreFiltersBtn(0))
+  await act(async () => moreBtn.click())
+
+  const change = async (el, value) => act(async () => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })) })
+  await change(list.querySelector(`select[aria-label="${ef.missingMaxLabel}"]`), '1')
+  await change(list.querySelector(`select[aria-label="${ef.sortLabel}"]`), 'fit')
+
+  expect(api.matchMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({
+    skills: ['Python', 'SQL'], missingMax: 1, sort: 'fit',
+  }))
+})

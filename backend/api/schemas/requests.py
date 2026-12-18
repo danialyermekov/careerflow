@@ -1,7 +1,49 @@
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Optional, Literal, Annotated, Any
 from datetime import datetime
 from uuid import UUID
+
+MAX_EXCLUDE_TERMS = 10
+
+
+def parse_exclude_terms(raw: str | None) -> list[str]:
+    """Split comma/semicolon-separated exclusion keywords, enforcing the 10-term limit."""
+    if not raw:
+        return []
+    terms: list[str] = []
+    seen: set[str] = set()
+    for part in str(raw).replace(';', ',').split(','):
+        cleaned = part.strip().lower()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            terms.append(cleaned)
+    if len(terms) > MAX_EXCLUDE_TERMS:
+        raise ValueError(f'At most {MAX_EXCLUDE_TERMS} excluded keywords are allowed.')
+    return terms
+
+
+class MarketVacancyFilters(BaseModel):
+    profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    place: Optional[Literal['country', 'remote']] = None
+    level: Optional[Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']] = None
+    city: Optional[str] = Field(default=None, max_length=60)
+    work_format: Optional[Literal['office', 'hybrid', 'remote']] = None
+    eligibility: Optional[Literal['kz', 'worldwide', 'kz_listed']] = None
+    fresh_days: Optional[int] = Field(default=None, ge=1, le=30)
+    published_after: Optional[datetime] = None
+    q: Optional[str] = Field(default=None, max_length=100)
+    exclude: Optional[str] = Field(default=None, max_length=200)
+    has_salary: bool = False
+    min_salary: Optional[int] = Field(default=None, ge=1, le=100_000_000)
+    source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
+    sort: Optional[Literal['newest', 'salary', 'fit']] = None
+
+    @field_validator('exclude')
+    @classmethod
+    def validate_exclude(cls, value: str | None) -> str | None:
+        if value is not None:
+            parse_exclude_terms(value)
+        return value
 
 class StudentProfile(BaseModel):
     # Skills drive skill matching, the roadmap and the course search. Fields that older clients still
@@ -20,18 +62,10 @@ class VacancyMatchRequest(BaseModel):
     country: Literal['KZ'] = 'KZ'
 
 
-class MarketVacancyMatchRequest(BaseModel):
+class MarketVacancyMatchRequest(MarketVacancyFilters):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
-    profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
-    place: Optional[Literal['country', 'remote']] = None
-    level: Optional[Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']] = None
-    city: Optional[str] = Field(default=None, max_length=60)
-    work_format: Optional[Literal['office', 'hybrid', 'remote']] = None
-    published_after: Optional[datetime] = None
-    q: Optional[str] = Field(default=None, max_length=100)
-    has_salary: bool = False
-    source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
     bucket: Literal['all', 'exact', 'one', 'almost', 'matched'] = 'all'
+    missing_max: Optional[int] = Field(default=None, ge=0, le=3)
     offset: int = Field(default=0, ge=0, le=10000)
     limit: int = Field(default=20, ge=1, le=50)
 

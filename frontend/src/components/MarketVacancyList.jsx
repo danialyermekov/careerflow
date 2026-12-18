@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { getMarketVacancies, matchMarketVacancies } from '../utils/api'
+import { useApplications } from '../utils/useApplications'
 import { CANONICAL_SKILLS } from '../data/skills'
 import {
   clearMarketSkillsOverride,
@@ -21,8 +22,69 @@ import { formatNumber } from '../utils/scoring'
 const PAGE = 20
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
+const WORK_FORMATS = ['office', 'hybrid', 'remote']
+const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed']
+const FRESH_OPTIONS = ['1', '3', '7']
+const MISSING_OPTIONS = ['0', '1', '2', '3']
 const BUCKETS = ['all', 'matched', 'exact', 'one', 'almost']
 const SKILL_SUGGESTIONS = CANONICAL_SKILLS.map(skillLabel)
+
+function parseExcludeWords(raw) {
+  if (!raw) return []
+  const seen = new Set()
+  const out = []
+  for (const part of String(raw).replace(/;/g, ',').split(',')) {
+    const clean = part.trim()
+    const key = clean.toLowerCase()
+    if (clean && !seen.has(key)) {
+      seen.add(key)
+      out.push(clean)
+    }
+  }
+  return out.slice(0, 10)
+}
+
+function parseThousandsToKzt(raw) {
+  const cleaned = String(raw || '').replace(/[^\d]/g, '')
+  if (!cleaned) return null
+  const num = Number.parseInt(cleaned, 10)
+  return Number.isFinite(num) && num > 0 ? num * 1000 : null
+}
+
+function readInitialUrlFilters() {
+  const empty = {
+    q: '', city: '', workFormat: '', source: '', hasSalary: false,
+    freshDays: '', eligibility: '', minSalaryInput: '', minSalaryKzt: null,
+    exclude: '', sort: 'newest', missingMax: '', hideApplied: false,
+  }
+  if (typeof window === 'undefined') return empty
+  const params = new URLSearchParams(window.location.search)
+  const q = (params.get('q') || '').trim()
+  const city = (params.get('city') || '').trim().toLowerCase()
+  const rawFormat = (params.get('work_format') || params.get('format') || '').trim().toLowerCase()
+  const workFormat = WORK_FORMATS.includes(rawFormat) ? rawFormat : ''
+  const rawSource = (params.get('source') || '').trim().toLowerCase()
+  const source = SOURCES.includes(rawSource) ? rawSource : ''
+  const hasSalary = ['1', 'true'].includes((params.get('has_salary') || '').toLowerCase())
+  const rawFresh = Number.parseInt(params.get('fresh') || params.get('fresh_days') || '', 10)
+  const freshDays = Number.isFinite(rawFresh) && rawFresh >= 1 && rawFresh <= 30 ? String(rawFresh) : ''
+  const rawElig = (params.get('eligibility') || '').trim().toLowerCase()
+  const eligibility = ELIGIBILITIES.includes(rawElig) ? rawElig : ''
+  const rawMinSal = Number.parseInt(params.get('min_salary') || '', 10)
+  const minSalaryKzt = Number.isFinite(rawMinSal) && rawMinSal > 0 ? rawMinSal : null
+  const minSalaryInput = minSalaryKzt ? String(Math.max(1, Math.round(minSalaryKzt / 1000))) : ''
+  const exclude = parseExcludeWords(params.get('exclude') || '').join(',')
+  const rawSort = (params.get('sort') || '').trim().toLowerCase()
+  const sort = ['newest', 'salary', 'fit'].includes(rawSort) ? rawSort : 'newest'
+  const rawMissing = (params.get('missing_max') || '').trim()
+  const missingMax = MISSING_OPTIONS.includes(rawMissing) ? rawMissing : ''
+  const hideApplied = ['1', 'true'].includes((params.get('hide_applied') || '').toLowerCase())
+  return {
+    q, city, workFormat, source, hasSalary,
+    freshDays, eligibility, minSalaryInput, minSalaryKzt,
+    exclude, sort, missingMax, hideApplied,
+  }
+}
 
 function sameSkillSet(a, b) {
   if (a.length !== b.length) return false
@@ -57,19 +119,32 @@ function buildLocationTag(job, lang, text) {
 export default function MarketVacancyList({ profession, place, level }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
+  const applications = useApplications(user?.id)
   const text = t.shell.marketPage
+  const ef = text.extraFilters
   const sm = text.skillMatch
   const vacText = t.vacancies
 
-  const [searchInput, setSearchInput] = useState('')
-  const [q, setQ] = useState('')
-  const [hasSalary, setHasSalary] = useState(false)
-  const [source, setSource] = useState('')
-  const [chosenCity, setCity] = useState('')
+  const initial = useMemo(() => readInitialUrlFilters(), [])
+  const [searchInput, setSearchInput] = useState(initial.q)
+  const [q, setQ] = useState(initial.q)
+  const [hasSalary, setHasSalary] = useState(initial.hasSalary)
+  const [source, setSource] = useState(initial.source)
+  const [chosenCity, setCity] = useState(initial.city)
   // Remote vacancies have no city: a city chosen before switching to remote does not apply.
   const city = place === 'remote' ? '' : chosenCity
-  const [workFormat, setWorkFormat] = useState('')
+  const [workFormat, setWorkFormat] = useState(initial.workFormat)
+  const [freshDays, setFreshDays] = useState(initial.freshDays)
+  const [eligibility, setEligibility] = useState(initial.eligibility)
+  const [minSalaryInput, setMinSalaryInput] = useState(initial.minSalaryInput)
+  const [minSalary, setMinSalary] = useState(initial.minSalaryKzt)
+  const [excludeInput, setExcludeInput] = useState(initial.exclude)
+  const [exclude, setExclude] = useState(initial.exclude)
+  const [sort, setSort] = useState(initial.sort)
+  const [missingMax, setMissingMax] = useState(initial.missingMax)
+  const [hideApplied, setHideApplied] = useState(initial.hideApplied)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false)
 
   const [profileSkills, setProfileSkills] = useState([])
   const [skills, setSkills] = useState(() => readMarketSkillsOverride() || [])
@@ -79,6 +154,7 @@ export default function MarketVacancyList({ profession, place, level }) {
   const [bucket, setBucket] = useState('all')
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, counts: null, cities: [] })
   const acRef = useRef(null)
+  const didMountUrlSync = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -108,9 +184,32 @@ export default function MarketVacancyList({ profession, place, level }) {
       setQ('')
       return undefined
     }
+    if (trimmed === q) return undefined
     const timer = setTimeout(() => setQ(trimmed), 250)
     return () => clearTimeout(timer)
-  }, [searchInput])
+  }, [searchInput, q])
+
+  useEffect(() => {
+    const parsed = parseThousandsToKzt(minSalaryInput)
+    if (parsed === minSalary) return undefined
+    if (parsed === null) {
+      setMinSalary(null)
+      return undefined
+    }
+    const timer = setTimeout(() => setMinSalary(parsed), 250)
+    return () => clearTimeout(timer)
+  }, [minSalaryInput, minSalary])
+
+  useEffect(() => {
+    const normalized = parseExcludeWords(excludeInput).join(',')
+    if (normalized === exclude) return undefined
+    if (!normalized) {
+      setExclude('')
+      return undefined
+    }
+    const timer = setTimeout(() => setExclude(normalized), 250)
+    return () => clearTimeout(timer)
+  }, [excludeInput, exclude])
 
   const suggestions = useMemo(() => {
     const term = skillInput.trim().toLowerCase()
@@ -124,7 +223,11 @@ export default function MarketVacancyList({ profession, place, level }) {
     setSkillsSource(sourceKind)
     if (sourceKind === 'profile') clearMarketSkillsOverride()
     else writeMarketSkillsOverride(next)
-    if (!next.length) setBucket('all')
+    if (!next.length) {
+      setBucket('all')
+      setMissingMax('')
+      if (sort === 'fit') setSort('newest')
+    }
   }
 
   const addSkill = raw => {
@@ -155,7 +258,45 @@ export default function MarketVacancyList({ profession, place, level }) {
   const skillsKey = skills.map(s => s.toLowerCase()).join('\u0000')
   const useSkillMatching = skills.length > 0
   const activeBucket = useSkillMatching ? bucket : 'all'
-  const filterKey = `${profession || ''}\u0001${place || ''}\u0001${level || ''}\u0001${q}\u0001${hasSalary ? '1' : '0'}\u0001${source}\u0001${city}\u0001${workFormat}\u0001${skillsKey}\u0001${activeBucket}`
+  const effectiveSort = !useSkillMatching && sort === 'fit' ? 'newest' : sort
+  const effectiveMissingMax = useSkillMatching ? missingMax : ''
+
+  // Persist active vacancy filters in the URL query while preserving page-level params (profession, place, level, etc.).
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!didMountUrlSync.current) {
+      didMountUrlSync.current = true
+      return
+    }
+    const query = new URLSearchParams(window.location.search)
+    const sync = (key, val) => {
+      if (val) query.set(key, String(val))
+      else query.delete(key)
+    }
+    sync('q', q)
+    sync('city', city)
+    sync('work_format', workFormat)
+    query.delete('format')
+    sync('source', source)
+    sync('has_salary', hasSalary ? '1' : '')
+    sync('fresh', freshDays)
+    query.delete('fresh_days')
+    sync('eligibility', eligibility)
+    sync('min_salary', minSalary ? String(minSalary) : '')
+    sync('exclude', exclude)
+    sync('sort', effectiveSort !== 'newest' ? effectiveSort : '')
+    sync('missing_max', effectiveMissingMax !== '' ? effectiveMissingMax : '')
+    sync('hide_applied', user && hideApplied ? '1' : '')
+    const nextSearch = query.toString() ? `?${query.toString()}` : ''
+    if (nextSearch !== window.location.search) {
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${nextSearch}${window.location.hash}`)
+    }
+  }, [q, city, workFormat, source, hasSalary, freshDays, eligibility, minSalary, exclude, effectiveSort, effectiveMissingMax, hideApplied, user])
+
+  const filterKey = [
+    profession || '', place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
+    freshDays, eligibility, minSalary || '', exclude, effectiveSort, effectiveMissingMax, skillsKey, activeBucket,
+  ].join('\u0001')
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
   const offset = paging.key === filterKey ? paging.offset : 0
 
@@ -169,9 +310,19 @@ export default function MarketVacancyList({ profession, place, level }) {
       ...(source ? { source } : {}),
       ...(city ? { city } : {}),
       ...(workFormat ? { workFormat } : {}),
+      ...(eligibility ? { eligibility } : {}),
+      ...(freshDays ? { freshDays: Number(freshDays) } : {}),
+      ...(exclude ? { exclude } : {}),
+      ...(minSalary ? { minSalary } : {}),
+      ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
     }
     const request = useSkillMatching
-      ? matchMarketVacancies({ ...params, skills, bucket: activeBucket })
+      ? matchMarketVacancies({
+          ...params,
+          skills,
+          bucket: activeBucket,
+          ...(effectiveMissingMax !== '' ? { missingMax: Number(effectiveMissingMax) } : {}),
+        })
       : getMarketVacancies(params)
     request
       .then(data => active && setState(previous => ({
@@ -183,15 +334,50 @@ export default function MarketVacancyList({ profession, place, level }) {
       })))
       .catch(() => active && setState(previous => ({ ...previous, status: 'error' })))
     return () => { active = false }
-  }, [profession, place, level, q, hasSalary, source, city, workFormat, skillsKey, activeBucket, offset, useSkillMatching])
+  }, [
+    profession, place, level, q, hasSalary, source, city, workFormat,
+    eligibility, freshDays, exclude, minSalary, effectiveSort, effectiveMissingMax,
+    skillsKey, activeBucket, offset, useSkillMatching,
+  ])
+
+  const appliedKeys = useMemo(() => {
+    if (!user || !hideApplied) return null
+    const set = new Set()
+    for (const item of applications.items || []) {
+      if (item.source && item.source_id) set.add(`${item.source}:${item.source_id}`)
+      if (item.url) set.add(`url:${item.url}`)
+    }
+    return set
+  }, [user, hideApplied, applications.items])
 
   const name = value => t.professions[value] || value
   const { items, total, counts, status } = state
-  if (status === 'error' && !items.length && !q && !hasSalary && !source && !city && !workFormat && !useSkillMatching) return null
+  const visibleItems = useMemo(() => {
+    if (!appliedKeys || appliedKeys.size === 0) return items
+    return items.filter(job => {
+      if (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) return false
+      if (job.url && appliedKeys.has(`url:${job.url}`)) return false
+      return true
+    })
+  }, [items, appliedKeys])
+  const hiddenAppliedCount = items.length - visibleItems.length
+
+  const hasAnyFilter = Boolean(
+    q || hasSalary || source || city || workFormat || freshDays || eligibility || minSalary || exclude ||
+    effectiveSort !== 'newest' || effectiveMissingMax !== '' || (user && hideApplied) || useSkillMatching
+  )
+  if (status === 'error' && !items.length && !hasAnyFilter) return null
   // The chosen city stays an option even when the other filters leave it without vacancies.
   const cityOptions = city && !state.cities.some(item => item.city === city) ? [{ city, count: 0 }, ...state.cities] : state.cities
 
   const canPullProfile = profileSkills.length > 0 && !sameSkillSet(skills, profileSkills)
+
+  const excludeWords = parseExcludeWords(exclude)
+  const removeExcludeWord = target => {
+    const next = excludeWords.filter(w => w.toLowerCase() !== target.toLowerCase()).join(',')
+    setExcludeInput(next)
+    setExclude(next)
+  }
 
   const activeChips = []
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
@@ -199,8 +385,28 @@ export default function MarketVacancyList({ profession, place, level }) {
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
   if (source) activeChips.push({ key: 'source', label: SOURCE_NAMES[source] || source, remove: () => setSource('') })
   if (hasSalary) activeChips.push({ key: 'hasSalary', label: text.withSalary, remove: () => setHasSalary(false) })
+  if (freshDays) activeChips.push({ key: 'freshDays', label: ef.freshDays(Number(freshDays)), remove: () => setFreshDays('') })
+  if (eligibility) activeChips.push({ key: 'eligibility', label: ef.eligibilityOptions[eligibility] || eligibility, remove: () => setEligibility('') })
+  if (minSalary) activeChips.push({ key: 'minSalary', label: ef.minSalaryChip(formatCount(minSalary, lang)), remove: () => { setMinSalaryInput(''); setMinSalary(null) } })
+  for (const word of excludeWords) {
+    activeChips.push({ key: `exclude:${word.toLowerCase()}`, label: ef.excludeChip(word), remove: () => removeExcludeWord(word) })
+  }
+  if (effectiveSort !== 'newest') activeChips.push({ key: 'sort', label: ef.sortOptions[effectiveSort], remove: () => setSort('newest') })
+  if (effectiveMissingMax !== '') activeChips.push({ key: 'missingMax', label: ef.missingMaxOption(Number(effectiveMissingMax)), remove: () => setMissingMax('') })
+  if (user && hideApplied) activeChips.push({ key: 'hideApplied', label: ef.hideApplied, remove: () => setHideApplied(false) })
 
-  const activeControlCount = [city, workFormat, source, hasSalary].filter(Boolean).length
+  const extraFilterCount = [
+    freshDays,
+    eligibility,
+    minSalary,
+    excludeWords.length > 0,
+    effectiveSort !== 'newest',
+    effectiveMissingMax !== '',
+    Boolean(user && hideApplied),
+  ].filter(Boolean).length
+
+  const activeControlCount = [city, workFormat, source, hasSalary].filter(Boolean).length + extraFilterCount
+
   const resetAllFilters = () => {
     setSearchInput('')
     setQ('')
@@ -208,12 +414,24 @@ export default function MarketVacancyList({ profession, place, level }) {
     setWorkFormat('')
     setSource('')
     setHasSalary(false)
+    setFreshDays('')
+    setEligibility('')
+    setMinSalaryInput('')
+    setMinSalary(null)
+    setExcludeInput('')
+    setExclude('')
+    setSort('newest')
+    setMissingMax('')
+    setHideApplied(false)
   }
 
   return <section className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
-      {status !== 'loading' || items.length ? <span className={styles.muted}>{text.vacanciesCount(formatCount(total, lang))}</span> : null}
+      {status !== 'loading' || items.length ? <span className={styles.muted}>
+        {text.vacanciesCount(formatCount(total, lang))}
+        {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
+      </span> : null}
     </header>
 
     <div className={styles.skillBar} aria-label={sm.title}>
@@ -297,7 +515,7 @@ export default function MarketVacancyList({ profession, place, level }) {
         )}
         <select className={styles.jobSelect} aria-label={text.formatLabel} value={workFormat} onChange={event => setWorkFormat(event.target.value)}>
           <option value="">{text.anyFormat}</option>
-          {['office', 'hybrid', 'remote'].map(key => <option key={key} value={key}>{text.formats[key]}</option>)}
+          {WORK_FORMATS.map(key => <option key={key} value={key}>{text.formats[key]}</option>)}
         </select>
         <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
           <option value="">{text.allSources}</option>
@@ -307,7 +525,89 @@ export default function MarketVacancyList({ profession, place, level }) {
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
           <span>{text.withSalary}</span>
         </label>
+        <button
+          type="button"
+          className={styles.moreFiltersBtn}
+          aria-expanded={moreFiltersOpen}
+          onClick={() => setMoreFiltersOpen(open => !open)}
+        >
+          {text.moreFiltersBtn(extraFilterCount)}
+        </button>
       </div>
+
+      {moreFiltersOpen && <div className={styles.extraFiltersPanel} data-mobile-open={mobileFiltersOpen || undefined}>
+        <label className={styles.extraField}>
+          <span>{ef.freshLabel}</span>
+          <select className={styles.jobSelect} aria-label={ef.freshLabel} value={freshDays} onChange={event => setFreshDays(event.target.value)}>
+            <option value="">{ef.anyFresh}</option>
+            {FRESH_OPTIONS.map(days => <option key={days} value={days}>{ef.freshDays(Number(days))}</option>)}
+            {freshDays && !FRESH_OPTIONS.includes(freshDays) && <option value={freshDays}>{ef.freshDays(Number(freshDays))}</option>}
+          </select>
+        </label>
+
+        <label className={styles.extraField}>
+          <span>{ef.eligibilityLabel}</span>
+          <select className={styles.jobSelect} aria-label={ef.eligibilityLabel} value={eligibility} onChange={event => setEligibility(event.target.value)}>
+            <option value="">{ef.anyEligibility}</option>
+            {ELIGIBILITIES.map(key => <option key={key} value={key}>{ef.eligibilityOptions[key]}</option>)}
+          </select>
+        </label>
+
+        <label className={styles.extraField}>
+          <span>{ef.minSalaryLabel}</span>
+          <input
+            type="number"
+            min="0"
+            step="50"
+            className={styles.jobInput}
+            aria-label={ef.minSalaryLabel}
+            placeholder={ef.minSalaryPlaceholder}
+            value={minSalaryInput}
+            onChange={event => setMinSalaryInput(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Enter') setMinSalary(parseThousandsToKzt(minSalaryInput)) }}
+          />
+          <small className={styles.extraHint}>{ef.minSalaryHint}</small>
+        </label>
+
+        <label className={styles.extraField}>
+          <span>{ef.excludeLabel}</span>
+          <input
+            type="text"
+            className={styles.jobInput}
+            aria-label={ef.excludeLabel}
+            placeholder={ef.excludePlaceholder}
+            value={excludeInput}
+            onChange={event => setExcludeInput(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Enter') setExclude(parseExcludeWords(excludeInput).join(',')) }}
+          />
+        </label>
+
+        <label className={styles.extraField}>
+          <span>{ef.sortLabel}</span>
+          <select className={styles.jobSelect} aria-label={ef.sortLabel} value={effectiveSort} onChange={event => setSort(event.target.value)}>
+            <option value="newest">{ef.sortOptions.newest}</option>
+            <option value="salary">{ef.sortOptions.salary}</option>
+            {useSkillMatching && <option value="fit">{ef.sortOptions.fit}</option>}
+          </select>
+        </label>
+
+        {useSkillMatching && <label className={styles.extraField}>
+          <span>{ef.missingMaxLabel}</span>
+          <select className={styles.jobSelect} aria-label={ef.missingMaxLabel} value={effectiveMissingMax} onChange={event => setMissingMax(event.target.value)}>
+            <option value="">{ef.anyMissing}</option>
+            {MISSING_OPTIONS.map(n => <option key={n} value={n}>{ef.missingMaxOption(Number(n))}</option>)}
+          </select>
+        </label>}
+
+        {user && <label className={`${styles.jobCheck} ${styles.extraCheck}`}>
+          <input type="checkbox" checked={hideApplied} onChange={event => setHideApplied(event.target.checked)} />
+          <span>
+            {ef.hideApplied}
+            {hideApplied && hiddenAppliedCount > 0 ? ` (${ef.hiddenApplied(hiddenAppliedCount)})` : ''}
+          </span>
+        </label>}
+      </div>}
+
       {activeChips.length > 0 && <div className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
         {activeChips.map(chip => (
           <button key={chip.key} type="button" className={styles.filterChip} onClick={chip.remove}>
@@ -320,7 +620,7 @@ export default function MarketVacancyList({ profession, place, level }) {
     </div>
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
-    {!!items.length && <ul className={styles.jobs}>{items.map(job => {
+    {!!visibleItems.length && <ul className={styles.jobs}>{visibleItems.map(job => {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
       const missingSkills = Array.isArray(job.missing_skills) ? job.missing_skills : []
@@ -362,7 +662,7 @@ export default function MarketVacancyList({ profession, place, level }) {
         </div>
       </li>
     })}</ul>}
-    {status === 'done' && !total && <p className={styles.muted}>{text.emptyFiltered}</p>}
+    {status === 'done' && (!total || (items.length > 0 && visibleItems.length === 0)) && <p className={styles.muted}>{text.emptyFiltered}</p>}
     {items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
       onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
   </section>

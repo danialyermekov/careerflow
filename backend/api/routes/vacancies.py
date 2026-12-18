@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
-from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest
+from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest, parse_exclude_terms
 from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
 from application.junior_market import junior_market
@@ -27,7 +27,9 @@ market_history = MarketHistory(
     country=COUNTRY,
     load_sources=lambda: {source: seen.date() for source, seen in database.list_source_first_seen(COUNTRY).items()})
 market_vacancies = MarketVacancies(
-    lambda profession: database.list_recent_vacancies(profession, COUNTRY, database.now() - WINDOW), COUNTRY)
+    lambda profession: database.list_recent_vacancies(profession, COUNTRY, database.now() - WINDOW),
+    COUNTRY,
+    now=database.now)
 
 
 @router.post('/vacancies/matches', response_model=VacancyMatchesResponse)
@@ -56,6 +58,8 @@ def account_weekly(user=Depends(require_user)):
 
 LevelFilter = Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']
 WorkFormatFilter = Literal['office', 'hybrid', 'remote']
+EligibilityFilter = Literal['kz', 'worldwide', 'kz_listed']
+VacancySort = Literal['newest', 'salary']
 
 
 @router.get('/market/history', response_model=MarketResponse)
@@ -102,17 +106,29 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
                     level: LevelFilter | None = None,
                     city: str | None = Query(None, max_length=60),
                     work_format: WorkFormatFilter | None = None,
+                    eligibility: EligibilityFilter | None = None,
+                    fresh_days: int | None = Query(None, ge=1, le=30),
                     published_after: datetime | None = Query(None),
                     q: str | None = Query(None, max_length=100),
+                    exclude: str | None = Query(None, max_length=200),
                     has_salary: bool = False,
+                    min_salary: int | None = Query(None, ge=1, le=100_000_000),
                     source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
+                    sort: VacancySort = 'newest',
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
     """The open postings counted on the market page, newest first, with links to the originals."""
+    if exclude is not None:
+        try:
+            parse_exclude_terms(exclude)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
     try:
         return market_vacancies.get(
             profession, place, level, offset, limit,
             q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
+            eligibility_filter=eligibility, fresh_days=fresh_days,
+            exclude=exclude, min_salary=min_salary, sort=sort,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
@@ -128,6 +144,9 @@ def market_postings_match(request: MarketVacancyMatchRequest):
             request.offset, request.limit, q=request.q, has_salary=request.has_salary,
             source=request.source, bucket=request.bucket,
             city=request.city, work_format=request.work_format, published_after=request.published_after,
+            eligibility_filter=request.eligibility, fresh_days=request.fresh_days,
+            exclude=request.exclude, min_salary=request.min_salary,
+            sort=request.sort, missing_max=request.missing_max,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies match', error)
