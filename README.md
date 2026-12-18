@@ -8,6 +8,7 @@
 
 <p align="center">
   <b>Which IT profession fits your skills — measured against vacancies open to Kazakhstan today.</b><br>
+  IT job market of Kazakhstan and Russia, counted daily. Free, no sign-up, no API key.<br>
   <a href="https://careerflow.live">careerflow.live</a> ·
   <a href="https://careerflow.live/market">Job market</a> ·
   <a href="https://careerflow.live/learn">SQL practice</a> ·
@@ -20,13 +21,13 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-CareerFlow compares the skills you list with the IT vacancies a resident of Kazakhstan can apply to, in an office in Kazakhstan or remotely. It ranks 20 professions by how well you fit them and how many vacancies they have, shows which skills are missing and which vacancies you can apply to now, and builds a learning plan with courses and practice. The site works in Russian, Kazakh and English and needs no sign-up.
+CareerFlow compares the skills you list with the IT vacancies a resident of Kazakhstan can apply to, in an office in Kazakhstan or remotely. It ranks 20 professions by how well you fit them and how many vacancies they have, shows which skills are missing and which vacancies you can apply to now, and builds a learning plan with courses and practice. The [job market](https://careerflow.live/market) covers Kazakhstan and Russia. The site works in Russian, Kazakh and English, is free, and needs no sign-up or API key.
 
 ## What it does
 
 - **Ranking.** Every profession with at least 25 vacancies in the last 30 days is ranked by skill fit (weight 0.85) and the square root of its share of vacancies (0.15). Each number on the page has a "how it's calculated" note.
 - **Skill gaps and vacancies.** For each profession: the skills its vacancies require, which of them you have, the skill that would unlock the most vacancies, and vacancies you can apply to now or with one to three more skills.
-- **Job market.** [`/market`](https://careerflow.live/market) counts open vacancies every day by profession and skill, with filters for place (Kazakhstan or remote) and level (entry level), and lists the vacancies with links to the originals.
+- **Job market.** [`/market`](https://careerflow.live/market) counts open vacancies every day by profession and skill for Kazakhstan or Russia (a country switch, or `?country=ru`), with filters for place (in the country or remote), level, city and work format, and lists the vacancies with links to the originals. The ranking, profession pages and Telegram digest cover Kazakhstan.
 - **Profession pages.** [`/professions`](https://careerflow.live/professions) gives each of the 20 professions its own page: open vacancies by day, the skills they ask for, the monthly salary median and middle half where at least five open postings state one in a currency, and the postings themselves.
 - **Learning plan.** Missing skills grouped by topic, in a suggested order, with up to three free courses per skill in your language (refreshed weekly), filtered by language, price, platform, certificate and level. Progress is saved for signed-in users.
 - **Closer to this role.** Skills you mark as learned are counted again with the same formula: key skills, covered demand, vacancies you could apply to and the profession's rank, before and after. Signed-in users also see what changed since their previous result.
@@ -42,8 +43,8 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 
 ## How the data is collected
 
-1. Every morning (02:30 UTC) a [GitHub Actions job](.github/workflows/collect-vacancies.yml) fetches tech vacancies from [hh.kz](https://hh.kz) (through its API), [freehire.me](https://freehire.me), [Himalayas](https://himalayas.app) and [Remote OK](https://remoteok.com).
-2. It keeps those a resident of Kazakhstan can apply to, assigns a profession from the title by rules and extracts required and nice-to-have skills with a pattern dictionary ([`backend/ingestion`](backend/ingestion)). Reposts of one company and title count once.
+1. Every night (22:50 UTC, 03:50 in Almaty) a [GitHub Actions job](.github/workflows/collect-vacancies.yml) fetches tech vacancies from [hh.kz](https://hh.kz) and [hh.ru](https://hh.ru) (through the hh API), [freehire.me](https://freehire.me), [Himalayas](https://himalayas.app) and [Remote OK](https://remoteok.com). The markets it collects are set by the `COLLECT_COUNTRIES` repository variable (`KZ,RU`). Every posting of hh's search is counted; up to 6,000 new ones a run are read in full for their skills, the rest take skills from the search snippet until a later run reads them.
+2. For each market it keeps those a resident of that country can apply to (in the country, remote worldwide, or remote with the country listed), assigns a profession from the title by rules and extracts required and nice-to-have skills with a pattern dictionary ([`backend/ingestion`](backend/ingestion)). Reposts of one company and title count once.
 3. Daily counts per profession and skill go to a history table, so the market page and trends survive the 90-day purge of raw vacancies.
 4. Profession profiles (the share of vacancies requiring each skill) are rebuilt from the last 30 days.
 
@@ -51,7 +52,7 @@ The [weekly Telegram digest](.github/workflows/telegram-digest.yml) runs on Mond
 
 Courses are refreshed weekly by a [separate job](.github/workflows/refresh-courses.yml): for each skill it picks up to three free courses, in the reader's language first, from a hand-picked list, Stepik, Microsoft Learn and Coursera, and drops dead links. Skills with no free course keep a course from the older catalog, marked with its price.
 
-The numbers describe these three sources, not the whole labour market. Roles whose postings name few technical skills, such as product or project managers, have thinner profiles.
+The numbers describe these sources, not the whole labour market. Roles whose postings name few technical skills, such as product or project managers, have thinner profiles.
 
 ## Tech stack
 
