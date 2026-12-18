@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
+import SkillTrendsCard from '../components/SkillTrendsCard'
 import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
@@ -107,16 +108,13 @@ export default function ProfessionPage({ page }) {
         <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} />
       </section>
       <Salaries profession={profession} />
-      <section className={styles.card} aria-labelledby="profession-skills">
-        <h2 id="profession-skills">{text.skillsTitle}</h2>
-        <table className={styles.table}>
-          <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
-          <tbody>{data.skills.map(row => <tr key={row.skill}>
-            <th scope="row">{skillLabel(row.skill)}</th>
-            <td><span className={styles.bar} aria-hidden="true"><i style={{ width: `${Math.round(row.share * 100)}%` }} /></span>{Math.round(row.share * 100)}%</td>
-          </tr>)}</tbody>
-        </table>
-      </section>
+      <SkillTrendsCard
+        id="profession-skills"
+        title={text.skillsTitle}
+        skills={data.skills}
+        days={30}
+        profession={profession}
+      />
       <HiringCompanies profession={profession} onSelectCompany={selectCompany} />
       <MarketVacancyList profession={profession} place={null} level={null} externalSearch={companySearch} />
       <TelegramFollow profession={profession} />

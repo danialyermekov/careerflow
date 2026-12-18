@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getVacancyMatches } from './api'
+import { getMarket, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSkillsHistory, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -59,4 +59,11 @@ export function useMarketCompanies(profession, { place = '', level = '' } = {}, 
   return useLoad(() => getMarketCompanies({ profession: profession || undefined, place: place || undefined, level: level || undefined, limit }),
     `companies\u0001${profession || ''}\u0001${place}\u0001${level}\u0001${limit}`,
     data => !!data && Array.isArray(data.items))
+}
+
+// Daily skill shares history for sparklines and multi-skill trend chart.
+export function useMarketSkillsHistory(profession, days = 30, { place = '', level = '' } = {}, limit = 15) {
+  return useLoad(() => getMarketSkillsHistory({ profession: profession || undefined, days, place: place || undefined, level: level || undefined, limit }),
+    `skills-history\u0001${profession || ''}\u0001${days}\u0001${place}\u0001${level}\u0001${limit}`,
+    data => !!data && Array.isArray(data.dates) && Array.isArray(data.skills))
 }

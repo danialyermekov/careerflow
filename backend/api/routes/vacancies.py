@@ -82,10 +82,12 @@ def market(profession: str | None = Query(None, min_length=1, max_length=100), d
 def market_skills_history(
     profession: str | None = Query(None, min_length=1, max_length=100),
     days: int = Query(30, ge=7, le=90),
+    place: Literal['country', 'remote'] | None = None,
+    level: LevelFilter | None = None,
     skills: str | None = Query(None, max_length=200),
     limit: int = Query(10, ge=1, le=20),
 ):
-    """Daily open vacancy counts and shares per skill over `days`, from `vacancy_daily`."""
+    """Daily open vacancy counts and shares per skill over `days`, with optional place and level filters."""
     try:
         requested = tuple(
             s.strip().lower() for s in (skills or '').split(',') if s.strip()
@@ -93,7 +95,11 @@ def market_skills_history(
         return {
             'country': COUNTRY,
             'profession': profession,
-            **market_history.skills_history(profession, days, skills_filter=requested, limit=limit),
+            'place': place,
+            'level': level,
+            **market_history.skills_history(
+                profession, days, skills_filter=requested, limit=limit, place=place, level=level,
+            ),
         }
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market skills history', error)

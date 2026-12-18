@@ -200,3 +200,30 @@ def test_counted_tables_match_the_daily_history_rule():
         expected[('QA Engineer', daily.TOTAL)]]
     assert [row['open_vacancies'] for row in skills if row['day'] == day] == [expected[('QA Engineer', 'python')][0]]
     assert snapshot['open'] == 2
+
+
+def test_skills_history_supports_place_level_and_chart_notes(client, monkeypatch):
+    from api.routes import vacancies
+
+    d2 = date(2026, 12, 16)
+    seen1 = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
+    seen2 = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+    postings = [
+        {'source': 'freehire', 'profession': 'Data Analyst', 'skills': ['sql', 'python'], 'company': 'A', 'title': 'Junior DA',
+         'seniority': 'Entry-level', 'location_country': 'KZ', 'published_at': seen1, 'first_seen_at': seen1, 'last_seen_at': seen2},
+        {'source': 'hh', 'profession': 'Data Analyst', 'skills': ['sql'], 'company': 'B', 'title': 'Senior DA',
+         'seniority': 'Senior', 'location_country': None, 'published_at': seen2, 'first_seen_at': seen2, 'last_seen_at': seen2},
+    ]
+    monkeypatch.setattr(vacancies.market_history, '_today', lambda: d2)
+    monkeypatch.setattr(vacancies.market_history, '_load_postings', lambda since: postings)
+    monkeypatch.setattr(vacancies.market_history, '_load_sources', lambda: {'hh': d2})
+    monkeypatch.setattr(vacancies.market_history, '_cache', {})
+
+    resp = client.get('/market/skills/history', params={'profession': 'Data Analyst', 'place': 'country', 'level': 'junior', 'days': 7})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body['place'] == 'country' and body['level'] == 'junior'
+    assert body['dates'] == ['2026-12-15', '2026-12-16']
+    assert {row['skill'] for row in body['skills']} == {'sql', 'python'}
+    assert any(note['kind'] == 'source' and note['source'] == 'hh' for note in body['notes'])
+    assert client.get('/market/skills/history', params={'place': 'invalid'}).status_code == 422
