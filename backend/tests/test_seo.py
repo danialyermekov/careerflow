@@ -126,7 +126,7 @@ def _posting(title, profession='Data Analyst', **extra):
 @pytest.fixture
 def market_pages(built_client, tmp_path, monkeypatch):
     from api.routes import vacancies
-    for page in ('market', 'juniors', 'professions', 'professions/data-analyst'):
+    for page in ('market', 'juniors', 'professions', 'professions/data-analyst', 'ru/market', 'kk/professions/data-analyst'):
         (tmp_path / page / 'index.html').write_text(
             '<html><head><title>x</title></head><body><div id="root"><main><header><h1>Public page</h1></header>'
             '<div class="skeleton"></div></main></div></body></html>', encoding='utf8')
@@ -163,3 +163,14 @@ def test_market_pages_fall_back_to_the_built_page_when_data_fails(market_pages, 
     monkeypatch.setattr(vacancies.market_vacancies, 'load', broken)
     response = market_pages.get('/market')
     assert response.status_code == 200 and 'marketSummary' not in response.text and '<h1>Public page</h1>' in response.text
+
+
+def test_russian_and_kazakh_pages_are_served_with_figures_in_their_language(market_pages):
+    assert {'ru', 'kk', 'ru/market', 'kk/professions/qa-engineer'} <= site.PUBLIC_PAGES
+    page = market_pages.get('/ru/market').text
+    assert 'для жителей Казахстана было открыто 3 IT-вакансий: 2 в Казахстане и 1 удалённых' in page
+    assert '<a href="/ru/professions/data-analyst">Аналитик данных</a>' in page
+    assert '"inLanguage": "ru"' in page and 'SQL: 67% вакансий' in page
+    kazakh = market_pages.get('/kk/professions/data-analyst').text
+    assert '«Деректер аналитигі» бойынша 2 бос орын ашық болды' in kazakh
+    assert market_pages.get('/ru/nowhere').status_code == 404

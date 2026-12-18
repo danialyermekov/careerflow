@@ -56,39 +56,56 @@ templateDOM.window.document.getElementById('root').replaceChildren()
 templateDOM.window.document.querySelectorAll('#careerflow-schema, meta[name="robots"]').forEach(node => node.remove())
 const template = templateDOM.serialize()
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-function head(html, metadata, route) {
+function head(html, metadata, route, address = route) {
   html = html.replace(/<title>.*?<\/title>/, `<title>${escape(metadata.title)}</title>`)
   const image = metadata.image || seo.image
   const attributes = { description: metadata.description, 'og:title': metadata.title, 'og:description': metadata.description,
-    'og:url': seo.origin + route, 'og:image': image, 'twitter:title': metadata.title, 'twitter:description': metadata.description,
+    'og:url': seo.origin + address, 'og:image': image, 'twitter:title': metadata.title, 'twitter:description': metadata.description,
     'twitter:image': image }
   for (const [name, content] of Object.entries(attributes)) {
     const attribute = name.startsWith('og:') ? 'property' : 'name'
     html = html.replace(new RegExp(`<meta ${attribute}="${name}"[^>]*>`), `<meta ${attribute}="${name}" content="${escape(content)}"/>`)
   }
-  return html.replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${seo.origin + route}"/>`)
+  return html.replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${seo.origin + address}"/>`)
 }
+const { translations } = require('../src/i18n.js')
+const { ALL_LANGS, pageMetadata, localizedPath, alternates } = require('../src/data/seoLocalized.js')
+const publicRoutes = new Set(Object.keys(seo.pages))
+// Russian and Kazakh pages link the same pages in their own language, so crawlers stay in it.
+const localizeLinks = (markup, lang) => lang === 'en' ? markup
+  : markup.replace(/href="(\/[^"#?]*)"/g, (whole, href) => publicRoutes.has(href) ? `href="${localizedPath(href, lang)}"` : whole)
+const hreflang = route => alternates(route).map(({ hreflang: code, href }) => `<link rel="alternate" hreflang="${code}" href="${href}"/>`).join('')
 const { structuredData: schema } = require('../src/data/structuredData.js')
 const shell = head(template, { title: 'CareerFlow | Private application', description: 'Sign in or continue as a guest to use CareerFlow.' }, '/')
   .replace(/<link rel="canonical"[^>]*>/, '').replace(/<meta property="og:url"[^>]*>/, '')
   .replace('</head>', '<meta name="robots" content="noindex, follow"/></head>')
 fs.writeFileSync(path.join(build, 'app-shell.html'), shell)
-for (const [route, metadata] of Object.entries(seo.pages)) {
+const written = []
+for (const route of Object.keys(seo.pages)) for (const lang of ALL_LANGS) {
+  const metadata = pageMetadata(route, lang, translations[lang])
+  const address = localizedPath(route, lang)
+  written.push({ route, lang, address, ...metadata })
   const Component = components[route] || PublicPage
   const content = e(Component, { page: route.slice(1) })
-  const tree = e(AppProvider, { initialLanguage: 'en' }, e('div', { className: 'appShell' },
+  const tree = e(AppProvider, { initialLanguage: lang }, e('div', { className: 'appShell' },
     e('div', { className: 'dataGrid', 'aria-hidden': true }), e(Navbar), route === '/' ? e('main', null, content) : content, e(Footer)))
-  const markup = renderToStaticMarkup(tree)
-  let html = head(template, metadata, route).replace('<div id="root"></div>', `<div id="root">${markup}</div>`)
-    .replace('</head>', '<meta name="robots" content="index, follow"/></head>')
+  const markup = localizeLinks(renderToStaticMarkup(tree), lang)
+  let html = head(template, metadata, route, address).replace('<div id="root"></div>', `<div id="root">${markup}</div>`)
+    .replace('<html lang="en"', `<html lang="${lang}"`)
+    .replace('</head>', `<meta name="robots" content="index, follow"/>${hreflang(route)}</head>`)
   if (route === '/') html = html.replace('</head>', `<script id="careerflow-schema" type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script></head>`)
-  assert(html.includes('<h1'), `Missing initial content: ${route}`)
-  assert(html.includes(`href="${seo.origin + route}"`), `Missing canonical: ${route}`)
-  const directory = path.join(build, route.slice(1))
+  assert(html.includes('<h1'), `Missing initial content: ${address}`)
+  assert(html.includes(`href="${seo.origin + address}"`), `Missing canonical: ${address}`)
+  const directory = path.join(build, address.slice(1))
   fs.mkdirSync(directory, { recursive: true })
   fs.writeFileSync(path.join(directory, 'index.html'), html)
 }
+// scripts/check-seo.cjs checks every written page against this list.
+fs.writeFileSync(path.join(build, 'seo-pages.json'), JSON.stringify(written))
+// Each URL lists its language versions (https://developers.google.com/search/docs/specialty/international/localized-versions#sitemap).
+const sitemapLinks = route => alternates(route).map(({ hreflang: code, href }) => `<xhtml:link rel="alternate" hreflang="${code}" href="${href}"/>`).join('')
 fs.writeFileSync(path.join(build, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n' +
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-  Object.keys(seo.pages).map(route => `  <url><loc>${seo.origin + route}</loc></url>`).join('\n') + '\n</urlset>\n')
-console.log(`Prerendered ${Object.keys(seo.pages).length} public pages and sitemap; no private data or live reviews included.`)
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+  Object.keys(seo.pages).flatMap(route => ALL_LANGS.map(lang =>
+    `  <url><loc>${seo.origin + localizedPath(route, lang)}</loc>${sitemapLinks(route)}</url>`)).join('\n') + '\n</urlset>\n')
+console.log(`Prerendered ${Object.keys(seo.pages).length} public pages in ${ALL_LANGS.length} languages and sitemap; no private data or live reviews included.`)

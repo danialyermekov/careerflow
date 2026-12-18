@@ -521,3 +521,17 @@ test('unknown path renders 404 NotFound page and recovers cleanly to home', asyn
   expect(window.location.pathname).toBe('/')
   expect(container.textContent).toContain('How CareerFlow works')
 })
+
+test('a /ru page opens in Russian and switching language moves to that language\'s address', async () => {
+  window.history.replaceState({}, '', '/ru/contact')
+  await act(async () => root.render(<App />))
+  expect(document.documentElement.lang).toBe('ru')
+  expect(container.querySelector('main a[href="mailto:contact@careerflow.live"]')).not.toBeNull()
+  expect(document.head.querySelector('link[rel="canonical"]').href).toBe('https://careerflow.live/ru/contact')
+  expect([...document.head.querySelectorAll('link[hreflang]')].map(link => link.hreflang)).toEqual(['en', 'ru', 'kk', 'x-default'])
+  await act(async () => Simulate.click([...container.querySelectorAll('button[aria-pressed]')].find(el => el.textContent.trim().toLowerCase().startsWith('en'))))
+  expect(window.location.pathname).toBe('/contact')
+  expect(document.head.querySelector('link[rel="canonical"]').href).toBe('https://careerflow.live/contact')
+  await act(async () => Simulate.click([...container.querySelectorAll('button[aria-pressed]')].find(el => el.textContent.trim().toLowerCase() === 'kz')))
+  expect(window.location.pathname).toBe('/kk/contact')
+})
