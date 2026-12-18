@@ -6,7 +6,7 @@ A posting is listed when it was seen on the latest collected day, like the "open
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
@@ -14,12 +14,60 @@ from domain.postings import effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
+CURRENCY_TO_KZT: dict[str, float] = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
+_ANNUAL_PERIODS = frozenset({'annual', 'year', 'yearly'})
+_HOURLY_PERIODS = frozenset({'hour', 'hourly'})
+
+
+def monthly_upper_kzt(row: dict) -> float | None:
+    """Upper bound of a posting's salary converted to monthly KZT, matching CLI rates; None when unstated or hourly."""
+    lo_raw = row.get('salary_min')
+    hi_raw = row.get('salary_max')
+    lo = float(lo_raw) if isinstance(lo_raw, (int, float)) and lo_raw > 0 else None
+    hi = float(hi_raw) if isinstance(hi_raw, (int, float)) and hi_raw > 0 else None
+    upper = hi if hi is not None else lo
+    if upper is None:
+        return None
+    period = str(row.get('salary_period') or '').strip().lower()
+    if period in _HOURLY_PERIODS:
+        return None
+    if period in _ANNUAL_PERIODS:
+        upper /= 12.0
+    currency = str(row.get('salary_currency') or '').strip().upper() or 'KZT'
+    rate = CURRENCY_TO_KZT.get(currency)
+    if rate is None:
+        return None
+    return upper * rate
+
+
+def _exclude_terms(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    seen: set[str] = set()
+    terms: list[str] = []
+    for part in str(raw).replace(';', ',').split(','):
+        cleaned = part.strip().lower()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            terms.append(cleaned)
+    return terms
+
+
+def _matches_any_term(row: dict, terms: list[str]) -> bool:
+    title = (row.get('title') or '').lower()
+    company = (row.get('company') or '').lower()
+    skills = [str(skill).lower() for skill in (row.get('skills') or [])]
+    for term in terms:
+        if term in title or term in company or any(term in skill for skill in skills):
+            return True
+    return False
 
 
 class MarketVacancies:
     def __init__(self, load: Callable[[str | None], list[dict]], country: str = 'KZ',
-                 clock: Callable[[], float] = time.monotonic) -> None:
-        self.load, self.country, self.clock = load, country, clock
+                 clock: Callable[[], float] = time.monotonic,
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
+        self.load, self.country, self.clock, self.now = load, country, clock, now
         self._cache: dict[str | None, tuple[float, list[dict]]] = {}
 
     def open_postings(self, profession: str | None) -> list[dict]:
@@ -45,6 +93,10 @@ class MarketVacancies:
         city: str | None = None,
         work_format: str | None = None,
         published_after: datetime | None = None,
+        eligibility_filter: str | None = None,
+        fresh_days: int | None = None,
+        exclude: str | None = None,
+        min_salary: int | None = None,
     ) -> list[dict]:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
         query = (q or '').strip().lower()
@@ -60,9 +112,19 @@ class MarketVacancies:
             rows = [row for row in rows if (row.get('location_city') or '').lower() == target_city]
         if work_format:
             rows = [row for row in rows if effective_work_format(row) == work_format]
+        if eligibility_filter:
+            rows = [row for row in rows if eligibility(row, self.country) == eligibility_filter]
+        if fresh_days is not None:
+            cutoff = _aware(self.now()) - timedelta(days=fresh_days)
+            rows = [row for row in rows if _aware(row.get('published_at') or row['first_seen_at']) >= cutoff]
         if published_after is not None:
             cutoff = published_after if published_after.tzinfo else published_after.replace(tzinfo=timezone.utc)
             rows = [row for row in rows if _aware(row.get('published_at') or row['first_seen_at']) > cutoff]
+        terms = _exclude_terms(exclude)
+        if terms:
+            rows = [row for row in rows if not _matches_any_term(row, terms)]
+        if min_salary is not None:
+            rows = [row for row in rows if (val := monthly_upper_kzt(row)) is not None and val >= min_salary]
         return rows
 
     def cities(self, profession: str | None, place: str | None, level: str | None, **filters) -> list[dict]:
@@ -86,14 +148,27 @@ class MarketVacancies:
         city: str | None = None,
         work_format: str | None = None,
         published_after: datetime | None = None,
+        eligibility_filter: str | None = None,
+        fresh_days: int | None = None,
+        exclude: str | None = None,
+        min_salary: int | None = None,
+        sort: str = 'newest',
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
+            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
+            exclude=exclude, min_salary=min_salary,
         )
+        if sort == 'salary':
+            rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
-        cities = self.cities(profession, place, level, q=q, has_salary=has_salary, source=source,
-                             work_format=work_format, published_after=published_after)
+        cities = self.cities(
+            profession, place, level, q=q, has_salary=has_salary, source=source,
+            work_format=work_format, published_after=published_after,
+            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
+            exclude=exclude, min_salary=min_salary,
+        )
         return {'total': len(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
@@ -117,10 +192,18 @@ class MarketVacancies:
         city: str | None = None,
         work_format: str | None = None,
         published_after: datetime | None = None,
+        eligibility_filter: str | None = None,
+        fresh_days: int | None = None,
+        exclude: str | None = None,
+        min_salary: int | None = None,
+        sort: str | None = None,
+        missing_max: int | None = None,
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
+            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
+            exclude=exclude, min_salary=min_salary,
         )
         known = canonical_skills(skills)
         scored: list[tuple[dict, list[str], list[str], list[str], list[str], bool]] = []
@@ -156,20 +239,33 @@ class MarketVacancies:
         else:
             selected = scored
 
-        if bucket != 'all':
+        if missing_max is not None:
+            selected = [entry for entry in selected if entry[5] and len(entry[3]) <= missing_max]
+
+        effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
+        if effective_sort == 'fit':
             selected = sorted(selected, key=lambda entry: (
+                not entry[5],
                 len(entry[3]),
                 -len(entry[2]),
                 -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']),
             ))
+        elif effective_sort == 'salary':
+            selected = sorted(selected, key=lambda entry: _salary_sort_key(entry[0]))
+        elif effective_sort == 'newest':
+            selected = sorted(selected, key=lambda entry: -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']))
 
         page = selected[offset:offset + limit]
         return {
             'total': len(selected),
             'offset': offset,
             'counts': counts,
-            'cities': self.cities(profession, place, level, q=q, has_salary=has_salary, source=source,
-                                  work_format=work_format, published_after=published_after),
+            'cities': self.cities(
+                profession, place, level, q=q, has_salary=has_salary, source=source,
+                work_format=work_format, published_after=published_after,
+                eligibility_filter=eligibility_filter, fresh_days=fresh_days,
+                exclude=exclude, min_salary=min_salary,
+            ),
             'items': [
                 {
                     **{field: row.get(field) for field in PUBLIC_FIELDS},
@@ -186,6 +282,11 @@ class MarketVacancies:
                 for row, job_skills, matched, missing, nice, matchable in page
             ],
         }
+
+
+def _salary_sort_key(row: dict) -> tuple[bool, float, float]:
+    val = monthly_upper_kzt(row)
+    return (val is None, -(val or 0.0), -_timestamp(row.get('published_at') or row['first_seen_at']))
 
 
 def _aware(value: datetime | None) -> datetime:

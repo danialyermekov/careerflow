@@ -290,7 +290,11 @@ export async function getMarketSalaries(profession) {
 }
 
 // Open postings counted on the market page, newest first: { total, offset, items }.
-export async function getMarketVacancies({ profession, place, level, q, hasSalary, source, city, workFormat, offset = 0, limit = 20 } = {}) {
+export async function getMarketVacancies({
+  profession, place, level, q, hasSalary, source, city, workFormat,
+  eligibility, freshDays, exclude, minSalary, sort,
+  offset = 0, limit = 20,
+} = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   if (profession) query.set('profession', profession)
   if (place) query.set('place', place)
@@ -300,13 +304,22 @@ export async function getMarketVacancies({ profession, place, level, q, hasSalar
   if (source) query.set('source', source)
   if (city) query.set('city', city)
   if (workFormat) query.set('work_format', workFormat)
+  if (eligibility) query.set('eligibility', eligibility)
+  if (freshDays) query.set('fresh_days', String(freshDays))
+  if (exclude && exclude.trim()) query.set('exclude', exclude.trim())
+  if (minSalary) query.set('min_salary', String(minSalary))
+  if (sort && sort !== 'newest') query.set('sort', sort)
   const res = await fetch(`${BASE}/market/vacancies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 // Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
-export async function matchMarketVacancies({ skills = [], profession, place, level, q, hasSalary, source, city, workFormat, bucket = 'all', offset = 0, limit = 20 } = {}) {
+export async function matchMarketVacancies({
+  skills = [], profession, place, level, q, hasSalary, source, city, workFormat,
+  eligibility, freshDays, exclude, minSalary, sort, missingMax,
+  bucket = 'all', offset = 0, limit = 20,
+} = {}) {
   const body = {
     skills,
     bucket,
@@ -320,6 +333,12 @@ export async function matchMarketVacancies({ skills = [], profession, place, lev
     ...(source ? { source } : {}),
     ...(city ? { city } : {}),
     ...(workFormat ? { work_format: workFormat } : {}),
+    ...(eligibility ? { eligibility } : {}),
+    ...(freshDays ? { fresh_days: Number(freshDays) } : {}),
+    ...(exclude && exclude.trim() ? { exclude: exclude.trim() } : {}),
+    ...(minSalary ? { min_salary: Number(minSalary) } : {}),
+    ...(sort && sort !== 'newest' ? { sort } : {}),
+    ...(missingMax !== null && missingMax !== undefined && missingMax !== '' ? { missing_max: Number(missingMax) } : {}),
   }
   const res = await fetch(`${BASE}/market/vacancies/match`, {
     method: 'POST',

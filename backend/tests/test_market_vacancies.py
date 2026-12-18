@@ -177,3 +177,115 @@ def test_each_posting_says_why_it_is_open_to_kazakhstan():
     assert by_title == {'Office': 'kz', 'World': 'worldwide', 'Listed': 'kz_listed', 'Unknown': None}
     matched = market.match(['sql'], None, None, None, 0, 10)['items']
     assert {item['title']: item['eligibility'] for item in matched} == by_title
+
+
+def test_extra_filters_eligibility_fresh_exclude_min_salary_sort_and_missing_max(client, monkeypatch):
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'now', lambda: NOW)
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting(
+            'Junior BI Analyst', company='Kaspi.kz', country='KZ', location_city='almaty',
+            skills=['sql', 'python'], salary_min=500000, salary_max=700000, salary_currency='KZT',
+            salary_period='month', days_ago=1,
+        ),
+        posting(
+            'Senior Data Analyst', company='Remote Worldwide Inc', country=None, worldwide=True,
+            skills=['sql', 'python', 'airflow'], salary_min=24000, salary_max=36000, salary_currency='USD',
+            salary_period='annual', days_ago=2,
+        ),
+        posting(
+            'Analytics Engineer', company='EuroTech', country=None, eligible_countries=['KZ', 'GE'],
+            skills=['sql', 'python', 'dbt', 'spark'], salary_min=2000, salary_max=2500, salary_currency='EUR',
+            salary_period='month', days_ago=5,
+        ),
+        posting(
+            '1C Analyst', company='Russian Corp', country='KZ', location_city='astana',
+            skills=['1c', 'sql'], salary_min=150000, salary_max=200000, salary_currency='RUB',
+            salary_period='month', days_ago=10,
+        ),
+        posting(
+            'Hourly Consultant', company='Freelance', country=None, worldwide=True,
+            skills=['sql', 'python'], salary_min=50, salary_max=70, salary_currency='USD',
+            salary_period='hour', days_ago=1,
+        ),
+        posting(
+            'No Salary Role', company='Quiet Co', country='KZ', location_city='almaty',
+            skills=['sql', 'python', 'excel'], days_ago=1,
+        ),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    # Eligibility filter (also fixes CLI --eligibility).
+    assert [i['title'] for i in client.get('/market/vacancies', params={'eligibility': 'worldwide'}).json()['items']] == [
+        'Hourly Consultant', 'Senior Data Analyst',
+    ]
+    assert [i['title'] for i in client.get('/market/vacancies', params={'eligibility': 'kz_listed'}).json()['items']] == [
+        'Analytics Engineer',
+    ]
+    kz = client.get('/market/vacancies', params={'eligibility': 'kz'}).json()
+    assert kz['total'] == 3
+
+    # fresh_days filter.
+    fresh_3 = client.get('/market/vacancies', params={'fresh_days': 3}).json()
+    assert fresh_3['total'] == 4
+    assert 'Analytics Engineer' not in [i['title'] for i in fresh_3['items']]
+    assert '1C Analyst' not in [i['title'] for i in fresh_3['items']]
+
+    # exclude filter matches title, company and skills (case-insensitive).
+    excl = client.get('/market/vacancies', params={'exclude': 'Senior, quiet, 1c'}).json()
+    assert [i['title'] for i in excl['items']] == ['Junior BI Analyst', 'Hourly Consultant', 'Analytics Engineer']
+    assert excl['total'] == 3
+
+    # min_salary converts USD (500), EUR (540), RUB (5), divides annual by 12, drops hourly and unstated.
+    # Monthly upper KZT: Junior BI = 700k, Senior (36k/12*500) = 1.5M, EuroTech (2500*540) = 1.35M, RUB (200k*5) = 1M.
+    sal_1m = client.get('/market/vacancies', params={'min_salary': 1_000_000}).json()
+    assert sal_1m['total'] == 3
+    assert set(i['title'] for i in sal_1m['items']) == {'Senior Data Analyst', 'Analytics Engineer', '1C Analyst'}
+
+    sal_1_4m = client.get('/market/vacancies', params={'min_salary': 1_400_000}).json()
+    assert [i['title'] for i in sal_1_4m['items']] == ['Senior Data Analyst']
+
+    # sort=salary puts highest KZT monthly upper bound first and unstated/hourly last.
+    by_sal = client.get('/market/vacancies', params={'sort': 'salary'}).json()
+    assert [i['title'] for i in by_sal['items'][:4]] == [
+        'Senior Data Analyst', 'Analytics Engineer', '1C Analyst', 'Junior BI Analyst',
+    ]
+
+    # Combined filters with accurate total and cities.
+    combo = client.get('/market/vacancies', params={
+        'eligibility': 'kz', 'fresh_days': 7, 'min_salary': 600_000, 'exclude': '1c',
+    }).json()
+    assert combo['total'] == 1
+    assert [i['title'] for i in combo['items']] == ['Junior BI Analyst']
+    assert combo['cities'] == [{'city': 'almaty', 'count': 1}]
+
+    # POST /market/vacancies/match supports missing_max, sort='fit', sort='salary', and all new filters.
+    mm1 = client.post('/market/vacancies/match', json={
+        'skills': ['python', 'sql'], 'missing_max': 1, 'exclude': 'hourly',
+    }).json()
+    assert mm1['total'] == 4
+    assert set(i['title'] for i in mm1['items']) == {
+        'Junior BI Analyst', 'Senior Data Analyst', '1C Analyst', 'No Salary Role',
+    }
+
+    fit_sorted = client.post('/market/vacancies/match', json={
+        'skills': ['python', 'sql'], 'sort': 'fit', 'exclude': 'hourly, 1c',
+    }).json()
+    assert fit_sorted['items'][0]['title'] == 'Junior BI Analyst'
+    assert fit_sorted['items'][-1]['title'] == 'Analytics Engineer'
+
+    sal_match = client.post('/market/vacancies/match', json={
+        'skills': ['python', 'sql'], 'sort': 'salary', 'min_salary': 700_000,
+    }).json()
+    assert [i['title'] for i in sal_match['items']] == ['Senior Data Analyst', 'Analytics Engineer', '1C Analyst', 'Junior BI Analyst']
+
+    # Validation returns 422 on invalid parameter values.
+    assert client.get('/market/vacancies', params={'eligibility': 'mars'}).status_code == 422
+    assert client.get('/market/vacancies', params={'fresh_days': 0}).status_code == 422
+    assert client.get('/market/vacancies', params={'fresh_days': 31}).status_code == 422
+    assert client.get('/market/vacancies', params={'min_salary': 0}).status_code == 422
+    assert client.get('/market/vacancies', params={'sort': 'fit'}).status_code == 422
+    assert client.get('/market/vacancies', params={'exclude': ','.join(f'w{i}' for i in range(11))}).status_code == 422
+    assert client.post('/market/vacancies/match', json={'skills': ['sql'], 'missing_max': 4}).status_code == 422
+    assert client.post('/market/vacancies/match', json={'skills': ['sql'], 'exclude': ','.join(f'w{i}' for i in range(11))}).status_code == 422

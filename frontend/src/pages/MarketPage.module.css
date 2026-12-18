@@ -296,6 +296,66 @@
 .jobSelect { min-height: var(--control-md); padding: 6px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
 .jobCheck { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-md); padding: 0 4px; color: var(--text-2); font-size: var(--text-ui); cursor: pointer; user-select: none; white-space: nowrap; }
 .jobCheck input { width: 16px; height: 16px; accent-color: var(--data-positive); cursor: pointer; }
+.moreFiltersBtn {
+  min-height: var(--control-md);
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.moreFiltersBtn:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
+.moreFiltersBtn[aria-expanded="true"] { background: var(--bg-elevated); border-color: var(--border-hover); }
+.extraFiltersPanel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+.extraField {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.extraField select, .extraField input { width: 100%; }
+.jobInput {
+  min-height: var(--control-md);
+  padding: 6px 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-ui);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: var(--leading-ui);
+}
+.jobInput:focus { border-color: var(--border-focus); outline: none; }
+.extraHint {
+  color: var(--text-3);
+  font-size: var(--text-micro);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: var(--leading-ui);
+}
+.extraCheck { align-self: end; }
 .activeChips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filterChip {
   display: inline-flex;
@@ -419,6 +479,9 @@
   .mobileFiltersBtn { display: inline-flex; align-items: center; justify-content: center; width: 100%; }
   .jobFiltersRow { display: none; flex-direction: column; align-items: stretch; gap: 10px; }
   .jobFiltersRow[data-mobile-open="true"] { display: flex; }
+  .extraFiltersPanel { display: none; grid-template-columns: 1fr; padding: 14px; }
+  .extraFiltersPanel[data-mobile-open="true"] { display: grid; }
+  .moreFiltersBtn { width: 100%; }
   .jobs li { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
   .jobRowTop { flex-wrap: wrap; gap: 4px 10px; }
   .jobSide { flex-wrap: wrap; padding-top: 4px; }
