@@ -8,6 +8,7 @@ import { clearLastResult, notifyHistoryCleared, readLastResult } from '../utils/
 import { formatDateTime, formatMatchScore } from '../utils/scoring'
 import { CliDevicesSection } from './CliLogin'
 import WeeklySummary from '../components/WeeklySummary'
+import SavedSearches from '../components/SavedSearches'
 
 function authProviderLabel(user, t) {
   const raw = user?.app_metadata?.provider || user?.identities?.[0]?.provider || (user?.email ? 'email' : '')
@@ -162,6 +163,8 @@ export default function Account() {
       </header>
 
       <WeeklySummary resultHref={items[0]?.results?.session_id ? `/#results/${items[0].results.session_id}` : null} />
+
+      <SavedSearches telegramLinked={Boolean(telegram?.linked)} />
 
       <section className="betaCard" aria-label={t.beta.account}>
         <dl className="accountDetails">

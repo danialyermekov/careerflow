@@ -121,6 +121,7 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
                     min_salary: int | None = Query(None, ge=1, le=100_000_000),
                     source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
                     sort: VacancySort = 'newest',
+                    new_since: datetime | None = Query(None),
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
     """The open postings counted on the market page, newest first, with links to the originals."""
     if exclude is not None:
@@ -134,7 +135,7 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
             q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, sort=sort,
+            exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
@@ -152,7 +153,7 @@ def market_postings_match(request: MarketVacancyMatchRequest):
             city=request.city, work_format=request.work_format, published_after=request.published_after,
             eligibility_filter=request.eligibility, fresh_days=request.fresh_days,
             exclude=request.exclude, min_salary=request.min_salary,
-            sort=request.sort, missing_max=request.missing_max,
+            sort=request.sort, missing_max=request.missing_max, new_since=request.new_since,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies match', error)

@@ -66,8 +66,40 @@ class MarketVacancyMatchRequest(MarketVacancyFilters):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     bucket: Literal['all', 'exact', 'one', 'almost', 'matched'] = 'all'
     missing_max: Optional[int] = Field(default=None, ge=0, le=3)
+    new_since: Optional[datetime] = None
     offset: int = Field(default=0, ge=0, le=10000)
     limit: int = Field(default=20, ge=1, le=50)
+
+
+class SavedSearchCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    name: str = Field(min_length=1, max_length=80)
+    filters: MarketVacancyFilters = Field(default_factory=MarketVacancyFilters)
+    notify_telegram: bool = False
+
+    @field_validator('name')
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = ' '.join(value.split())
+        if not cleaned:
+            raise ValueError('Search name cannot be empty.')
+        return cleaned
+
+
+class SavedSearchUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    notify_telegram: Optional[bool] = None
+
+    @field_validator('name')
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = ' '.join(value.split())
+        if not cleaned:
+            raise ValueError('Search name cannot be empty.')
+        return cleaned
 
 class ChatMessage(BaseModel):
     role: Literal['user', 'assistant']

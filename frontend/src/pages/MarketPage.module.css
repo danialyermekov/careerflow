@@ -117,9 +117,57 @@
 .bar i { display: block; height: 100%; border-radius: 1px; background: var(--data-positive); }
 
 /* Open vacancies directory */
-.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 4px; }
 .cardHead h2 { margin: 0; }
-.cardHead .muted { font-family: var(--font-mono); }
+.cardHeadRight { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.cardHead .muted { font-family: var(--font-mono); margin-top: 0; }
+.saveSearchBtn {
+  min-height: var(--control-sm);
+  padding: 0 11px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.saveSearchBtn:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
+.saveSearchBox {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+.saveSearchForm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.saveSearchForm input { flex: 1 1 240px; min-width: 0; }
+.saveSearchActions { display: inline-flex; align-items: center; gap: 8px; }
+.saveSearchFeedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  color: var(--text-2);
+  font-size: var(--text-caption);
+}
+.saveSearchFeedback a { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; }
+.saveSearchFeedback a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.jobNewBadge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--data-positive) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--success-surface);
+  color: var(--data-positive-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
 
 /* Skill matching bar inside Open Vacancies */
 .skillBar {
