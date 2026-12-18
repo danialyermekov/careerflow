@@ -63,7 +63,10 @@ export default function FeedbackPage() {
     <section id="feedback-list" role="tabpanel" aria-labelledby={`tab-${type}`} aria-busy={status === 'loading'}>
       {status === 'loading' && <SkeletonCards count={4} rows={3} grid label={t.beta.loading} />}
       {status === 'error' && <ErrorState message={text.loadError} retryLabel={text.retry} onRetry={() => setRevision(value => value + 1)} />}
-      {status === 'ready' && !items.length && <EmptyState message={type === 'review' ? text.noReviews : text.noFeatures} />}
+      {status === 'ready' && !items.length && <div className="betaPageStack">
+        <EmptyState message={type === 'review' ? text.noReviews : text.noFeatures} />
+        <Feedback initialType="feature" heading={text.suggestIdeaTitle} />
+      </div>}
       <div className="feedbackGrid">{items.map(item => <article className="feedbackCard" key={item.id}>
         {item.type === 'review' ? <p className="reviewStars" aria-label={`${item.rating}/5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</p> : <h2>{item.title}</h2>}
         {item.message && <p className="feedbackMessage">{item.message}</p>}
