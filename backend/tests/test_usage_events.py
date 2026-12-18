@@ -179,3 +179,19 @@ def test_usage_report_telegram_sends_aggregates_and_handles_errors(isolated_db, 
     assert usage_report.send_telegram(7, '123:tok', '5551234', client=failing) == 1
     out = capsys.readouterr().out
     assert '123:tok' not in out and '5551234' not in out
+
+
+def test_reported_broken_course_links_are_kept_and_listed_first(isolated_db, monkeypatch):
+    import usage_report
+
+    written: list = []
+    assert make_tracker(written).track('v1', 'course_broken', 'results', 'stepik.org/course/123/promo')
+    assert written[0]['detail'] == 'stepik.org/course/123/promo'
+    monkeypatch.setattr(database, 'now', lambda: NOW)
+    database.insert_usage_events([
+        {'name': 'page_view', 'visitor': 'visitor_a', 'page': 'results', 'detail': None, 'created_at': NOW},
+        {'name': 'recommendation', 'visitor': 'visitor_a', 'page': None, 'detail': 'Data Analyst', 'created_at': NOW},
+        {'name': 'course_broken', 'visitor': 'visitor_a', 'page': 'results', 'detail': 'stepik.org/course/123/promo', 'created_at': NOW},
+    ])
+    text = usage_report.report(7)
+    assert text.index('course_broken: stepik.org/course/123/promo 1') < text.index('recommendation: Data Analyst')

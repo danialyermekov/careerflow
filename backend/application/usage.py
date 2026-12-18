@@ -22,7 +22,7 @@ from time import monotonic
 logger = logging.getLogger(__name__)
 
 # Sent by the page.
-CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', 'course_opened', 'market_filtered', 'task_solved', 'telegram_follow',
+CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', 'course_opened', 'course_broken', 'market_filtered', 'task_solved', 'telegram_follow',
                  'application_added'}
 # Recorded by the server when the step succeeds.
 SERVER_EVENTS = {'recommendation', 'demo_opened', 'assistant_message'}
