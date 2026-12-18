@@ -18,6 +18,13 @@ import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
 import { cityName } from '../data/cities'
 import { formatNumber } from '../utils/scoring'
+import {
+  exportFilename,
+  fetchVacanciesForExport,
+  serializeVacanciesCsv,
+  serializeVacanciesMarkdown,
+  triggerFileDownload,
+} from '../utils/vacancyExport'
 
 const PAGE = 20
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
@@ -145,6 +152,8 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   const [hideApplied, setHideApplied] = useState(initial.hideApplied)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportState, setExportState] = useState({ status: 'idle', error: '' })
 
   const [profileSkills, setProfileSkills] = useState([])
   const [skills, setSkills] = useState(() => readMarketSkillsOverride() || [])
@@ -436,6 +445,62 @@ export default function MarketVacancyList({ profession, place, level, externalSe
     setHideApplied(false)
   }
 
+  const exp = text.export
+  const runExport = async format => {
+    setExportOpen(false)
+    setExportState({ status: 'loading', error: '' })
+    try {
+      const baseParams = {
+        profession, place, level,
+        ...(q ? { q } : {}),
+        ...(hasSalary ? { hasSalary: true } : {}),
+        ...(source ? { source } : {}),
+        ...(city ? { city } : {}),
+        ...(workFormat ? { workFormat } : {}),
+        ...(eligibility ? { eligibility } : {}),
+        ...(freshDays ? { freshDays: Number(freshDays) } : {}),
+        ...(exclude ? { exclude } : {}),
+        ...(minSalary ? { minSalary } : {}),
+        ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
+      }
+      const fetchPage = (pageOffset, pageLimit) => (
+        useSkillMatching
+          ? matchMarketVacancies({
+              ...baseParams,
+              skills,
+              bucket: activeBucket,
+              ...(effectiveMissingMax !== '' ? { missingMax: Number(effectiveMissingMax) } : {}),
+              offset: pageOffset,
+              limit: pageLimit,
+            })
+          : getMarketVacancies({ ...baseParams, offset: pageOffset, limit: pageLimit })
+      )
+      const filterItem = appliedKeys && appliedKeys.size > 0
+        ? job => !(
+            (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) ||
+            (job.url && appliedKeys.has(`url:${job.url}`))
+          )
+        : null
+      const rows = await fetchVacanciesForExport(fetchPage, { filterItem })
+      const options = {
+        lang,
+        marketText: text,
+        professionsMap: t.professions,
+        labels: exp.columns,
+        skillMatch: useSkillMatching,
+      }
+      const content = format === 'md'
+        ? serializeVacanciesMarkdown(rows, options)
+        : serializeVacanciesCsv(rows, options)
+      const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/csv;charset=utf-8'
+      triggerFileDownload(content, exportFilename(format), mime)
+      track('vacancies_exported', profession ? 'professions' : 'market', format)
+      setExportState({ status: 'idle', error: '' })
+    } catch {
+      setExportState({ status: 'error', error: exp.error })
+    }
+  }
+
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
@@ -674,7 +739,26 @@ export default function MarketVacancyList({ profession, place, level, externalSe
       </li>
     })}</ul>}
     {status === 'done' && (!total || (items.length > 0 && visibleItems.length === 0)) && <p className={styles.muted}>{text.emptyFiltered}</p>}
-    {items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
-      onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
+    <div className={styles.listFooter}>
+      {items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
+        onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
+      {total > 0 && <div className={styles.exportWrap}>
+        <button
+          type="button"
+          className={styles.exportBtn}
+          aria-expanded={exportOpen}
+          disabled={exportState.status === 'loading'}
+          onClick={() => setExportOpen(open => !open)}
+        >
+          {exportState.status === 'loading' ? exp.loading : exp.button}
+        </button>
+        {exportOpen && <div className={styles.exportMenu} role="menu">
+          <button type="button" role="menuitem" onClick={() => runExport('csv')}>{exp.csv}</button>
+          <button type="button" role="menuitem" onClick={() => runExport('md')}>{exp.md}</button>
+          <span className={styles.exportNote}>{exp.limitNote}</span>
+        </div>}
+      </div>}
+    </div>
+    {exportState.status === 'error' && <p className={styles.error} role="alert">{exportState.error}</p>}
   </section>
 }

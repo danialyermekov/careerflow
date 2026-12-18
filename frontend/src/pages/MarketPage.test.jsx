@@ -440,3 +440,32 @@ test('Who is hiring table shows top companies and clicking one filters the vacan
   expect(search.value).toBe('Kaspi.kz')
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Kaspi.kz' }))
 })
+
+test('Download control under vacancy list exports CSV and Markdown via paged existing endpoint', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({
+    total: 1, offset: 0, cities: [],
+    items: [job('BI Analyst', { company: 'Kaspi.kz', source: 'hh', location_city: 'almaty', work_format: 'office' })],
+  })
+  const origCreate = URL.createObjectURL
+  const origRevoke = URL.revokeObjectURL
+  URL.createObjectURL = jest.fn(() => 'blob:test')
+  URL.revokeObjectURL = jest.fn()
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  try {
+    await render(<MarketPage />, 'ru')
+    const exp = translations.ru.shell.marketPage.export
+    const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+    const downloadBtn = [...list.querySelectorAll('button')].find(btn => btn.textContent === exp.button)
+    expect(downloadBtn).toBeTruthy()
+    await act(async () => downloadBtn.click())
+    const csvItem = [...list.querySelectorAll('[role="menuitem"]')].find(btn => btn.textContent === exp.csv)
+    await act(async () => csvItem.click())
+    expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, limit: 50 }))
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  } finally {
+    clickSpy.mockRestore()
+    URL.createObjectURL = origCreate
+    URL.revokeObjectURL = origRevoke
+  }
+})

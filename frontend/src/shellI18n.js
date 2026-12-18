@@ -393,6 +393,20 @@ const marketPage = {
     resetFilters: 'Reset all',
     today: 'today',
     daysAgo: n => `${n} ${plural('en', n, ['day', 'days'])} ago`,
+    export: {
+      button: 'Download',
+      csv: 'CSV (Excel)',
+      md: 'Markdown',
+      loading: 'Preparing file…',
+      error: 'Could not download vacancies right now.',
+      limitNote: 'up to 500 rows',
+      columns: {
+        title: 'Title', company: 'Company', profession: 'Profession', city: 'City', format: 'Format',
+        eligibility: 'Availability', salaryMin: 'Salary min', salaryMax: 'Salary max', currency: 'Currency',
+        period: 'Period', source: 'Source', date: 'Date', url: 'URL', skills: 'Skills',
+        matchedCount: 'Matched skills', missingCount: 'Missing skills',
+      },
+    },
     extraFilters: {
       freshLabel: 'Freshness',
       anyFresh: 'Any date',
@@ -478,6 +492,20 @@ const marketPage = {
     resetFilters: 'Сбросить всё',
     today: 'сегодня',
     daysAgo: n => `${n} ${plural('ru', n, ['день', 'дня', 'дней'])} назад`,
+    export: {
+      button: 'Скачать',
+      csv: 'CSV (Excel)',
+      md: 'Markdown',
+      loading: 'Готовим файл…',
+      error: 'Не удалось выгрузить вакансии.',
+      limitNote: 'до 500 строк',
+      columns: {
+        title: 'Название', company: 'Компания', profession: 'Профессия', city: 'Город', format: 'Формат',
+        eligibility: 'Доступность', salaryMin: 'Зарплата от', salaryMax: 'Зарплата до', currency: 'Валюта',
+        period: 'Период', source: 'Источник', date: 'Дата', url: 'Ссылка', skills: 'Навыки',
+        matchedCount: 'Есть навыков', missingCount: 'Не хватает',
+      },
+    },
     extraFilters: {
       freshLabel: 'Свежие',
       anyFresh: 'За всё время',
@@ -563,6 +591,20 @@ const marketPage = {
     resetFilters: 'Барлығын тазалау',
     today: 'бүгін',
     daysAgo: n => `${n} күн бұрын`,
+    export: {
+      button: 'Жүктеу',
+      csv: 'CSV (Excel)',
+      md: 'Markdown',
+      loading: 'Файл дайындалуда…',
+      error: 'Бос орындарды жүктеу мүмкін болмады.',
+      limitNote: '500 жолға дейін',
+      columns: {
+        title: 'Атауы', company: 'Компания', profession: 'Мамандық', city: 'Қала', format: 'Формат',
+        eligibility: 'Қолжетімділік', salaryMin: 'Жалақы бастап', salaryMax: 'Жалақы дейін', currency: 'Валюта',
+        period: 'Кезең', source: 'Дереккөз', date: 'Күні', url: 'Сілтеме', skills: 'Дағдылар',
+        matchedCount: 'Бар дағдылар', missingCount: 'Жетіспейді',
+      },
+    },
     extraFilters: {
       freshLabel: 'Жаңалығы',
       anyFresh: 'Кез келген уақыт',
