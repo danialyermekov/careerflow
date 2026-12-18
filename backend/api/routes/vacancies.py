@@ -1,5 +1,5 @@
 """Collected vacancies matched against a user's skills, and the daily history of the market."""
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,7 +15,7 @@ from application.profession_pages import professions_overview, salary_summary
 from application.vacancy_matches import match_vacancies
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
-from domain.postings import MARKETS as MARKET_CODES, eligibility_values
+from domain.postings import MARKETS as MARKET_CODES, day_start, eligibility_values, market_day
 from infrastructure import database
 
 router = APIRouter()
@@ -26,10 +26,10 @@ COUNTRY = 'KZ'  # the default market; account pages, matches, SEO pages and Tele
 def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
     history = MarketHistory(
         lambda profession, since: database.list_market(country, profession, since),
-        lambda: database.now().date(),
-        load_postings=lambda since: database.list_market_postings(country, datetime.combine(since, time.min, timezone.utc)),
+        lambda: market_day(database.now()),
+        load_postings=lambda since: database.list_market_postings(country, day_start(since)),
         country=country,
-        load_sources=lambda: {source: seen.date() for source, seen in database.list_source_first_seen(country).items()})
+        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()})
     postings = MarketVacancies(
         lambda profession: database.list_recent_vacancies(profession, country, database.now() - WINDOW),
         country,

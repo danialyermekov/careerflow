@@ -354,7 +354,7 @@ def test_juniors_subscribers_get_the_junior_week():
 def test_new_sources_detection_is_generic_and_expires_next_week():
     series = [{'day': date(2026, 12, 15)}, {'day': date(2026, 12, 21)}]
     first_seen = {
-        'freehire': datetime(2026, 12, 15, 21, tzinfo=timezone.utc),
+        'freehire': datetime(2026, 12, 15, 17, tzinfo=timezone.utc),  # 22:00 in Kazakhstan, still the 15th
         'himalayas': datetime(2026, 12, 15, 18, tzinfo=timezone.utc),
         'hh': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
         'superjob': datetime(2026, 12, 19, 8, tzinfo=timezone.utc),

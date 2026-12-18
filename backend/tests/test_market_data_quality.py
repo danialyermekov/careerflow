@@ -91,9 +91,9 @@ def test_copies_differing_in_spelling_count_once():
 
 
 def test_freshness_is_decided_by_day():
-    edge = NOW.replace(hour=23) - timedelta(days=60)  # 60 days before, late in the day
+    edge = NOW.replace(hour=18) - timedelta(days=60)  # 60 days before, late in the day in Kazakhstan (23:00, UTC+5)
     row = posting('hh', 'Kcell', 'Data Analyst', published=edge)
-    assert is_fresh(row, NOW) and is_fresh(row, NOW.date()) and is_fresh(row, NOW.replace(hour=23, minute=59))
+    assert is_fresh(row, NOW) and is_fresh(row, NOW.date()) and is_fresh(row, NOW.replace(hour=18, minute=59))
     assert not is_fresh(row, NOW + timedelta(days=1))
 
 

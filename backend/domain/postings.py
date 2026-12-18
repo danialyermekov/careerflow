@@ -14,9 +14,23 @@ The daily history, the market snapshot and the juniors page use this one rule, s
 """
 import re
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 STALE_AFTER = timedelta(days=60)
+
+# Days are Kazakhstan's (Almaty and Astana, UTC+5 since March 2024): the nightly collect at 03:50 counts for the day
+# that is starting, not for the UTC day that is ending. Every count by day goes through market_day.
+MARKET_TZ = timezone(timedelta(hours=5))
+
+
+def market_day(at: datetime) -> date:
+    """The day of `at` in Kazakhstan; a time without a zone is UTC (SQLite drops it)."""
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(MARKET_TZ).date()
+
+
+def day_start(day: date) -> datetime:
+    """The moment `day` starts in Kazakhstan, in UTC (as stored; SQLite compares the text and drops the zone)."""
+    return datetime.combine(day, time.min, MARKET_TZ).astimezone(timezone.utc)
 
 # A posting is open to juniors when it asks for no experience (hh.kz), when the source labels it intern or entry
 # level, or, without a senior label, when its title says so. About half of the postings carry no label at all;
@@ -162,8 +176,8 @@ def posted_at(row: dict) -> datetime:
 
 def is_fresh(row: dict, at: datetime | date) -> bool:
     """Whether the posting still counts on the day of `at`."""
-    day = at.date() if isinstance(at, datetime) else at
-    return posted_at(row).date() >= day - STALE_AFTER
+    day = market_day(at) if isinstance(at, datetime) else at
+    return market_day(posted_at(row)) >= day - STALE_AFTER
 
 
 def is_junior(row: dict) -> bool:

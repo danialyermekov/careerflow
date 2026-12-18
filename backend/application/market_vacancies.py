@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
-from domain.postings import MARKET_CURRENCY, company_group_key, effective_work_format, eligibility, normalize_city
+from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
@@ -76,8 +76,8 @@ class MarketVacancies:
         if cached and self.clock() - cached[0] < CACHE_SECONDS:
             return cached[1]
         rows = self.load(profession)
-        latest = max((row['last_seen_at'].date() for row in rows), default=None)
-        current = [row for row in rows if row['last_seen_at'].date() == latest]
+        latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
+        current = [row for row in rows if market_day(row['last_seen_at']) == latest]
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
         self._cache[profession] = (self.clock(), current)
         return current
