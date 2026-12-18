@@ -100,7 +100,7 @@ export default function ProfessionPage({ page }) {
       </dl>
       <section className={styles.card} aria-labelledby="profession-trend">
         <h2 id="profession-trend" className={own.hidden}>{text.trendTitle}</h2>
-        <MarketChart series={data.series} title={name} countedSince={data.counted_since} />
+        <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} />
       </section>
       <Salaries profession={profession} />
       <section className={styles.card} aria-labelledby="profession-skills">
