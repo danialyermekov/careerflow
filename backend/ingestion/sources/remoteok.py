@@ -8,7 +8,6 @@ from datetime import datetime
 
 import httpx
 
-from application.vacancy_import import text_of
 from ingestion.classify import extract_skill_sections, profession_for_title
 from ingestion.record import Vacancy
 
@@ -53,5 +52,4 @@ def parse(job: dict) -> Vacancy | None:
         salary_currency='USD' if job.get('salary_min') or job.get('salary_max') else None,
         salary_period='annual' if job.get('salary_min') or job.get('salary_max') else None,
         published_at=datetime.fromisoformat(published) if published else None,
-        description=text_of(job.get('description')) or None,
     )

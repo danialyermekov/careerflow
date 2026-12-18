@@ -129,7 +129,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
     sa.Column('salary_period', sa.String(10)),
-    sa.Column('description', sa.Text),  # cleaned posting text for the private application tracker; never sent to AI or Telegram
+    sa.Column('description', sa.Text),  # Himalayas only since December 2026 (its pages answer 403); the tracker reads other texts from the link
     sa.Column('published_at', sa.DateTime(timezone=True)),
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
