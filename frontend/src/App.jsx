@@ -36,6 +36,7 @@ const resolvePathPage = pathname => {
   const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
   if (path === 'cli') return 'cli'
+  if (path === 'professions/compare') return 'professions/compare'
   if (path === 'learn/sql') return 'learn'
   return publicPages.includes(path) ? path : 'notFound'
 }
@@ -140,7 +141,7 @@ function AppInner() {
     if (window.location.hash) return
     const { route } = splitLangPath(window.location.pathname)
     const path = page === 'hero' ? '/' : `/${page}`
-    if (route !== path || !(page === 'hero' || publicPages.includes(page))) return
+    if (route !== path || !(page === 'hero' || page === 'professions/compare' || publicPages.includes(page))) return
     const target = localizedPath(path, lang)
     if (target !== window.location.pathname) window.history.replaceState({}, '', target + window.location.search)
   }, [page, lang])

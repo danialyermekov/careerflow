@@ -12,6 +12,7 @@ MIN_SAMPLE postings to be shown, so one generous posting cannot pass for the pro
 import re
 from collections import Counter
 from collections.abc import Iterable
+from datetime import datetime, timedelta, timezone
 from statistics import median
 
 from domain.postings import is_junior
@@ -19,6 +20,11 @@ from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
 MONTHLY = {'month': 1, 'monthly': 1, 'annual': 12, 'year': 12, 'yearly': 12}
+_CURRENCY_TO_KZT = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def profession_slug(name: str) -> str:
@@ -65,29 +71,55 @@ def salary_summary(rows: list[dict]) -> dict:
             'period': 'month', 'groups': groups}
 
 
-def professions_overview(rows: Iterable[dict]) -> list[dict]:
-    """Per-profession summary over already-loaded open postings: open count, median monthly salary (if enough
-    postings state one), junior share and top 3 required skills."""
+def _median_kzt(groups: list[dict]) -> int | None:
+    for group in groups:
+        if group['currency'] == 'KZT':
+            return int(group['median'])
+    for group in groups:
+        rate = _CURRENCY_TO_KZT.get(group['currency'])
+        if rate is not None:
+            return round(group['median'] * rate)
+    return None
+
+
+def professions_overview(rows: Iterable[dict], now: datetime | None = None) -> list[dict]:
+    """Per-profession summary over already-loaded open postings: open count, new_7d, median monthly salary (if enough
+    postings state one), KZT median, junior share and top required skills."""
+    all_rows = list(rows)
+    ref_now = _aware(now) if now is not None else max(
+        (_aware(row['last_seen_at']) for row in all_rows if isinstance(row.get('last_seen_at'), datetime)),
+        default=datetime.now(timezone.utc),
+    )
+    cutoff_7d = ref_now - timedelta(days=7)
+
     by_profession: dict[str, list[dict]] = {name: [] for name in PROFESSIONS_BY_SLUG.values()}
-    for row in rows:
+    for row in all_rows:
         profession = row.get('profession')
         if profession in by_profession:
             by_profession[profession].append(row)
     items = []
     for name, prof_rows in by_profession.items():
         open_count = len(prof_rows)
+        new_7d = sum(
+            1 for row in prof_rows
+            if isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= cutoff_7d
+        )
         junior_count = sum(1 for row in prof_rows if is_junior(row))
         skills = Counter(skill for row in prof_rows for skill in set(row.get('skills') or []))
-        top_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))[:3]]
+        ranked_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))]
+        top_skills = ranked_skills[:3]
         salary_groups = salary_summary(prof_rows)['groups'] if open_count else []
         items.append({
             'profession': name,
             'slug': profession_slug(name),
             'open': open_count,
+            'new_7d': new_7d,
             'junior': junior_count,
             'junior_share': round(junior_count / open_count, 3) if open_count else None,
             'top_skills': top_skills,
+            'skills': ranked_skills[:8],
             'salary': salary_groups[0] if salary_groups else None,
+            'salary_kzt': _median_kzt(salary_groups),
         })
     items.sort(key=lambda item: (-item['open'], item['profession']))
     return items

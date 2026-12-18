@@ -99,3 +99,47 @@ test('offers to follow the profession in Telegram when the bot is set up', async
   expect(container.querySelector('a[href^="https://t.me/"]').getAttribute('href')).toBe('https://t.me/careerflow_live_bot?start=data-analyst')
   forgetTelegramBot()
 })
+
+test('selecting 2-4 professions on /professions shows compare bar and /professions/compare renders table with common skills and noindex', async () => {
+  api.getMarketProfessions.mockResolvedValue({
+    country: 'KZ',
+    items: [
+      { profession: 'Data Analyst', slug: 'data-analyst', open: 103, new_7d: 18, junior: 15, junior_share: 0.146, top_skills: ['sql', 'python', 'power bi'], skills: ['sql', 'python', 'power bi', 'excel'], salary: { currency: 'KZT', count: 10, median: 700000, p25: 500000, p75: 900000 }, salary_kzt: 700000 },
+      { profession: 'Data Engineer', slug: 'data-engineer', open: 85, new_7d: 12, junior: 8, junior_share: 0.094, top_skills: ['sql', 'python', 'airflow'], skills: ['sql', 'python', 'airflow', 'spark'], salary: { currency: 'USD', count: 8, median: 3000, p25: 2000, p75: 4000 }, salary_kzt: 1500000 },
+    ],
+  })
+  await render(<ProfessionPage page="professions" />, 'ru')
+  const cmp = translations.ru.shell.professionPage.compare
+
+  const checkboxes = [...container.querySelectorAll('input[type="checkbox"]')]
+  expect(container.textContent).not.toContain(cmp.barBtn(2))
+
+  await act(async () => checkboxes[0].click())
+  await act(async () => checkboxes[1].click())
+  const barLink = container.querySelector('a[href^="/ru/professions/compare?p="]')
+  expect(barLink).not.toBeNull()
+  expect(barLink.textContent).toBe(cmp.barBtn(2))
+  expect(barLink.getAttribute('href')).toBe('/ru/professions/compare?p=data-analyst,data-engineer')
+
+  // Unchecking hides the bar.
+  await act(async () => checkboxes[1].click())
+  expect(container.querySelector('a[href^="/ru/professions/compare?p="]')).toBeNull()
+
+  // Opening /professions/compare?p=data-analyst,data-engineer renders metrics & common skills.
+  window.history.replaceState({}, '', '/ru/professions/compare?p=data-analyst,data-engineer')
+  act(() => root.unmount()); root = createRoot(container)
+  await render(<ProfessionPage page="professions/compare" />, 'ru')
+  expect(container.querySelector('h1').textContent).toBe(cmp.title)
+  expect(container.textContent).toContain('+18')
+  expect(container.textContent).toContain('+12')
+  expect(container.textContent).toContain('15%')
+  expect(container.textContent).toMatch(/700\s?000/)
+  expect(container.textContent).toMatch(/1\s?500\s?000/)
+  expect(container.textContent).toContain(cmp.rows.commonSkills)
+  expect(container.textContent).toContain('SQL')
+  expect(container.textContent).toContain('Python')
+
+  // Compare route must stay out of seo.json (and therefore out of sitemap.xml).
+  expect(seo.pages['/professions/compare']).toBeUndefined()
+  window.history.replaceState({}, '', '/')
+})

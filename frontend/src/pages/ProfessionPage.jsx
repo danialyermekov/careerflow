@@ -9,9 +9,39 @@ import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
-import { PROFESSION_NAMES, professionFromPage, professionPath } from '../data/professionPages'
+import { PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
+import { localizedPath } from '../data/seoLocalized'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
+
+const MAX_COMPARE = 4
+const CURRENCY_TO_KZT = { KZT: 1, USD: 500, EUR: 540, RUB: 5 }
+
+function medianKztFor(info) {
+  if (!info) return null
+  if (info.salary_kzt != null) return info.salary_kzt
+  if (info.salary && CURRENCY_TO_KZT[info.salary.currency]) {
+    return Math.round(info.salary.median * CURRENCY_TO_KZT[info.salary.currency])
+  }
+  return null
+}
+
+function readCompareSlugs() {
+  if (typeof window === 'undefined') return []
+  const raw = new URLSearchParams(window.location.search).get('p') || ''
+  const validSlugs = new Set(PROFESSION_NAMES.map(professionSlug))
+  const seen = new Set()
+  const out = []
+  for (const part of raw.split(',')) {
+    const slug = part.trim().toLowerCase()
+    if (slug && validSlugs.has(slug) && !seen.has(slug)) {
+      seen.add(slug)
+      out.push(slug)
+    }
+    if (out.length >= MAX_COMPARE) break
+  }
+  return out
+}
 
 export function money(value, currency, lang) {
   try {
@@ -44,6 +74,8 @@ function Salaries({ profession }) {
 export function ProfessionIndex() {
   const { t, lang } = useApp()
   const text = t.shell.professionPage
+  const cmp = text.compare
+  const [selected, setSelected] = useState([])
   const overview = useMarketProfessions()
   const market = useMarket(overview.status === 'error' ? '' : null, 30)
   const byName = Object.fromEntries(
@@ -54,15 +86,28 @@ export function ProfessionIndex() {
         : []
   )
   const names = [...PROFESSION_NAMES].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
+  const toggleCompare = slug => {
+    setSelected(prev => {
+      if (prev.includes(slug)) return prev.filter(item => item !== slug)
+      if (prev.length >= MAX_COMPARE) return prev
+      return [...prev, slug]
+    })
+  }
+  const bySlug = Object.fromEntries(PROFESSION_NAMES.map(name => [professionSlug(name), name]))
+  const compareHref = `${localizedPath('/professions/compare', lang)}?p=${selected.join(',')}`
+
   return <main className={styles.page}>
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <ul className={own.index}>{names.map(name => {
+      const slug = professionSlug(name)
       const info = byName[name]
       const openCount = info?.open || 0
       const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
       const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
       const topSkills = info?.top_skills || []
-      return <li key={name} className={own.indexCard}>
+      const isSelected = selected.includes(slug)
+      const disabled = !isSelected && selected.length >= MAX_COMPARE
+      return <li key={name} className={`${own.indexCard}${isSelected ? ` ${own.indexCardSelected}` : ''}`}>
         <div className={own.indexHead}>
           <a className={own.indexLink} href={professionPath(name)}>{t.professions[name] || name}</a>
           {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
@@ -74,9 +119,180 @@ export function ProfessionIndex() {
         {topSkills.length > 0 && <p className={own.indexSkills} aria-label={text.topSkillsLabel}>
           {topSkills.map(skill => <span key={skill}>{skillLabel(skill)}</span>)}
         </p>}
+        <div className={own.indexFooter}>
+          <label className={own.compareCheck}>
+            <input
+              type="checkbox"
+              checked={isSelected}
+              disabled={disabled}
+              aria-label={`${cmp.checkbox}: ${t.professions[name] || name}`}
+              onChange={() => toggleCompare(slug)}
+            />
+            <span>{cmp.checkbox}</span>
+          </label>
+        </div>
       </li>
     })}</ul>
+    {selected.length >= 2 && <div className={own.compareBar} role="region" aria-label={cmp.title}>
+      <div className={own.compareBarNames}>
+        {selected.map(slug => <span key={slug} className={own.compareBarChip}>{t.professions[bySlug[slug]] || bySlug[slug]}</span>)}
+      </div>
+      <div className={own.compareBarActions}>
+        <button type="button" className={own.compareClearBtn} onClick={() => setSelected([])}>{cmp.clear}</button>
+        <a href={compareHref} className={styles.ctaButton}>{cmp.barBtn(selected.length)}</a>
+      </div>
+    </div>}
     <p className={styles.muted}>{t.shell.marketPage.sourcesNote}</p>
+  </main>
+}
+
+export function ProfessionCompare() {
+  const { t, lang } = useApp()
+  const text = t.shell.professionPage
+  const cmp = text.compare
+  const overview = useMarketProfessions()
+  const slugs = readCompareSlugs()
+  const bySlug = Object.fromEntries(PROFESSION_NAMES.map(name => [professionSlug(name), name]))
+  const itemsBySlug = overview.status === 'done'
+    ? Object.fromEntries(overview.data.items.map(row => [row.slug, row]))
+    : {}
+  const rows = slugs.map(slug => {
+    const name = bySlug[slug]
+    const info = itemsBySlug[slug] || { profession: name, slug, open: 0, new_7d: 0, junior_share: null, top_skills: [], skills: [], salary: null, salary_kzt: null }
+    return { slug, name, label: t.professions[name] || name, info }
+  })
+
+  const skillSets = rows.map(row => new Set((row.info.skills?.length ? row.info.skills : row.info.top_skills || []).map(s => s.toLowerCase())))
+  const commonSkills = rows.length >= 2
+    ? [...skillSets[0]].filter(skill => skillSets.every(set => set.has(skill)))
+    : []
+  const commonSet = new Set(commonSkills)
+  const professionsHref = localizedPath('/professions', lang)
+
+  return <main className={styles.page}>
+    <nav className={own.breadcrumb} aria-label={text.breadcrumb}>
+      <a href={professionsHref}>{text.breadcrumb}</a> / <span>{cmp.title}</span>
+    </nav>
+    <header className={styles.header}>
+      <h1>{cmp.title}</h1>
+      <p>{cmp.intro}</p>
+    </header>
+
+    {overview.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={overview.retry} />}
+    {overview.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
+
+    {overview.status === 'done' && rows.length < 2 && (
+      <section className={styles.card}>
+        <p className={styles.muted}>{cmp.needMore}</p>
+        <p style={{ marginTop: 12 }}><a className={styles.ctaButton} href={professionsHref}>{text.allProfessions}</a></p>
+      </section>
+    )}
+
+    {overview.status === 'done' && rows.length >= 2 && <>
+      <section className={styles.card} aria-labelledby="compare-table-heading">
+        <h2 id="compare-table-heading" className={own.hidden}>{cmp.title}</h2>
+        <div className={own.compareTableWrap}>
+          <table className={own.compareTable}>
+            <thead>
+              <tr>
+                <th scope="col" />
+                {rows.map(row => (
+                  <th key={row.slug} scope="col">
+                    <a href={localizedPath(professionPath(row.name), lang)}>{row.label}</a>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">{cmp.rows.open}</th>
+                {rows.map(row => <td key={row.slug}>{formatCount(row.info.open || 0, lang)}</td>)}
+              </tr>
+              <tr>
+                <th scope="row">{cmp.rows.new7d}</th>
+                {rows.map(row => <td key={row.slug}>{row.info.new_7d != null ? `+${formatCount(row.info.new_7d, lang)}` : '—'}</td>)}
+              </tr>
+              <tr>
+                <th scope="row">{cmp.rows.juniorShare}</th>
+                {rows.map(row => <td key={row.slug}>{row.info.junior_share != null && row.info.open > 0 ? `${Math.round(row.info.junior_share * 100)}%` : '—'}</td>)}
+              </tr>
+              <tr>
+                <th scope="row">{cmp.rows.medianKzt}</th>
+                {rows.map(row => {
+                  const kzt = medianKztFor(row.info)
+                  return <td key={row.slug}>{kzt != null ? money(kzt, 'KZT', lang) : '—'}</td>
+                })}
+              </tr>
+              <tr>
+                <th scope="row">{cmp.rows.topSkills}</th>
+                {rows.map(row => {
+                  const list = row.info.skills?.length ? row.info.skills.slice(0, 6) : (row.info.top_skills || [])
+                  return <td key={row.slug}>
+                    <div className={own.compareSkillList}>
+                      {list.length ? list.map(skill => (
+                        <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
+                          {skillLabel(skill)}
+                        </span>
+                      )) : '—'}
+                    </div>
+                  </td>
+                })}
+              </tr>
+              <tr>
+                <th scope="row">{cmp.rows.commonSkills}</th>
+                <td colSpan={rows.length}>
+                  {commonSkills.length ? (
+                    <div className={own.compareSkillList}>
+                      {commonSkills.map(skill => (
+                        <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                      ))}
+                    </div>
+                  ) : <span className={styles.muted}>{cmp.noCommon}</span>}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className={own.compareCards}>
+          {rows.map(row => {
+            const kzt = medianKztFor(row.info)
+            const list = row.info.skills?.length ? row.info.skills.slice(0, 6) : (row.info.top_skills || [])
+            return (
+              <article key={row.slug} className={own.compareCard}>
+                <h2><a href={localizedPath(professionPath(row.name), lang)}>{row.label}</a></h2>
+                <dl className={own.compareDl}>
+                  <div><dt>{cmp.rows.open}</dt><dd>{formatCount(row.info.open || 0, lang)}</dd></div>
+                  <div><dt>{cmp.rows.new7d}</dt><dd>{row.info.new_7d != null ? `+${formatCount(row.info.new_7d, lang)}` : '—'}</dd></div>
+                  <div><dt>{cmp.rows.juniorShare}</dt><dd>{row.info.junior_share != null && row.info.open > 0 ? `${Math.round(row.info.junior_share * 100)}%` : '—'}</dd></div>
+                  <div><dt>{cmp.rows.medianKzt}</dt><dd>{kzt != null ? money(kzt, 'KZT', lang) : '—'}</dd></div>
+                </dl>
+                {list.length > 0 && (
+                  <div className={own.compareSkillList}>
+                    {list.map(skill => (
+                      <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
+                        {skillLabel(skill)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+          <article className={own.compareCard}>
+            <h2>{cmp.rows.commonSkills}</h2>
+            {commonSkills.length ? (
+              <div className={own.compareSkillList}>
+                {commonSkills.map(skill => (
+                  <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                ))}
+              </div>
+            ) : <p className={styles.muted}>{cmp.noCommon}</p>}
+          </article>
+        </div>
+      </section>
+    </>}
+    <p className={styles.muted}><a href={professionsHref}>{text.allProfessions}</a></p>
   </main>
 }
 
@@ -87,6 +303,7 @@ export default function ProfessionPage({ page }) {
   const selectCompany = company => setCompanySearch({ value: company, nonce: Date.now() })
   const profession = professionFromPage(page)
   const market = useMarket(profession, 30)
+  if (page === 'professions/compare') return <ProfessionCompare />
   if (!profession) return <ProfessionIndex />
   const text = t.shell.professionPage
   const marketText = t.shell.marketPage
