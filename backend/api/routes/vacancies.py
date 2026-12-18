@@ -2,16 +2,18 @@
 from datetime import datetime, time, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest
-from api.schemas.responses import MarketResponse, VacancyMatchesResponse
+from api.auth import require_user
+from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
 from application.junior_market import junior_market
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_pages import professions_overview, salary_summary
 from application.vacancy_matches import match_vacancies
+from application.weekly_summary import weekly_summary
 from core.logging import log_failure
 from infrastructure import database
 
@@ -36,6 +38,20 @@ def vacancy_matches(request: VacancyMatchRequest):
         log_failure('Vacancy matches', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
     return {'profession': request.profession, 'days': WINDOW.days, **match_vacancies(rows, request.skills, request.country)}
+
+
+@router.get('/account/weekly', response_model=WeeklySummaryResponse, response_model_exclude_unset=True)
+def account_weekly(user=Depends(require_user)):
+    """New vacancies this week that fit the signed-in user's latest result; `profile: false` when there is none."""
+    try:
+        profile = database.latest_profile(user['id'])
+        if profile is None:
+            return {'profile': False}
+        rows = market_vacancies.open_postings(profile['profession'])
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Weekly summary', error)
+        raise HTTPException(503, 'Vacancies are unavailable right now.') from None
+    return {'profile': True, **weekly_summary(rows, profile['profession'], profile['skills'], COUNTRY)}
 
 
 LevelFilter = Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']

@@ -118,6 +118,7 @@ class VacancyMatch(BaseModel):
     worldwide: bool
     is_remote: bool = True
     location_country: str | None = None
+    eligibility: Literal['kz', 'worldwide', 'kz_listed'] | None = None  # why a resident of Kazakhstan can apply
     published_at: datetime | None = None
     matched_skills: list[str]
     missing_skills: list[str]
@@ -148,6 +149,25 @@ class VacancyMatchesResponse(BaseModel):
     market: MarketProfile
     # Counts of the same vacancies: seniority (junior, middle, senior, lead, unknown), place (country, remote), sources.
     breakdown: dict[str, dict[str, int]] = {}
+
+
+class WeeklyLearn(BaseModel):
+    skill: str
+    unlocks: int  # new vacancies this week where it is the only missing skill
+
+
+class WeeklySummaryResponse(BaseModel):
+    profile: bool  # false: the user has no saved result yet, and nothing else is returned
+    profession: str | None = None
+    days: int | None = None
+    since: date | None = None
+    new: int = 0  # the profession's open vacancies first seen this week
+    ready: int = 0
+    almost: int = 0
+    in_country: int = 0
+    remote: int = 0
+    vacancies: list[VacancyMatch] = []
+    learn: WeeklyLearn | None = None
 
 
 class MarketDay(BaseModel):

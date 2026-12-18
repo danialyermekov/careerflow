@@ -211,3 +211,9 @@
 .assistantActionButtons .assistantActionDismiss { background: transparent; color: var(--text-2); border-color: transparent; }
 .assistantActionStatus { color: var(--text-2) !important; }
 .assistantTool { margin: 0 0 4px; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text-2); }
+
+/* Account: the week's new vacancies */
+.weeklySummary .weeklyHeadline { font-size: var(--text-ui); font-weight: 600; color: var(--text); }
+.weeklyList { list-style: none; padding: 0; margin: 0 0 10px; }
+.betaCard .weeklyList li { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); }
+.betaCard .weeklyList li:last-child { border-bottom: 0; }
