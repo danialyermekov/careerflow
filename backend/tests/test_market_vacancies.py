@@ -26,7 +26,7 @@ def test_lists_postings_open_on_the_latest_day_newest_first_with_filters():
     assert [item['title'] for item in market.get(None, None, 'junior', 0, 20)['items']] == ['Intern', 'Junior Analyst']
     assert market.get(None, 'remote', 'junior', 0, 20)['total'] == 1
     page = market.get(None, None, None, 2, 1)
-    assert page == {'total': 4, 'offset': 2, 'items': [page['items'][0]]} and page['items'][0]['title'] == 'Junior Analyst'
+    assert page == {'total': 4, 'offset': 2, 'cities': [], 'items': [page['items'][0]]} and page['items'][0]['title'] == 'Junior Analyst'
     assert calls == [None]  # cached
 
 
@@ -128,6 +128,13 @@ def test_city_work_format_all_levels_and_published_after_filters(client, monkeyp
     # City filter normalizes Russian/English names.
     astana = client.get('/market/vacancies', params={'city': 'Астана'}).json()
     assert [i['title'] for i in astana['items']] == ['Junior Office Astana', 'Team Lead Astana']
+    # The city picker's options ignore the chosen city but follow every other filter.
+    assert astana['cities'] == [{'city': 'astana', 'count': 2}, {'city': 'almaty', 'count': 1}]
+    assert client.get('/market/vacancies', params={'work_format': 'hybrid'}).json()['cities'] == [
+        {'city': 'almaty', 'count': 1}, {'city': 'astana', 'count': 1}]
+    matched = client.post('/market/vacancies/match', json={'skills': ['python'], 'city': 'almaty', 'work_format': 'hybrid'}).json()
+    assert [i['title'] for i in matched['items']] == ['Middle Hybrid Almaty']
+    assert matched['cities'] == [{'city': 'almaty', 'count': 1}, {'city': 'astana', 'count': 1}]
 
     # Work format filter (including fallback to 'remote' when DB work_format is None and is_remote=True).
     office = client.get('/market/vacancies', params={'city': 'astana', 'work_format': 'office'}).json()

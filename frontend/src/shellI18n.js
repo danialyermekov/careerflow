@@ -375,6 +375,7 @@ const marketPage = {
     ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
     vacanciesTitle: 'Open vacancies', vacanciesCount: n => `${n} open now · newest first`, showMore: n => `Show ${n} more`, showLess: 'Show fewer',
     searchLabel: 'Search vacancies', searchPlaceholder: 'Title or company', withSalary: 'With salary', sourceLabel: 'Source', allSources: 'All sources',
+    cityLabel: 'City', allCities: 'All cities', formatLabel: 'Work format', anyFormat: 'Any format', formats: { office: 'Office', hybrid: 'Hybrid', remote: 'Remote' },
     skillMatch: {
       title: 'Match with your skills',
       placeholder: 'Add a skill (Python, SQL, React…)',
@@ -416,6 +417,7 @@ const marketPage = {
     ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
     vacanciesTitle: 'Открытые вакансии', vacanciesCount: n => `${n} открыто сейчас · сначала новые`, showMore: n => `Показать ещё ${n}`, showLess: 'Свернуть',
     searchLabel: 'Поиск по вакансиям', searchPlaceholder: 'Название или компания', withSalary: 'С зарплатой', sourceLabel: 'Источник', allSources: 'Все источники',
+    cityLabel: 'Город', allCities: 'Все города', formatLabel: 'Формат работы', anyFormat: 'Любой формат', formats: { office: 'Офис', hybrid: 'Гибрид', remote: 'Удалённо' },
     skillMatch: {
       title: 'Подбор по вашим навыкам',
       placeholder: 'Добавить навык (Python, SQL, React…)',
@@ -457,6 +459,7 @@ const marketPage = {
     ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
     vacanciesTitle: 'Ашық бос орындар', vacanciesCount: n => `Қазір ${n} ашық · алдымен жаңалары`, showMore: n => `Тағы ${n} көрсету`, showLess: 'Жасыру',
     searchLabel: 'Бос орындарды іздеу', searchPlaceholder: 'Атауы немесе компания', withSalary: 'Жалақысы көрсетілген', sourceLabel: 'Дереккөз', allSources: 'Барлық дереккөздер',
+    cityLabel: 'Қала', allCities: 'Барлық қалалар', formatLabel: 'Жұмыс форматы', anyFormat: 'Кез келген формат', formats: { office: 'Кеңсе', hybrid: 'Гибрид', remote: 'Қашықтан' },
     skillMatch: {
       title: 'Дағдыларыңыз бойынша іріктеу',
       placeholder: 'Дағды қосу (Python, SQL, React…)',

@@ -290,7 +290,7 @@ export async function getMarketSalaries(profession) {
 }
 
 // Open postings counted on the market page, newest first: { total, offset, items }.
-export async function getMarketVacancies({ profession, place, level, q, hasSalary, source, offset = 0, limit = 20 } = {}) {
+export async function getMarketVacancies({ profession, place, level, q, hasSalary, source, city, workFormat, offset = 0, limit = 20 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   if (profession) query.set('profession', profession)
   if (place) query.set('place', place)
@@ -298,13 +298,15 @@ export async function getMarketVacancies({ profession, place, level, q, hasSalar
   if (q && q.trim()) query.set('q', q.trim())
   if (hasSalary) query.set('has_salary', 'true')
   if (source) query.set('source', source)
+  if (city) query.set('city', city)
+  if (workFormat) query.set('work_format', workFormat)
   const res = await fetch(`${BASE}/market/vacancies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 // Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
-export async function matchMarketVacancies({ skills = [], profession, place, level, q, hasSalary, source, bucket = 'all', offset = 0, limit = 20 } = {}) {
+export async function matchMarketVacancies({ skills = [], profession, place, level, q, hasSalary, source, city, workFormat, bucket = 'all', offset = 0, limit = 20 } = {}) {
   const body = {
     skills,
     bucket,
@@ -316,6 +318,8 @@ export async function matchMarketVacancies({ skills = [], profession, place, lev
     ...(q && q.trim() ? { q: q.trim() } : {}),
     ...(hasSalary ? { has_salary: true } : {}),
     ...(source ? { source } : {}),
+    ...(city ? { city } : {}),
+    ...(workFormat ? { work_format: workFormat } : {}),
   }
   const res = await fetch(`${BASE}/market/vacancies/match`, {
     method: 'POST',

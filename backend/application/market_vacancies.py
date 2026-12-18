@@ -4,6 +4,7 @@ A posting is listed when it was seen on the latest collected day, like the "open
 (application/market_history.py), so the list and the count agree.
 """
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 
@@ -64,6 +65,14 @@ class MarketVacancies:
             rows = [row for row in rows if _aware(row.get('published_at') or row['first_seen_at']) > cutoff]
         return rows
 
+    def cities(self, profession: str | None, place: str | None, level: str | None, **filters) -> list[dict]:
+        """Cities of the postings matching every filter but the city, most vacancies first: the city picker's
+        options, so it never offers a city with nothing to show."""
+        counts = Counter(row.get('location_city') for row in self._filtered(profession, place, level, **filters))
+        counts.pop(None, None)
+        counts.pop('', None)
+        return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+
     def get(
         self,
         profession: str | None,
@@ -83,7 +92,9 @@ class MarketVacancies:
             city=city, work_format=work_format, published_after=published_after,
         )
         page = rows[offset:offset + limit]
-        return {'total': len(rows), 'offset': offset, 'items': [
+        cities = self.cities(profession, place, level, q=q, has_salary=has_salary, source=source,
+                             work_format=work_format, published_after=published_after)
+        return {'total': len(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
@@ -157,6 +168,8 @@ class MarketVacancies:
             'total': len(selected),
             'offset': offset,
             'counts': counts,
+            'cities': self.cities(profession, place, level, q=q, has_salary=has_salary, source=source,
+                                  work_format=work_format, published_after=published_after),
             'items': [
                 {
                     **{field: row.get(field) for field in PUBLIC_FIELDS},
