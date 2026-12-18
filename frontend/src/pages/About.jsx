@@ -8,6 +8,7 @@ export default function About({ onExploreAdvisor }) {
     <header className="publicHeading"><div><h1>{text.about}</h1><p>{text.betaNote}</p></div></header>
     <section className="publicSection"><h2>{text.whatTitle}</h2><p>{text.whatText}</p></section>
     <section className="publicSection"><h2>{text.howTitle}</h2><ol>{text.howSteps.map(step => <li key={step}>{step}</li>)}</ol><p className="publicNote">{text.limitation}</p></section>
+    <section className="publicSection" id="methodology"><h2>{text.methodTitle}</h2><ul>{text.methodItems.map(item => <li key={item}>{item}</li>)}</ul></section>
     <section className="publicSection"><h2>{text.technology}</h2><ul className="technologyList">{technologies.map(name => <li key={name}>{name}</li>)}</ul></section>
     <section className="publicSection"><h2>{text.developerTitle}</h2><h3>Danial Yermekov</h3><p className="publicNote">{text.developerRole}</p><p>{text.developerText}</p>
       <p className="publicLinks"><a href="https://github.com/danialyermekov" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/danial-yermekov/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></p>

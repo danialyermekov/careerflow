@@ -121,8 +121,9 @@ export default function MarketPage() {
         <div data-muted={place === 'remote' || undefined}><dt>{text.country}</dt><dd>{count(data.snapshot.country)}</dd></div>
         <div data-muted={place === 'country' || undefined}><dt>{text.remote}</dt><dd>{count(data.snapshot.remote)}</dd></div>
       </dl>
+      {data.updated && <p className={styles.muted}>{text.statsBase(count(data.snapshot.open), formatDay(String(data.updated).slice(0, 10), lang))}</p>}
       <section className={styles.card}>
-        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} />
+        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes} />
       </section>
       {shortHistory && <p className={styles.muted}>{text.shortHistory(formatDay(comparedFrom, lang))}</p>}
 
@@ -161,6 +162,6 @@ export default function MarketPage() {
         <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
       </section>
     </>}
-    <p className={styles.muted}>{text.sourcesNote}</p>
+    <p className={styles.muted}>{text.sourcesNote} <a href="/about#methodology">{text.methodLink}</a></p>
   </main>
 }

@@ -52,9 +52,22 @@ def test_a_source_joining_inside_the_window_moves_the_comparison_to_its_first_da
     assert build(totals, skills, {}, 30, {'hh': D3})['compared_from'] == D3
 
 
+def test_charts_mark_days_when_a_source_joined_or_the_rules_changed():
+    from application.market_history import chart_notes
+    from ingestion.classify import RULES_SINCE
+    days = [RULES_SINCE - timedelta(days=offset) for offset in range(5, -1, -1)]
+    notes = chart_notes(days, {'freehire': days[0] - timedelta(days=40), 'hh': days[2]})
+    assert notes == [{'day': days[2], 'kind': 'source', 'source': 'hh'},
+                     {'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
+    # A change on the first shown day is not a jump inside the chart.
+    assert chart_notes(days[2:], {'hh': days[2]}) == [{'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
+    assert chart_notes([], {'hh': days[2]}) == []
+
+
 def test_build_without_history():
     assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None,
-                                             'series': [], 'professions': [], 'skills': [], 'snapshot': {'open': 0}}
+                                             'series': [], 'professions': [], 'skills': [], 'snapshot': {'open': 0},
+                                             'notes': []}
 
 
 def test_history_is_cached_per_profession_and_window():

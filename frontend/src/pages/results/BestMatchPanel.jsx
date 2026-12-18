@@ -201,7 +201,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
         <span>{text.rankIndex}</span>
       </div>
       <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} />
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} />
       </div>
     </section>
 

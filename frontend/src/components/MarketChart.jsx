@@ -20,8 +20,11 @@ export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }
 
 export const formatCount = (value, lang) => formatNumber(value, lang, { maximumFractionDigits: 0 })
 
+const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
+
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
-export default function MarketChart({ series, title, countedSince }) {
+// `notes` mark days when counts jump for a reason other than the market (a new source, new counting rules).
+export default function MarketChart({ series, title, countedSince, notes = [] }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
@@ -69,6 +72,9 @@ export default function MarketChart({ series, title, countedSince }) {
   const yTop = PAD.top
   const yMid = (PAD.top + (HEIGHT - PAD.bottom)) / 2
   const yBot = HEIGHT - PAD.bottom
+  const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
+    .filter(note => note.index > 0)
+  const noteText = note => note.kind === 'rules' ? text.chartNoteRules : text.chartNoteSource(SOURCE_NAMES[note.source] || note.source)
 
   return (
     <figure className={styles.chart}>
@@ -93,6 +99,8 @@ export default function MarketChart({ series, title, countedSince }) {
               {counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
               {rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
               {counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
+              {marks.map(note => <line key={`${note.day}-${note.kind}-${note.source}`} className={styles.noteLine}
+                x1={x(note.index)} x2={x(note.index)} y1={yTop} y2={yBot} vectorEffect="non-scaling-stroke" />)}
               <line className={styles.cursor} x1={x(shown)} x2={x(shown)} y1={yTop} y2={yBot} vectorEffect="non-scaling-stroke" />
             </svg>
             <span className={styles.dot} style={{ left: `${x(shown) / WIDTH * 100}%`, top: `${y(point.open) / HEIGHT * 100}%` }} aria-hidden="true" />
@@ -104,6 +112,10 @@ export default function MarketChart({ series, title, countedSince }) {
           </div>
         </div>
       </div>
+      {marks.length > 0 && <ul className={styles.notes}>{marks.map(note =>
+        <li key={`${note.day}-${note.kind}-${note.source}`}>
+          <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
+        </li>)}</ul>}
       {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), series.some(item => item.reconstructed) && text.chartReconstructed].filter(Boolean).join(' · ')}</p>}
     </figure>
   )

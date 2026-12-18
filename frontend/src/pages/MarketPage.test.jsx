@@ -39,6 +39,8 @@ test('shows today, the daily line and per-skill shares with readable names', asy
   const text = translations.en.shell.marketPage
   expect(container.querySelector('h1').textContent).toBe(text.title)
   expect([...container.querySelectorAll('dd')].map(node => node.textContent)).toEqual(['3,645', '553', '3,092'])
+  expect(container.textContent).toContain(text.statsBase('3,645', 'December 17'))
+  expect(container.querySelector('a[href="/about#methodology"]').textContent).toBe(text.methodLink)
   const skills = container.querySelector('[aria-labelledby="market-skills"]')
   expect([...skills.querySelectorAll('tbody th')].map(node => node.textContent)).toEqual(['SQL', 'CI/CD'])
   expect(skills.textContent).toContain('22%')

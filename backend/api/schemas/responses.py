@@ -178,6 +178,12 @@ class MarketSnapshot(BaseModel):
     sources: dict[str, int]
 
 
+class MarketNote(BaseModel):
+    day: date
+    kind: Literal['source', 'rules']  # a source was first collected, or the counting rules changed
+    source: str | None = None
+
+
 class MarketResponse(BaseModel):
     country: str
     profession: str | None = None
@@ -191,6 +197,7 @@ class MarketResponse(BaseModel):
     professions: list[MarketProfession]
     skills: list[MarketSkillTrend]
     snapshot: MarketSnapshot
+    notes: list[MarketNote] = []
 
 
 class CoursesResponse(BaseModel):

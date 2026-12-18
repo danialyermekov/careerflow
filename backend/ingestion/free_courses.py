@@ -439,6 +439,7 @@ OFF_TOPIC: dict[str, tuple[str, ...]] = {
     'sap': ('сертифицированных sap', 'sap-certified', 'sap certified'),
     'microsoft 365': ('copilot',),
     'postgresql': ('оптимизац', 'optimization'),
+    'jira': ('service management',),  # a help-desk product, not the tracker teams plan work in
 }
 
 

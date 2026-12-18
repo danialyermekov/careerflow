@@ -87,7 +87,7 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
     series = [by_day[day] for day in sorted(by_day)]
     if not series:
         return {'days': days, 'updated': None, 'counted_since': None, 'compared_from': None, 'series': [],
-                'professions': [], 'skills': [], 'snapshot': snapshot}
+                'professions': [], 'skills': [], 'snapshot': snapshot, 'notes': []}
     last = series[-1]['day']
     counted = [point['day'] for point in series if not point['reconstructed']]
     base = comparable_day(series, sources_since or {})
@@ -100,7 +100,20 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
         'professions': _professions(professions, [point['day'] for point in series], base),
         'skills': _skills(skills, base, last, by_day[base]['open'], by_day[last]['open']),
         'snapshot': snapshot,
+        'notes': chart_notes([point['day'] for point in series], sources_since or {}),
     }
+
+
+def chart_notes(days: list[date], sources_since: dict[str, date]) -> list[dict]:
+    """Days inside the series where counts jump for a reason other than the market: a source was first collected
+    (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_SINCE). Charts mark them."""
+    if not days:
+        return []
+    notes = [{'day': joined, 'kind': 'source', 'source': source}
+             for source, joined in sources_since.items() if days[0] < joined <= days[-1]]
+    if days[0] < RULES_SINCE <= days[-1]:
+        notes.append({'day': RULES_SINCE, 'kind': 'rules', 'source': None})
+    return sorted(notes, key=lambda note: (note['day'], note['kind'], note['source'] or ''))
 
 
 def comparable_day(series: list[dict], sources_since: dict[str, date]) -> date:

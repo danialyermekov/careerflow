@@ -87,3 +87,19 @@ test('counts agree with each language', () => {
     expect(Object.keys(translations[lang].shell).sort()).toEqual(Object.keys(translations.en.shell).sort())
   }
 })
+
+test.each(['en', 'ru', 'kk'])('the chart marks days when a source joined or the rules changed in %s', async lang => {
+  const text = translations[lang].shell
+  const series = [
+    { day: '2026-12-17', open: 3440, new: 0, reconstructed: false },
+    { day: '2026-12-18', open: 2992, new: 0, reconstructed: false },
+    { day: '2026-12-19', open: 2200, new: 0, reconstructed: false },
+  ]
+  const notes = [{ day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null },
+    { day: '2026-12-17', kind: 'source', source: 'freehire' }]
+  await render(<MarketChart series={series} title="Open" countedSince="2026-12-17" notes={notes} />, lang)
+  expect(container.querySelectorAll('svg line[class*="noteLine"]')).toHaveLength(2)
+  expect(container.textContent).toContain(text.chartNoteSource('hh.kz'))
+  expect(container.textContent).toContain(text.chartNoteRules)
+  expect(container.textContent).not.toContain(text.chartNoteSource('freehire.me'))
+})
