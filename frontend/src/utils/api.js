@@ -296,6 +296,29 @@ export async function getMarketVacancies({ profession, place, level, q, hasSalar
   return res.json()
 }
 
+// Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
+export async function matchMarketVacancies({ skills = [], profession, place, level, q, hasSalary, source, bucket = 'all', offset = 0, limit = 20 } = {}) {
+  const body = {
+    skills,
+    bucket,
+    offset,
+    limit,
+    ...(profession ? { profession } : {}),
+    ...(place ? { place } : {}),
+    ...(level ? { level } : {}),
+    ...(q && q.trim() ? { q: q.trim() } : {}),
+    ...(hasSalary ? { has_salary: true } : {}),
+    ...(source ? { source } : {}),
+  }
+  const res = await fetch(`${BASE}/market/vacancies/match`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 export async function getMarketProfessions() {
   const res = await fetch(`${BASE}/market/professions`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })

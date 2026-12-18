@@ -13,8 +13,9 @@ import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
 const PHONE_ROWS = 5
+const DESKTOP_ROWS = 10
 const PLACES = ['', 'country', 'remote']
-const LEVELS = ['', 'junior']
+const LEVELS = ['', 'junior', 'junior-1-3']
 
 // Filters live in the address so a filtered view can be shared: /market?place=country&level=junior.
 function initialFilter(name, allowed) {
@@ -41,8 +42,13 @@ export default function MarketPage() {
   // On a phone the two lists show their first rows only (CSS), until the button opens them.
   const [opened, setOpened] = useState(() => new Set())
   const openList = list => setOpened(previous => new Set([...previous, list]))
-  const moreRows = (list, rows) => rows > PHONE_ROWS && !opened.has(list)
-    ? <button type="button" className={styles.phoneMore} onClick={() => openList(list)}>{text.showMore(rows - PHONE_ROWS)}</button> : null
+  const moreRows = (list, rows) => {
+    if (opened.has(list)) return null
+    return <>
+      {rows > PHONE_ROWS && <button type="button" className={styles.phoneMore} onClick={() => openList(list)}>{text.showMore(rows - PHONE_ROWS)}</button>}
+      {rows > DESKTOP_ROWS && <button type="button" className={styles.desktopMore} onClick={() => openList(list)}>{text.showMore(rows - DESKTOP_ROWS)}</button>}
+    </>
+  }
   const filtered = !!(place || level)
   const overall = useMarket('', days)
   // The whole unfiltered market is already loaded for the profession list; other views load on their own.
@@ -103,7 +109,7 @@ export default function MarketPage() {
           {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
         </div></div>}
     </div>
-    {level === 'junior' && <p className={styles.muted}>{text.juniorNote} <a href="/juniors">{t.shell.juniorsPage.title} →</a></p>}
+    {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={level === 'junior-1-3' ? '/juniors?experience=1-3' : '/juniors'}>{t.shell.juniorsPage.title} →</a></p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
@@ -112,8 +118,8 @@ export default function MarketPage() {
     {data && <>
       <dl className={styles.stats}>
         <div><dt>{text.open}</dt><dd>{count(data.snapshot.open)}</dd></div>
-        <div><dt>{text.country}</dt><dd>{count(data.snapshot.country)}</dd></div>
-        <div><dt>{text.remote}</dt><dd>{count(data.snapshot.remote)}</dd></div>
+        <div data-muted={place === 'remote' || undefined}><dt>{text.country}</dt><dd>{count(data.snapshot.country)}</dd></div>
+        <div data-muted={place === 'country' || undefined}><dt>{text.remote}</dt><dd>{count(data.snapshot.remote)}</dd></div>
       </dl>
       <section className={styles.card}>
         <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} />
@@ -123,7 +129,7 @@ export default function MarketPage() {
       <div className={styles.grid}>
         {!profession && <section className={styles.card} aria-labelledby="market-professions">
           <h2 id="market-professions">{text.professionsTitle}</h2>
-          <table className={styles.table} data-collapsed={!opened.has('professions') || undefined}>
+          <table className={styles.table} data-collapsed={!opened.has('professions') || undefined} data-desktop-collapsed={!opened.has('professions') && data.professions.length > DESKTOP_ROWS ? 'true' : undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a></th>
@@ -136,7 +142,7 @@ export default function MarketPage() {
         </section>}
         <section className={styles.card} aria-labelledby="market-skills">
           <h2 id="market-skills">{text.skillsTitle}</h2>
-          <table className={styles.table} data-collapsed={!opened.has('skills') || undefined}>
+          <table className={styles.table} data-collapsed={!opened.has('skills') || undefined} data-desktop-collapsed={!opened.has('skills') && data.skills.length > DESKTOP_ROWS ? 'true' : undefined}>
             <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share}</th>{showSkillChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.skills.map(row => <tr key={row.skill}>
               <th scope="row">{skillLabel(row.skill)}</th>

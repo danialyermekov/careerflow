@@ -3,6 +3,7 @@ import { track } from '../utils/usage'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
+import { rememberProfileSkills } from '../utils/userSkills'
 import styles from './Results.module.css'
 import { getScoreBreakdown, isLiveScoring, formatMatchScore, formatNumber, formatDate } from '../utils/scoring'
 import { isDemoSession } from '../utils/demoProfile'
@@ -798,6 +799,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [tab])
   const resultHeading = useRef(null)
   useEffect(() => { resultHeading.current?.focus({ preventScroll: true }) }, [results.session_id])
+  useEffect(() => {
+    if (Array.isArray(results?._formData?.skills) && results._formData.skills.length) {
+      rememberProfileSkills(results._formData.skills)
+    }
+  }, [results])
   const [advisorMode, setAdvisorMode] = useState(llmProvider ? 'byok' : 'preview')
   const [doneSkills, setDoneSkills] = useState(new Set())
   // Skills asked to come first (assistant action), ahead of the plan's own order.

@@ -107,23 +107,23 @@ export default function JuniorsPage() {
           </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
         </section>
       </div>
-      <div className={`${styles.grid} ${styles.gridEven}`}>
-        <section className={styles.card} aria-labelledby="juniors-salaries">
-          <h2 id="juniors-salaries">{text.salaryTitle}</h2>
-          {data.salary.groups.length ? data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
+      <section className={styles.card} aria-labelledby="juniors-salaries">
+        <h2 id="juniors-salaries">{text.salaryTitle}</h2>
+        {data.salary.groups.length ? <div className={own.salaryGrid}>
+          {data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
             <p className={own.median}>{money(group.median, group.currency, lang)} <span>{t.shell.professionPage.salaryPerMonth}, {t.shell.professionPage.salaryMedian}</span></p>
             <p>{t.shell.professionPage.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
             <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open))}</p>
-          </div>) : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary))}</p>}
-        </section>
-        {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
-          <h2 id="juniors-companies">{text.companiesTitle}</h2>
-          <Rows rows={data.companies} limit={COMPANIES_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
-            <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
-            <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
-          </table>}</Rows>
-        </section>}
-      </div>
+          </div>)}
+        </div> : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary))}</p>}
+      </section>
+      {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
+        <h2 id="juniors-companies">{text.companiesTitle}</h2>
+        <Rows rows={data.companies} limit={COMPANIES_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
+          <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
+          <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
+        </table>}</Rows>
+      </section>}
       <MarketVacancyList profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} />
       <TelegramFollow juniors />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
