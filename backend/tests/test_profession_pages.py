@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from api.routes import site
-from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, profession_slug, salary_summary
+from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, profession_slug, professions_overview, salary_summary
 from ingestion.classify import PROFESSION_RULES
 
 NOW = datetime(2026, 12, 16, 6, tzinfo=timezone.utc)
@@ -54,3 +54,28 @@ def test_salaries_endpoint(client, monkeypatch):
     body = client.get('/market/salaries', params={'profession': 'Data Analyst'}).json()
     assert body['profession'] == 'Data Analyst' and body['groups'][0]['median'] == 2000
     assert client.get('/market/salaries').status_code == 422
+
+
+def test_professions_overview_and_endpoint(client, monkeypatch):
+    from api.routes import vacancies
+    rows = [
+        *[posting(2000, profession='Data Analyst',
+                  skills=['sql', 'python', 'powerbi'] if idx < MIN_SAMPLE - 1 else ['sql', 'excel'],
+                  seniority='Entry-level' if idx < 2 else 'Senior') for idx in range(MIN_SAMPLE)],
+        posting(None, profession='QA Engineer', skills=['selenium', 'python'], seniority='Entry-level'),
+    ]
+    overview = professions_overview(rows)
+    by_name = {item['profession']: item for item in overview}
+    da = by_name['Data Analyst']
+    assert da['open'] == MIN_SAMPLE
+    assert da['junior'] == 2 and da['junior_share'] == round(2 / MIN_SAMPLE, 3)
+    assert da['salary']['median'] == 2000 and da['salary']['currency'] == 'USD'
+    assert len(da['top_skills']) == 3 and 'sql' in da['top_skills']
+    assert by_name['QA Engineer']['salary'] is None and by_name['QA Engineer']['junior_share'] == 1.0
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: rows)
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    body = client.get('/market/professions').json()
+    assert body['country'] == 'KZ'
+    assert body['items'][0]['profession'] == 'Data Analyst'
+    assert len(body['items']) == len(PROFESSION_RULES)

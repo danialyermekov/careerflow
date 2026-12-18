@@ -19,7 +19,8 @@
 .topicNumber { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-3); font-size: 11px; }
 .topics button[data-complete] .topicNumber { border-color: transparent; background: var(--data-positive); color: var(--bg); }
 .topicCount { color: var(--text-3); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
-.topic { display: grid; gap: var(--space-6); min-width: 0; }
+.topic { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); min-width: 0; }
+.topic > section { min-width: 0; }
 .topic h2 { margin: 0 0 8px; font-size: var(--text-h2, 1.5rem); font-weight: 650; line-height: var(--leading-heading); outline: none; scroll-margin-top: 96px; }
 .topic header p { max-width: var(--measure); margin: 0; color: var(--text-2); line-height: var(--leading-body); }
 .topic h3 { margin: 0 0 12px; font-size: var(--text-h3); font-weight: 650; }
@@ -42,6 +43,10 @@
 .taskActions, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .pager { justify-content: space-between; }
 .taskActions button, .pager button { min-height: var(--control-md); padding: 0 16px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: inherit; font-size: var(--text-ui); font-weight: 550; cursor: pointer; scroll-margin-top: 96px; }
+.taskActions button:disabled { opacity: .5; cursor: not-allowed; }
+.hintBox { padding: 10px 12px; border-left: 2px solid var(--border-hover); border-radius: var(--radius-xs); background: var(--bg); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
+.solutionBox { display: grid; gap: 6px; min-width: 0; }
+.solutionBox pre { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.45; }
 .pager .primary { margin-left: auto; }
 button.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-contrast); }
 button.primary:hover:not(:disabled) { background: var(--primary-hover); }
@@ -52,11 +57,11 @@ button:disabled { opacity: .6; cursor: progress; }
 .result table { border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; }
 .result th, .result td { padding: 6px 12px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .result th { color: var(--text-3); font-weight: 550; }
-.database { min-width: 0; padding: var(--space-4) var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.database summary { cursor: pointer; font-weight: 650; }
-.database p { max-width: var(--measure); color: var(--text-2); line-height: var(--leading-body); }
-.database h3 { margin: 16px 0 8px; font-size: var(--text-ui); color: var(--text-3); }
-.database pre { margin: 0 0 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--bg); overflow-x: auto; font-size: 13px; }
+.database { min-width: 0; margin-bottom: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.database summary { cursor: pointer; font-weight: 600; font-size: var(--text-ui); color: var(--text); }
+.database p { max-width: var(--measure); margin: 8px 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
+.database h3, .database h4 { margin: 12px 0 6px; font-size: var(--text-caption); color: var(--text-3); font-weight: 600; }
+.database pre { margin: 0 0 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg); overflow-x: auto; font-size: 12px; line-height: 1.45; }
 .muted { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); }
 @media (max-width: 860px) {
   .page { padding-top: 32px; }

@@ -271,12 +271,21 @@ export async function getMarketSalaries(profession) {
 }
 
 // Open postings counted on the market page, newest first: { total, offset, items }.
-export async function getMarketVacancies({ profession, place, level, offset = 0, limit = 20 } = {}) {
+export async function getMarketVacancies({ profession, place, level, q, hasSalary, source, offset = 0, limit = 20 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   if (profession) query.set('profession', profession)
   if (place) query.set('place', place)
   if (level) query.set('level', level)
+  if (q && q.trim()) query.set('q', q.trim())
+  if (hasSalary) query.set('has_salary', 'true')
+  if (source) query.set('source', source)
   const res = await fetch(`${BASE}/market/vacancies?${query}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+export async function getMarketProfessions() {
+  const res = await fetch(`${BASE}/market/professions`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -284,6 +293,13 @@ export async function getMarketVacancies({ profession, place, level, offset = 0,
 // A learning plan: topics, free materials and practice tasks with their expected results (never the solutions).
 export async function getLearningPlan(skill, lang) {
   const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+// Reference solution for one practice task, fetched only when the learner asks after an attempt.
+export async function getLearningTaskSolution(skill, taskId) {
+  const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}/tasks/${encodeURIComponent(taskId)}/solution`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }

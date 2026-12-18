@@ -45,3 +45,28 @@ def test_endpoint(client, monkeypatch):
     assert client.get('/market/vacancies').json()['total'] == 3
     assert client.get('/market/vacancies', params={'level': 'invalid'}).status_code == 422
     assert client.get('/market/vacancies', params={'limit': 500}).status_code == 422
+
+
+def test_search_salary_and_source_filters_paginate_on_the_server(client, monkeypatch):
+    from api.routes import vacancies
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Senior Data Analyst', company='Kaspi.kz', source='hh', salary_min=800000, salary_max=1000000, salary_currency='KZT', salary_period='month', days_ago=1),
+        posting('BI Analyst', company='Kaspi Bank', source='freehire', salary_min=None, salary_max=None, days_ago=2),
+        posting('Data Analyst', company='Halyk', source='hh', salary_min=600000, salary_max=None, salary_currency='KZT', salary_period='month', days_ago=3),
+        posting('Analytics Engineer', company='Remote Corp', source='himalayas', salary_min=70000, salary_max=90000, salary_currency='USD', salary_period='annual', days_ago=4),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    by_company = client.get('/market/vacancies', params={'q': 'kaspi'}).json()
+    assert by_company['total'] == 2
+    assert [item['title'] for item in by_company['items']] == ['Senior Data Analyst', 'BI Analyst']
+
+    by_title_and_salary = client.get('/market/vacancies', params={'q': 'analyst', 'has_salary': 'true'}).json()
+    assert by_title_and_salary['total'] == 2
+    assert [item['company'] for item in by_title_and_salary['items']] == ['Kaspi.kz', 'Halyk']
+
+    by_source_page2 = client.get('/market/vacancies', params={'source': 'hh', 'limit': 1, 'offset': 1}).json()
+    assert by_source_page2['total'] == 2
+    assert [item['company'] for item in by_source_page2['items']] == ['Halyk']
+
+    assert client.get('/market/vacancies', params={'source': 'unknown'}).status_code == 422
