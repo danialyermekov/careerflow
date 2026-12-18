@@ -199,16 +199,22 @@ class MarketHistory:
         days: int = 30,
         skills_filter: tuple[str, ...] = (),
         limit: int = 10,
+        place: str | None = None,
+        level: str | None = None,
     ) -> dict:
-        """Daily open counts and shares per skill from `vacancy_daily` over `days`."""
-        key = ('skills_history', profession, days, skills_filter, limit)
+        """Daily open counts and shares per skill from `vacancy_daily` (or postings when filtered by place/level)."""
+        key = ('skills_history', profession, days, place, level, skills_filter, limit)
         with self._lock:
             cached = self._cache.get(key)
             if cached and cached[0] > self._clock():
                 return cached[1]
         today = self._today()
         since = today - timedelta(days=days - 1)
-        totals, skill_rows, _ = self._load(profession, since)
+        if (place or level) and self._load_postings is not None:
+            rows = segment(self._load_postings(since), self._country, profession, place, level)
+            totals, skill_rows, _ = counted_tables(rows, self._country, since, today)
+        else:
+            totals, skill_rows, _ = self._load(profession, since)
         result = build_skills_history(
             totals,
             skill_rows,
@@ -247,6 +253,7 @@ def build_skills_history(
             'dates': [],
             'totals': [],
             'reconstructed': [],
+            'notes': [],
             'skills': [],
         }
 
@@ -296,5 +303,6 @@ def build_skills_history(
         'dates': ordered_days,
         'totals': [pt['open'] for pt in series],
         'reconstructed': [pt['reconstructed'] for pt in series],
+        'notes': chart_notes(ordered_days, sources_since or {}),
         'skills': items,
     }

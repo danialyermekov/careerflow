@@ -5,9 +5,9 @@ import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import { useMarket } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { skillLabel } from '../components/VacancyMatches'
 import MarketVacancyList from '../components/MarketVacancyList'
 import HiringCompanies from '../components/HiringCompanies'
+import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionPath } from '../data/professionPages'
 import styles from './MarketPage.module.css'
@@ -73,7 +73,6 @@ export default function MarketPage() {
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
   const signed = value => `${value > 0 ? '+' : ''}${count(value)}`
-  const pointsOf = value => Math.round(value * 1000) / 10
   const since = data?.counted_since
   // Changes are measured from the first comparable day the server names: not a reconstructed day, and not before
   // a newly connected source (hh.kz), whose postings would otherwise read as market growth.
@@ -144,19 +143,20 @@ export default function MarketPage() {
           {moreRows('professions', data.professions.length)}
           {showProfessionChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         </section>}
-        <section className={styles.card} aria-labelledby="market-skills">
-          <h2 id="market-skills">{text.skillsTitle}</h2>
-          <table className={styles.table} data-collapsed={!opened.has('skills') || undefined} data-desktop-collapsed={!opened.has('skills') && data.skills.length > DESKTOP_ROWS ? 'true' : undefined}>
-            <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share}</th>{showSkillChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
-            <tbody>{data.skills.map(row => <tr key={row.skill}>
-              <th scope="row">{skillLabel(row.skill)}</th>
-              <td><span className={styles.bar} aria-hidden="true"><i style={{ width: `${Math.round(row.share * 100)}%` }} /></span>{Math.round(row.share * 100)}%</td>
-              {showSkillChange && <td data-change={Math.sign(pointsOf(row.change))}>{text.points(pointsOf(row.change))}</td>}
-            </tr>)}</tbody>
-          </table>
-          {moreRows('skills', data.skills.length)}
-          {showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
-        </section>
+        <SkillTrendsCard
+          id="market-skills"
+          title={text.skillsTitle}
+          skills={data.skills}
+          showChange={showSkillChange}
+          days={days}
+          profession={profession || null}
+          place={place}
+          level={level}
+          collapsedPhone={!opened.has('skills')}
+          collapsedDesktop={!opened.has('skills') && data.skills.length > DESKTOP_ROWS}
+          moreRows={moreRows('skills', data.skills.length)}
+          changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
+        />
       </div>
       <HiringCompanies profession={profession || null} place={place} level={level} onSelectCompany={selectCompany} />
       <MarketVacancyList profession={profession || null} place={place || null} level={level || null} externalSearch={companySearch} />
