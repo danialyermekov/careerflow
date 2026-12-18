@@ -133,3 +133,27 @@ test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab c
   expect(container.textContent).toContain(pagText.showing('1', '10', '14'))
   expect(container.textContent).toContain('almost-1')
 })
+
+test.each(['en', 'ru', 'kk'])('renders column headers, nothing-to-learn label, visible learn prefix and full company title in %s', async lang => {
+  const longCompany = 'Very Long International Analytics And Engineering Corporation LLC'
+  api.getVacancyMatches.mockResolvedValue({
+    profession: 'Data Analyst', total: 2, days: 30, almost: [],
+    ready: [
+      job('analyst', { company: longCompany, missing_skills: [] }),
+      job('bi-analyst', { company: 'Kaspi', missing_skills: ['power bi'] }),
+    ],
+  })
+  await render(lang)
+  const cols = translations[lang].shell.columns
+  const vac = translations[lang].vacancies
+  const head = container.querySelector('.tableHead')
+  expect(head.textContent).toContain(cols.title)
+  expect(head.textContent).toContain(cols.place)
+  expect(head.textContent).toContain(cols.missing)
+  expect(head.textContent).toContain(cols.source)
+  expect(container.textContent).toContain(vac.nothingToLearn)
+  expect(container.textContent).toContain(`${vac.learn}:`)
+  const companyEl = container.querySelector(`span[title="${longCompany}"]`)
+  expect(companyEl).not.toBeNull()
+  expect(companyEl.textContent).toBe(longCompany)
+})

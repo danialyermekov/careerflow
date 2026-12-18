@@ -24,11 +24,11 @@
 .stats { display: flex; flex-wrap: wrap; padding: 0; }
 .stat { flex: 1 1 0; }
 .chartCell { flex: 1.8 1 0; min-width: 260px; }
-.stat, .chartCell { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: var(--space-6); min-width: 0; }
+.stat, .chartCell { display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: var(--space-6); min-width: 0; }
+.chartCell { justify-content: center; }
 .stat + .stat, .chartCell { border-left: 1px solid var(--border); }
 .stat strong { font-family: var(--font-sans); font-size: var(--text-metric); font-weight: 650; line-height: var(--leading-tight); letter-spacing: -0.02em; color: var(--text); }
-.stat[data-main="true"] strong { font-size: var(--text-metric-lg); }
-.stat strong.index { font-size: var(--text-h2); color: var(--text-2); }
+.stat strong.index { color: var(--text-2); }
 .stat span { font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); }
 .inlineLink { padding: 0; border: 0; background: none; color: var(--text-2); font-family: inherit; font-size: inherit; line-height: inherit; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; cursor: pointer; }
 .inlineLink:hover { color: var(--text); }
