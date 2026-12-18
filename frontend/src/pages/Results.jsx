@@ -1889,11 +1889,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
         crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
-          <button type="button" className={styles.barButton} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
+          <button type="button" className={`${styles.barButton} ${styles.assistantBarBtn}`} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span>{t.shell.assistant}</span>
+            <span className={styles.assistantLabel}>{t.shell.assistant}</span>
           </button>
-          <button type="button" className={styles.barButton} onClick={handleShare}>
+          <button type="button" className={`${styles.barButton} ${styles.desktopShareBtn}`} onClick={handleShare}>
             {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
           <div className={styles.actionsDisclosure} ref={moreMenu}>
@@ -1901,6 +1901,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {t.shell.more}
           </button>
           {moreOpen && <div className={styles.actionsMenu} role="menu" onClick={event => { if (event.target.closest('button:not(:disabled)')) setMoreOpen(false) }}>
+          <button type="button" className={`${styles.actionBtn} ${styles.mobileShareBtn}`} onClick={handleShare}>{copied === 'share' ? t.results.copied : t.shell.share}</button>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); setTimeout(() => feedbackSection.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0) }}>{t.product.shareFeedback}</button>
           <button type="button" className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>
             <CheckIcon size={14}/>

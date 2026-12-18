@@ -40,8 +40,6 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
       <aside className={styles.sidebar} aria-label={t.nav.title} data-open={menuOpen}>
         <div className={styles.brand}>
           <a href="/" aria-label={t.nav.title} onClick={event => { if (onHome) { event.preventDefault(); onHome() } }}><BrandLogo /></a>
-          <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={menuId}
-            onClick={() => setMenuOpen(open => !open)}>{text.menu}</button>
         </div>
         <div className={styles.nav}>{nav}
           {!!links.length && <nav className={styles.siteLinks} aria-label={text.siteLinks}>
@@ -76,7 +74,16 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             <nav className={styles.crumbs} aria-label={text.results}>
               <ol>{crumbs.filter(Boolean).map((crumb, index) => <li key={index} aria-current={index === crumbs.length - 1 ? 'page' : undefined}>{crumb}</li>)}</ol>
             </nav>
-            <div className={styles.actions}>{actions}</div>
+            <div className={styles.actions}>
+              {actions}
+              <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls={menuId}
+                aria-label={text.menu} onClick={() => setMenuOpen(open => !open)}>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+                <span className={styles.menuLabel}>{text.menu}</span>
+              </button>
+            </div>
           </div>
         </header>
         <main className={styles.content}>{children}</main>
