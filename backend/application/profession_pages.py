@@ -10,8 +10,11 @@ too much to convert honestly. A posting with a range counts by its midpoint. A c
 MIN_SAMPLE postings to be shown, so one generous posting cannot pass for the profession's salary.
 """
 import re
+from collections import Counter
+from collections.abc import Iterable
 from statistics import median
 
+from domain.postings import is_junior
 from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
@@ -60,3 +63,31 @@ def salary_summary(rows: list[dict]) -> dict:
     groups.sort(key=lambda group: (-group['count'], group['currency']))
     return {'open': len(rows), 'with_salary': sum(len(amounts) for amounts in by_currency.values()),
             'period': 'month', 'groups': groups}
+
+
+def professions_overview(rows: Iterable[dict]) -> list[dict]:
+    """Per-profession summary over already-loaded open postings: open count, median monthly salary (if enough
+    postings state one), junior share and top 3 required skills."""
+    by_profession: dict[str, list[dict]] = {name: [] for name in PROFESSIONS_BY_SLUG.values()}
+    for row in rows:
+        profession = row.get('profession')
+        if profession in by_profession:
+            by_profession[profession].append(row)
+    items = []
+    for name, prof_rows in by_profession.items():
+        open_count = len(prof_rows)
+        junior_count = sum(1 for row in prof_rows if is_junior(row))
+        skills = Counter(skill for row in prof_rows for skill in set(row.get('skills') or []))
+        top_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))[:3]]
+        salary_groups = salary_summary(prof_rows)['groups'] if open_count else []
+        items.append({
+            'profession': name,
+            'slug': profession_slug(name),
+            'open': open_count,
+            'junior': junior_count,
+            'junior_share': round(junior_count / open_count, 3) if open_count else None,
+            'top_skills': top_skills,
+            'salary': salary_groups[0] if salary_groups else None,
+        })
+    items.sort(key=lambda item: (-item['open'], item['profession']))
+    return items

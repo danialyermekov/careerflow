@@ -32,8 +32,17 @@ class MarketVacancies:
         self._cache[profession] = (self.clock(), current)
         return current
 
-    def get(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int) -> dict:
+    def get(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int,
+            q: str | None = None, has_salary: bool = False, source: str | None = None) -> dict:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
+        query = (q or '').strip().lower()
+        if query:
+            rows = [row for row in rows
+                    if query in (row.get('title') or '').lower() or query in (row.get('company') or '').lower()]
+        if has_salary:
+            rows = [row for row in rows if (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0]
+        if source:
+            rows = [row for row in rows if row.get('source') == source]
         page = rows[offset:offset + limit]
         return {'total': len(rows), 'offset': offset, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS}, 'profession': row['profession'],

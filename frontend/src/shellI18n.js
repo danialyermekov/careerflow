@@ -364,6 +364,7 @@ const marketPage = {
     emptyFiltered: 'No open vacancies match these filters right now.',
     ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
     vacanciesTitle: 'Open vacancies', vacanciesCount: n => `${n} open now · newest first`, showMore: n => `Show ${n} more`,
+    searchLabel: 'Search vacancies', searchPlaceholder: 'Title or company', withSalary: 'With salary', sourceLabel: 'Source', allSources: 'All sources',
   },
   ru: {
     title: 'IT-вакансии, доступные из Казахстана',
@@ -384,6 +385,7 @@ const marketPage = {
     emptyFiltered: 'Сейчас нет открытых вакансий с такими фильтрами.',
     ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
     vacanciesTitle: 'Открытые вакансии', vacanciesCount: n => `${n} открыто сейчас · сначала новые`, showMore: n => `Показать ещё ${n}`,
+    searchLabel: 'Поиск по вакансиям', searchPlaceholder: 'Название или компания', withSalary: 'С зарплатой', sourceLabel: 'Источник', allSources: 'Все источники',
   },
   kk: {
     title: 'Қазақстаннан қолжетімді IT бос орындары',
@@ -404,6 +406,7 @@ const marketPage = {
     emptyFiltered: 'Қазір бұл сүзгілерге сай ашық бос орын жоқ.',
     ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
     vacanciesTitle: 'Ашық бос орындар', vacanciesCount: n => `Қазір ${n} ашық · алдымен жаңалары`, showMore: n => `Тағы ${n} көрсету`,
+    searchLabel: 'Бос орындарды іздеу', searchPlaceholder: 'Атауы немесе компания', withSalary: 'Жалақысы көрсетілген', sourceLabel: 'Дереккөз', allSources: 'Барлық дереккөздер',
   },
 }
 
@@ -425,7 +428,10 @@ const professionPage = {
     salaryError: 'Salaries could not be loaded right now.',
     marketLink: 'Filter this profession on the market page',
     allProfessions: 'All professions',
-    openCount: n => `${n} open`,
+    openCount: n => `${n} open now`,
+    juniorShare: pct => `${pct}% junior`,
+    medianShort: amount => `${amount}/mo`,
+    topSkillsLabel: 'Top skills',
   },
   ru: {
     indexTitle: 'IT-профессии в Казахстане',
@@ -444,7 +450,10 @@ const professionPage = {
     salaryError: 'Не удалось загрузить зарплаты.',
     marketLink: 'Открыть профессию на странице рынка',
     allProfessions: 'Все профессии',
-    openCount: n => `${n} открыто`,
+    openCount: n => `${n} открыто сейчас`,
+    juniorShare: pct => `${pct}% джуниорам`,
+    medianShort: amount => `${amount}/мес.`,
+    topSkillsLabel: 'Топ навыков',
   },
   kk: {
     indexTitle: 'Қазақстандағы IT мамандықтары',
@@ -463,7 +472,10 @@ const professionPage = {
     salaryError: 'Жалақыны қазір жүктеу мүмкін болмады.',
     marketLink: 'Мамандықты нарық бетінде ашу',
     allProfessions: 'Барлық мамандықтар',
-    openCount: n => `${n} ашық`,
+    openCount: n => `қазір ${n} ашық`,
+    juniorShare: pct => `${pct}% джуниорларға`,
+    medianShort: amount => `${amount}/ай`,
+    topSkillsLabel: 'Негізгі дағдылар',
   },
 }
 
