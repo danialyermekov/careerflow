@@ -268,7 +268,7 @@ export const translations = {
       titleStart: 'Which IT profession fits your stack ', titleEnd: '—\u00A0judged by the requirements of real vacancies',
       subtitle: 'Compare your profile with IT professions from current vacancies, inspect the ranking signals, and explore a learning roadmap.',
       recommendationAccess: 'No account or AI key required for recommendations', guestNote: 'Guest results are temporary: they expire after two hours or a server restart.',
-      methodology: 'Explore Methodology',
+      methodology: 'Explore methodology',
       previewTitle: 'Interactive Product Preview', previewIntro: 'The live demo calculates recommendations for this sample profile. Inspect its ranking, signals and learning roadmap.',
       previewPending: 'Your strongest career track', previewNote: 'No recommendation has been calculated yet. The live demo uses the recommendation service; its results are not preset.',
       sampleProfile: 'Sample profile', demoInput: 'Demo input · Not a real user',

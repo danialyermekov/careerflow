@@ -95,6 +95,7 @@
 
 /* Account recommendation history list */
 .accountHistoryList { list-style: none; padding: 0 !important; margin: 14px 0 0 !important; border-top: 1px solid var(--border); }
+.betaCard .accountHistoryRow { max-width: none; }
 .accountHistoryRow { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 12px 10px; margin: 0 -10px !important; border-bottom: 1px solid var(--border); border-radius: var(--radius-sm); transition: background var(--transition); }
 .accountHistoryRow:last-child { border-bottom: 0; }
 .accountHistoryRow:hover { background: var(--bg-tertiary); }
