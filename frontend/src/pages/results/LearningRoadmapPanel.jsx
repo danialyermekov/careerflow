@@ -1,6 +1,7 @@
 import { useAuth } from '../../context/AuthContext'
 import { track } from '../../utils/usage'
 import { useApplications } from '../../utils/useApplications'
+import { formatDay } from '../../components/MarketChart'
 import styles from '../Results.module.css'
 
 // Plan steps and vacancy skills spell some names differently ("powerbi" / "power bi"), so compare without separators.
@@ -34,6 +35,22 @@ export function stepMeta(step, demand, t) {
   return parts.join(' · ')
 }
 
+export const PACE_OPTIONS = [3, 5, 10]
+const localDay = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+
+// The day each open step should be done by when the learner studies `weeklyHours` a week from `today`; null when
+// a step's hours are unknown (no learning path), since a date would then be a guess.
+export function stepDates(open, weeklyHours, today = new Date()) {
+  if (!weeklyHours || !open.length || open.some(entry => !entry.step?.hours)) return null
+  let hours = 0
+  return new Map(open.map(entry => {
+    hours += entry.step.hours
+    const day = new Date(today)
+    day.setDate(day.getDate() + Math.ceil(hours / weeklyHours * 7))
+    return [entry, localDay(day)]
+  }))
+}
+
 function Practice({ skill, t }) {
   const name = String(skill).toLowerCase()
   if (name !== 'sql' && name !== 'python') return null
@@ -45,7 +62,8 @@ function Practice({ skill, t }) {
 }
 
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, onToggleSkill, t, formatSkill,
-  demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, pace, priority }) {
+  demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, priority,
+  lang = 'en', weeklyHours = null, onWeeklyHours, remind = null, project = null }) {
   const percentage = total ? Math.round(completed / total * 100) : 0
   const demandOf = skill => (demand || []).find(row => skillKey(row.skill) === skillKey(skill))
   // Skills the user's rejected applications required and their latest analysis lacks (application tracker).
@@ -64,6 +82,8 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   const numberOf = new Map(steps.map((entry, index) => [entry, index + 1]))
   const totalHours = steps.reduce((sum, entry) => sum + (entry.step?.hours || 0), 0)
   const lastReady = pathData?.steps?.length ? pathData.steps[pathData.steps.length - 1].ready_after : null
+  const dates = stepDates(open, weeklyHours)
+  const dueOf = entry => dates?.get(entry) ? t.plan.dueBy(formatDay(dates.get(entry), lang)) : null
 
   const fromRejections = open.filter(({ item }) => rejectionsOf(item.skill))
     .sort((a, b) => rejectionsOf(b.item.skill) - rejectionsOf(a.item.skill))
@@ -77,7 +97,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   </label>
   const badges = entry => <>
     {rejectionsOf(entry.item.skill) > 0 && <span className={styles.skillRejectionMeta}>{t.applications.planBadge(rejectionsOf(entry.item.skill))}</span>}
-    {pace?.dateOf?.(entry) && <span className={styles.planDue}>{pace.dateOf(entry)}</span>}
+    {dueOf(entry) && <span className={styles.planDue}>{dueOf(entry)}</span>}
   </>
 
   return <section className={styles.learningPanel} aria-labelledby="learning-roadmap-title">
@@ -97,7 +117,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       </div>
       {path?.loading && <p>{t.plan.loading}</p>}
       {pathData && pathData.total > 0 && lastReady != null && <p className={styles.planSummary}>
-        {t.plan.summary(pathData.ready_before, lastReady, pathData.total)}{totalHours > 0 && ` ${t.plan.totalHours(totalHours)}.`}
+        {t.plan.summary(pathData.ready_before, lastReady, pathData.total)}{totalHours > 0 && ` ${t.plan.totalHours(totalHours)}`}
         <small>{t.plan.readyNote}</small>
       </p>}
       {path?.error && <p>{t.plan.unordered}</p>}
@@ -108,7 +128,23 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           {onShowVacancies && <> <button type="button" className={styles.inlineLink} onClick={onShowVacancies}>{t.plan.seeVacancies} →</button></>}
         </>}
       </p>}
-      {pace?.control}
+      {onWeeklyHours && open.length > 0 && <div className={styles.planPace}>
+        <label>
+          <span>{t.plan.paceLabel}</span>
+          <select value={weeklyHours || ''} onChange={event => onWeeklyHours(event.target.value ? Number(event.target.value) : null)}>
+            <option value="">{t.plan.paceNone}</option>
+            {PACE_OPTIONS.map(hours => <option key={hours} value={hours}>{t.plan.paceOption(hours)}</option>)}
+          </select>
+        </label>
+        {dates && <p>{t.plan.finishBy(formatDay(dates.get(open[open.length - 1]), lang))}</p>}
+        {remind && <div className={styles.planRemind}>
+          <label>
+            <input type="checkbox" checked={remind.on} onChange={event => remind.set(event.target.checked)} />
+            <span>{t.plan.remind}</span>
+          </label>
+          <small>{t.plan.remindNote} <a href="/#applications">{t.plan.remindLink} →</a></small>
+        </div>}
+      </div>}
     </section>}
 
     {fromRejections.length > 0 && <section className={styles.rejectionPanel} aria-labelledby="learning-rejections-title">
@@ -146,6 +182,14 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
         </div>
       </li>)}
     </ol>}
+
+    {project && total > 0 && <section className={styles.planProject} aria-labelledby="plan-project-title">
+      <p className={styles.planNowLabel}>{t.plan.projectLabel}</p>
+      <h3 id="plan-project-title">{project.title}</h3>
+      <p>{project.brief}</p>
+      <p className={styles.planStepMeta}>{t.plan.projectSkills}: {project.skills.map(formatSkill).join(', ')}</p>
+      <small>{t.plan.projectNote}</small>
+    </section>}
 
     {done.length > 0 && <section className={styles.planDone} aria-labelledby="plan-done-title">
       <h3 id="plan-done-title">{t.plan.completedTitle}</h3>

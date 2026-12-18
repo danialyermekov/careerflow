@@ -107,6 +107,10 @@ TEXT = {
         'not_linked': 'This chat is not linked to an account.',
         'remind_applied': 'A week since you applied: <b>{title}</b>{company}. Any answer?',
         'remind_interview': 'A week since the interview: <b>{title}</b>{company}. How did it go?',
+        'plan_next': '<b>Plan for {profession}</b>: {done} of {total} steps done.\nNext step: <b>{skill}</b>, about {hours} h{gain}.{pace}',
+        'plan_gain': ', the vacancies you could apply to grow by {n}',
+        'plan_pace': '\nAt {weekly} h a week the rest of the plan takes about {weeks} wk.',
+        'plan_open': 'Open the plan',
         'choices': {'interview': 'Invited to an interview', 'offer': 'Got an offer', 'rejected': 'Rejected', 'no_response': 'No answer, moving on', 'wait': 'Still waiting'},
         'status_names': {'applied': 'Applied', 'interview': 'Interview', 'offer': 'Offer', 'rejected': 'Rejected', 'no_response': 'No answer'},
         'updated': '<b>{title}</b>: {status}. All your applications: {url}',
@@ -144,6 +148,10 @@ TEXT = {
         'not_linked': 'Этот чат не связан с аккаунтом.',
         'remind_applied': 'Неделя с отклика: <b>{title}</b>{company}. Ответили?',
         'remind_interview': 'Неделя после интервью: <b>{title}</b>{company}. Чем закончилось?',
+        'plan_next': '<b>План: {profession}</b>. Выполнено шагов: {done} из {total}.\nСледующий шаг: <b>{skill}</b>, около {hours} ч{gain}.{pace}',
+        'plan_gain': '; вакансий, куда можно откликнуться, станет больше на {n}',
+        'plan_pace': '\nПри {weekly} ч в неделю на остаток плана уйдёт ≈ {weeks} нед.',
+        'plan_open': 'Открыть план',
         'choices': {'interview': 'Позвали на интервью', 'offer': 'Получил оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа, не жду', 'wait': 'Ещё жду'},
         'status_names': {'applied': 'Отправлено', 'interview': 'Интервью', 'offer': 'Оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа'},
         'updated': '<b>{title}</b>: {status}. Все отклики: {url}',
@@ -181,6 +189,10 @@ TEXT = {
         'not_linked': 'Бұл чат аккаунтпен байланыспаған.',
         'remind_applied': 'Өтініштен бері бір апта: <b>{title}</b>{company}. Жауап келді ме?',
         'remind_interview': 'Сұхбаттан бері бір апта: <b>{title}</b>{company}. Немен аяқталды?',
+        'plan_next': '<b>Жоспар: {profession}</b>. Орындалған қадамдар: {done} / {total}.\nКелесі қадам: <b>{skill}</b>, шамамен {hours} сағ{gain}.{pace}',
+        'plan_gain': '; өтініш беруге болатын бос орындар {n}-ге көбейеді',
+        'plan_pace': '\nАптасына {weekly} сағ болса, жоспардың қалғанына ≈ {weeks} апта кетеді.',
+        'plan_open': 'Жоспарды ашу',
         'choices': {'interview': 'Сұхбатқа шақырды', 'offer': 'Ұсыныс алдым', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ, күтпеймін', 'wait': 'Әлі күтемін'},
         'status_names': {'applied': 'Жіберілді', 'interview': 'Сұхбат', 'offer': 'Ұсыныс', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ'},
         'updated': '<b>{title}</b>: {status}. Барлық өтініштер: {url}',
@@ -304,6 +316,20 @@ def reminder_message(chat_id: int, item: dict, lang: str) -> dict:
     buttons = [{'text': text['choices'][status], 'callback_data': f'app:{item["id"]}:{status}'}
                for status in (*NEXT[item['status']], 'wait')]
     return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button] for button in buttons]})
+
+
+def plan_reminder_message(chat_id: int, plan: dict, progress: dict, lang: str, origin: str) -> dict:
+    """The sendMessage call with the next step of a learning plan (application.plan_reminders.next_step)."""
+    text = TEXT[lang]
+    step = progress['step']
+    gain = text['plan_gain'].format(n=step['gain']) if step.get('gain') else ''
+    weekly = progress.get('weekly_hours')
+    pace = text['plan_pace'].format(weekly=weekly, weeks=max(1, -(-progress['hours_left'] // weekly))) if weekly else ''
+    profession = str(LOCAL_NAMES.get(lang, {}).get(plan['profession']) or plan['profession'])
+    body = text['plan_next'].format(profession=html.escape(profession), done=progress['done'], total=progress['total'],
+                                    skill=html.escape(skill_label(step['skill'])), hours=step['hours'], gain=gain, pace=pace)
+    button = {'text': text['plan_open'], 'url': f'{origin}/#results/{plan["session_id"]}'}
+    return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button]]})
 
 
 def _answer_reminder(chat_id: int, message_id: int | None, data: str, lang: str, store: Store) -> dict | None:
