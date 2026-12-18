@@ -36,4 +36,8 @@ def test_progress_preserves_camel_case_and_guest_marker(client, recommendation_r
                 'skillOrders': {'libraries': ['pytorch']}, 'selectedProfession': 'Data Scientist'}
     session = recommendation_response['session_id']
     response = client.put(f'/recommendation/{session}/progress', json=progress)
-    assert response.json() == {'saved': True, 'persistent': False, 'progress': progress}
+    # Fields the request leaves out come back with their defaults.
+    assert response.json() == {'saved': True, 'persistent': False, 'progress': {**progress, 'priority': [], 'weeklyHours': None}}
+    planned = {**progress, 'priority': ['pytorch'], 'weeklyHours': 5}
+    assert client.put(f'/recommendation/{session}/progress', json=planned).json()['progress'] == planned
+    assert client.put(f'/recommendation/{session}/progress', json={**progress, 'weeklyHours': 99}).status_code == 422

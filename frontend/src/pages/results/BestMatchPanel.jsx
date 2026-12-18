@@ -127,7 +127,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 }
 
 export default function BestMatchPanel({ profession, rank, total, isTop, name, t, scoring, vacancies, matches, market,
-  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef,
+  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
   progressImpact, hasMarkedSkills = false, previousVisit = null }) {
   const { lang } = useApp()
   const text = t.shell
@@ -183,7 +183,10 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
           <h2 id="next-step-title">{text.nextStep}</h2>
-          <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>
+          {planNext ? <div className={styles.nextText}>
+            <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
+            {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
+          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>}
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href="/learn">{t.shell.practiceSql} →</a>}

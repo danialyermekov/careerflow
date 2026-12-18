@@ -138,6 +138,18 @@ export async function saveRoadmapProgress(sessionId, progress) {
   return res.json()
 }
 
+// The plan's missing skills as one path ordered by vacancies opened per hour of study.
+export async function getLearningPath(profession, skills, lang = 'en', { country = 'KZ', signal } = {}) {
+  const res = await fetch(`${BASE}/recommendation/learning-path`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profession, skills, lang, country }),
+    signal,
+  })
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res.json()
+}
+
 export async function getProgressImpact(profession, skills, doneSkills, { country = 'KZ', signal } = {}) {
   const res = await fetch(`${BASE}/recommendation/progress-impact`, {
     method: 'POST',

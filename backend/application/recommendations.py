@@ -8,6 +8,7 @@ from uuid import uuid4
 from sqlalchemy.exc import SQLAlchemyError
 
 from application import market_profiles
+from application.learning_path import learning_path
 from application.runtime import Runtime
 from application.vacancy_matches import canonical_skills, match_vacancies
 from domain.ranking import (
@@ -121,6 +122,26 @@ class RecommendationService:
             'courses': courses_ms,
         }
         return result, timings
+
+    def learning_path(self, profession: str, skills: list[str], *, lang: str = 'en',
+                      country: str = market_profiles.COUNTRY) -> dict[str, Any]:
+        """The profession's missing skills as one ordered path (application.learning_path)."""
+        empty = {'profession': profession, 'total': 0, 'ready_before': 0, 'steps': []}
+        profiles = self.runtime.get('market').get()
+        if not profiles or profession not in profiles:
+            return empty
+        gap = market_profiles.roadmap(profiles[profession], canonical_skills(skills))['gap']
+        steps = [(category, skill) for category, group in gap.items() for skill in group]
+        try:
+            rows = database.list_recent_vacancies(
+                profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS))
+        except (SQLAlchemyError, RuntimeError):
+            rows = []
+        stored = database.get_skill_courses([skill for _, skill in steps], lang) or {}
+
+        def main_course(skill: str) -> dict | None:
+            return next((course for course in stored.get(skill) or [] if course.get('price_type') != 'paid'), None)
+        return {'profession': profession, **learning_path(rows, skills, steps, main_course)}
 
     def evaluate_progress(
         self,

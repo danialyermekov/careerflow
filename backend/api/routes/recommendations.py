@@ -8,11 +8,12 @@ from api.auth import optional_user, require_user
 from api.dependencies import get_course_finder, get_recommendation_service
 from api.routes.usage import track
 from api.schemas.requests import (
-    CourseFilterPreferencesRequest, CourseFilterRequest, ProgressImpactRequest, RoadmapProgressRequest, StudentProfile,
+    CourseFilterPreferencesRequest, CourseFilterRequest, LearningPathRequest, ProgressImpactRequest, RoadmapProgressRequest,
+    StudentProfile,
 )
 from api.schemas.responses import (
-    CoursesResponse, DeletedResponse, FiltersResponse, HistoryResponse, ProgressImpactResponse, ProgressResponse,
-    RecommendationResponse, RecommendationStateResponse, ResumeResponse,
+    CoursesResponse, DeletedResponse, FiltersResponse, HistoryResponse, LearningPathResponse, ProgressImpactResponse,
+    ProgressResponse, RecommendationResponse, RecommendationStateResponse, ResumeResponse,
 )
 from application.recommendations import RecommendationService
 from core.errors import ServiceError
@@ -109,6 +110,20 @@ def recommendation_progress_impact(
         raise HTTPException(500, 'Could not recalculate progress impact.') from None
 
 
+@router.post('/recommendation/learning-path', response_model=LearningPathResponse)
+def recommendation_learning_path(
+    payload: LearningPathRequest,
+    service: RecommendationService = Depends(get_recommendation_service),
+):
+    try:
+        return service.learning_path(payload.profession, payload.skills, lang=payload.lang, country=payload.country)
+    except (HTTPException, ServiceError):
+        raise
+    except Exception as error:
+        log_failure('Learning path', error)
+        raise HTTPException(500, 'Could not build the learning path.') from None
+
+
 @router.get('/recommendation/history', response_model=HistoryResponse, response_model_exclude_unset=True)
 def recommendation_history(limit: int = Query(12, ge=1, le=100), user=Depends(require_user)):
     return {'items': database.list_recommendation_history(user_id=user['id'], limit=limit)}
@@ -145,7 +160,7 @@ def save_roadmap_progress(session_id: str, request: RoadmapProgressRequest,
     saved = database.update_recommendation_progress(
         session_id=session_id, user_id=user['id'], done_skills=request.doneSkills,
         category_order=request.categoryOrder, skill_orders=request.skillOrders,
-        selected_profession=request.selectedProfession,
+        selected_profession=request.selectedProfession, priority=request.priority, weekly_hours=request.weeklyHours,
     )
     if not saved.get('saved'):
         raise HTTPException(404, 'Recommendation session not found.')
