@@ -15,6 +15,8 @@ import { salaryText, skillLabel } from './VacancyMatches'
 import { SkeletonLines } from './Skeleton'
 import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
+import { cityName } from '../data/cities'
+import { formatNumber } from '../utils/scoring'
 
 const PAGE = 20
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
@@ -40,6 +42,10 @@ export default function MarketVacancyList({ profession, place, level }) {
   const [q, setQ] = useState('')
   const [hasSalary, setHasSalary] = useState(false)
   const [source, setSource] = useState('')
+  const [chosenCity, setCity] = useState('')
+  // Remote vacancies have no city: a city chosen before switching to remote does not apply.
+  const city = place === 'remote' ? '' : chosenCity
+  const [workFormat, setWorkFormat] = useState('')
 
   const [profileSkills, setProfileSkills] = useState([])
   const [skills, setSkills] = useState(() => readMarketSkillsOverride() || [])
@@ -47,7 +53,7 @@ export default function MarketVacancyList({ profession, place, level }) {
   const [skillInput, setSkillInput] = useState('')
   const [acOpen, setAcOpen] = useState(false)
   const [bucket, setBucket] = useState('all')
-  const [state, setState] = useState({ status: 'loading', items: [], total: 0, counts: null })
+  const [state, setState] = useState({ status: 'loading', items: [], total: 0, counts: null, cities: [] })
   const acRef = useRef(null)
 
   useEffect(() => {
@@ -125,7 +131,7 @@ export default function MarketVacancyList({ profession, place, level }) {
   const skillsKey = skills.map(s => s.toLowerCase()).join('\u0000')
   const useSkillMatching = skills.length > 0
   const activeBucket = useSkillMatching ? bucket : 'all'
-  const filterKey = `${profession || ''}\u0001${place || ''}\u0001${level || ''}\u0001${q}\u0001${hasSalary ? '1' : '0'}\u0001${source}\u0001${skillsKey}\u0001${activeBucket}`
+  const filterKey = `${profession || ''}\u0001${place || ''}\u0001${level || ''}\u0001${q}\u0001${hasSalary ? '1' : '0'}\u0001${source}\u0001${city}\u0001${workFormat}\u0001${skillsKey}\u0001${activeBucket}`
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
   const offset = paging.key === filterKey ? paging.offset : 0
 
@@ -137,6 +143,8 @@ export default function MarketVacancyList({ profession, place, level }) {
       ...(q ? { q } : {}),
       ...(hasSalary ? { hasSalary: true } : {}),
       ...(source ? { source } : {}),
+      ...(city ? { city } : {}),
+      ...(workFormat ? { workFormat } : {}),
     }
     const request = useSkillMatching
       ? matchMarketVacancies({ ...params, skills, bucket: activeBucket })
@@ -146,15 +154,18 @@ export default function MarketVacancyList({ profession, place, level }) {
         status: 'done',
         total: data.total,
         counts: data.counts || null,
+        cities: data.cities || [],
         items: offset ? [...previous.items, ...data.items] : data.items,
       })))
       .catch(() => active && setState(previous => ({ ...previous, status: 'error' })))
     return () => { active = false }
-  }, [profession, place, level, q, hasSalary, source, skillsKey, activeBucket, offset, useSkillMatching])
+  }, [profession, place, level, q, hasSalary, source, city, workFormat, skillsKey, activeBucket, offset, useSkillMatching])
 
   const name = value => t.professions[value] || value
   const { items, total, counts, status } = state
-  if (status === 'error' && !items.length && !q && !hasSalary && !source && !useSkillMatching) return null
+  if (status === 'error' && !items.length && !q && !hasSalary && !source && !city && !workFormat && !useSkillMatching) return null
+  // The chosen city stays an option even when the other filters leave it without vacancies.
+  const cityOptions = city && !state.cities.some(item => item.city === city) ? [{ city, count: 0 }, ...state.cities] : state.cities
 
   const canPullProfile = profileSkills.length > 0 && !sameSkillSet(skills, profileSkills)
 
@@ -230,6 +241,16 @@ export default function MarketVacancyList({ profession, place, level }) {
         <option value="">{text.allSources}</option>
         {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
       </select>
+      {(cityOptions.length > 0 || city) && place !== 'remote' && (
+        <select className={styles.jobSelect} aria-label={text.cityLabel} value={city} onChange={event => setCity(event.target.value)}>
+          <option value="">{text.allCities}</option>
+          {cityOptions.map(item => <option key={item.city} value={item.city}>{cityName(item.city, lang)} ({formatNumber(item.count, lang)})</option>)}
+        </select>
+      )}
+      <select className={styles.jobSelect} aria-label={text.formatLabel} value={workFormat} onChange={event => setWorkFormat(event.target.value)}>
+        <option value="">{text.anyFormat}</option>
+        {['office', 'hybrid', 'remote'].map(key => <option key={key} value={key}>{text.formats[key]}</option>)}
+      </select>
       <label className={styles.jobCheck}>
         <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
         <span>{text.withSalary}</span>
@@ -247,6 +268,7 @@ export default function MarketVacancyList({ profession, place, level }) {
             onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
           <p className={styles.jobMeta}>{[job.company, !profession && name(job.profession),
             text.eligibility[job.eligibility] || (job.location_country === 'KZ' ? text.places.country : text.places.remote),
+            job.location_city && cityName(job.location_city, lang), job.work_format !== 'remote' && text.formats[job.work_format],
             salary,
             job.published_at && formatDay(job.published_at.slice(0, 10), lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}</p>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>

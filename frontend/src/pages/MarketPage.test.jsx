@@ -287,3 +287,24 @@ test('landing links all 20 profession cards to /professions/<slug>', async () =>
   expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
   expect(links.map(link => link.getAttribute('href'))).toContain('/professions/ui-ux-designer')
 })
+
+test('vacancies filter by a city from the server\'s options and by work format, like the CLI', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockImplementation(async params => ({
+    total: 1, offset: 0, cities: [{ city: 'almaty', count: 37 }, { city: 'astana', count: 12 }],
+    items: [job(params.city === 'almaty' ? 'Almaty Analyst' : 'Analyst', { location_country: 'KZ', location_city: 'almaty', work_format: 'hybrid' })],
+  }))
+  await render(<MarketPage />, 'ru')
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  const text = translations.ru.shell.marketPage
+  const citySelect = list.querySelector(`select[aria-label="${text.cityLabel}"]`)
+  expect([...citySelect.options].map(option => option.textContent)).toEqual([text.allCities, 'Алматы (37)', 'Астана (12)'])
+  expect(list.textContent).toContain(`Алматы · ${text.formats.hybrid}`)
+  const change = async (select, value) => act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await change(citySelect, 'almaty')
+  await change(list.querySelector(`select[aria-label="${text.formatLabel}"]`), 'office')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20, city: 'almaty', workFormat: 'office',
+  })
+  expect(list.textContent).toContain('Almaty Analyst')
+})
