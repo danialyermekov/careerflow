@@ -3,9 +3,9 @@ import { useApp } from '../context/AppContext'
 import { KK_MONTHS_LONG, KK_MONTHS_SHORT, formatNumber } from '../utils/scoring'
 import styles from './MarketChart.module.css'
 
-const WIDTH = 320
-const HEIGHT = 72
-const PAD = { top: 8, right: 8, bottom: 8, left: 8 }
+const WIDTH = 360
+const HEIGHT = 104
+const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 
 export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }) => {
   const date = new Date(`${day}T00:00:00`)
@@ -29,10 +29,21 @@ export default function MarketChart({ series, title, countedSince }) {
   const values = series.map(point => point.open)
   const max = Math.max(...values)
   const min = Math.min(...values)
-  const span = max - min || 1
+  // Small margin so flat or gently sloping lines stay proportional, mirroring CLI charts.py.
+  const low = max > min ? Math.max(0, Math.floor(min * 0.94)) : Math.max(0, min - 5)
+  const high = max > min ? Math.max(low + 1, Math.ceil(max * 1.04)) : max + 5
+  const span = high - low || 1
+  const mid = Math.round((max + min) / 2)
   const x = index => series.length === 1 ? WIDTH / 2 : PAD.left + index * (WIDTH - PAD.left - PAD.right) / (series.length - 1)
-  const y = value => max === min ? HEIGHT / 2 : PAD.top + (1 - (value - min) / span) * (HEIGHT - PAD.top - PAD.bottom)
+  const y = value => PAD.top + (1 - (value - low) / span) * (HEIGHT - PAD.top - PAD.bottom)
   const path = points => points.map(([index, value], order) => `${order ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
+  const areaPath = points => {
+    if (points.length < 2) return ''
+    const first = points[0][0]
+    const last = points[points.length - 1][0]
+    const bottom = HEIGHT - PAD.bottom
+    return `${path(points)} L${x(last).toFixed(1)},${bottom} L${x(first).toFixed(1)},${bottom} Z`
+  }
   const firstCounted = series.findIndex(point => !point.reconstructed)
   const split = firstCounted === -1 ? series.length - 1 : firstCounted
   const rebuilt = series.slice(0, split + 1).map((point, index) => [index, point.open])
@@ -53,25 +64,46 @@ export default function MarketChart({ series, title, countedSince }) {
     setActive(Math.max(0, Math.min(series.length - 1, next)))
   }
   const firstDay = formatDay(series[0].day, lang, { day: 'numeric', month: 'short' })
+  const midDay = series.length >= 3 ? formatDay(series[Math.floor(series.length / 2)].day, lang, { day: 'numeric', month: 'short' }) : null
   const lastDay = formatDay(last.day, lang, { day: 'numeric', month: 'short' })
+  const yTop = PAD.top
+  const yMid = (PAD.top + (HEIGHT - PAD.bottom)) / 2
+  const yBot = HEIGHT - PAD.bottom
+
   return (
     <figure className={styles.chart}>
       <figcaption>
-        <span>{title}</span>
-        <strong aria-live="polite">{text.chartPoint(formatDay(point.day, lang, { day: 'numeric', month: 'short' }), formatCount(point.open, lang))}</strong>
+        <span className={styles.title}>{title}</span>
+        <strong className={styles.readout} aria-live="polite">{text.chartPoint(formatDay(point.day, lang, { day: 'numeric', month: 'short' }), formatCount(point.open, lang))}</strong>
       </figcaption>
-      <div className={styles.plot}>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" tabIndex={0}
-        aria-label={`${title}. ${series.map(item => text.chartPoint(formatDay(item.day, lang), item.open)).join('; ')}`}
-        onMouseMove={pick} onMouseLeave={() => setActive(null)} onKeyDown={onKey} onBlur={() => setActive(null)}>
-        <line className={styles.base} x1={PAD.left} x2={WIDTH - PAD.right} y1={HEIGHT - 1} y2={HEIGHT - 1} />
-        {rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
-        {counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
-        <line className={styles.cursor} x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span className={styles.dot} style={{ left: `${x(shown) / WIDTH * 100}%`, top: `${y(point.open) / HEIGHT * 100}%` }} aria-hidden="true" />
+      <div className={styles.frame}>
+        <div className={styles.yAxis} aria-hidden="true">
+          <span>{formatCount(max, lang)}</span>
+          <span>{formatCount(mid, lang)}</span>
+          <span>{formatCount(min, lang)}</span>
+        </div>
+        <div className={styles.plotCol}>
+          <div className={styles.plot}>
+            <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" tabIndex={0}
+              aria-label={`${title}. ${series.map(item => text.chartPoint(formatDay(item.day, lang), item.open)).join('; ')}`}
+              onMouseMove={pick} onMouseLeave={() => setActive(null)} onKeyDown={onKey} onBlur={() => setActive(null)}>
+              <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yTop} y2={yTop} vectorEffect="non-scaling-stroke" />
+              <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yMid} y2={yMid} vectorEffect="non-scaling-stroke" />
+              <line className={styles.base} x1={PAD.left} x2={WIDTH - PAD.right} y1={yBot} y2={yBot} vectorEffect="non-scaling-stroke" />
+              {counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
+              {rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
+              {counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
+              <line className={styles.cursor} x1={x(shown)} x2={x(shown)} y1={yTop} y2={yBot} vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span className={styles.dot} style={{ left: `${x(shown) / WIDTH * 100}%`, top: `${y(point.open) / HEIGHT * 100}%` }} aria-hidden="true" />
+          </div>
+          <div className={styles.axis} aria-hidden="true">
+            <span>{firstDay}</span>
+            {midDay && <span>{midDay}</span>}
+            <span>{lastDay}</span>
+          </div>
+        </div>
       </div>
-      <div className={styles.axis} aria-hidden="true"><span>{firstDay}</span><span>{lastDay}</span></div>
       {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), series.some(item => item.reconstructed) && text.chartReconstructed].filter(Boolean).join(' · ')}</p>}
     </figure>
   )
