@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
-import { getMarketVacancies, matchMarketVacancies } from '../utils/api'
+import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
 import { useApplications } from '../utils/useApplications'
 import { CANONICAL_SKILLS } from '../data/skills'
 import {
@@ -63,6 +63,7 @@ function readInitialUrlFilters() {
     q: '', city: '', workFormat: '', source: '', hasSalary: false,
     freshDays: '', eligibility: '', minSalaryInput: '', minSalaryKzt: null,
     exclude: '', sort: 'newest', missingMax: '', hideApplied: false,
+    newSince: '', searchId: '',
   }
   if (typeof window === 'undefined') return empty
   const params = new URLSearchParams(window.location.search)
@@ -86,10 +87,12 @@ function readInitialUrlFilters() {
   const rawMissing = (params.get('missing_max') || '').trim()
   const missingMax = MISSING_OPTIONS.includes(rawMissing) ? rawMissing : ''
   const hideApplied = ['1', 'true'].includes((params.get('hide_applied') || '').toLowerCase())
+  const newSince = (params.get('new_since') || '').trim()
+  const searchId = (params.get('search_id') || '').trim()
   return {
     q, city, workFormat, source, hasSalary,
     freshDays, eligibility, minSalaryInput, minSalaryKzt,
-    exclude, sort, missingMax, hideApplied,
+    exclude, sort, missingMax, hideApplied, newSince, searchId,
   }
 }
 
@@ -150,10 +153,17 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   const [sort, setSort] = useState(initial.sort)
   const [missingMax, setMissingMax] = useState(initial.missingMax)
   const [hideApplied, setHideApplied] = useState(initial.hideApplied)
+  const [onlyNew, setOnlyNew] = useState(false)
+  const newSince = initial.newSince
+  const searchId = initial.searchId
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [saveName, setSaveName] = useState('')
+  const [saveState, setSaveState] = useState({ status: 'idle', message: '' })
   const [exportOpen, setExportOpen] = useState(false)
   const [exportState, setExportState] = useState({ status: 'idle', error: '' })
+  const markedSeenRef = useRef('')
 
   const [profileSkills, setProfileSkills] = useState([])
   const [skills, setSkills] = useState(() => readMarketSkillsOverride() || [])
@@ -321,6 +331,14 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   const offset = paging.key === filterKey ? paging.offset : 0
 
   useEffect(() => {
+    if (!user || !searchId || markedSeenRef.current === searchId) return
+    markedSeenRef.current = searchId
+    if (typeof markSavedSearchSeen === 'function') {
+      Promise.resolve(markSavedSearchSeen(searchId)).catch(() => {})
+    }
+  }, [user, searchId])
+
+  useEffect(() => {
     let active = true
     setState(previous => ({ ...previous, status: 'loading', items: offset ? previous.items : [] }))
     const params = {
@@ -335,6 +353,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
       ...(exclude ? { exclude } : {}),
       ...(minSalary ? { minSalary } : {}),
       ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
+      ...(newSince ? { newSince } : {}),
     }
     const request = useSkillMatching
       ? matchMarketVacancies({
@@ -373,14 +392,25 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   const name = value => t.professions[value] || value
   const { items, total, counts, status } = state
   const visibleItems = useMemo(() => {
-    if (!appliedKeys || appliedKeys.size === 0) return items
-    return items.filter(job => {
-      if (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) return false
-      if (job.url && appliedKeys.has(`url:${job.url}`)) return false
-      return true
-    })
-  }, [items, appliedKeys])
-  const hiddenAppliedCount = items.length - visibleItems.length
+    let list = items
+    if (appliedKeys && appliedKeys.size > 0) {
+      list = list.filter(job => {
+        if (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) return false
+        if (job.url && appliedKeys.has(`url:${job.url}`)) return false
+        return true
+      })
+    }
+    if (newSince && onlyNew) {
+      list = list.filter(job => Boolean(job.is_new))
+    }
+    return list
+  }, [items, appliedKeys, newSince, onlyNew])
+  const hiddenAppliedCount = appliedKeys && appliedKeys.size > 0
+    ? items.filter(job => (
+        (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) ||
+        (job.url && appliedKeys.has(`url:${job.url}`))
+      )).length
+    : 0
 
   const hasAnyFilter = Boolean(
     q || hasSalary || source || city || workFormat || freshDays || eligibility || minSalary || exclude ||
@@ -445,6 +475,60 @@ export default function MarketVacancyList({ profession, place, level, externalSe
     setHideApplied(false)
   }
 
+  const ss = text.savedSearches
+  const buildDefaultSearchName = () => {
+    const parts = []
+    if (profession) parts.push(name(profession))
+    if (city) parts.push(cityName(city, lang))
+    else if (place && text.places[place]) parts.push(text.places[place])
+    if (workFormat && text.formats[workFormat]) parts.push(text.formats[workFormat])
+    if (level && text.levels[level]) parts.push(text.levels[level])
+    if (q) parts.push(q)
+    if (!parts.length && source) parts.push(SOURCE_NAMES[source] || source)
+    return (parts.join(' · ') || ss.defaultNameAll).slice(0, 80)
+  }
+
+  const openSaveBox = () => {
+    if (!saveOpen) {
+      setSaveName(buildDefaultSearchName())
+      setSaveState({ status: 'idle', message: '' })
+    }
+    setSaveOpen(open => !open)
+  }
+
+  const submitSavedSearch = async event => {
+    event.preventDefault()
+    const cleanName = saveName.trim()
+    if (!cleanName) return
+    setSaveState({ status: 'saving', message: '' })
+    const filters = {
+      ...(profession ? { profession } : {}),
+      ...(place ? { place } : {}),
+      ...(level ? { level } : {}),
+      ...(city ? { city } : {}),
+      ...(workFormat ? { work_format: workFormat } : {}),
+      ...(eligibility ? { eligibility } : {}),
+      ...(freshDays ? { fresh_days: Number(freshDays) } : {}),
+      ...(q ? { q } : {}),
+      ...(exclude ? { exclude } : {}),
+      ...(hasSalary ? { has_salary: true } : {}),
+      ...(minSalary ? { min_salary: minSalary } : {}),
+      ...(source ? { source } : {}),
+      ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
+    }
+    try {
+      await createSavedSearch({ name: cleanName, filters })
+      setSaveState({ status: 'saved', message: ss.savedMsg })
+      track('search_saved', profession ? 'professions' : 'market')
+    } catch (err) {
+      const detail = String(err?.detail || '').toLowerCase()
+      const msg = err?.status === 409
+        ? (detail.includes('up to') ? ss.errorLimit : ss.errorDuplicate)
+        : ss.errorGeneric
+      setSaveState({ status: 'error', message: msg })
+    }
+  }
+
   const exp = text.export
   const runExport = async format => {
     setExportOpen(false)
@@ -504,11 +588,50 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
-      {status !== 'loading' || items.length ? <span className={styles.muted}>
-        {text.vacanciesCount(formatCount(total, lang))}
-        {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
-      </span> : null}
+      <div className={styles.cardHeadRight}>
+        {status !== 'loading' || items.length ? <span className={styles.muted}>
+          {text.vacanciesCount(formatCount(total, lang))}
+          {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
+        </span> : null}
+        <button type="button" className={styles.saveSearchBtn} aria-expanded={saveOpen} onClick={openSaveBox}>
+          {ss.saveBtn}
+        </button>
+      </div>
     </header>
+
+    {saveOpen && <div className={styles.saveSearchBox}>
+      {user ? (
+        saveState.status === 'saved' ? (
+          <div className={styles.saveSearchFeedback}>
+            <span>{saveState.message}</span>
+            <a href="/#account">{ss.viewInAccount} →</a>
+          </div>
+        ) : (
+          <form className={styles.saveSearchForm} onSubmit={submitSavedSearch}>
+            <input
+              type="text"
+              maxLength={80}
+              className={styles.jobInput}
+              aria-label={ss.nameLabel}
+              value={saveName}
+              onChange={event => setSaveName(event.target.value)}
+            />
+            <div className={styles.saveSearchActions}>
+              <button type="submit" className={styles.skillBarBtn} disabled={!saveName.trim() || saveState.status === 'saving'}>
+                {ss.saveSubmit}
+              </button>
+              <button type="button" className={styles.skillBarClear} onClick={() => setSaveOpen(false)}>{ss.cancel}</button>
+            </div>
+            {saveState.status === 'error' && <p className={styles.error} role="alert">{saveState.message}</p>}
+          </form>
+        )
+      ) : (
+        <div className={styles.saveSearchFeedback}>
+          <span>{ss.signInPrompt}</span>
+          <a href="/#login" className={styles.skillBarBtn}>{ss.signInAction}</a>
+        </div>
+      )}
+    </div>}
 
     <div className={styles.skillBar} aria-label={sm.title}>
       <div className={styles.skillBarTop}>
@@ -601,6 +724,10 @@ export default function MarketVacancyList({ profession, place, level, externalSe
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
           <span>{text.withSalary}</span>
         </label>
+        {newSince && <label className={styles.jobCheck}>
+          <input type="checkbox" checked={onlyNew} onChange={event => setOnlyNew(event.target.checked)} />
+          <span>{ss.onlyNew}</span>
+        </label>}
         <button
           type="button"
           className={styles.moreFiltersBtn}
@@ -708,6 +835,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
           <div className={styles.jobRowTop}>
             <a className={styles.jobTitle} href={job.url} target="_blank" rel="noopener noreferrer"
               onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
+            {job.is_new && <span className={styles.jobNewBadge}>{ss.newBadge}</span>}
           </div>
           {(job.company || (!profession && job.profession) || dateText) && <div className={styles.jobCompanyRow}>
             <span className={styles.jobCompanyMeta}>

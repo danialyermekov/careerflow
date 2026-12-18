@@ -221,6 +221,21 @@ og_images = sa.Table('og_images', metadata,
     sa.Column('png', sa.LargeBinary, nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
 
+# Saved market vacancy searches with per-user name uniqueness and optional daily Telegram count alerts.
+saved_searches = sa.Table('saved_searches', metadata,
+    sa.Column('id', uuid_type, primary_key=True),
+    sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), nullable=False),
+    sa.Column('name', sa.String(80), nullable=False),
+    sa.Column('filters', sa.JSON, nullable=False),
+    sa.Column('notify_telegram', sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('last_notified_at', sa.DateTime(timezone=True)),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.UniqueConstraint('user_id', 'name', name='uq_saved_search_user_name'))
+sa.Index('ix_saved_searches_user', saved_searches.c.user_id, saved_searches.c.created_at)
+
+MAX_SAVED_SEARCHES = 10
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -955,3 +970,114 @@ def delete_job_application(application_id: str, user_id: str) -> bool:
             return False
         conn.execute(job_applications.delete().where(job_applications.c.id == row['id']))
         return True
+
+
+def _saved_search_out(row) -> dict:
+    return {
+        'id': str(row['id']),
+        'user_id': str(row['user_id']),
+        'name': row['name'],
+        'filters': dict(row['filters'] or {}),
+        'notify_telegram': bool(row['notify_telegram']),
+        'last_seen_at': _aware(row['last_seen_at']),
+        'last_notified_at': _aware(row['last_notified_at']) if row['last_notified_at'] else None,
+        'created_at': _aware(row['created_at']),
+    }
+
+
+def _owned_saved_search(conn, search_id: str, user_id: str):
+    try:
+        search_id = str(UUID(search_id))
+    except ValueError:
+        return None
+    return conn.execute(
+        sa.select(saved_searches).where(saved_searches.c.id == search_id, saved_searches.c.user_id == user_id)
+    ).mappings().first()
+
+
+def list_saved_searches(user_id: str) -> list[dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            sa.select(saved_searches).where(saved_searches.c.user_id == user_id)
+            .order_by(saved_searches.c.created_at.desc())
+        ).mappings().all()
+    return [_saved_search_out(row) for row in rows]
+
+
+def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram: bool = False) -> tuple[dict | None, str | None]:
+    with get_connection() as conn:
+        count = conn.scalar(sa.select(sa.func.count()).select_from(saved_searches).where(saved_searches.c.user_id == user_id))
+        if (count or 0) >= MAX_SAVED_SEARCHES:
+            return None, 'limit'
+        duplicate = conn.scalar(
+            sa.select(saved_searches.c.id).where(saved_searches.c.user_id == user_id, saved_searches.c.name == name)
+        )
+        if duplicate:
+            return None, 'duplicate'
+        at = now()
+        search_id = str(uuid4())
+        conn.execute(saved_searches.insert().values(
+            id=search_id, user_id=user_id, name=name, filters=filters,
+            notify_telegram=bool(notify_telegram), last_seen_at=at, last_notified_at=None, created_at=at,
+        ))
+        row = conn.execute(sa.select(saved_searches).where(saved_searches.c.id == search_id)).mappings().first()
+    return (_saved_search_out(row), None) if row else (None, 'error')
+
+
+def update_saved_search(search_id: str, user_id: str, changes: dict) -> tuple[dict | None, str | None]:
+    with get_connection() as conn:
+        row = _owned_saved_search(conn, search_id, user_id)
+        if not row:
+            return None, 'not_found'
+        if 'name' in changes and changes['name'] != row['name']:
+            duplicate = conn.scalar(
+                sa.select(saved_searches.c.id).where(
+                    saved_searches.c.user_id == user_id,
+                    saved_searches.c.name == changes['name'],
+                    saved_searches.c.id != row['id'],
+                )
+            )
+            if duplicate:
+                return None, 'duplicate'
+        if changes:
+            conn.execute(saved_searches.update().where(saved_searches.c.id == row['id']).values(**changes))
+        updated = conn.execute(sa.select(saved_searches).where(saved_searches.c.id == row['id'])).mappings().first()
+    return (_saved_search_out(updated), None) if updated else (None, 'not_found')
+
+
+def delete_saved_search(search_id: str, user_id: str) -> bool:
+    with get_connection() as conn:
+        row = _owned_saved_search(conn, search_id, user_id)
+        if not row:
+            return False
+        conn.execute(saved_searches.delete().where(saved_searches.c.id == row['id']))
+        return True
+
+
+def mark_saved_search_seen(search_id: str, user_id: str, at: datetime | None = None) -> dict | None:
+    with get_connection() as conn:
+        row = _owned_saved_search(conn, search_id, user_id)
+        if not row:
+            return None
+        seen_at = at or now()
+        conn.execute(saved_searches.update().where(saved_searches.c.id == row['id']).values(last_seen_at=seen_at))
+        updated = conn.execute(sa.select(saved_searches).where(saved_searches.c.id == row['id'])).mappings().first()
+    return _saved_search_out(updated) if updated else None
+
+
+def list_notifiable_saved_searches(user_ids: list[str]) -> list[dict]:
+    if not user_ids:
+        return []
+    with get_connection() as conn:
+        rows = conn.execute(
+            sa.select(saved_searches).where(
+                saved_searches.c.user_id.in_(user_ids),
+                saved_searches.c.notify_telegram.is_(True),
+            ).order_by(saved_searches.c.created_at)
+        ).mappings().all()
+    return [_saved_search_out(row) for row in rows]
+
+
+def mark_saved_search_notified(search_id: str, at: datetime) -> None:
+    with get_connection() as conn:
+        conn.execute(saved_searches.update().where(saved_searches.c.id == search_id).values(last_notified_at=at))

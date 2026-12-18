@@ -292,7 +292,7 @@ export async function getMarketSalaries(profession) {
 // Open postings counted on the market page, newest first: { total, offset, items }.
 export async function getMarketVacancies({
   profession, place, level, q, hasSalary, source, city, workFormat,
-  eligibility, freshDays, exclude, minSalary, sort,
+  eligibility, freshDays, exclude, minSalary, sort, newSince,
   offset = 0, limit = 20,
 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
@@ -309,6 +309,7 @@ export async function getMarketVacancies({
   if (exclude && exclude.trim()) query.set('exclude', exclude.trim())
   if (minSalary) query.set('min_salary', String(minSalary))
   if (sort && sort !== 'newest') query.set('sort', sort)
+  if (newSince) query.set('new_since', newSince)
   const res = await fetch(`${BASE}/market/vacancies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
@@ -317,7 +318,7 @@ export async function getMarketVacancies({
 // Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
 export async function matchMarketVacancies({
   skills = [], profession, place, level, q, hasSalary, source, city, workFormat,
-  eligibility, freshDays, exclude, minSalary, sort, missingMax,
+  eligibility, freshDays, exclude, minSalary, sort, missingMax, newSince,
   bucket = 'all', offset = 0, limit = 20,
 } = {}) {
   const body = {
@@ -339,6 +340,7 @@ export async function matchMarketVacancies({
     ...(minSalary ? { min_salary: Number(minSalary) } : {}),
     ...(sort && sort !== 'newest' ? { sort } : {}),
     ...(missingMax !== null && missingMax !== undefined && missingMax !== '' ? { missing_max: Number(missingMax) } : {}),
+    ...(newSince ? { new_since: newSince } : {}),
   }
   const res = await fetch(`${BASE}/market/vacancies/match`, {
     method: 'POST',
@@ -428,3 +430,23 @@ async function telegramLinkRequest(method = 'GET') {
 export const getTelegramLink = () => telegramLinkRequest()
 export const startTelegramLink = () => telegramLinkRequest('POST')
 export const deleteTelegramLink = () => telegramLinkRequest('DELETE')
+
+// Saved market vacancy searches (signed-in users only).
+async function savedSearchesRequest(path = '', options = {}) {
+  const res = await authorizedFetch(`${BASE}/account/searches${path}`, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+  })
+  if (!res.ok) {
+    let detail = ''
+    try { detail = (await res.json()).detail || '' } catch {}
+    throw Object.assign(new Error(detail || `API error: ${res.status}`), { status: res.status, detail })
+  }
+  return res.json()
+}
+
+export const getSavedSearches = () => savedSearchesRequest()
+export const createSavedSearch = payload => savedSearchesRequest('', { method: 'POST', body: JSON.stringify(payload) })
+export const updateSavedSearch = (id, changes) => savedSearchesRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const deleteSavedSearch = id => savedSearchesRequest(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const markSavedSearchSeen = id => savedSearchesRequest(`/${encodeURIComponent(id)}/seen`, { method: 'POST' })

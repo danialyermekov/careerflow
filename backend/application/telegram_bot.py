@@ -17,6 +17,8 @@ import hmac
 import html
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
+from urllib.parse import urlencode
 
 from application.application_reminders import NEXT
 
@@ -117,6 +119,7 @@ TEXT = {
         'updated_rejected': '<b>{title}</b>: {status}. The reason can be noted on the site; it shows which skills rejections asked for: {url}',
         'waiting': '<b>{title}</b>: still waiting. You can change the status any time: {url}',
         'gone': 'This application is no longer in your tracker.',
+        'saved_search_new': 'Saved search “<b>{name}</b>”: {count} new vacancies.\n{url}',
     },
     'ru': {
         'choose': 'За какой профессией следить? Раз в неделю придут новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Только начинаете? Следите за вакансиями для джуниоров во всех профессиях.',
@@ -158,6 +161,7 @@ TEXT = {
         'updated_rejected': '<b>{title}</b>: {status}. Причину можно указать на сайте, тогда видно, каких навыков не хватало в отказах: {url}',
         'waiting': '<b>{title}</b>: ждём. Статус можно поменять в любой момент: {url}',
         'gone': 'Этого отклика больше нет в трекере.',
+        'saved_search_new': 'По поиску «<b>{name}</b>» {count} новых вакансий.\n{url}',
     },
     'kk': {
         'choose': 'Қай мамандықты бақылаймыз? Аптасына бір рет Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді. Енді бастап жүрсіз бе? Барлық мамандықтағы джуниорларға арналған бос орындарды бақылаңыз.',
@@ -199,6 +203,7 @@ TEXT = {
         'updated_rejected': '<b>{title}</b>: {status}. Себебін сайтта көрсетуге болады, сонда бас тартуларда қай дағдылар жетпегені көрінеді: {url}',
         'waiting': '<b>{title}</b>: күтеміз. Мәртебені кез келген уақытта өзгертуге болады: {url}',
         'gone': 'Бұл өтініш трекерде енді жоқ.',
+        'saved_search_new': '«<b>{name}</b>» іздеуі бойынша {count} жаңа бос орын.\n{url}',
     },
 }
 
@@ -350,6 +355,43 @@ def _answer_reminder(chat_id: int, message_id: int | None, data: str, lang: str,
 
 def _send(chat_id: int, text: str, **extra) -> dict:
     return {'method': 'sendMessage', 'chat_id': chat_id, 'text': text, **extra}
+
+
+def saved_search_url(search: dict, lang: str, origin: str, since: datetime | None = None) -> str:
+    """Build the site URL that restores a saved search's filters and highlights postings new since `since`."""
+    filters = search.get('filters') or {}
+    prefix = f'/{lang}' if lang in ('ru', 'kk') else ''
+    query: dict[str, str] = {}
+    if filters.get('profession'):
+        query['profession'] = str(filters['profession'])
+    for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort'):
+        if filters.get(key):
+            query[key] = str(filters[key])
+    if filters.get('has_salary'):
+        query['has_salary'] = '1'
+    if filters.get('fresh_days'):
+        query['fresh'] = str(filters['fresh_days'])
+    if filters.get('min_salary'):
+        query['min_salary'] = str(filters['min_salary'])
+    if search.get('id'):
+        query['search_id'] = str(search['id'])
+    if since is not None:
+        query['new_since'] = since.isoformat()
+    qs = urlencode(query)
+    return f'{origin.rstrip("/")}{prefix}/market{f"?{qs}" if qs else ""}'
+
+
+def saved_search_message(chat_id: int, search: dict, new_count: int, lang: str, origin: str,
+                         since: datetime | None = None) -> dict:
+    """Daily saved-search alert: carries ONLY the search name, new count and site URL (never hh vacancy titles)."""
+    code = lang if lang in TEXT else 'ru'
+    url = saved_search_url(search, code, origin, since)
+    body = TEXT[code]['saved_search_new'].format(
+        name=html.escape(str(search.get('name') or '')[:80]),
+        count=_count(new_count),
+        url=html.escape(url, quote=True),
+    )
+    return _send(chat_id, body, parse_mode='HTML', disable_web_page_preview=True)
 
 
 def _count(value: int) -> str:

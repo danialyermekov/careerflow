@@ -321,7 +321,7 @@ test('active vacancy filters show as removable chips with reset all and mobile t
   const text = translations.ru.shell.marketPage
   const list = container.querySelector('[aria-labelledby="market-vacancies"]')
 
-  const mobileBtn = list.querySelector('button[aria-expanded]')
+  const mobileBtn = list.querySelector('.mobileFiltersBtn')
   expect(mobileBtn.getAttribute('aria-expanded')).toBe('false')
   expect(mobileBtn.textContent).toBe(text.filtersBtn(0))
   await act(async () => mobileBtn.click())

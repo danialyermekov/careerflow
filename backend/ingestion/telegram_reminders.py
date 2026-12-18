@@ -14,7 +14,7 @@ import httpx
 
 from application import plan_reminders
 from application.application_reminders import due
-from application.telegram_bot import plan_reminder_message, reminder_message
+from application.telegram_bot import plan_reminder_message, reminder_message, saved_search_message
 from ingestion.telegram_digest import PAUSE, Telegram
 
 
@@ -80,6 +80,58 @@ def send_plan_reminders(telegram: Telegram, links: list[dict], plans: Callable[[
     return counts
 
 
+def send_saved_search_alerts(
+    telegram: Telegram,
+    links: list[dict],
+    searches: Callable[[list[str]], list[dict]],
+    count_new: Callable[[dict, datetime], int],
+    mark_notified: Callable[[str, datetime], object],
+    unlink: Callable[[int], object],
+    now: datetime,
+    origin: str,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict:
+    """Send one message per notifiable saved search that has new postings since max(last_notified_at, last_seen_at).
+
+    Messages carry ONLY count and site link (never individual hh vacancy titles or descriptions).
+    """
+    counts = {'sent': 0, 'unlinked': 0, 'failed': 0}
+    chats = {link['user_id']: link for link in links}
+    unlinked_chats: set[int] = set()
+    for search in searches(list(chats)):
+        link = chats.get(search['user_id'])
+        if not link or link['chat_id'] in unlinked_chats:
+            continue
+        last_seen = search.get('last_seen_at')
+        last_notified = search.get('last_notified_at')
+        since = max(last_seen, last_notified) if (last_seen and last_notified) else (last_notified or last_seen)
+        if since is None:
+            continue
+        new_count = count_new(search.get('filters') or {}, since)
+        if new_count <= 0:
+            continue
+        try:
+            response = telegram.call(
+                'sendMessage',
+                saved_search_message(link['chat_id'], search, new_count, link['lang'], origin, since),
+            )
+        except httpx.HTTPError:
+            counts['failed'] += 1
+            continue
+        if response.status_code == 403:
+            unlink(link['chat_id'])
+            unlinked_chats.add(link['chat_id'])
+            counts['unlinked'] += 1
+            continue
+        if response.status_code != 200:
+            counts['failed'] += 1
+            continue
+        mark_notified(search['id'], now)
+        counts['sent'] += 1
+        sleep(PAUSE)
+    return counts
+
+
 def main() -> int:
     from core.settings import get_settings
     from infrastructure import database
@@ -89,6 +141,7 @@ def main() -> int:
         print('telegram reminders: TELEGRAM_BOT_TOKEN is not set, nothing to do')
         return 0
     from application.market_profiles import COUNTRY, WINDOW_DAYS
+    from application.market_vacancies import MarketVacancies
 
     now = datetime.now(timezone.utc)
     settings = get_settings()
@@ -99,16 +152,34 @@ def main() -> int:
     def vacancies(profession: str) -> list[dict]:
         return database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
 
+    mv = MarketVacancies(
+        lambda profession: database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS)),
+        COUNTRY,
+        now=lambda: now,
+    )
+
     with httpx.Client() as client:
         telegram = Telegram(token, client)
         counts = send_reminders(telegram, database.list_telegram_links(), database.list_applications_for_reminders,
                                 database.mark_application_reminded, unlink, now)
         plans = send_plan_reminders(telegram, database.list_telegram_links(), database.list_weekly_plans, vacancies,
                                     database.mark_plan_reminded, unlink, now, settings.canonical_origin)
+        search_alerts = send_saved_search_alerts(
+            telegram,
+            database.list_telegram_links(),
+            database.list_notifiable_saved_searches,
+            lambda filters, since: mv.count_saved_search(filters, since)[1],
+            database.mark_saved_search_notified,
+            unlink,
+            now,
+            settings.canonical_origin,
+        )
     print(f"telegram reminders: {counts['sent']} sent to {counts['chats']} chats, {counts['unlinked']} unlinked, "
-          f"{counts['failed']} failed; plans: {plans['sent']} sent, {plans['unlinked']} unlinked, {plans['failed']} failed")
-    failed = counts['failed'] + plans['failed']
-    return 1 if failed and not (counts['sent'] or plans['sent']) else 0
+          f"{counts['failed']} failed; plans: {plans['sent']} sent, {plans['unlinked']} unlinked, {plans['failed']} failed; "
+          f"searches: {search_alerts['sent']} sent, {search_alerts['unlinked']} unlinked, {search_alerts['failed']} failed")
+    failed = counts['failed'] + plans['failed'] + search_alerts['failed']
+    sent = counts['sent'] + plans['sent'] + search_alerts['sent']
+    return 1 if failed and not sent else 0
 
 
 if __name__ == '__main__':

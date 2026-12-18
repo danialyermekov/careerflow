@@ -153,6 +153,29 @@ class MarketVacancies:
         )
         return aggregate_companies(rows, limit=limit)
 
+    def count_saved_search(self, filters: dict, since: datetime | None = None) -> tuple[int, int]:
+        """Return (open_count, new_count) for a saved search using the cached open postings."""
+        rows = self._filtered(
+            filters.get('profession'),
+            filters.get('place'),
+            filters.get('level'),
+            q=filters.get('q'),
+            has_salary=bool(filters.get('has_salary')),
+            source=filters.get('source'),
+            city=filters.get('city'),
+            work_format=filters.get('work_format'),
+            published_after=filters.get('published_after'),
+            eligibility_filter=filters.get('eligibility'),
+            fresh_days=filters.get('fresh_days'),
+            exclude=filters.get('exclude'),
+            min_salary=filters.get('min_salary'),
+        )
+        if since is None:
+            return len(rows), 0
+        cutoff = _aware(since)
+        new_count = sum(1 for row in rows if _aware(row.get('first_seen_at')) > cutoff)
+        return len(rows), new_count
+
     def get(
         self,
         profession: str | None,
@@ -171,6 +194,7 @@ class MarketVacancies:
         exclude: str | None = None,
         min_salary: int | None = None,
         sort: str = 'newest',
+        new_since: datetime | None = None,
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
@@ -187,13 +211,15 @@ class MarketVacancies:
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
             exclude=exclude, min_salary=min_salary,
         )
+        new_cutoff = _aware(new_since) if new_since is not None else None
         return {'total': len(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
              'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
-             'published_at': _iso(row.get('published_at') or row['first_seen_at'])} for row in page]}
+             'published_at': _iso(row.get('published_at') or row['first_seen_at']),
+             **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {})} for row in page]}
 
     def match(
         self,
@@ -216,6 +242,7 @@ class MarketVacancies:
         min_salary: int | None = None,
         sort: str | None = None,
         missing_max: int | None = None,
+        new_since: datetime | None = None,
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
@@ -274,6 +301,7 @@ class MarketVacancies:
             selected = sorted(selected, key=lambda entry: -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']))
 
         page = selected[offset:offset + limit]
+        new_cutoff = _aware(new_since) if new_since is not None else None
         return {
             'total': len(selected),
             'offset': offset,
@@ -296,6 +324,7 @@ class MarketVacancies:
                     'nice_skills': nice,
                     'matchable': matchable,
                     'published_at': _iso(row.get('published_at') or row['first_seen_at']),
+                    **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {}),
                 }
                 for row, job_skills, matched, missing, nice, matchable in page
             ],
