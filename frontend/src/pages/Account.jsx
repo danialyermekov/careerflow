@@ -7,6 +7,7 @@ import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { clearLastResult, notifyHistoryCleared, readLastResult } from '../utils/lastResult'
 import { formatDateTime, formatMatchScore } from '../utils/scoring'
 import { CliDevicesSection } from './CliLogin'
+import WeeklySummary from '../components/WeeklySummary'
 
 function authProviderLabel(user, t) {
   const raw = user?.app_metadata?.provider || user?.identities?.[0]?.provider || (user?.email ? 'email' : '')
@@ -159,6 +160,8 @@ export default function Account() {
         </div>
         <a href="/#profile" className="v3PrimaryBtn">{t.results.newAnalysis}</a>
       </header>
+
+      <WeeklySummary resultHref={items[0]?.results?.session_id ? `/#results/${items[0].results.session_id}` : null} />
 
       <section className="betaCard" aria-label={t.beta.account}>
         <dl className="accountDetails">

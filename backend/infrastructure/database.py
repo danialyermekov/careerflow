@@ -547,6 +547,18 @@ def list_recommendation_history(user_id, limit=12):
         'results': row['result_json'], 'progress': {'done': row['progress_json'].get('doneSkills', []),
         'categoryOrder': row['progress_json'].get('categoryOrder', []), 'skillOrders': row['progress_json'].get('skillOrders', {})}} for row in rows]
 
+def latest_profile(user_id) -> dict | None:
+    """Profession and skills of the user's most recently updated result: form skills plus roadmap skills marked done."""
+    with get_connection() as conn:
+        row = conn.execute(sa.select(sessions.c.top_profession, sessions.c.profile_json, sessions.c.progress_json)
+                           .where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(1)).mappings().first()
+    if row is None:
+        return None
+    progress = row['progress_json'] or {}
+    skills = [*((row['profile_json'] or {}).get('skills') or []), *(progress.get('doneSkills') or [])]
+    return {'profession': progress.get('selectedProfession') or row['top_profession'],
+            'skills': [str(skill) for skill in dict.fromkeys(skills)]}
+
 def get_recommendation_state(session_id, user_id):
     with get_connection() as conn:
         row = _owned(conn, session_id, user_id)

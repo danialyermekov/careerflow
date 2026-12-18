@@ -109,6 +109,13 @@ export async function getRecommendationHistory() {
   return res.json()
 }
 
+// New vacancies of the week that fit the signed-in user's latest result.
+export async function getWeeklySummary() {
+  const res = await authorizedFetch(`${BASE}/account/weekly`)
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res.json()
+}
+
 export async function clearRecommendationHistory() {
   const res = await authorizedFetch(`${BASE}/recommendation/history`, { method: 'DELETE' })
   if (!res.ok) throw new Error(`API error: ${res.status}`)

@@ -26,6 +26,7 @@ beforeEach(() => {
   completeOAuthCallback.mockResolvedValue(null)
   supabase.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } })
   supabase.auth.signInWithOAuth.mockResolvedValue({ error: null })
+  api.getWeeklySummary.mockResolvedValue({ profile: false })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -179,4 +180,59 @@ test('Account shows Email sign-in fallback and Linked Telegram status', async ()
   } finally {
     mock.mockRestore()
   }
+})
+
+
+const signedIn = () => jest.spyOn(require('../context/AuthContext'), 'useAuth').mockReturnValue({
+  user: { id: 'u3', email: 'week@example.com', app_metadata: { provider: 'email' }, user_metadata: {} }, signOut: jest.fn(),
+})
+
+test.each(['en', 'ru', 'kk'])('Account shows the week\'s new fitting vacancies and the skill that unlocks most of them in %s', async lang => {
+  const mock = signedIn()
+  api.getRecommendationHistory.mockResolvedValue({ items: [{ id: 's1', top_profession: 'Data Engineer', createdAt: '2026-12-17T10:00:00Z',
+    results: { session_id: 'abc-123', top_profession: 'Data Engineer', final_scores: {} }, progress: { done: [] } }] })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
+  api.getWeeklySummary.mockResolvedValue({ profile: true, profession: 'Data Engineer', days: 7, since: '2026-12-11', new: 9,
+    ready: 2, almost: 1, in_country: 2, remote: 1, learn: { skill: 'airflow', unlocks: 1 },
+    vacancies: [{ title: 'Junior Data Engineer', company: 'Kaspi', url: 'https://hh.kz/vacancy/1' }] })
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage={lang}><Account /></AppProvider>))
+    const card = container.querySelector('.weeklySummary')
+    expect(card.querySelector('h2').textContent).toBe({ en: 'Your week', ru: 'Ваша неделя', kk: 'Сіздің аптаңыз' }[lang])
+    expect(card.querySelector('.weeklyHeadline').textContent).toContain('3')
+    expect(card.querySelector('.weeklyHeadline').textContent).toContain(translations[lang].professions['Data Engineer'])
+    expect(card.querySelector('a[href="https://hh.kz/vacancy/1"]').rel).toBe('noopener noreferrer')
+    expect(card.textContent).toContain('Airflow')
+    expect(card.querySelector('a[href="/#results/abc-123"]')).not.toBeNull()
+  } finally { mock.mockRestore() }
+})
+
+test('Account asks for skills when there is no result, and shows an error with retry when the week cannot load', async () => {
+  const mock = signedIn()
+  api.getRecommendationHistory.mockResolvedValue({ items: [] })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    expect(container.querySelector('.weeklySummary a[href="/#profile"]')).not.toBeNull()
+    act(() => root.unmount())
+    root = createRoot(container)
+    api.getWeeklySummary.mockRejectedValueOnce(new Error('API error: 503'))
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    expect(container.querySelector('.weeklySummary').textContent).toContain('Could not load this week')
+    const retry = [...container.querySelectorAll('.weeklySummary button')].find(el => el.textContent === translations.en.product.retry)
+    await act(async () => retry.click())
+    expect(container.querySelector('.weeklySummary a[href="/#profile"]')).not.toBeNull()
+  } finally { mock.mockRestore() }
+})
+
+test('Account says when no new vacancy fits this week', async () => {
+  const mock = signedIn()
+  api.getRecommendationHistory.mockResolvedValue({ items: [] })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
+  api.getWeeklySummary.mockResolvedValue({ profile: true, profession: 'Data Engineer', new: 4, ready: 0, almost: 0, in_country: 0, remote: 0, vacancies: [], learn: null })
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    expect(container.querySelector('.weeklySummary').textContent).toContain('No new Data Engineer vacancies fit your skills this week')
+    expect(container.querySelector('.weeklySummary ul')).toBeNull()
+  } finally { mock.mockRestore() }
 })
