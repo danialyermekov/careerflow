@@ -15,10 +15,12 @@ from core.settings import get_settings
 from infrastructure import database
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
-PUBLIC_PAGES = {
+ENGLISH_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
     'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors',
 } | {f'professions/{slug}' for slug in PROFESSIONS_BY_SLUG}
+# Every public page also exists in Russian and Kazakh under /ru and /kk (frontend/src/data/seoLocalized.js).
+PUBLIC_PAGES = ENGLISH_PAGES | {f'{lang}/{page}'.rstrip('/') for lang in ('ru', 'kk') for page in ENGLISH_PAGES}
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
@@ -122,7 +124,8 @@ _figures: dict[str, tuple[float, tuple[str, dict] | None]] = {}
 def _market_figures(page: str) -> tuple[str, dict] | None:
     """The live figures block and Dataset for a market page (application.seo_summary), cached for an hour.
     None for other pages, and when the data cannot be read: the page is then served as built."""
-    if page not in {'market', 'juniors', 'professions'} and not page.startswith('professions/'):
+    base = seo_summary.split_language(page)[1]
+    if base not in {'market', 'juniors', 'professions'} and not base.startswith('professions/'):
         return None
     cached = _figures.get(page)
     if cached and cached[0] > time.monotonic():

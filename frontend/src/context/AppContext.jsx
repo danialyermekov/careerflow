@@ -26,6 +26,9 @@ export function AppProvider({ children, initialLanguage }) {
   const [theme, setTheme] = useState(() => safeGet('theme', 'dark') === 'light' ? 'light' : 'dark')
   const [lang,  setLang]  = useState(() => {
     if (initialLanguage) return initialLanguage
+    // /ru/... and /kk/... are those languages' public pages: the address wins over the saved choice.
+    const fromAddress = typeof window !== 'undefined' && window.location.pathname.match(/^\/(ru|kk)(?=\/|$)/)?.[1]
+    if (fromAddress) return fromAddress
     const stored = safeGet('lang', 'en')
     return translations[stored] ? stored : 'en'
   })

@@ -29,15 +29,18 @@ import Changelog from './pages/Changelog'
 import ProductRoadmap from './pages/ProductRoadmap'
 import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
+import { localizedPath, splitLangPath } from './data/seoLocalized'
 
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
 const resolvePathPage = pathname => {
-  const path = String(pathname || '').replace(/^\/|\/$/g, '')
+  const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
   if (path === 'cli') return 'cli'
   if (path === 'learn/sql') return 'learn'
   return publicPages.includes(path) ? path : 'notFound'
 }
+// Where the user is, ignoring the language prefix: switching language (/ -> /ru) is not leaving the page.
+const currentRoute = () => splitLangPath(window.location.pathname).route + window.location.search + window.location.hash
 const Results = lazy(() => import('./pages/Results'))
 
 function AppInner() {
@@ -132,6 +135,16 @@ function AppInner() {
     return () => { cancelled = true; window.removeEventListener('hashchange', route); window.removeEventListener('popstate', route) }
   }, [results, authLoading, user])
 
+  // A public page's address carries its language (/ru/market): switching language moves to that page's address.
+  useEffect(() => {
+    if (window.location.hash) return
+    const { route } = splitLangPath(window.location.pathname)
+    const path = page === 'hero' ? '/' : `/${page}`
+    if (route !== path || !(page === 'hero' || publicPages.includes(page))) return
+    const target = localizedPath(path, lang)
+    if (target !== window.location.pathname) window.history.replaceState({}, '', target + window.location.search)
+  }, [page, lang])
+
   useEffect(() => {
     // Editing an earlier profile is not "Create your profile".
     if (page !== 'results' || !results) updatePageMetadata(page, t, lang, page === 'form' && profileDraft ? t.shell.editSkills : undefined)
@@ -160,18 +173,18 @@ function AppInner() {
   const handleSubmit = async (profile, isDemo = false) => {
     if (pendingRequest.current) return
     const request = {}
-    const routeUrl = window.location.href
+    const routeUrl = currentRoute()
     pendingRequest.current = request
     setLoading(true)
     setError('')
     try {
       const data = await getRecommendation(profile, { demo: isDemo })
-      if (pendingRequest.current !== request || window.location.href !== routeUrl) return
+      if (pendingRequest.current !== request || currentRoute() !== routeUrl) return
       if (isDemo) rememberDemoSession(data.session_id)
       if (!user) rememberGuestProfile(data.session_id, profile, isDemo)
       showResult({ ...data, _formData: profile, _isDemo: isDemo })
     } catch (e) {
-      if (pendingRequest.current === request && window.location.href === routeUrl) {
+      if (pendingRequest.current === request && currentRoute() === routeUrl) {
         const text = requestText.current
         setError(isDemo ? e.status === 429 ? text.experience.demoBusy : text.experience.demoFailed : text.errors.api)
       }

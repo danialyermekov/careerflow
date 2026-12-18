@@ -1,6 +1,7 @@
 import seo from '../data/seo.json'
 import { structuredData } from '../data/structuredData'
 import { professionFromPage } from '../data/professionPages'
+import { alternates, localizedPath, pageMetadata } from '../data/seoLocalized'
 
 export function updatePageMetadata(page, t, lang, viewTitle) {
   const path = page === 'hero' ? '/' : `/${page}`
@@ -11,9 +12,10 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const professionName = profession && (t.professions[profession] || profession)
   const professionText = t.shell.professionPage
   const title = viewTitle || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'juniors' && t.shell.juniorsPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
-  document.title = publicPage && lang === 'en' ? metadata.title : `${title} — CareerFlow`
+  const localized = publicPage && pageMetadata(path, lang, t)
+  document.title = localized ? localized.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, juniors: t.shell.juniorsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
-  const description = publicPage && lang === 'en' ? metadata.description
+  const description = localized ? localized.description
     : (profession && professionText.intro(professionName)) || (page === 'professions' && professionText.indexIntro) || descriptions[page] || t.product.whatText
   const meta = (attribute, key, value) => {
     let node = document.head.querySelector(`meta[${attribute}="${key}"]`)
@@ -29,11 +31,17 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   let canonical = document.head.querySelector('link[rel="canonical"]')
   if (publicPage) {
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical) }
-    canonical.href = seo.origin + path
-    meta('property', 'og:url', seo.origin + path)
+    canonical.href = seo.origin + localizedPath(path, lang)
+    meta('property', 'og:url', seo.origin + localizedPath(path, lang))
   } else {
     canonical?.remove()
     document.head.querySelector('meta[property="og:url"]')?.remove()
+  }
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove())
+  if (publicPage) for (const { hreflang, href } of alternates(path)) {
+    const link = document.createElement('link')
+    link.rel = 'alternate'; link.hreflang = hreflang; link.href = href
+    document.head.appendChild(link)
   }
   // Hash-based private views share the root document; never describe their data as public markup.
   if (path !== '/') document.getElementById('careerflow-schema')?.remove()

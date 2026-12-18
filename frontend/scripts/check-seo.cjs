@@ -41,36 +41,46 @@ assert.equal(ico.readUInt16LE(4), 3)
 assert.deepEqual([0, 1, 2].map(index => [ico[6 + index * 16], ico[7 + index * 16]]), [[16, 16], [32, 32], [48, 48]])
 const css = fs.readdirSync(path.join(build, 'static/css')).filter(name => name.endsWith('.css'))
   .map(name => fs.readFileSync(path.join(build, 'static/css', name), 'utf8')).join('\n')
-for (const [route, metadata] of Object.entries(seo.pages)) {
-  const html = fs.readFileSync(path.join(build, route.slice(1), 'index.html'), 'utf8')
+const written = JSON.parse(fs.readFileSync(path.join(build, 'seo-pages.json'), 'utf8'))
+const langs = ['en', 'ru', 'kk']
+assert.equal(written.length, Object.keys(seo.pages).length * langs.length)
+const localized = (route, lang) => lang === 'en' ? route : route === '/' ? `/${lang}` : `/${lang}${route}`
+for (const metadata of written) {
+  const { route, lang, address } = metadata
+  assert.equal(address, localized(route, lang))
+  if (lang === 'en') assert.deepEqual([metadata.title, metadata.description], [seo.pages[route].title, seo.pages[route].description])
+  const html = fs.readFileSync(path.join(build, address.slice(1), 'index.html'), 'utf8')
   const document = new JSDOM(html).window.document // Scripts never run in this initial-response check.
   checkBranding(document)
   assert.equal(document.title, metadata.title)
   assert.equal(document.querySelector('meta[name="description"]').content, metadata.description)
   assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1)
-  assert.equal(document.querySelector('link[rel="canonical"]').href, seo.origin + route)
-  assert.equal(document.documentElement.lang, 'en')
+  assert.equal(document.querySelector('link[rel="canonical"]').href, seo.origin + address)
+  assert.equal(document.documentElement.lang, lang)
   assert.equal(document.documentElement.dataset.theme, 'dark')
   assert.equal(document.querySelector('meta[name="theme-color"]').content, '#0A0A0B')
   assert.equal(document.querySelector('meta[name="robots"]').content, 'index, follow')
   const expectedImage = metadata.image || seo.image
   for (const [attribute, name, expected] of [
-    ['property', 'og:title', metadata.title], ['property', 'og:description', metadata.description], ['property', 'og:url', seo.origin + route],
+    ['property', 'og:title', metadata.title], ['property', 'og:description', metadata.description], ['property', 'og:url', seo.origin + address],
     ['property', 'og:image', expectedImage], ['property', 'og:site_name', 'CareerFlow'], ['property', 'og:type', 'website'],
     ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', metadata.title],
     ['name', 'twitter:description', metadata.description], ['name', 'twitter:image', expectedImage],
   ]) assert.equal(document.querySelector(`meta[${attribute}="${name}"]`).content, expected)
   assert.equal(document.querySelectorAll('h1').length, 1)
   assert(document.querySelector('#root').textContent.length > 250)
-  assert.equal(document.querySelector('link[hreflang]'), null)
-  // Every page links every other public page, except single professions: /professions links those.
+  // Every version names all three and the English page as x-default.
+  assert.deepEqual([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => [link.hreflang, link.href]),
+    [...langs.map(code => [code, seo.origin + localized(route, code)]), ['x-default', seo.origin + route]])
+  // Every page links every other public page in its own language, except single professions: /professions links those.
   const linked = Object.keys(seo.pages).filter(internal => route === '/professions' || !internal.startsWith('/professions/'))
-  for (const internal of linked) assert(document.querySelector(`a[href="${internal}"]`), `${route}: missing navigation ${internal}`)
+  for (const internal of linked) assert(document.querySelector(`a[href="${localized(internal, lang)}"]`), `${address}: missing navigation ${localized(internal, lang)}`)
   for (const node of document.querySelectorAll('[class]')) for (const name of node.classList) {
     if (name.includes('__')) assert(css.includes('.' + name.replace(/[+/]/g, '\\$&')), `SSR/CRA CSS module mismatch: ${name}`)
   }
   const schemas = [...document.querySelectorAll('script[type="application/ld+json"]')].map(node => JSON.parse(node.textContent))
   assert.equal(schemas.length, route === '/' ? 1 : 0)
+  assert(lang === 'en' || !/[A-Za-z]{4,} [a-z]{4,} [a-z]{4,}/.test(metadata.title.replace(' | CareerFlow', '').replace(/^[A-Za-z0-9 /+.-]+:/, '')), `${address}: title looks English: ${metadata.title}`)
   if (schemas.length) {
     assert.deepEqual(schemas[0]['@graph'].map(item => item['@type']), ['WebSite', 'WebApplication'])
     for (const item of schemas[0]['@graph']) {
@@ -80,10 +90,11 @@ for (const [route, metadata] of Object.entries(seo.pages)) {
   }
   titles.add(metadata.title); descriptions.add(metadata.description)
 }
-assert.equal(titles.size, Object.keys(seo.pages).length)
+assert.equal(titles.size, written.length)
 assert.equal(descriptions.size, titles.size)
 const sitemap = new JSDOM(fs.readFileSync(path.join(build, 'sitemap.xml'), 'utf8'), { contentType: 'application/xml' }).window.document
-assert.deepEqual([...sitemap.querySelectorAll('loc')].map(node => node.textContent), Object.keys(seo.pages).map(route => seo.origin + route))
+assert.deepEqual([...sitemap.querySelectorAll('loc')].map(node => node.textContent), written.map(page => seo.origin + page.address))
+assert.equal(sitemap.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'link').length, written.length * (langs.length + 1))
 assert.equal(sitemap.querySelector('lastmod'), null)
 assert(fs.readFileSync(path.join(build, 'robots.txt'), 'utf8').includes('Sitemap: ' + seo.origin + '/sitemap.xml'))
 const shell = new JSDOM(fs.readFileSync(path.join(build, 'app-shell.html'), 'utf8')).window.document

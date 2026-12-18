@@ -1,3 +1,4 @@
+import { pageMetadata } from '../data/seoLocalized'
 import { updatePageMetadata } from './seo'
 import seo from '../data/seo.json'
 import { translations } from '../i18n'
@@ -39,11 +40,16 @@ test.each(['form', 'results', 'login', 'account'])('private %s view removes publ
   updatePageMetadata('hero', translations.en, 'en')
   expect(JSON.parse(document.getElementById('careerflow-schema').textContent)['@graph'].map(item => item['@type'])).toEqual(['WebSite', 'WebApplication'])
 })
-test.each(['ru', 'kk'])('language changes preserve the actual public URL without inventing hreflang: %s', lang => {
+test.each(['ru', 'kk'])('a public page in %s points to its own address and names every language version', lang => {
   updatePageMetadata('about', translations[lang], lang)
-  expect(document.title).toContain(translations[lang].product.about)
-  expect(document.querySelector('meta[name="description"]').content).toBe(translations[lang].product.whatText)
-  expect(document.querySelector('link[rel="canonical"]').href).toBe(seo.origin + '/about')
+  const expected = pageMetadata('/about', lang, translations[lang])
+  expect(document.title).toBe(expected.title)
+  expect(document.querySelector('meta[name="description"]').content).toBe(expected.description)
+  expect(document.querySelector('link[rel="canonical"]').href).toBe(`${seo.origin}/${lang}/about`)
+  expect([...document.querySelectorAll('link[hreflang]')].map(link => [link.hreflang, link.href])).toEqual([
+    ['en', seo.origin + '/about'], ['ru', seo.origin + '/ru/about'], ['kk', seo.origin + '/kk/about'], ['x-default', seo.origin + '/about'],
+  ])
+  updatePageMetadata('results', translations[lang], lang)
   expect(document.querySelector('link[hreflang]')).toBeNull()
 })
 test('My applications and editing skills get their own tab title', () => {
