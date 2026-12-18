@@ -75,8 +75,11 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Full-stack Developer', (r'\bfull[\s-]?stack\b', r'фул+стек')),
     ('Backend Developer', (
         r'\bback[\s-]?end\b',
-        r'\b(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:(?:sustaining|backend)\s+)?(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
-        r'б[эе]кенд', r'\b(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-](?:разработчик|программист|инженер|стаж[её]р)',
+        # `(?<![\w.])` rather than `\b`: there is no word boundary before the dot of ".NET".
+        r'(?<![\w.])(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:(?:sustaining|backend)\s+)?(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
+        r'б[эе]кенд', r'(?<![\w.])(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-](?:разработчик|программист|инженер|стаж[её]р)',
+        # A grade and a server language with no role word: "Strong Middle Golang", "Senior .NET".
+        r'\b(?:junior|middle|senior|lead|strong\s+(?:junior|middle))\s+(?:java|python|golang|go|\.net|c#|php)(?![\w-])(?!\s*(?:script|android|mobile))',
     )),
     ('1C Developer', (r'(?<![\w-])1[сc](?![\w])',)),
     ('Cloud Engineer', (
