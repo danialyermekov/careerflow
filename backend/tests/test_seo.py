@@ -111,3 +111,55 @@ def test_practice_sql_engine_is_served_as_webassembly(built_client):
     worker = built_client.get('/python/worker.js')
     assert worker.status_code == 200
     assert built_client.get('/python/missing.js').status_code == 404
+
+
+def _posting(title, profession='Data Analyst', **extra):
+    from datetime import datetime, timezone
+    seen = datetime(2026, 12, 18, 3, tzinfo=timezone.utc)
+    return {'title': title, 'company': f'Co {title}', 'url': f'https://hh.kz/vacancy/{title}', 'source': 'hh',
+            'profession': profession, 'skills': ['sql', 'python'], 'location_country': 'KZ', 'seniority': None,
+            'salary_min': None, 'salary_max': None, 'salary_currency': None, 'salary_period': None,
+            'published_at': seen, 'first_seen_at': seen, 'last_seen_at': seen, 'is_remote': False,
+            'worldwide': False, **extra}
+
+
+@pytest.fixture
+def market_pages(built_client, tmp_path, monkeypatch):
+    from api.routes import vacancies
+    for page in ('market', 'juniors', 'professions', 'professions/data-analyst'):
+        (tmp_path / page / 'index.html').write_text(
+            '<html><head><title>x</title></head><body><div id="root"><main><header><h1>Public page</h1></header>'
+            '<div class="skeleton"></div></main></div></body></html>', encoding='utf8')
+    rows = [_posting('Analyst <b>1</b>', seniority='Entry-level'), _posting('Analyst 2', location_country=None,
+            is_remote=True), _posting('QA 1', profession='QA Engineer', skills=['selenium'])]
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: rows)
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    monkeypatch.setattr(site, '_figures', {})
+    return built_client
+
+
+def test_market_pages_carry_live_figures_for_crawlers(market_pages):
+    page = market_pages.get('/market').text
+    assert '<section class="marketSummary"' in page and page.index('</header>') < page.index('marketSummary')
+    assert '3 IT vacancies were open to residents of Kazakhstan: 2 in Kazakhstan and 1 remote' in page
+    assert '<a href="/professions/data-analyst">Data Analyst</a>: 2 open' in page
+    assert 'SQL: 67% of vacancies' in page
+    assert 'Analyst &lt;b&gt;1&lt;/b&gt;' in page and '<b>1</b>' not in page
+    assert '"@type": "Dataset"' in page and '</script></head>' in page
+    profession = market_pages.get('/professions/data-analyst').text
+    assert '2 Data Analyst vacancies were open to residents of Kazakhstan; 1 of them were open to juniors' in profession
+    assert 'QA 1' not in profession
+    juniors = market_pages.get('/juniors').text
+    assert '1 of 3 open IT vacancies in Kazakhstan were open to juniors' in juniors
+    assert '<a href="/professions/qa-engineer">QA Engineer</a>' in market_pages.get('/professions').text
+    assert 'marketSummary' not in market_pages.get('/about').text
+
+
+def test_market_pages_fall_back_to_the_built_page_when_data_fails(market_pages, monkeypatch):
+    from api.routes import vacancies
+
+    def broken(profession):
+        raise RuntimeError('database unavailable')
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', broken)
+    response = market_pages.get('/market')
+    assert response.status_code == 200 and 'marketSummary' not in response.text and '<h1>Public page</h1>' in response.text

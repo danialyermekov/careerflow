@@ -1,11 +1,15 @@
+import json
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from api import auth
 from api.schemas.responses import StatusResponse
 from application import ai_trial
+from application import seo_summary
 from application.profession_pages import PROFESSIONS_BY_SLUG
 from core.settings import get_settings
 from infrastructure import database
@@ -97,7 +101,39 @@ def _public_frontend(page: str, request: Request):
     index_path = FRONTEND_BUILD_DIR / ('app-shell.html' if callback else f'{page}/index.html'.lstrip('/'))
     if not index_path.exists():
         raise HTTPException(404, 'Frontend build not found. Build frontend or run it separately.')
-    return FileResponse(index_path, headers={'Cache-Control': 'no-cache, max-age=0, must-revalidate'})
+    headers = {'Cache-Control': 'no-cache, max-age=0, must-revalidate'}
+    figures = None if callback else _market_figures(page)
+    if figures is None:
+        return FileResponse(index_path, headers=headers)
+    block, dataset = figures
+    document = index_path.read_text(encoding='utf-8')
+    # After the page heading, inside the prerendered page; React replaces the whole root when it starts.
+    if '</header>' in document:
+        document = document.replace('</header>', '</header>' + block, 1)
+    schema = json.dumps(dataset, ensure_ascii=False).replace('<', '\\u003c')
+    document = document.replace('</head>', f'<script type="application/ld+json">{schema}</script></head>', 1)
+    return HTMLResponse(document, headers=headers)
+
+
+FIGURES_SECONDS = 3600  # the collector runs once a day
+_figures: dict[str, tuple[float, tuple[str, dict] | None]] = {}
+
+
+def _market_figures(page: str) -> tuple[str, dict] | None:
+    """The live figures block and Dataset for a market page (application.seo_summary), cached for an hour.
+    None for other pages, and when the data cannot be read: the page is then served as built."""
+    if page not in {'market', 'juniors', 'professions'} and not page.startswith('professions/'):
+        return None
+    cached = _figures.get(page)
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+    from api.routes.vacancies import COUNTRY, market_vacancies
+    try:
+        figures = seo_summary.summary(page, market_vacancies.open_postings(None), COUNTRY)
+    except (SQLAlchemyError, RuntimeError, OSError):
+        return None
+    _figures[page] = (time.monotonic() + FIGURES_SECONDS, figures)
+    return figures
 
 
 @frontend_router.api_route('/', methods=['GET', 'HEAD'], include_in_schema=False)
