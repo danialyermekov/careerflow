@@ -4,6 +4,7 @@ import { getLearningPlan, getLearningTaskSolution } from '../utils/api'
 import { checkResult, runQuery, tableDefinitions } from '../utils/sqlPractice'
 import { DEFAULT_TIMEOUT_MS, preloadPython, runPythonTask } from '../utils/pythonPractice'
 import { track } from '../utils/usage'
+import { practiceStorageKey as storageKey } from '../utils/practiceProgress'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import styles from './LearnPage.module.css'
@@ -24,10 +25,6 @@ function skillFromLocation(skillProp, pageProp) {
     if (param === 'python') return 'python'
   }
   return 'sql'
-}
-
-function storageKey(skill) {
-  return `careerflow-learn-${skill}`
 }
 
 function loadProgress(skill) {
