@@ -242,6 +242,24 @@ class ProgressImpactResponse(BaseModel):
     score_after: float | None = None
 
 
+class LearningPathStep(BaseModel):
+    category: str
+    skill: str
+    hours: int
+    hours_estimated: bool
+    share: float
+    unlocks: int
+    gain: int
+    ready_after: int
+
+
+class LearningPathResponse(BaseModel):
+    profession: str
+    total: int
+    ready_before: int
+    steps: list[LearningPathStep]
+
+
 class FiltersResponse(BaseModel):
     saved: bool
     persistent: bool | None = None

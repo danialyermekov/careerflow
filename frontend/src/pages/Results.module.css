@@ -231,6 +231,29 @@
 .roadmapProgressTrack { height: 8px; border-radius: var(--radius-full); background: var(--border); overflow: hidden; }
 .roadmapProgressTrack i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .35s ease; }
 .roadmapProgressPanel p { margin: 12px 0 0; color: var(--text-2); font-size: var(--text-ui); }
+.planSummary { display: flex; flex-direction: column; gap: 4px; }
+.planSummary small { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
+.planImpact { color: var(--text) !important; }
+.planImpact .inlineLink, .planAllDone .inlineLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 550; cursor: pointer; }
+.planAllDone { margin: 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); font-size: var(--text-ui); }
+.planNow { padding: var(--space-6); border: 1px solid var(--border-hover); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.planNowLabel { margin: 0 0 8px; color: var(--accent); font-size: var(--text-caption); font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+.planNowTitle { flex: 1; min-width: 0; margin: 0; }
+.planNowTitle .skillName { font-size: var(--text-h3); }
+.planStepMeta { margin: 0 0 8px; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
+.planDue { color: var(--text-2); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.planSteps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.planStep { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 16px 24px; min-width: 0; }
+.planStep + .planStep { border-top: 1px solid var(--border); }
+.planStepNumber { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-2); font-size: var(--text-caption); font-weight: 650; font-variant-numeric: tabular-nums; }
+.planStepBody { min-width: 0; }
+.planDone { padding: 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.planDone h3 { margin: 0 0 8px; color: var(--text-2); font-size: var(--text-caption); font-weight: 650; }
+.planDone ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.planDone li { display: flex; align-items: center; gap: 12px; }
+.planMore { padding: 4px var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.planMore > summary { min-height: 44px; padding-block: 12px; cursor: pointer; color: var(--text); font-size: var(--text-ui); font-weight: 550; }
+.planMore .courseFilterPanel { padding-inline: 0; border: 0; }
 .nextStepContext { margin-top: 12px; }
 .nextStep { margin-top: 12px; color: var(--text); font-size: var(--text-ui); }
 .dependencyPanel { margin: 12px 0 0; padding: 0; background: transparent; border: 0; }
@@ -641,6 +664,10 @@
 @media (max-width: 767px), (pointer: coarse) {
   .roadmapReorder button { width: 44px; min-height: 44px; }
   .skillItem { padding: 14px 16px; }
+  .planNow { padding: 16px; }
+  .planStep { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
+  .planStepNumber { width: 24px; height: 24px; }
+  .planDone, .planMore { padding-inline: 16px; }
   .skillDemandMeta { flex-basis: 100%; margin-left: 0; }
 }
 

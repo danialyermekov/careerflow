@@ -196,7 +196,7 @@ def test_signed_in_live_recommendation_preserves_history_state_and_progress_upda
     assert prog_resp.status_code == 200
 
     updated_state = client.get(f'/recommendation/{session_id}/state', headers=headers).json()
-    assert updated_state['progress'] == progress_payload
+    assert updated_state['progress'] == {**progress_payload, 'priority': [], 'weeklyHours': None}
 
     with database.get_connection() as conn:
         done_rows = conn.execute(

@@ -393,9 +393,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.bestPanel').textContent).toContain('NumPy')
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain('Data Scientist')
-    expect(container.querySelector('.roadmap .catHeader')).not.toBeNull()
-    await act(async () => container.querySelector('.roadmap .catHeader').click())
-    expect(container.querySelector('.roadmap').textContent).toContain('NumPy')
+    expect(container.querySelector('.learningPanel').textContent).toContain('NumPy')
     const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
     jest.spyOn(window, 'open').mockReturnValue(printWindow)
     await act(async () => button(translations.en.results.downloadPdf).click())
@@ -438,7 +436,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.querySelector('.skillGapRadar')).toBeNull()
   })
 
-  test('saved progress survives selection and newly available categories can be reordered and persisted', async () => {
+  test('saved progress survives selection and lists the steps of the new career in one path', async () => {
     api.getRecommendationState.mockResolvedValueOnce({ progress: { categoryOrder: ['programming'], doneSkills: ['libraries::numpy'] } })
     const savedResult = { ...result, session_id: 'editorial-saved', roadmaps_by_profession: {
       ...result.roadmaps_by_profession,
@@ -450,16 +448,12 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => container.querySelector('.alternativeGrid button').click())
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 3')
-    await act(async () => container.querySelector('.planToolbar button[aria-pressed]').click())
-    const categories = () => [...container.querySelectorAll('.roadmap .catName')].map(el => el.textContent)
-    expect(categories()).toEqual(['Data & ML', 'Cloud services'])
-    const [libraries, cloud] = container.querySelectorAll('.roadmapCat')
-    await act(async () => Simulate.dragStart(cloud))
-    await act(async () => Simulate.drop(libraries))
-    expect(categories()).toEqual(['Cloud services', 'Data & ML'])
+    // The saved category order still leads the path when there is no learning path from the server.
+    expect([...container.querySelectorAll('.planNow, .planStep')].map(el => el.dataset.skill)).toEqual(['pytorch', 'aws'])
+    expect(container.querySelector('.planDone').textContent).toContain('NumPy')
     await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
     expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('editorial-saved', expect.objectContaining({
-      categoryOrder: ['cloud', 'libraries'], doneSkills: ['libraries::numpy'], selectedProfession: 'Data Scientist',
+      doneSkills: ['libraries::numpy'], selectedProfession: 'Data Scientist',
     }))
   })
 })
@@ -554,7 +548,7 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('#results-tab-roadmap').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.roadmapHint').textContent).toContain(names[2])
-    expect(container.querySelector('.roadmap').textContent).toContain('Skill-2')
+    expect(container.querySelector('.learningPanel').textContent).toContain('Skill-2')
     expect(window.location.hash).toBe(hash)
     await openAll()
     expect(rows().find(row => row.getAttribute('aria-pressed') === 'true').dataset.profession).toBe(names[2])
@@ -628,13 +622,11 @@ describe('editorial Learning Roadmap', () => {
   }
   let container, root
   const click = async el => act(async () => el.click())
-  const skill = name => container.querySelector(`.skillItemWrap[data-skill="${name}"]`)
+  const skill = name => container.querySelector(['.planNow', '.planStep', '.roadmapSkillDone'].map(kind => `${kind}[data-skill="${name}"]`).join(', '))
+  const stepOrder = () => [...container.querySelectorAll('.planNow, .planStep')].map(el => el.dataset.skill)
   const checkbox = name => container.querySelector(`input[type="checkbox"][aria-label="${name}"]`)
-  const categories = () => [...container.querySelectorAll('.roadmapCat')].map(el => el.dataset.category)
   const courseTitles = () => [...container.querySelectorAll('.courseTitle')].map(el => el.textContent)
   const openRoadmap = async () => click(container.querySelector('#results-tab-roadmap'))
-  // Reorder handles and buttons appear only after "Change order".
-  const enableReorder = async () => { const toggle = container.querySelector('.planToolbar button[aria-pressed="false"]'); if (toggle) await click(toggle) }
   const settleWrites = async () => act(async () => new Promise(resolve => setTimeout(resolve, 400)))
   const render = async value => act(async () => root.render(<AppProvider><Results results={value} /></AppProvider>))
 
@@ -677,12 +669,12 @@ describe('editorial Learning Roadmap', () => {
     expect(skill('python').querySelector('a[href="/learn/python"]')).toBeNull()
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('20')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 5')
-    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('4 steps remaining')
+    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('4 steps left')
     expect(container.querySelector('.roadmapSummary')).toBeNull()
     expect(skill('python').textContent).toContain('Manually completed')
     expect(container.querySelector('.dependencyNode[data-skill="pandas"]').textContent).toContain('Ready')
     await settleWrites()
-    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', { doneSkills: ['programming::python'], categoryOrder: ['programming', 'libraries', 'analyst_tools'], skillOrders: { programming: ['python', 'r'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] }, selectedProfession: 'Data Analyst' })
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', { doneSkills: ['programming::python'], categoryOrder: ['programming', 'libraries', 'analyst_tools'], skillOrders: { programming: ['python', 'r'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] }, selectedProfession: 'Data Analyst', priority: [] })
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: false } }))
     expect(checkbox('Python').checked).toBe(false)
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
@@ -699,12 +691,15 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => Simulate.change(checkbox('R'), { target: { checked: true } }))
     await act(async () => Simulate.change(checkbox('R'), { target: { checked: false } }))
     await settleWrites()
-    expect(api.getProgressImpact).not.toHaveBeenCalled()
-
-    await click(container.querySelector('#results-tab-best'))
-    await settleWrites()
+    // The plan shows what the marks changed, with a way to the vacancies.
     expect(api.getProgressImpact).toHaveBeenCalledTimes(1)
-    expect(api.getProgressImpact).toHaveBeenCalledWith(
+    const impact = container.querySelector('.planImpact')
+    expect(impact.textContent).toContain(translations.en.plan.impact(3, 7))
+    expect(impact.textContent).toContain(translations.en.plan.impactRank(2, 1))
+    await click(impact.querySelector('button'))
+    expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
+    await settleWrites()
+    expect(api.getProgressImpact).toHaveBeenLastCalledWith(
       'Data Analyst',
       ['SQL'],
       ['programming::python'],
@@ -818,105 +813,44 @@ describe('editorial Learning Roadmap', () => {
     expect(pandas.textContent).toContain('Python'); expect(pandas.textContent).toContain('Missing')
     const tableau = container.querySelector('.dependencyNode[data-skill="tableau"]')
     expect(tableau.textContent).toContain('SQL'); expect(tableau.textContent).toContain('From profile')
-    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('Recommended next step: Python')
+    expect(container.querySelector('.planNow').dataset.skill).toBe('python')
     expect(container.querySelector('.dependencyPanel').open).toBe(false)
     expect(container.querySelector('.dependencyPanel').textContent).not.toContain('SQL Server')
     expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
   })
 
-  test('reorder handles and buttons appear only after asking to change the order', async () => {
-    expect(container.querySelector('.roadmapReorder')).toBeNull()
-    expect(container.querySelector('.roadmapCat').getAttribute('draggable')).toBeNull()
-    await enableReorder()
-    expect(container.querySelector('.roadmapReorder')).not.toBeNull()
-    expect(container.querySelector('.roadmapCat').getAttribute('draggable')).toBe('true')
-    await click(container.querySelector('.planToolbar button[aria-pressed="true"]'))
-    expect(container.querySelector('.roadmapReorder')).toBeNull()
+  test('the plan follows the learning path from the server, with hours and what each step gives', async () => {
+    api.getLearningPath.mockResolvedValue({ profession: 'Data Analyst', total: 20, ready_before: 2, steps: [
+      { category: 'analyst_tools', skill: 'tableau', hours: 15, hours_estimated: true, share: 0.4, unlocks: 3, gain: 3, ready_after: 5 },
+      { category: 'programming', skill: 'python', hours: 12, hours_estimated: false, share: 0.6, unlocks: 0, gain: 0, ready_after: 5 },
+    ] })
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'path-order' }); await openRoadmap()
+    expect(api.getLearningPath).toHaveBeenLastCalledWith('Data Analyst', ['SQL'], 'en', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+    expect(stepOrder()).toEqual(['tableau', 'python', 'r', 'pandas', 'numpy'])
+    const now = container.querySelector('.planNow')
+    expect(now.textContent).toContain(translations.en.plan.stepOf(1, 5))
+    expect(now.textContent).toContain(translations.en.plan.gain(3))
+    expect(now.textContent).toContain(translations.en.plan.hours(15, true))
+    expect(skill('python').textContent).toContain(translations.en.plan.share(60))
+    expect(container.querySelector('.planSummary').textContent).toContain(translations.en.plan.summary(2, 5, 20))
+    expect(container.querySelector('.planSummary').textContent).toContain(translations.en.plan.totalHours(27))
+    // Marking the current step moves the next one up.
+    await act(async () => Simulate.change(checkbox('Tableau'), { target: { checked: true } }))
+    expect(container.querySelector('.planNow').dataset.skill).toBe('python')
+    expect(container.querySelector('.planDone').textContent).toContain('Tableau')
+    // The overview's next step is the plan's next step.
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('.bestPanel').textContent).toContain('Python')
   })
 
-  test('dragging categories and skills updates visible order and existing persisted order keys', async () => {
-    await enableReorder()
-    const [programming, , tools] = container.querySelectorAll('.roadmapCat')
-    await act(async () => Simulate.dragStart(tools))
-    await act(async () => Simulate.dragOver(programming))
-    expect(programming.className).toContain('roadmapDropTarget')
-    await act(async () => Simulate.drop(programming))
-    expect(categories()).toEqual(['analyst_tools', 'programming', 'libraries'])
-    await act(async () => Simulate.dragStart(skill('r')))
-    await act(async () => Simulate.drop(skill('python')))
-    expect([...container.querySelectorAll('[data-category="programming"] .skillName')].map(el => el.textContent)).toEqual(['R', 'Python'])
-    await settleWrites()
-    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', expect.objectContaining({ categoryOrder: ['analyst_tools', 'programming', 'libraries'], skillOrders: { programming: ['r', 'python'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] } }))
-  })
-
-  test('keyboard move controls retain focus, respect boundaries and use the same ordering handlers', async () => {
-    await enableReorder()
-    const tools = container.querySelector('[data-category="analyst_tools"]')
-    const move = tools.querySelector('button[aria-label="Move up: Analyst tools"]')
-    expect(tools.querySelector('button[aria-label="Move down: Analyst tools"]').disabled).toBe(true)
-    await act(async () => { move.focus(); move.click() })
-    expect(categories()).toEqual(['programming', 'analyst_tools', 'libraries'])
-    expect(document.activeElement).toBe(move)
-    await click(skill('r').querySelector('button[aria-label="Move up: R"]'))
-    expect([...container.querySelectorAll('[data-category="programming"] .skillName')].map(el => el.textContent)).toEqual(['R', 'Python'])
-    const header = tools.querySelector('.catHeader')
-    expect(header.getAttribute('aria-expanded')).toBe('true')
-    await click(header)
-    expect(header.getAttribute('aria-expanded')).toBe('false')
-    expect(tools.querySelector('.skillList')).toBeNull()
-  })
-
-  test('incompatible skill drops and dragging interactive controls do not reorder the roadmap', async () => {
-    const before = categories()
-    await act(async () => Simulate.dragStart(skill('r')))
-    await act(async () => Simulate.drop(skill('pandas')))
-    expect(categories()).toEqual(before)
-    expect([...container.querySelectorAll('[data-category="programming"] .skillName')].map(el => el.textContent)).toEqual(['Python', 'R'])
-    await act(async () => Simulate.dragStart(checkbox('Python')))
-    expect(container.querySelector('.roadmapDragging')).toBeNull()
-    await act(async () => Simulate.dragStart(skill('python')))
-    await act(async () => Simulate.dragOver(skill('r')))
-    await act(async () => Simulate.dragEnd(skill('python')))
-    expect(container.querySelector('.roadmapDropTarget')).toBeNull()
-    expect(container.querySelector('.roadmapDragging')).toBeNull()
-  })
-
-  test('moves to first and last positions transfer focus to an enabled control for the same item', async () => {
-    await enableReorder()
-    const tools = container.querySelector('[data-category="analyst_tools"]')
-    const activate = async button => act(async () => { button.focus(); button.click() })
-    const up = tools.querySelector('button[aria-label="Move up: Analyst tools"]')
-    const down = tools.querySelector('button[aria-label="Move down: Analyst tools"]')
-    await activate(up); await activate(up)
-    expect(categories()[0]).toBe('analyst_tools')
-    expect(up.disabled).toBe(true); expect(down.disabled).toBe(false)
-    expect(document.activeElement).toBe(down)
-    await activate(down); await activate(down)
-    expect(categories()[2]).toBe('analyst_tools')
-    expect(down.disabled).toBe(true); expect(up.disabled).toBe(false)
-    expect(document.activeElement).toBe(up)
-    const rUp = skill('r').querySelector('button[aria-label="Move up: R"]')
-    const rDown = skill('r').querySelector('button[aria-label="Move down: R"]')
-    await activate(rUp)
-    expect(rUp.disabled).toBe(true); expect(rDown.disabled).toBe(false)
-    expect(document.activeElement).toBe(rDown)
-    await activate(rDown)
-    expect(rDown.disabled).toBe(true); expect(rUp.disabled).toBe(false)
-    expect(document.activeElement).toBe(rUp)
-  })
-
-  test('a no-op move with a partial saved order does not steal focus from subsequent completion', async () => {
-    const partialRoadmap = { programming: { ...roadmap.programming, javascript: { courses: [] } } }
-    api.getRecommendationState.mockResolvedValueOnce({ progress: { skillOrders: { programming: ['python'] } } })
-    await render({ ...result, session_id: 'partial-skill-order', roadmap_with_courses: partialRoadmap, roadmaps_by_profession: { 'Data Analyst': { roadmap_with_courses: partialRoadmap } } })
-    await enableReorder()
-    const up = skill('r').querySelector('button[aria-label="Move up: R"]')
-    await act(async () => { up.focus(); up.click() })
-    expect([...container.querySelectorAll('.skillName')].map(el => el.textContent)).toEqual(['Python', 'R', 'JavaScript'])
-    const completion = checkbox('Python')
-    await act(async () => { completion.focus(); Simulate.change(completion, { target: { checked: true } }) })
-    expect(up.disabled).toBe(true)
-    expect(document.activeElement).toBe(completion)
+  test('without a learning path the plan keeps the roadmap order and says so on failure', async () => {
+    api.getLearningPath.mockRejectedValue(new Error('down'))
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'path-failed' }); await openRoadmap()
+    expect(stepOrder()).toEqual(['python', 'r', 'pandas', 'numpy', 'tableau'])
+    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain(translations.en.plan.unordered)
+    expect(container.querySelector('details.planMore .courseFilterGrid')).not.toBeNull()
   })
 
   test.each([
@@ -943,7 +877,7 @@ describe('editorial Learning Roadmap', () => {
     api.filterCourses.mockResolvedValueOnce({ courses_by_skills: {} })
     await act(async () => Simulate.change(container.querySelectorAll('.courseFilterGrid select')[3], { target: { value: 'edX' } }))
     expect(courseTitles()).toEqual([])
-    expect(container.querySelector('.roadmap').textContent).toContain(translations.en.results.courseEmptyState)
+    expect(container.querySelector('.learningPanel').textContent).toContain(translations.en.results.courseEmptyState)
     expect(checkbox('Python').disabled).toBe(false)
     await click(container.querySelector('.resetFilters'))
     api.filterCourses.mockRejectedValueOnce(new Error('Catalog unavailable'))
@@ -1020,8 +954,6 @@ describe('editorial Learning Roadmap', () => {
     await render({ ...result, session_id: 'restored-roadmap' })
     expect(container.querySelector('.roadmapHint').textContent).toContain('Cloud Engineer')
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 2')
-    const restoredCategory = container.querySelector('.roadmap .catHeader')
-    if (restoredCategory.getAttribute('aria-expanded') === 'false') await click(restoredCategory)
     expect(checkbox('Docker').checked).toBe(true)
     expect(container.querySelectorAll('.courseFilterGrid select')[1].value).toBe('paid')
     await settleWrites()
@@ -1057,11 +989,10 @@ describe('editorial Learning Roadmap', () => {
   test('empty and missing roadmaps show honest zero progress and guests do not acquire persistence', async () => {
     api.saveRoadmapProgress.mockClear(); api.saveCourseFilterPreferences.mockClear()
     await render({ ...result, session_id: undefined, roadmaps_by_profession: undefined, roadmap_with_courses: undefined })
-    expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
-    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('0 of 0')
+    expect(container.querySelector('.roadmapProgressPanel')).toBeNull()
     expect(container.querySelector('.learningPanel').textContent).toContain('No learning steps are available in this roadmap.')
     expect(container.querySelector('.dependencyPanel')).toBeNull()
-    expect(container.querySelectorAll('.roadmapCat')).toHaveLength(0)
+    expect(container.querySelector('.planNow')).toBeNull()
     await settleWrites()
     expect(api.saveRoadmapProgress).not.toHaveBeenCalled(); expect(api.saveCourseFilterPreferences).not.toHaveBeenCalled()
   })
@@ -1082,7 +1013,8 @@ describe('editorial Learning Roadmap', () => {
     localStorage.setItem('lang', lang)
     await render(result); await openRoadmap()
     expect(container.querySelector('.roadmapHint').textContent).toContain(translations[lang].professions['Data Analyst'])
-    expect(container.querySelector('.roadmapProgressPanel').textContent).toContain(translations[lang].review.manualProgress)
+    expect(container.querySelector('.roadmapProgressPanel').getAttribute('aria-label')).toBe(translations[lang].review.manualProgress)
+    expect(container.querySelector('.planNowLabel').textContent).toContain(translations[lang].plan.now)
     expect([...container.querySelectorAll('.courseFilterGrid label > span')].map(el => el.textContent)).toEqual(['certificate', 'price', 'language', 'platform', 'level'].map(key => translations[lang].results.courseFilters[key]))
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('20')
@@ -1399,10 +1331,12 @@ describe('assistant actions on the page', () => {
     expect(api.addApplication).not.toHaveBeenCalled(); expect(api.updateApplication).not.toHaveBeenCalled(); expect(onEditProfile).not.toHaveBeenCalled(); expect(onRecalculate).not.toHaveBeenCalled()
   })
 
-  test('prioritize_skills moves the skills and their categories to the top of the roadmap', async () => {
+  test('prioritize_skills moves the skills to the start of the plan', async () => {
     await confirm(0)
-    expect([...container.querySelectorAll('[data-category]')].map(node => node.dataset.category)).toEqual(['programming', 'analyst_tools'])
-    expect([...container.querySelectorAll('[data-category="analyst_tools"] [data-skill]')].map(node => node.dataset.skill)).toEqual(['tableau', 'powerbi'])
+    const steps = [...container.querySelectorAll('.planNow, .planStep')].map(node => node.dataset.skill)
+    expect(steps.slice(0, 2)).toEqual(['python', 'tableau'])
+    await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ priority: ['python', 'tableau'] }))
     expect(card(0).textContent).toContain(translations.en.experience.actions.done)
   })
 

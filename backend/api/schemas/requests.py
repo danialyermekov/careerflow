@@ -57,12 +57,23 @@ class RoadmapProgressRequest(BaseModel):
     categoryOrder: list[str] = Field(default_factory=list)
     skillOrders: dict[str, list[str]] = Field(default_factory=dict)
     selectedProfession: Optional[str] = None
+    # Skills the learner (or the assistant) asked to learn first, ahead of the plan's own order.
+    priority: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=50)
+    # Hours a week the learner plans to study; the plan turns it into dates.
+    weeklyHours: Optional[int] = Field(default=None, ge=1, le=60)
 
 
 class ProgressImpactRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     done_skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
+    country: Literal['KZ'] = 'KZ'
+
+
+class LearningPathRequest(BaseModel):
+    profession: str = Field(min_length=1, max_length=100)
+    skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
+    lang: Literal['en', 'ru', 'kk'] = 'en'
     country: Literal['KZ'] = 'KZ'
 
 

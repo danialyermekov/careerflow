@@ -1,0 +1,69 @@
+"""A learning plan as one path: the missing skills in the order that opens vacancies fastest per hour of study.
+
+Each step adds one skill. Its gain is how many more open vacancies the learner could apply to (missing at most
+one of their skills, as the vacancy matches count it); among steps that open none yet, the more vacancies ask
+for a skill, the sooner it comes. Both are divided by the step's hours, so a short skill that opens as much as
+a long one goes first. A skill waits for its prerequisites (PREREQUISITES) when they are steps of the same path.
+"""
+from collections.abc import Callable, Iterable
+
+from application.vacancy_matches import MIN_JOB_SKILLS, READY_MAX_MISSING, canonical_skills
+from application.skill_hours import step_hours
+
+
+PREREQUISITES: dict[str, tuple[str, ...]] = {
+    'pandas': ('python',), 'numpy': ('python',), 'scikit-learn': ('python',), 'pytorch': ('python',),
+    'tensorflow': ('python',), 'fastapi': ('python',), 'django': ('python',), 'flask': ('python',),
+    'airflow': ('python',), 'spark': ('python', 'sql'), 'dbt': ('sql',), 'tableau': ('sql',), 'powerbi': ('sql',),
+    'machine learning': ('python',), 'deep learning': ('machine learning',),
+    'typescript': ('javascript',), 'react.js': ('javascript',), 'vue.js': ('javascript',), 'angular.js': ('javascript',),
+    'node.js': ('javascript',), 'next.js': ('react.js',), 'kubernetes': ('docker',), 'helm': ('kubernetes',),
+}
+
+
+def _jobs(rows: Iterable[dict]) -> list[frozenset[str]]:
+    jobs = []
+    for row in rows:
+        skills = frozenset(dict.fromkeys(row.get('skills') or []))
+        if len(skills) >= MIN_JOB_SKILLS:
+            jobs.append(skills)
+    return jobs
+
+
+def _ready(jobs: list[frozenset[str]], known: set[str]) -> int:
+    return sum(1 for skills in jobs if len(skills - known) <= READY_MAX_MISSING)
+
+
+def learning_path(rows: Iterable[dict], user_skills: Iterable[str], steps: Iterable[tuple[str, str]],
+                  main_course: Callable[[str], dict | None] = lambda skill: None) -> dict:
+    """`steps` are `(category, skill)` pairs of the plan's missing skills; returns them ordered, with the
+    vacancies open to the learner before the first step and after each one."""
+    jobs = _jobs(rows)
+    total = len(jobs)
+    known = set(canonical_skills(user_skills))
+    remaining = list(dict.fromkeys(steps))
+    hours = {skill: step_hours(skill, main_course(skill)) for _, skill in remaining}
+    share = {skill: (sum(1 for job in jobs if skill in job) / total if total else 0.0) for _, skill in remaining}
+    ready_before = _ready(jobs, known)
+    ready = ready_before
+    ordered = []
+    while remaining:
+        def value(step: tuple[str, str]) -> tuple:
+            skill = step[1]
+            gain = _ready(jobs, known | {skill}) - ready
+            spent = hours[skill][0]
+            return (gain / spent, share[skill] / spent, share[skill])
+        waiting = {skill for _, skill in remaining}
+        open_steps = [step for step in remaining if not waiting & set(PREREQUISITES.get(step[1], ()))]
+        best = max(open_steps or remaining, key=value)
+        remaining.remove(best)
+        category, skill = best
+        only_gap = sum(1 for job in jobs if job - known == {skill})
+        known.add(skill)
+        after = _ready(jobs, known)
+        spent, estimated = hours[skill]
+        ordered.append({'category': category, 'skill': skill, 'hours': spent, 'hours_estimated': estimated,
+                        'share': round(share[skill], 3), 'unlocks': only_gap, 'gain': after - ready,
+                        'ready_after': after})
+        ready = after
+    return {'total': total, 'ready_before': ready_before, 'steps': ordered}

@@ -4,6 +4,7 @@ import { experienceTranslations } from './experienceI18n'
 import { vacanciesTranslations } from './vacanciesI18n'
 import { shellTranslations } from './shellI18n'
 import { learnTranslations } from './learnI18n'
+import { planTranslations } from './planI18n'
 import { applicationsTranslations } from './applicationsI18n'
 import { formatNumber } from './utils/scoring'
 const professionDescriptionsEn = {
@@ -152,6 +153,7 @@ export const translations = {
     vacancies: vacanciesTranslations.en,
     shell: shellTranslations.en,
     learn: learnTranslations.en,
+    plan: planTranslations.en,
     applications: applicationsTranslations.en,
     footer: {
       "links": "Footer links",
@@ -487,6 +489,7 @@ export const translations = {
     vacancies: vacanciesTranslations.ru,
     shell: shellTranslations.ru,
     learn: learnTranslations.ru,
+    plan: planTranslations.ru,
     applications: applicationsTranslations.ru,
     footer: {
       "links": "Ссылки в подвале",
@@ -823,6 +826,7 @@ export const translations = {
     vacancies: vacanciesTranslations.kk,
     shell: shellTranslations.kk,
     learn: learnTranslations.kk,
+    plan: planTranslations.kk,
     applications: applicationsTranslations.kk,
     footer: {
       "links": "Төменгі сілтемелер",
