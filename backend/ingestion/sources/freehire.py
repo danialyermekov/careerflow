@@ -11,13 +11,13 @@ are collected directly.
 """
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import datetime
 
 import httpx
 
 from application.vacancy_import import text_of
-from domain.postings import CITY_ALIASES, normalize_city
+from domain.postings import CITY_ALIASES, RU_CITY_ALIASES, normalize_city
 from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title
 from ingestion.record import Vacancy
 
@@ -34,19 +34,28 @@ PERIODS = {'year': 'annual', 'yearly': 'annual', 'annual': 'annual', 'month': 'm
            'hour': 'hour', 'hourly': 'hour'}
 
 
-def fetch(client: httpx.Client, country: str, pause: float = 1.0) -> Iterator[dict]:
+def fetch(client: httpx.Client, country: str, pause: float = 1.0, skip_sources: Collection[str] = ()) -> Iterator[dict]:
     """Every open tech posting freehire lists for `country`, worldwide remote ones included.
 
     Paging one long result list repeats and skips postings (many share a timestamp, so their order
     shifts between requests), so the list is read one category at a time, each well under a page
-    limit's reach; the facet counts say how many pages each needs.
+    limit's reach; the facet counts say how many pages each needs. A category beyond that reach (Russia's
+    largest hold over 3,000) is read one upstream source at a time; `skip_sources` are not read at all.
     """
     params = {'countries': country, 'is_tech': 'tech'}
     categories = _get(client, FACETS_URL, params).json()['data']['facets'].get('category') or {}
     seen: set[str] = set()
+    searches: list[tuple[dict, int]] = []
     for category, count in sorted(categories.items()):
-        for page in range(min(MAX_PAGES, -(-int(count) // PAGE))):
-            jobs = _get(client, SEARCH_URL, {**params, 'category': category, 'limit': PAGE, 'offset': page * PAGE,
+        if int(count) <= MAX_PAGES * PAGE:
+            searches.append(({'category': category}, int(count)))
+            continue
+        by_source = _get(client, FACETS_URL, {**params, 'category': category}).json()['data']['facets'].get('source') or {}
+        searches += [({'category': category, 'source': source}, int(found)) for source, found in sorted(by_source.items())
+                     if source not in skip_sources]
+    for narrowed, count in searches:
+        for page in range(min(MAX_PAGES, -(-count // PAGE))):
+            jobs = _get(client, SEARCH_URL, {**params, **narrowed, 'limit': PAGE, 'offset': page * PAGE,
                                              'include_description': 'true', 'description_format': 'html'}).json().get('data') or []
             for job in jobs:
                 if job.get('public_slug') not in seen:
@@ -90,9 +99,9 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
     else:
         work_format = None
         remote = False
-    city = _extract_city(job)
+    city = _extract_city(job, str(searched or 'KZ'))
     description = text_of(job.get('description')) or None
-    open_to = open_to_searched(job, description or '') if searched else 'no'
+    open_to = open_to_searched(job, description or '', str(searched)) if searched else 'no'
     skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('company'))
     if len(skills) < 2:
         # Short postings (Telegram channels, some hh.ru ads) say little; freehire's own tags fill in.
@@ -129,6 +138,8 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
 # 2026: about a third named only other places), so they decide; an empty or generic location keeps freehire's word.
 OUR_PLACES = re.compile(r'kazakh|казах|қазақ|\bkz\b|central asia|центральн\w* ази|\bcis\b|\bснг\b|'
                         + '|'.join(re.escape(alias) for alias in CITY_ALIASES), re.I)
+RU_PLACES = re.compile(r'russia|росси|\bрф\b|\bru\b|\bcis\b|\bснг\b|' + '|'.join(re.escape(alias) for alias in RU_CITY_ALIASES), re.I)
+PLACES = {'KZ': OUR_PLACES, 'RU': RU_PLACES}  # where each searched country's candidates are
 EVERYWHERE = re.compile(r'\b(?:anywhere|worldwide|global(?:ly)?)\b|по всему миру|из любой страны', re.I)
 # Words that say nothing about who may apply, and regions wide enough to include Kazakhstan.
 GENERIC_LOCATION = re.compile(r'(?:\(?\s*(?:fully\s+|100%\s+)?remote(?:\s+job)?\s*\)?|home\s?office|wfh|удал[её]нн?о|'
@@ -147,7 +158,7 @@ ELSEWHERE_ONLY = re.compile(r"""
 """, re.X)
 
 
-def open_to_searched(job: dict, description: str) -> str:
+def open_to_searched(job: dict, description: str, country: str = 'KZ') -> str:
     """Whether a posting freehire returned for a country search is open there: 'anywhere' (every country),
     'listed' (the country, one of its cities or its region is named, or nothing says otherwise) or 'no'.
 
@@ -159,10 +170,11 @@ def open_to_searched(job: dict, description: str) -> str:
     everywhere = any(EVERYWHERE.fullmatch(place) for place in places)
     specific = [place for place in places if place and not GENERIC_LOCATION.fullmatch(place)
                 and not EVERYWHERE.fullmatch(place)]
-    if specific and not any(OUR_PLACES.search(place) for place in specific):
+    ours = PLACES.get(country, OUR_PLACES)
+    if specific and not any(ours.search(place) for place in specific):
         return 'no'
     restriction = ELSEWHERE_ONLY.search(description)
-    if restriction and not OUR_PLACES.search(description[max(0, restriction.start() - 200):restriction.end() + 200]):
+    if restriction and not ours.search(description[max(0, restriction.start() - 200):restriction.end() + 200]):
         return 'no'
     return 'anywhere' if everywhere and not specific else 'listed'
 
@@ -181,14 +193,14 @@ def _canonical(names: list[str]) -> tuple[str, ...]:
     return tuple(found)
 
 
-def _extract_city(job: dict) -> str | None:
-    """Pick the first recognized KZ city from `cities` or `location`."""
+def _extract_city(job: dict, country: str = 'KZ') -> str | None:
+    """Pick the first recognized city of `country` from `cities` or `location`."""
     for entry in job.get('cities') or []:
-        city = normalize_city(str(entry))
+        city = normalize_city(str(entry), country)
         if city:
             return city
     for part in str(job.get('location') or '').split(','):
-        city = normalize_city(part)
+        city = normalize_city(part, country)
         if city:
             return city
     return None

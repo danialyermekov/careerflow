@@ -59,22 +59,56 @@ CITY_ALIASES: dict[str, str] = {
     'temirtau': 'temirtau', 'темиртау': 'temirtau', 'теміртау': 'temirtau',
     'konaev': 'konaev', 'конаев': 'konaev', 'қонаев': 'konaev',
 }
-_COUNTRY_NAMES = {'kazakhstan', 'казахстан', 'қазақстан', 'kz', 'remote', 'удалённо', 'удаленно', 'worldwide'}
+# Russia's largest IT cities (EN and RU names), for the Russian market collected from hh.ru and freehire.
+RU_CITY_ALIASES: dict[str, str] = {
+    'moscow': 'moscow', 'москва': 'moscow',
+    'saint petersburg': 'saint-petersburg', 'st. petersburg': 'saint-petersburg', 'st petersburg': 'saint-petersburg',
+    'saint-petersburg': 'saint-petersburg', 'санкт-петербург': 'saint-petersburg', 'петербург': 'saint-petersburg',
+    'спб': 'saint-petersburg',
+    'novosibirsk': 'novosibirsk', 'новосибирск': 'novosibirsk',
+    'yekaterinburg': 'yekaterinburg', 'ekaterinburg': 'yekaterinburg', 'екатеринбург': 'yekaterinburg',
+    'kazan': 'kazan', 'казань': 'kazan',
+    'nizhny novgorod': 'nizhny-novgorod', 'nizhniy novgorod': 'nizhny-novgorod', 'нижний новгород': 'nizhny-novgorod',
+    'chelyabinsk': 'chelyabinsk', 'челябинск': 'chelyabinsk',
+    'samara': 'samara', 'самара': 'samara',
+    'omsk': 'omsk', 'омск': 'omsk',
+    'rostov-on-don': 'rostov-on-don', 'rostov-na-donu': 'rostov-on-don', 'ростов-на-дону': 'rostov-on-don',
+    'ufa': 'ufa', 'уфа': 'ufa',
+    'krasnoyarsk': 'krasnoyarsk', 'красноярск': 'krasnoyarsk',
+    'voronezh': 'voronezh', 'воронеж': 'voronezh',
+    'perm': 'perm', 'пермь': 'perm',
+    'volgograd': 'volgograd', 'волгоград': 'volgograd',
+    'krasnodar': 'krasnodar', 'краснодар': 'krasnodar',
+    'saratov': 'saratov', 'саратов': 'saratov',
+    'tyumen': 'tyumen', 'тюмень': 'tyumen',
+    'tomsk': 'tomsk', 'томск': 'tomsk',
+    'innopolis': 'innopolis', 'иннополис': 'innopolis',
+    'kaliningrad': 'kaliningrad', 'калининград': 'kaliningrad',
+    'izhevsk': 'izhevsk', 'ижевск': 'izhevsk',
+    'irkutsk': 'irkutsk', 'иркутск': 'irkutsk',
+    'vladivostok': 'vladivostok', 'владивосток': 'vladivostok',
+    'khabarovsk': 'khabarovsk', 'хабаровск': 'khabarovsk',
+}
+CITY_TABLES = {'KZ': CITY_ALIASES, 'RU': RU_CITY_ALIASES}
+_COUNTRY_NAMES = {'kazakhstan', 'казахстан', 'қазақстан', 'kz', 'russia', 'россия', 'рф', 'ru', 'remote', 'удалённо',
+                  'удаленно', 'worldwide'}
 
 
-def normalize_city(raw: str | None) -> str | None:
-    """Normalize a city name (EN/RU/KK) to a lowercase slug; returns None for country-wide/empty values."""
+def normalize_city(raw: str | None, country: str = 'KZ') -> str | None:
+    """Normalize a city of `country` (Kazakhstan: EN/RU/KK names, Russia: EN/RU) to a lowercase slug; returns None
+    for country-wide/empty values and cities of other countries."""
+    aliases = CITY_TABLES.get(country, CITY_ALIASES)
     if not raw:
         return None
     cleaned = ' '.join(str(raw).strip().lower().replace('ё', 'е').split())
     if not cleaned or cleaned in _COUNTRY_NAMES:
         return None
-    if cleaned in CITY_ALIASES:
-        return CITY_ALIASES[cleaned]
+    if cleaned in aliases:
+        return aliases[cleaned]
     # Handle strings like "Астана, Казахстан" or "Almaty, KZ".
     first = cleaned.split(',', 1)[0].strip()
-    if first in CITY_ALIASES:
-        return CITY_ALIASES[first]
+    if first in aliases:
+        return aliases[first]
     return None
 
 

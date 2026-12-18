@@ -12,6 +12,14 @@ on:
         description: Comma-separated sources (empty for all)
         type: string
         default: ''
+      countries:
+        description: Markets to collect, KZ or KZ,RU (empty for the COLLECT_COUNTRIES repository variable, else KZ)
+        type: string
+        default: ''
+      hh_new_limit:
+        description: hh postings read in full this run, 0 for no limit (empty for the default, 6000)
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -20,7 +28,9 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # the first hh run reads every posting in full (~3,000 requests); later runs only new ones
+    # hh reads a new posting in full once (about half a second each), at most 6,000 a run: the first runs over
+    # Russia take most of this, later runs only the day's new postings.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,11 +45,16 @@ jobs:
           args=()
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
           if [ -n "$SOURCES" ]; then args+=(--sources "$SOURCES"); fi
+          if [ -n "$COUNTRIES" ]; then args+=(--countries "$COUNTRIES"); fi
+          if [ -n "$HH_NEW_LIMIT" ]; then args+=(--hh-new-limit "$HH_NEW_LIMIT"); fi
           uv run --locked --no-dev python -m ingestion.run "${args[@]}"
         working-directory: backend
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCES: ${{ inputs.sources }}
+          # Scheduled runs have no inputs: the repository variable COLLECT_COUNTRIES (e.g. KZ,RU) turns Russia on.
+          COUNTRIES: ${{ inputs.countries || vars.COLLECT_COUNTRIES }}
+          HH_NEW_LIMIT: ${{ inputs.hh_new_limit }}
           # Supabase session-pooler URL (same value as on Render), stored as a repository secret.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # hh.kz API: the application token and the developer contact hh asks for in HH-User-Agent.
