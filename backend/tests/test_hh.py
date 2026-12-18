@@ -82,9 +82,13 @@ def test_parse_maps_place_salary_level_and_link():
     assert remote.eligible_countries == ('KZ',) and (remote.seniority, remote.experience) == ('Senior', '6+')
     assert (remote.salary_min, remote.salary_max, remote.salary_currency, remote.salary_period) == (600000, 900000, 'KZT', 'month')
     assert remote.published_at == datetime(2026, 12, 16, 5, tzinfo=timezone.utc)
-    office = hh.parse({**item('8'), 'salary': {'from': 1000, 'currency': 'RUR'}, '_skills': ((), ())})
+    office = hh.parse({**item('8'), 'area': {'name': 'Астана'}, 'salary': {'from': 1000, 'currency': 'RUR'}, '_skills': ((), ())})
     assert office is not None and office.location_country == 'KZ' and office.seniority == 'Entry-level'
+    assert (office.location_city, office.work_format) == ('astana', 'office')
     assert (office.salary_currency, office.salary_period) == ('RUB', 'month')
+    hybrid = hh.parse({**item('8b'), 'area': {'name': 'Алматы'}, 'work_format': [{'id': 'HYBRID'}], '_skills': ((), ())})
+    assert hybrid is not None and (hybrid.location_country, hybrid.location_city, hybrid.work_format, hybrid.is_remote) == (
+        'KZ', 'almaty', 'hybrid', False)
     hourly = hh.parse({**item('9'), 'salary_range': {'from': 5000, 'currency': 'KZT', 'mode': {'id': 'HOUR'}}, '_skills': ((), ())})
     assert hourly is not None and hourly.salary_period == 'hour'
     middle = hh.parse({**item('12'), 'experience': {'id': 'between1And3'}, '_skills': ((), ())})

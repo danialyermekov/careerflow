@@ -46,6 +46,7 @@ def parse(job: dict) -> Vacancy | None:
         nice_skills=nice_skills,
         is_remote=True,
         worldwide=worldwide,
+        work_format='remote',
         eligible_countries=('KZ',) if 'kazakhstan' in location.lower() else (),
         salary_min=job.get('salary_min') or None,
         salary_max=job.get('salary_max') or None,

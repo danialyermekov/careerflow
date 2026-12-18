@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse
 from application.junior_market import junior_market
-from application.market_history import MarketHistory
+from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_pages import professions_overview, salary_summary
 from application.vacancy_matches import match_vacancies
@@ -38,14 +38,18 @@ def vacancy_matches(request: VacancyMatchRequest):
     return {'profession': request.profession, 'days': WINDOW.days, **match_vacancies(rows, request.skills, request.country)}
 
 
+LevelFilter = Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']
+WorkFormatFilter = Literal['office', 'hybrid', 'remote']
+
+
 @router.get('/market/history', response_model=MarketResponse)
 def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30),
            place: Literal['country', 'remote'] | None = None,
-           level: Literal['junior', 'junior-1-3'] | None = None):
+           level: LevelFilter | None = None):
     """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill.
 
-    `place` keeps postings located in Kazakhstan (`country`) or only remote ones; `level=junior` keeps postings
-    open to juniors, and `level=junior-1-3` also includes postings asking for 1–3 years of experience."""
+    `place` keeps postings located in Kazakhstan (`country`) or only remote ones; `level` filters by seniority
+    (`junior`, `junior-1-3`, `middle`, `senior`, `lead`)."""
     try:
         return {'country': COUNTRY, 'profession': profession, 'place': place, 'level': level,
                 **market_history.get(profession, days, place, level)}
@@ -54,17 +58,46 @@ def market(profession: str | None = Query(None, min_length=1, max_length=100), d
         raise HTTPException(503, 'Market data is unavailable right now.') from None
 
 
+@router.get('/market/skills/history')
+def market_skills_history(
+    profession: str | None = Query(None, min_length=1, max_length=100),
+    days: int = Query(30, ge=7, le=90),
+    skills: str | None = Query(None, max_length=200),
+    limit: int = Query(10, ge=1, le=20),
+):
+    """Daily open vacancy counts and shares per skill over `days`, from `vacancy_daily`."""
+    try:
+        requested = tuple(
+            s.strip().lower() for s in (skills or '').split(',') if s.strip()
+        )[:20]
+        return {
+            'country': COUNTRY,
+            'profession': profession,
+            **market_history.skills_history(profession, days, skills_filter=requested, limit=limit),
+        }
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market skills history', error)
+        raise HTTPException(503, 'Skill history is unavailable right now.') from None
+
+
 @router.get('/market/vacancies')
 def market_postings(profession: str | None = Query(None, min_length=1, max_length=100),
                     place: Literal['country', 'remote'] | None = None,
-                    level: Literal['junior', 'junior-1-3'] | None = None,
+                    level: LevelFilter | None = None,
+                    city: str | None = Query(None, max_length=60),
+                    work_format: WorkFormatFilter | None = None,
+                    published_after: datetime | None = Query(None),
                     q: str | None = Query(None, max_length=100),
                     has_salary: bool = False,
                     source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50)):
     """The open postings counted on the market page, newest first, with links to the originals."""
     try:
-        return market_vacancies.get(profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source)
+        return market_vacancies.get(
+            profession, place, level, offset, limit,
+            q=q, has_salary=has_salary, source=source,
+            city=city, work_format=work_format, published_after=published_after,
+        )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
@@ -77,7 +110,9 @@ def market_postings_match(request: MarketVacancyMatchRequest):
         return market_vacancies.match(
             request.skills, request.profession, request.place, request.level,
             request.offset, request.limit, q=request.q, has_salary=request.has_salary,
-            source=request.source, bucket=request.bucket)
+            source=request.source, bucket=request.bucket,
+            city=request.city, work_format=request.work_format, published_after=request.published_after,
+        )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies match', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
@@ -105,10 +140,17 @@ def market_juniors(experience: Literal['1-3'] | None = None):
 
 
 @router.get('/market/salaries')
-def market_salaries(profession: str = Query(..., min_length=1, max_length=100)):
+def market_salaries(
+    profession: str = Query(..., min_length=1, max_length=100),
+    place: Literal['country', 'remote'] | None = None,
+    level: LevelFilter | None = None,
+):
     """Monthly salaries stated in a profession's open postings, per currency with enough postings to summarise."""
     try:
-        return {'profession': profession, **salary_summary(market_vacancies.open_postings(profession))}
+        rows = market_vacancies.open_postings(profession)
+        if place or level:
+            rows = segment(rows, COUNTRY, profession, place, level)
+        return {'profession': profession, 'place': place, 'level': level, **salary_summary(rows)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market salaries', error)
         raise HTTPException(503, 'Salaries are unavailable right now.') from None
