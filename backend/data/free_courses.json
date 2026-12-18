@@ -1622,5 +1622,65 @@
   "level": "Beginner",
   "certificate": false,
   "description": "Figma's free beginner course: frames, shapes, text, auto layout, components and prototyping, by building a small app design."
+ },
+ {
+  "skills": [
+   "jira"
+  ],
+  "title": "Get the most out of Jira",
+  "platform": "Atlassian Community",
+  "url": "https://community.atlassian.com/learning/path/get-the-most-out-of-jira",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Atlassian's free training path: projects, issues, boards, workflows and reports in Jira."
+ },
+ {
+  "skills": [
+   "confluence"
+  ],
+  "title": "Getting the most out of Confluence",
+  "platform": "Atlassian Community",
+  "url": "https://community.atlassian.com/learning/path/get-the-most-out-of-confluence",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Atlassian's free training path: spaces, pages, templates and working on documents together in Confluence."
+ },
+ {
+  "skills": [
+   "bpmn"
+  ],
+  "title": "BPMN tutorial",
+  "platform": "Camunda",
+  "url": "https://camunda.com/bpmn/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "A free illustrated walk through BPMN 2.0: events, tasks, gateways, pools and lanes, with example process diagrams."
+ },
+ {
+  "skills": [
+   "rest api"
+  ],
+  "title": "REST API Tutorial",
+  "platform": "restfulapi.net",
+  "url": "https://restfulapi.net/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "A free guide to REST: resources, HTTP methods, status codes, statelessness, caching and versioning."
+ },
+ {
+  "skills": [
+   "adobe illustrator"
+  ],
+  "title": "Illustrator tutorials",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/learn/illustrator",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Adobe's official free tutorials, from first shapes and the pen tool to logos, type and icons."
  }
 ]

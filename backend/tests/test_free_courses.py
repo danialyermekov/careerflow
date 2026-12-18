@@ -324,6 +324,8 @@ def test_off_topic_courses_are_dropped_but_curated_ones_stay():
 def test_the_replacements_for_off_topic_courses_are_curated():
     covered = {skill for item in fc.load_curated() for skill in item['skills']}
     assert {'etl', 'aws', 'gcp', 'ci/cd', 'excel', 'databricks', 'iso 27001', 'adobe photoshop', 'figma'} <= covered
+    english = {skill for item in fc.load_curated() if item['language'] == 'en' for skill in item['skills']}
+    assert {'jira', 'confluence', 'bpmn', 'rest api', 'adobe illustrator'} <= english
 
 
 def test_link_check_accepts_what_browsers_accept_but_not_bad_certificates():
