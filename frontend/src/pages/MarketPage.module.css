@@ -70,6 +70,7 @@
   font-variant-numeric: tabular-nums;
 }
 .stats div:first-child dd { color: var(--data-positive-ink); }
+.stats div[data-muted="true"] { opacity: 0.38; }
 
 .card { padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .card h2 { margin: 0 0 12px; font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); }
@@ -116,6 +117,161 @@
 .cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 4px; }
 .cardHead h2 { margin: 0; }
 .cardHead .muted { font-family: var(--font-mono); }
+
+/* Skill matching bar inside Open Vacancies */
+.skillBar {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+}
+.skillBarTop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.skillBarTitle {
+  color: var(--text-3);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.skillBarBadge {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--data-positive) 40%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--success-surface);
+  color: var(--data-positive-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+.skillBarActions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.skillBarBtn, .skillBarClear, .skillAddBtn {
+  min-height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+.skillBarBtn:hover, .skillAddBtn:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-hover); }
+.skillAddBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.skillBarClear { border-color: transparent; background: transparent; color: var(--text-3); padding-inline: 6px; }
+.skillBarClear:hover { color: var(--text); }
+.skillInputRow { display: flex; align-items: center; gap: 8px; }
+.skillInputWrap { position: relative; flex: 1 1 220px; min-width: 0; }
+.skillInput {
+  width: 100%;
+  min-height: var(--control-sm);
+  padding: 5px 10px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  line-height: var(--leading-ui);
+}
+.skillInput:focus { border-color: var(--data-positive); outline: none; }
+.skillSuggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.skillSuggestions button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+.skillSuggestions button:hover { background: var(--bg-tertiary); }
+.skillChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.skillChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px 2px 8px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+.skillChip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.skillChip button:hover { color: var(--color-error); background: var(--bg-tertiary); }
+.skillBarHint { margin: 0; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
+.bucketToggle { display: inline-flex; flex-wrap: wrap; gap: 2px; width: fit-content; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.bucketToggle button {
+  min-height: var(--control-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition);
+}
+.bucketToggle button:hover { color: var(--text); }
+.bucketToggle button[aria-pressed="true"] { background: var(--bg-elevated); color: var(--text); font-weight: 600; }
+
+.jobBody { min-width: 0; flex: 1; }
+.jobMatchMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 5px; }
+.jobHave { margin: 0; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
+.jobExact { color: var(--data-positive-ink); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 500; }
+.jobMissingRow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--text-caption); }
+.jobMissingLabel { color: var(--text-3); }
+.jobMissingBadge {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--signal-amber) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--warning-surface);
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 500;
+}
+.jobMissingMore {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
 .jobFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0; }
 .jobSearch { flex: 1 1 220px; min-width: 0; min-height: var(--control-md); padding: 6px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); }
 .jobSearch:focus, .jobSelect:focus { border-color: var(--border-focus); outline: none; }
@@ -159,6 +315,11 @@
 }
 .more:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-hover); }
 .phoneMore { display: none; margin-top: 8px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 500; cursor: pointer; }
+.desktopMore { display: inline-flex; align-items: center; margin-top: 10px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 500; cursor: pointer; transition: background var(--transition), border-color var(--transition); }
+.desktopMore:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
+@media (min-width: 641px) {
+  .table[data-desktop-collapsed="true"] tbody tr:nth-child(n+11) { display: none; }
+}
 .cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
 .cta h2 { margin-bottom: 4px; }
 .cta p { margin: 0; max-width: var(--measure); color: var(--text-2); line-height: var(--leading-body); }
@@ -178,6 +339,8 @@
   .table[data-collapsed] tbody tr:nth-child(n+6) { display: none; }
   .bar { width: 48px; margin-right: 8px; }
   .phoneMore { display: inline-flex; align-items: center; }
+  .desktopMore { display: none; }
+  .skillBarActions { margin-left: 0; }
   .controls select { min-width: 0; width: 100%; }
   .controls label { flex: 1 1 100%; }
   .periods { flex-wrap: wrap; }

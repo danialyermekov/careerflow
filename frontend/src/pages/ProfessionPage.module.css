@@ -10,7 +10,12 @@
 .breadcrumb a { color: var(--text-2); text-decoration: none; }
 .breadcrumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.salary + .salary { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.salaryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-5); }
+.salary { min-width: 0; }
+.salary + .salary { padding-left: var(--space-5); border-left: 1px solid var(--border); }
+@media (max-width: 640px) {
+  .salary + .salary { padding-left: 0; padding-top: var(--space-4); border-left: 0; border-top: 1px solid var(--border); }
+}
 .salary p { margin: 0 0 6px; color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .median {
   color: var(--data-positive-ink) !important;

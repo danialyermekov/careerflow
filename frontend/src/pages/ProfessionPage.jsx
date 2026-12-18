@@ -26,11 +26,13 @@ function Salaries({ profession }) {
     {salaries.status === 'loading' && <SkeletonLines lines={2} label={t.shell.loading} />}
     {salaries.status === 'error' && <p className={styles.muted} role="alert">{text.salaryError}</p>}
     {data && !data.groups.length && <p className={styles.muted}>{text.salaryNone}</p>}
-    {data && data.groups.map(group => <div key={group.currency} className={own.salary}>
-      <p className={own.median}>{money(group.median, group.currency, lang)} <span>{text.salaryPerMonth}, {text.salaryMedian}</span></p>
-      <p>{text.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-      <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang))}</p>
-    </div>)}
+    {data && data.groups.length > 0 && <div className={own.salaryGrid}>
+      {data.groups.map(group => <div key={group.currency} className={own.salary}>
+        <p className={own.median}>{money(group.median, group.currency, lang)} <span>{text.salaryPerMonth}, {text.salaryMedian}</span></p>
+        <p>{text.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
+        <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang))}</p>
+      </div>)}
+    </div>}
     {data && data.groups.length > 0 && <p className={styles.muted}>{text.salaryNote}</p>}
   </section>
 }
@@ -100,19 +102,17 @@ export default function ProfessionPage({ page }) {
         <h2 id="profession-trend" className={own.hidden}>{text.trendTitle}</h2>
         <MarketChart series={data.series} title={name} countedSince={data.counted_since} />
       </section>
-      <div className={`${styles.grid} ${styles.gridEven}`}>
-        <section className={styles.card} aria-labelledby="profession-skills">
-          <h2 id="profession-skills">{text.skillsTitle}</h2>
-          <table className={styles.table}>
-            <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
-            <tbody>{data.skills.map(row => <tr key={row.skill}>
-              <th scope="row">{skillLabel(row.skill)}</th>
-              <td><span className={styles.bar} aria-hidden="true"><i style={{ width: `${Math.round(row.share * 100)}%` }} /></span>{Math.round(row.share * 100)}%</td>
-            </tr>)}</tbody>
-          </table>
-        </section>
-        <Salaries profession={profession} />
-      </div>
+      <Salaries profession={profession} />
+      <section className={styles.card} aria-labelledby="profession-skills">
+        <h2 id="profession-skills">{text.skillsTitle}</h2>
+        <table className={styles.table}>
+          <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
+          <tbody>{data.skills.map(row => <tr key={row.skill}>
+            <th scope="row">{skillLabel(row.skill)}</th>
+            <td><span className={styles.bar} aria-hidden="true"><i style={{ width: `${Math.round(row.share * 100)}%` }} /></span>{Math.round(row.share * 100)}%</td>
+          </tr>)}</tbody>
+        </table>
+      </section>
       <MarketVacancyList profession={profession} place={null} level={null} />
       <TelegramFollow profession={profession} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">

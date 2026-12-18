@@ -13,7 +13,10 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   window.history.replaceState({}, '', '/')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+  localStorage.clear()
+  sessionStorage.clear()
   api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
+  api.matchMarketVacancies.mockResolvedValue({ total: 0, offset: 0, counts: { all: 0, exact: 0, one: 0, almost: 0, matched: 0 }, items: [] })
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
 
@@ -169,9 +172,9 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   expect(link.getAttribute('target')).toBe('_blank')
   expect(list.textContent).toContain(`Co Junior Analyst · ${text.places.country}`)
   expect(list.textContent).toContain('SQL, Power BI')
-  await act(async () => list.querySelector('button').click())
+  await act(async () => list.querySelector('.more').click())
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 1, limit: 20 })
-  expect([...list.querySelectorAll('li a')].map(a => a.textContent)).toEqual(['Junior Analyst', 'Intern'])
+  expect([...list.querySelectorAll('ul.jobs li a')].map(a => a.textContent)).toEqual(['Junior Analyst', 'Intern'])
 })
 
 test('long lists are cut to five rows on a phone until the reader opens them', async () => {
@@ -221,11 +224,55 @@ test('vacancy list formats salaries and sends server-side search, salary and sou
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
     profession: null, place: null, level: null, offset: 0, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
   })
-  const moreBtn = list.querySelector('button')
+  const moreBtn = list.querySelector('.more')
   await act(async () => moreBtn.click())
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
     profession: null, place: null, level: null, offset: 1, limit: 20, q: 'Kaspi', hasSalary: true, source: 'hh',
   })
+})
+
+test('supports Junior + 1-3 years experience filter on /market and updates URL, history and vacancies', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 500)]))
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  const btn = [...container.querySelectorAll('button')].find(node => node.textContent === text.levels['junior-1-3'])
+  expect(btn).not.toBeUndefined()
+  await act(async () => btn.click())
+  expect(window.location.search).toBe('?level=junior-1-3')
+  expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: '', level: 'junior-1-3' })
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'junior-1-3' }))
+  expect(container.textContent).toContain(text.juniorPlusNote)
+})
+
+test('matches market vacancies against user skills across professions and filters by exact, 1-away and 2-3-away buckets', async () => {
+  sessionStorage.setItem('careerflow-profile-skills', JSON.stringify(['Python', 'SQL']))
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.matchMarketVacancies.mockImplementation(async params => ({
+    total: params.bucket === 'exact' ? 1 : 3,
+    offset: 0,
+    counts: { all: 10, matched: 3, exact: 1, one: 1, almost: 1 },
+    items: params.bucket === 'exact'
+      ? [job('Ready DS', { profession: 'Data Scientist', matched_skills: ['python', 'sql'], missing_skills: [], matchable: true })]
+      : [
+          job('Ready DS', { profession: 'Data Scientist', matched_skills: ['python', 'sql'], missing_skills: [], matchable: true }),
+          job('Almost DE', { profession: 'Data Engineer', matched_skills: ['python', 'sql'], missing_skills: ['airflow'], matchable: true }),
+        ],
+  }))
+  await render(<MarketPage />, 'en')
+  expect(api.matchMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ skills: ['Python', 'SQL'], bucket: 'all', profession: null }))
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+  expect(list.textContent).toContain('Loaded from your profile')
+  expect(list.textContent).toContain('0 missing (1)')
+  expect(list.textContent).toContain('1 skill away (1)')
+  expect(list.textContent).toContain('2–3 skills away (1)')
+  expect(list.textContent).toContain('Nothing to learn')
+  expect(list.textContent).toContain('Airflow')
+
+  const exactBtn = [...list.querySelectorAll('.bucketToggle button')].find(b => b.textContent === '0 missing (1)')
+  await act(async () => exactBtn.click())
+  expect(api.matchMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ skills: ['Python', 'SQL'], bucket: 'exact' }))
+  expect(list.textContent).toContain('Ready DS')
+  expect(list.textContent).not.toContain('Almost DE')
 })
 
 test('landing links all 20 profession cards to /professions/<slug>', async () => {
