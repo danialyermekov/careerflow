@@ -234,7 +234,7 @@
 .planSummary { display: flex; flex-direction: column; gap: 4px; }
 .planSummary small { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .planImpact { color: var(--text) !important; }
-.planImpact .inlineLink, .planAllDone .inlineLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 550; cursor: pointer; }
+.planImpact .inlineLink, .planAllDone .inlineLink, .practicePassed .inlineLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 550; cursor: pointer; }
 .planAllDone { margin: 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); font-size: var(--text-ui); }
 .planNow { padding: var(--space-6); border: 1px solid var(--border-hover); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .planNowLabel { margin: 0 0 8px; color: var(--accent); font-size: var(--text-caption); font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
@@ -330,6 +330,7 @@
 .practiceRow:hover { border-color: var(--border-hover); }
 .practiceRow .courseMeta { grid-column: 1; color: var(--text-2); font-size: var(--text-caption); }
 .practiceRow .courseOpen { grid-column: 2; grid-row: 1 / span 2; }
+.practicePassed { margin: -4px 0 8px; color: var(--text-2); font-size: var(--text-caption); }
 .skillDemandMeta { margin-left: auto; color: var(--text-2); font-size: var(--text-caption); }
 .skillRejectionMeta { color: var(--warning-text); font-size: var(--text-caption); font-weight: 550; }
 .rejectionPanel { padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
