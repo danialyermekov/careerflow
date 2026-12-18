@@ -10,7 +10,7 @@
   min-width: 0;
   width: min(var(--workspace-width), 100%);
   margin: 0 auto;
-  padding: 28px var(--gutter) 80px;
+  padding: 20px var(--gutter) 72px;
 }
 
 .tabContent { animation: fadeSlideIn .2s ease both; }
@@ -24,54 +24,54 @@
 .tab {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
   min-height: var(--control-sm);
   padding: 0 10px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-sans);
   font-size: var(--text-ui);
-  font-weight: 550;
+  font-weight: 500;
   line-height: var(--leading-ui);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--transition), background-color var(--transition);
+  transition: color var(--transition), background-color var(--transition), border-color var(--transition);
 }
 .tab svg { flex-shrink: 0; color: var(--text-3); }
 .tab:hover { background: var(--bg-tertiary); color: var(--text); }
-.tab.tabActive { background: var(--bg-tertiary); color: var(--text); }
+.tab.tabActive { background: var(--bg-elevated); border-color: var(--border); color: var(--text); font-weight: 600; }
 .tab.tabActive svg { color: var(--text); }
 
-.dataDate { font-size: var(--text-caption); color: var(--text-3); white-space: nowrap; }
+.dataDate { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text-3); white-space: nowrap; }
 .barButton, .actionsDisclosure summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: var(--control-sm);
-  padding: 0 12px;
-  border: 1px solid var(--border);
+  padding: 0 10px;
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-tertiary);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-caption);
-  font-weight: 550;
+  font-weight: 500;
   line-height: var(--leading-tight);
   white-space: nowrap;
   cursor: pointer;
   transition: border-color var(--transition), background-color var(--transition);
 }
-.barButton:hover, .actionsDisclosure summary:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
+.barButton:hover, .actionsDisclosure summary:hover { border-color: var(--border-hover); background: var(--bg-elevated); }
 .actionsDisclosure { position: relative; }
 .actionsDisclosure summary { list-style: none; }
 .actionsDisclosure summary::-webkit-details-marker { display: none; }
 .actionsMenu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   right: 0;
   left: auto;
   z-index: 5;
@@ -79,10 +79,9 @@
   display: grid;
   gap: 2px;
   padding: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--panel);
-  box-shadow: var(--shadow-lg);
 }
 .actionBtn, .actionBtnNew {
   display: inline-flex;
@@ -106,7 +105,7 @@
 }
 .actionBtn:hover, .actionBtnNew:hover { background: var(--bg-tertiary); }
 
-.profileCount { font-size: var(--text-ui); font-weight: 550; color: var(--text); }
+.profileCount { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: 600; color: var(--text); }
 .profileEdit {
   margin-top: 6px;
   padding: 0;
@@ -127,24 +126,36 @@
 .contextTools summary { padding: 4px 0; font-size: var(--text-caption); color: var(--text-3); cursor: pointer; overflow-wrap: anywhere; }
 .profileInputs { padding: 0; background: transparent; border: 0; }
 .gapChips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
-.gapChips span { padding: 2px 8px; border-radius: var(--radius-full); background: var(--bg-tertiary); color: var(--text); font-size: var(--text-caption); overflow-wrap: anywhere; }
+.gapChips span { padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: var(--font-mono); font-size: var(--text-micro); overflow-wrap: anywhere; }
 
 /* ─── Session Notice & Shared States ───────────────────────────────────────── */
 .sessionNotice {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0 0 16px;
-  padding: 10px 14px;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--panel);
   font-size: var(--text-caption);
 }
 .sessionNotice:empty { display: none; }
-.sessionNotice p { margin: 0; font-size: var(--text-ui); }
-.demoBadge { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-hover); border-radius: var(--radius-full); background: var(--accent-light); color: var(--accent); font-size: var(--text-caption); }
+.sessionNotice p { margin: 0; font-size: var(--text-caption); }
+.demoBadge {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .guestNotice { flex: 1; min-width: 0; color: var(--text-2); }
 .guestSignIn { color: var(--text); font-weight: 550; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; white-space: nowrap; }
 .guestSignIn:hover { text-decoration-color: currentColor; }
@@ -177,94 +188,104 @@
 .scoringBlock { display: grid; gap: 12px; margin-top: 10px; }
 .scoringIntro, .scoringLegacy { margin: 8px 0 0; font-size: var(--text-caption); line-height: var(--leading-body); color: var(--text-3); max-width: var(--measure); }
 .scoringBlock .scoringIntro { margin: 0; }
-.scoringTableWrap { overflow-x: auto; }
+.scoringTableWrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .scoringTable { width: 100%; border-collapse: collapse; font-size: var(--text-ui); font-variant-numeric: tabular-nums; }
-.scoringTable th, .scoringTable td { padding: 10px 8px; border-top: 1px solid var(--border); text-align: right; font-weight: 450; vertical-align: top; }
-.scoringTable th:first-child, .scoringTable td:first-child { padding-left: 0; text-align: left; }
-.scoringTable th:last-child, .scoringTable td:last-child { padding-right: 0; }
-.scoringTable thead th { border-top: 0; color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
-.scoringFactorName { display: block; color: var(--text); font-weight: 550; }
+.scoringTable th, .scoringTable td { padding: 8px 12px; border-top: 1px solid var(--border-subtle); text-align: right; font-family: var(--font-mono); font-size: var(--text-caption); font-weight: 400; vertical-align: top; }
+.scoringTable th:first-child, .scoringTable td:first-child { text-align: left; font-family: var(--font-sans); }
+.scoringTable thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.scoringFactorName { display: block; color: var(--text); font-size: var(--text-ui); font-weight: 500; }
 .scoringFactorHint { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
-.scoringTable tfoot th, .scoringTable tfoot td { color: var(--text); font-weight: 650; }
+.scoringTable tfoot th, .scoringTable tfoot td { border-top: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text); font-weight: 600; }
 
 /* ─── All Professions ──────────────────────────────────────────────────────── */
 .allPanel { min-width: 0; }
-.careerHeading { margin-bottom: 24px; }
-.careerHeading h2 { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.02em; color: var(--text); }
-.careerHeading p { max-width: var(--measure); margin: 8px 0 0; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
-.marketQualifier { color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); margin: 16px 0; }
-.careerToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 16px; margin-bottom: 24px; background: var(--bg-tertiary); border-radius: var(--radius-md); }
-.careerSort { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-ui); color: var(--text-2); }
-.careerSort button { min-height: var(--control-sm); padding: 0 12px; background: var(--bg); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-tight); cursor: pointer; }
-.careerSort button:hover:not(:disabled) { color: var(--text); border-color: var(--border-hover); }
+.careerHeading { margin-bottom: 16px; }
+.careerHeading h2 { font-family: var(--font-sans); font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; color: var(--text); }
+.careerHeading p { max-width: var(--measure); margin: 6px 0 0; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
+.marketQualifier { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); margin: 0 0 12px; }
+.careerToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-caption); color: var(--text-3); }
+.careerSort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); }
+.careerSort button { min-height: var(--control-sm); padding: 0 10px; background: var(--bg); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; letter-spacing: 0; text-transform: none; line-height: var(--leading-tight); white-space: nowrap; cursor: pointer; transition: border-color var(--transition), background var(--transition), color var(--transition); }
+.careerSort button:hover:not(:disabled) { color: var(--text); border-color: var(--border-hover); background: var(--bg-tertiary); }
 .careerSort button[aria-pressed="true"],
-.careerSort button[aria-pressed="true"]:hover:not(:disabled) { background: var(--panel-strong); border-color: var(--border-hover); color: var(--text); }
+.careerSort button[aria-pressed="true"]:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--border-control); color: var(--text); font-weight: 600; }
 .careerRanking { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
-.careerRow { border-bottom: 1px solid var(--border); background: transparent; }
+.careerRow { border-bottom: 1px solid var(--border-subtle); background: transparent; transition: background var(--transition); }
 .careerRow:last-child { border-bottom: 0; }
-.careerRowSelected { background: var(--bg-tertiary); box-shadow: inset 2px 0 var(--text); }
-.careerSelect { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 16px; color: var(--text); background: transparent; border: 0; text-align: left; font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-ui); cursor: pointer; }
+.careerRowSelected { background: var(--bg-tertiary); box-shadow: inset 2px 0 var(--data-positive); }
+.careerSelect { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 16px; color: var(--text); background: transparent; border: 0; text-align: left; font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-ui); cursor: pointer; }
 .careerSelect:hover { background: var(--bg-tertiary); }
 .careerSelect:focus-visible { outline-offset: -4px; }
-.careerRowHeading { display: grid; grid-template-columns: 32px minmax(0, 1fr) 120px 110px; align-items: center; gap: 12px; width: 100%; }
-.careerRank { display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-full); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 650; font-variant-numeric: tabular-nums; }
-.careerRowSelected .careerRank { background: var(--panel-strong); border-color: var(--border-hover); color: var(--text); }
-.careerName { font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 550; line-height: var(--leading-ui); overflow-wrap: anywhere; }
-.careerTopBadge { display: inline-block; vertical-align: middle; padding: 3px 8px; background: var(--accent-light); color: var(--accent); border-radius: var(--radius-full); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 650; line-height: var(--leading-ui); }
-.careerKeySkills, .careerScore { display: flex; flex-direction: column; align-items: flex-end; gap: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.careerKeySkills strong { font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); color: var(--text); }
-.careerScore strong { font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-ui); color: var(--text-2); }
-.careerKeySkills small, .careerScore small { font-size: var(--text-caption); color: var(--text-3); }
-.careerRowMeta { padding-left: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; color: var(--text-2); width: 100%; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
-.careerOpen { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-md); margin: 0 16px 16px 60px; padding: 0 16px; border: 1px solid var(--primary); border-radius: var(--radius-sm); color: var(--primary-contrast); background: var(--primary); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); cursor: pointer; transition: background var(--transition), border-color var(--transition); }
+.careerRowHeading { display: grid; grid-template-columns: 30px minmax(0, 1fr) 124px 116px; align-items: center; gap: 12px; width: 100%; }
+.careerRank { display: flex; align-items: center; justify-content: center; width: 28px; height: 24px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-3); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; font-variant-numeric: tabular-nums; }
+.careerRowSelected .careerRank { background: var(--bg); border-color: var(--border-control); color: var(--text); }
+.careerName { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-sans); font-size: var(--text-body); font-weight: 600; line-height: var(--leading-ui); overflow-wrap: anywhere; }
+.careerTopBadge { display: inline-block; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--data-positive) 40%, var(--border)); background: var(--success-surface); color: var(--data-positive-ink); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; line-height: var(--leading-ui); }
+.careerKeySkills, .careerScore { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.careerKeySkills strong { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-heading); color: var(--text); }
+.careerScore strong { font-family: var(--font-mono); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-ui); color: var(--text-2); }
+.careerKeySkills small, .careerScore small { font-size: var(--text-micro); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.careerRowMeta { padding-left: 42px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; color: var(--text-3); width: 100%; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.careerOpen { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-sm); margin: 0 16px 12px 58px; padding: 0 12px; border: 1px solid var(--primary); border-radius: var(--radius-sm); color: var(--primary-contrast); background: var(--primary); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 600; line-height: var(--leading-tight); cursor: pointer; transition: background var(--transition), border-color var(--transition); }
 .careerOpen:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
-.careerOpen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.careerOpen:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: 2px; }
 
 /* ─── Learning Roadmap ─────────────────────────────────────────────────────── */
-.learningPanel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.learningPanel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .roadmapOverview { display: block; }
-.roadmapHint { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.02em; color: var(--text); margin: 0 0 8px; }
-.roadmapOverview p { max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); margin: 0; }
-.roadmapProgressPanel { display: block; margin: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.roadmapProgressHeading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
-.roadmapProgressHeading span { font-size: var(--text-h3); font-weight: 650; color: var(--accent); }
-.roadmapProgressTrack { height: 8px; border-radius: var(--radius-full); background: var(--border); overflow: hidden; }
-.roadmapProgressTrack i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .35s ease; }
-.roadmapProgressPanel p { margin: 12px 0 0; color: var(--text-2); font-size: var(--text-ui); }
+.roadmapHint { font-family: var(--font-sans); font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; color: var(--text); margin: 0 0 6px; }
+.roadmapOverview p { max-width: var(--measure); color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); margin: 0; }
+.roadmapProgressPanel { display: block; margin: 0; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.roadmapProgressHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.roadmapProgressHeading strong { font-size: var(--text-ui); font-weight: 600; color: var(--text); }
+.roadmapProgressHeading span { font-family: var(--font-mono); font-size: var(--text-h3); font-weight: 600; color: var(--data-positive-ink); }
+.roadmapProgressTrack { height: 8px; border-radius: var(--radius-xs); background: var(--bg-tertiary); border: 1px solid var(--border-subtle); overflow: hidden; }
+.roadmapProgressTrack i { display: block; height: 100%; border-radius: 1px; background: var(--data-positive); transition: width .3s ease; }
+.roadmapProgressPanel p { margin: 10px 0 0; color: var(--text-2); font-size: var(--text-ui); }
 .planSummary { display: flex; flex-direction: column; gap: 4px; }
 .planSummary small { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .planImpact { color: var(--text) !important; }
-.planImpact .inlineLink, .planAllDone .inlineLink, .practicePassed .inlineLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 550; cursor: pointer; }
-.planAllDone { margin: 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text); font-size: var(--text-ui); }
-.planNow { padding: var(--space-6); border: 1px solid var(--border-hover); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
-.planNowLabel { margin: 0 0 8px; color: var(--accent); font-size: var(--text-caption); font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+.planImpact .inlineLink, .planAllDone .inlineLink, .practicePassed .inlineLink { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.planAllDone { margin: 0; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--data-positive) 40%, var(--border)); border-radius: var(--radius-md); background: var(--success-surface); color: var(--text); font-size: var(--text-ui); }
+.planNow { padding: var(--space-5); border: 1px solid var(--border-control); border-left: 2px solid var(--data-positive); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.planNowLabel { margin: 0 0 6px; color: var(--data-positive-ink); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .planNowTitle { flex: 1; min-width: 0; margin: 0; }
 .planNowTitle .skillName { font-size: var(--text-h3); }
-.planStepMeta { margin: 0 0 8px; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); }
-.planDue { color: var(--text-2); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.planStepMeta { margin: 0 0 8px; color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-ui); font-variant-numeric: tabular-nums; }
+.planDue { color: var(--text-3); font-family: var(--font-mono); font-size: var(--text-micro); font-variant-numeric: tabular-nums; }
 .planSteps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.planStep { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 16px 24px; min-width: 0; }
+.planStep { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 14px var(--space-5); min-width: 0; }
 .planStep + .planStep { border-top: 1px solid var(--border); }
-.planStepNumber { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-2); font-size: var(--text-caption); font-weight: 650; font-variant-numeric: tabular-nums; }
+.planStepNumber { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin-top: 5px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text-3); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 600; font-variant-numeric: tabular-nums; }
 .planStepBody { min-width: 0; }
-.planPace { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.planPace label { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: var(--text-caption); }
-.planPace select { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; }
-.planPace p { margin: 0; }
+.planPace { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.planPace label { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.planPace select { min-height: var(--control-sm); padding: 0 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.planPace p { margin: 0; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text-2); }
 .planRemind { display: flex; flex-direction: column; gap: 4px; }
-.planRemind label { align-items: flex-start; color: var(--text); font-size: var(--text-ui); }
-.planRemind input { margin-top: 3px; }
+.planRemind label { align-items: flex-start; color: var(--text); font-size: var(--text-ui); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.planRemind input { margin-top: 3px; accent-color: var(--data-positive); }
 .planRemind small { color: var(--text-3); font-size: var(--text-caption); }
-.planRemind a { color: var(--accent); }
-.planProject { padding: var(--space-6); border: 1px dashed var(--border-hover); border-radius: var(--radius-md); background: var(--panel); }
-.planProject h3 { margin: 0 0 8px; color: var(--text); font-size: var(--text-h3); }
+.planRemind a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.planProject { padding: var(--space-5); border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--panel); }
+.planProject h3 { margin: 0 0 6px; color: var(--text); font-size: var(--text-h3); }
 .planProject > p:not(.planNowLabel):not(.planStepMeta) { margin: 0 0 8px; max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
 .planProject small { color: var(--text-3); font-size: var(--text-caption); }
-.planDone { padding: 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.planDone h3 { margin: 0 0 8px; color: var(--text-2); font-size: var(--text-caption); font-weight: 650; }
+.planDone { padding: 14px var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.planDone h3 { margin: 0 0 8px; color: var(--text-3); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .planDone ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .planDone li { display: flex; align-items: center; gap: 12px; }
-.planMore { padding: 4px var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.planMore { padding: 4px var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 .planMore > summary { min-height: 44px; padding-block: 12px; cursor: pointer; color: var(--text); font-size: var(--text-ui); font-weight: 550; }
 .planMore .courseFilterPanel { padding-inline: 0; border: 0; }
 .nextStepContext { margin-top: 12px; }
@@ -321,9 +342,9 @@
 .skillItem { margin: 0; padding: 16px 24px; }
 .skillTopRow { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 12px; row-gap: 4px; margin-bottom: 8px; }
 .completedDivider { padding: 8px 24px 6px; color: var(--text-2); background: var(--bg-tertiary); border-top: 1px solid var(--border); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 650; line-height: var(--leading-ui); }
-.skillCompletion { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; flex: 1; min-width: 0; cursor: pointer; }
-.skillCompletion input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--accent); }
-.skillName { margin: 0; font-family: var(--font-sans); font-size: var(--text-body); font-weight: 650; line-height: var(--leading-ui); color: var(--text); overflow-wrap: anywhere; }
+.skillCompletion { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; flex: 1; min-width: 0; cursor: pointer; }
+.skillCompletion input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--data-positive); }
+.skillName { margin: 0; font-family: var(--font-sans); font-size: var(--text-body); font-weight: 600; line-height: var(--leading-ui); color: var(--text); overflow-wrap: anywhere; }
 .roadmapSkillDone .skillName { text-decoration: line-through; }
 .roadmapStatus { color: var(--text-2); font-size: var(--text-caption); }
 .practiceRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; margin: 4px 0 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); }
@@ -361,18 +382,29 @@
 .roadmapDropTarget { outline: 2px dashed var(--accent); outline-offset: -3px; }
 
 .courses { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.courseWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
-.course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 36px; gap: 4px; padding: 4px 0 12px; background: none; border: 0; text-align: left; cursor: pointer; }
-.courseTitle, .practiceTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 550; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
-.courseMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
-.coursePlatform, .courseRating, .courseReviews, .coursePrice { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 450; line-height: var(--leading-ui); color: var(--text-2); font-variant-numeric: tabular-nums; }
-.courseDetailsLabel { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-ui); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.roadmapCourseActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+.courseWrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-width: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border-subtle); border-radius: 0; background: transparent; }
+.course { display: flex; flex-direction: column; align-items: start; width: 100%; min-height: 34px; gap: 5px; padding: 2px 0 10px; background: none; border: 0; text-align: left; cursor: pointer; }
+.courseTitle, .practiceTitle { font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-heading); color: var(--text); white-space: normal; overflow-wrap: anywhere; }
+.courseMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
+.coursePlatform {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  line-height: var(--leading-ui);
+  color: var(--text);
+}
+.courseRating, .courseReviews, .coursePrice { font-family: var(--font-mono); font-size: var(--text-caption); font-weight: 400; line-height: var(--leading-ui); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.courseDetailsLabel { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-ui); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.roadmapCourseActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; }
 .course:hover .courseTitle { text-decoration: underline; text-underline-offset: 3px; }
-.courseOpen { color: var(--text); font-size: var(--text-ui); font-weight: 550; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
+.courseOpen { color: var(--text); font-size: var(--text-caption); font-weight: 500; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 3px; }
 .courseOpen:hover { text-decoration-color: currentColor; }
-.courseOpenPrimary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); white-space: nowrap; text-decoration: none; }
-.courseOpenPrimary:hover { background: var(--bg-tertiary); border-color: var(--text); }
+.courseOpenPrimary { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control-sm); padding: 0 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); white-space: nowrap; text-decoration: none; transition: background var(--transition), border-color var(--transition); }
+.courseOpenPrimary:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
 .moreCourses { border-top: 1px solid var(--border); padding-top: 4px; }
 .moreCoursesSummary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; cursor: pointer; list-style: none; }
 .moreCoursesSummary::-webkit-details-marker { display: none; }
@@ -391,17 +423,16 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background: oklch(0 0 0 / 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 10, 11, 0.72);
   z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  animation: fadeIn 0.18s ease;
+  animation: fadeIn 0.14s ease;
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .modalBox {
   display: flex;
   flex-direction: column;
@@ -410,25 +441,24 @@
   width: 100%;
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
-  padding: 24px;
+  padding: 20px;
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
-  animation: slideUp 0.2s cubic-bezier(0.16,1,0.3,1);
+  animation: slideUp 0.16s ease;
 }
 .modalHeader { display: flex; align-items: center; justify-content: space-between; }
 .modalMeta { display: flex; align-items: center; gap: 10px; }
 .modalPlatform {
-  font-family: var(--font-sans);
-  font-size: var(--text-caption);
-  font-weight: 550;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 500;
   line-height: var(--leading-ui);
-  color: var(--text-2);
+  color: var(--text);
   background: var(--bg-tertiary);
   border: 1px solid var(--border);
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
 }
 .modalRating { font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 550; line-height: var(--leading-ui); color: var(--text-2); }
 .modalClose {
@@ -471,32 +501,33 @@
 .roadmapCourseModal {}
 
 /* ─── History & Feedback ───────────────────────────────────────────────────── */
-.historyFeedbackLayout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.historyFeedbackLayout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .historyFeedbackLayout > .tabContent, .feedbackColumn { min-width: 0; }
-.historyPanel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.historyPanel h2 { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.02em; margin: 0 0 6px; }
-.historyPanel p { max-width: var(--measure); color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-body); margin: 0; }
-.historyRecord { display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-6); min-width: 0; }
-.historyRecordMeta, .historyProfile { display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); overflow-wrap: anywhere; }
-.historyRecordMeta strong { font-weight: 550; color: var(--text-2); }
-.historyCurrent .historyRecordMeta strong { color: var(--text); }
+.historyPanel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.historyPanel h2 { font-family: var(--font-sans); font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; margin: 0 0 6px; }
+.historyPanel p { max-width: var(--measure); color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--leading-body); margin: 0; }
+.historyRecord { display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-5); min-width: 0; }
+.historyRecordMeta, .historyProfile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); overflow-wrap: anywhere; }
+.historyRecordMeta strong { padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
+.historyCurrent { border-left: 2px solid var(--data-positive); }
+.historyCurrent .historyRecordMeta strong { border-color: color-mix(in srgb, var(--data-positive) 40%, var(--border)); background: var(--success-surface); color: var(--data-positive-ink); }
 /* One layout for every card: the name wraps in its column, the score keeps the right one. */
 .historyRecordHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
-.historyRecord h3 { font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.01em; margin: 0 0 4px; overflow-wrap: anywhere; }
-.historyRecord time { font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); }
+.historyRecord h3 { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); letter-spacing: -.015em; margin: 0 0 4px; overflow-wrap: anywhere; }
+.historyRecord time { font-family: var(--font-mono); font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); }
 .historyRecordScore { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
-.historyRecordScore span { font-size: var(--text-caption); color: var(--text-3); }
-.historyRecordScore strong { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 650; line-height: var(--leading-tight); color: var(--text); font-variant-numeric: tabular-nums; }
-.historyRecord button { align-self: flex-start; min-height: var(--control-md); padding: 0 14px; border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); }
-.historyTechnical { margin-block: 8px; font-size: var(--text-caption); color: var(--text-2); }
-.historyTechnical summary { min-height: 36px; padding-block: 8px; color: var(--text-3); cursor: pointer; }
-.historyTechnical code { display: inline-block; margin-top: 6px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: var(--text-caption); color: var(--text-2); overflow-wrap: anywhere; }
-.historyPreviousTitle { font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); letter-spacing: -.01em; margin-top: 4px; }
-.historyEmpty { max-width: var(--measure); padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3); line-height: var(--leading-body); }
-.historyPanel .historyClear { min-height: var(--control-md); padding: 0 14px; width: auto; align-self: flex-start; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 550; line-height: var(--leading-tight); border: 1px solid var(--border-control); cursor: pointer; }
-.historyPanel .historyClear:hover { background: var(--bg-tertiary); color: var(--text); }
-.historyFeedback { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
-.historyFeedback > summary { min-height: 36px; padding-block: 6px; font-family: var(--font-sans); font-size: var(--text-h3); font-weight: 650; line-height: var(--leading-heading); color: var(--text); cursor: pointer; }
+.historyRecordScore span { font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); }
+.historyRecordScore strong { font-family: var(--font-mono); font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); color: var(--text); font-variant-numeric: tabular-nums; }
+.historyRecord button { align-self: flex-start; min-height: var(--control-sm); padding: 0 12px; border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-tight); }
+.historyTechnical { margin-block: 6px; font-size: var(--text-caption); color: var(--text-2); }
+.historyTechnical summary { min-height: 32px; padding-block: 6px; color: var(--text-3); cursor: pointer; }
+.historyTechnical code { display: inline-block; margin-top: 6px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text-2); overflow-wrap: anywhere; }
+.historyPreviousTitle { font-family: var(--font-sans); font-size: var(--text-micro); font-weight: 600; line-height: var(--leading-heading); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin-top: 4px; }
+.historyEmpty { max-width: none !important; width: 100%; padding: 14px 18px; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--panel); color: var(--text-3) !important; font-size: var(--text-ui) !important; line-height: var(--leading-body); }
+.historyPanel .historyClear { min-height: var(--control-md); padding: 0 12px; width: auto; align-self: flex-start; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); border: 1px solid var(--border-control); cursor: pointer; }
+.historyPanel .historyClear:hover { background: var(--bg-tertiary); color: var(--text); border-color: var(--border-hover); }
+.historyFeedback { padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.historyFeedback > summary { min-height: 32px; padding-block: 4px; font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-heading); color: var(--text); cursor: pointer; }
 
 /* ─── AI Assistant Modal / Drawer ──────────────────────────────────────────── */
 .advisorModal { position: fixed; inset: 0; margin: 0; padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: transparent; color: var(--text); overflow: hidden; }
@@ -699,19 +730,19 @@
   .skillTopRow .roadmapReorder { order: 2; flex-basis: 100%; }
   .courseWrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .course { padding-bottom: 4px; }
-  .careerToolbar { padding: 12px; }
+  .careerToolbar { padding: 10px 12px; }
   .careerSort { width: 100%; }
   .careerSort > span { width: 100%; }
-  .careerSort button { flex: 1 1 100px; }
-  .careerSelect { padding: var(--space-4); gap: 8px; }
-  .careerRowHeading { grid-template-columns: 28px auto minmax(0, 1fr); gap: 8px 12px; align-items: baseline; }
-  .careerRank { grid-column: 1; grid-row: 1; min-width: 28px; min-height: 28px; align-self: center; }
+  .careerSort button { flex: 1 0 auto; min-height: 36px; }
+  .careerSelect { padding: 12px 14px; gap: 6px; }
+  .careerRowHeading { grid-template-columns: 28px auto minmax(0, 1fr); gap: 6px 10px; align-items: baseline; }
+  .careerRank { grid-column: 1; grid-row: 1; width: 26px; height: 22px; align-self: center; }
   .careerName { grid-column: 2 / -1; grid-row: 1; }
   .careerKeySkills, .careerScore { grid-row: 2; align-items: flex-start; white-space: normal; }
   .careerKeySkills { grid-column: 2; }
   .careerScore { grid-column: 3; }
-  .careerRowMeta { font-size: var(--text-caption); padding-left: 40px; gap: 6px 12px; }
-  .careerOpen { margin: 0 16px 16px 56px; }
+  .careerRowMeta { font-size: var(--text-caption); padding-left: 38px; gap: 6px 12px; }
+  .careerOpen { margin: 0 14px 12px 52px; }
   .historyRecord, .historyFeedback { padding: var(--space-4); }
   .historyRecordScore strong { font-size: var(--text-h3); }
   .chatSidebar { width: 100% !important; }
@@ -734,9 +765,12 @@
 
 /* ─── Phones ───────────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
-  /* Four tabs fit as a 2 × 2 grid, so none hides past the edge. */
-  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
-  .tab { justify-content: center; padding: 0 8px; }
+  /* Four compact tabs fit as a tight 2 × 2 bar without pushing content below the fold. */
+  .main { padding: 14px var(--gutter) 56px; }
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+  .tab { justify-content: center; min-height: 36px; padding: 0 8px; border: 1px solid var(--border); background: var(--bg-secondary); font-size: var(--text-caption); }
+  .tab.tabActive { background: var(--bg-elevated); border-color: var(--border-control); }
+  .sessionNotice { padding: 8px 10px; gap: 4px 8px; margin-bottom: 12px; }
   /* The assistant keeps the conversation in view: a slimmer header, context and composer. */
   .chatHeader { padding: 10px 16px; }
   .chatTitle { font-size: var(--text-h3); }
