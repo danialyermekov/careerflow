@@ -50,6 +50,26 @@ test('OAuth restores a permitted public path and strips callback query data', as
   expect(window.location.search).toBe('')
 })
 
+test('completeOAuthCallback ignores ?code= on /cli so CLI device codes are not hijacked', async () => {
+  window.history.replaceState({}, '', '/cli?code=45F2-789T')
+  const { completeOAuthCallback } = require('./supabase')
+  await expect(completeOAuthCallback()).resolves.toBeNull()
+  expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled()
+  expect(window.location.pathname).toBe('/cli')
+  expect(window.location.search).toBe('?code=45F2-789T')
+})
+
+test('completeOAuthCallback exchanges ?code= on /auth/callback', async () => {
+  window.history.replaceState({}, '', '/auth/callback?code=pkce-code')
+  mockAuth.exchangeCodeForSession.mockResolvedValue({ data: { session: { access_token: 'test-token' } } })
+  const { completeOAuthCallback } = require('./supabase')
+  await completeOAuthCallback()
+  expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledTimes(1)
+  expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('pkce-code', undefined)
+  expect(window.location.search).toBe('')
+  expect(window.location.hash).toBe('#account')
+})
+
 test('access token is sent only as an authorization header, guests receive a random tab credential', async () => {
   const { getAuthHeaders, clearPrivateBrowserState } = require('./supabase')
   const first = await getAuthHeaders()

@@ -94,9 +94,13 @@ export function clearPrivateBrowserState({ guest = true } = {}) {
 
 let callbackPromise
 export function completeOAuthCallback() {
+  const pathname = (typeof window !== 'undefined' ? window.location.pathname : '').replace(/\/+$/, '') || '/'
+  if (pathname !== '/' && pathname !== '/auth/callback') {
+    return Promise.resolve(null)
+  }
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
   if (!params.has('code') && !params.has('error')) {
-    if (typeof window !== 'undefined' && window.location.pathname === '/auth/callback') {
+    if (pathname === '/auth/callback') {
       window.history.replaceState({}, '', '/#login')
     }
     return Promise.resolve(null)
