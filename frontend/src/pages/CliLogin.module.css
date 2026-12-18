@@ -1,19 +1,19 @@
 .codeCard {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .codeBox {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 20px;
-  border: 1px solid var(--border-control);
+  padding: 12px 20px;
+  border: 1px solid var(--data-positive);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-mono);
   font-size: 1.5rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--text);
   width: fit-content;
@@ -28,7 +28,7 @@
 
 .codeInput {
   max-width: 240px;
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -36,14 +36,17 @@
 .deviceMeta {
   margin: 0;
   color: var(--text-2);
+  font-family: var(--font-mono);
   font-size: var(--text-ui);
 }
 
 .deviceList {
   list-style: none;
   padding: 0 !important;
-  margin: 14px 0 0 !important;
-  border-top: 1px solid var(--border);
+  margin: 12px 0 0 !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
 }
 
 .deviceRow {
@@ -52,13 +55,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 12px 0;
+  padding: 10px 12px;
   margin: 0 !important;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background var(--transition);
 }
 
 .deviceRow:last-child {
   border-bottom: 0;
+}
+
+.deviceRow:hover {
+  background: var(--bg-tertiary);
 }
 
 .deviceInfo {
@@ -68,18 +76,19 @@
 }
 
 .deviceName {
-  font-size: var(--text-body);
+  font-size: var(--text-ui);
   font-weight: 600;
   color: var(--text);
 }
 
 .deviceDates {
-  font-size: var(--text-caption);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
 .statusOk {
-  color: var(--data-positive, var(--text));
-  font-weight: 550;
+  color: var(--data-positive-ink);
+  font-weight: 600;
 }
