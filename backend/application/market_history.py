@@ -18,7 +18,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock
 
-from domain.postings import distinct_postings, is_fresh, is_junior, is_junior_or_early
+from domain.postings import VACANCY_LEVELS, distinct_postings, is_fresh, matches_level
 from ingestion.classify import RULES_SINCE
 from ingestion.history import TOTAL, daily_counts
 
@@ -28,16 +28,15 @@ CACHE_SECONDS = 1800
 
 
 PLACES = ('country', 'remote')
-LEVELS = ('junior', 'junior-1-3')
+LEVELS = VACANCY_LEVELS
 
 
 def segment(rows: list[dict], country: str, profession: str | None, place: str | None, level: str | None) -> list[dict]:
     """Postings of one profession (or all), place and level; None keeps every posting for that filter."""
-    level_match = is_junior_or_early if level == 'junior-1-3' else is_junior
     return [row for row in rows
             if (profession is None or row['profession'] == profession)
             and (place is None or (row['location_country'] == country) == (place == 'country'))
-            and (level is None or level_match(row))]
+            and (level is None or matches_level(row, level))]
 
 
 def counted_tables(rows: list[dict], country: str, since: date, today: date) -> tuple[list[dict], list[dict], dict]:
@@ -180,3 +179,109 @@ class MarketHistory:
         with self._lock:
             self._cache[key] = (self._clock() + CACHE_SECONDS, result)
         return result
+
+    def skills_history(
+        self,
+        profession: str | None,
+        days: int = 30,
+        skills_filter: tuple[str, ...] = (),
+        limit: int = 10,
+    ) -> dict:
+        """Daily open counts and shares per skill from `vacancy_daily` over `days`."""
+        key = ('skills_history', profession, days, skills_filter, limit)
+        with self._lock:
+            cached = self._cache.get(key)
+            if cached and cached[0] > self._clock():
+                return cached[1]
+        today = self._today()
+        since = today - timedelta(days=days - 1)
+        totals, skill_rows, _ = self._load(profession, since)
+        result = build_skills_history(
+            totals,
+            skill_rows,
+            days,
+            skills_filter=skills_filter,
+            limit=limit,
+            sources_since=self._load_sources() if self._load_sources else None,
+        )
+        with self._lock:
+            self._cache[key] = (self._clock() + CACHE_SECONDS, result)
+        return result
+
+
+def build_skills_history(
+    totals: list[dict],
+    skill_rows: list[dict],
+    days: int,
+    *,
+    skills_filter: tuple[str, ...] = (),
+    limit: int = 10,
+    sources_since: dict[str, date] | None = None,
+) -> dict:
+    """Daily series per skill (counts and share of open postings) from `vacancy_daily`."""
+    by_day: dict[date, dict] = {}
+    for row in totals:
+        entry = by_day.setdefault(row['day'], {'day': row['day'], 'open': 0, 'reconstructed': False})
+        entry['open'] += row['open_vacancies']
+        entry['reconstructed'] = entry['reconstructed'] or bool(row['reconstructed'])
+    series = [by_day[day] for day in sorted(by_day)]
+    if not series:
+        return {
+            'days': days,
+            'updated': None,
+            'counted_since': None,
+            'compared_from': None,
+            'dates': [],
+            'totals': [],
+            'reconstructed': [],
+            'skills': [],
+        }
+
+    ordered_days = [pt['day'] for pt in series]
+    last = ordered_days[-1]
+    counted = [pt['day'] for pt in series if not pt['reconstructed']]
+    base = comparable_day(series, sources_since or {})
+    first_total = by_day[base]['open']
+    last_total = by_day[last]['open']
+
+    counts: dict[str, dict[date, int]] = defaultdict(dict)
+    for row in skill_rows:
+        counts[str(row['skill']).lower()][row['day']] = int(row['open_vacancies'])
+
+    if skills_filter:
+        chosen = [s for s in skills_filter if s in counts]
+    else:
+        candidates = [
+            (skill, by_day_map.get(last, 0) / last_total if last_total else 0.0)
+            for skill, by_day_map in counts.items()
+        ]
+        candidates = [(s, sh) for s, sh in candidates if sh >= SKILL_MIN_SHARE]
+        candidates.sort(key=lambda pair: (-pair[1], pair[0]))
+        chosen = [s for s, _ in candidates[:limit]]
+
+    items = []
+    for skill in chosen:
+        by_d = counts[skill]
+        day_counts = [by_d.get(d, 0) for d in ordered_days]
+        day_shares = [round(by_d.get(d, 0) / by_day[d]['open'], 4) if by_day[d]['open'] else 0.0 for d in ordered_days]
+        last_share = by_d.get(last, 0) / last_total if last_total else 0.0
+        first_share = by_d.get(base, 0) / first_total if first_total else 0.0
+        items.append({
+            'skill': skill,
+            'open': by_d.get(last, 0),
+            'share': round(last_share, 4),
+            'change': round(last_share - first_share, 4),
+            'series': day_counts,
+            'shares': day_shares,
+        })
+
+    return {
+        'days': days,
+        'updated': last,
+        'counted_since': counted[0] if counted else None,
+        'compared_from': base,
+        'dates': ordered_days,
+        'totals': [pt['open'] for pt in series],
+        'reconstructed': [pt['reconstructed'] for pt in series],
+        'skills': items,
+    }

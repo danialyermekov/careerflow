@@ -5,10 +5,11 @@ A posting is listed when it was seen on the latest collected day, like the "open
 """
 import time
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from datetime import datetime, timezone
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
+from domain.postings import effective_work_format, normalize_city
 
 CACHE_SECONDS = 600
 SKILLS_SHOWN = 6
@@ -32,8 +33,18 @@ class MarketVacancies:
         self._cache[profession] = (self.clock(), current)
         return current
 
-    def _filtered(self, profession: str | None, place: str | None, level: str | None,
-                  q: str | None = None, has_salary: bool = False, source: str | None = None) -> list[dict]:
+    def _filtered(
+        self,
+        profession: str | None,
+        place: str | None,
+        level: str | None,
+        q: str | None = None,
+        has_salary: bool = False,
+        source: str | None = None,
+        city: str | None = None,
+        work_format: str | None = None,
+        published_after: datetime | None = None,
+    ) -> list[dict]:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
         query = (q or '').strip().lower()
         if query:
@@ -43,21 +54,62 @@ class MarketVacancies:
             rows = [row for row in rows if (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0]
         if source:
             rows = [row for row in rows if row.get('source') == source]
+        if city:
+            target_city = normalize_city(city) or city.strip().lower()
+            rows = [row for row in rows if (row.get('location_city') or '').lower() == target_city]
+        if work_format:
+            rows = [row for row in rows if effective_work_format(row) == work_format]
+        if published_after is not None:
+            cutoff = published_after if published_after.tzinfo else published_after.replace(tzinfo=timezone.utc)
+            rows = [row for row in rows if _aware(row.get('published_at') or row['first_seen_at']) > cutoff]
         return rows
 
-    def get(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int,
-            q: str | None = None, has_salary: bool = False, source: str | None = None) -> dict:
-        rows = self._filtered(profession, place, level, q=q, has_salary=has_salary, source=source)
+    def get(
+        self,
+        profession: str | None,
+        place: str | None,
+        level: str | None,
+        offset: int,
+        limit: int,
+        q: str | None = None,
+        has_salary: bool = False,
+        source: str | None = None,
+        city: str | None = None,
+        work_format: str | None = None,
+        published_after: datetime | None = None,
+    ) -> dict:
+        rows = self._filtered(
+            profession, place, level, q=q, has_salary=has_salary, source=source,
+            city=city, work_format=work_format, published_after=published_after,
+        )
         page = rows[offset:offset + limit]
         return {'total': len(rows), 'offset': offset, 'items': [
-            {**{field: row.get(field) for field in PUBLIC_FIELDS}, 'profession': row['profession'],
+            {**{field: row.get(field) for field in PUBLIC_FIELDS},
+             'work_format': effective_work_format(row),
+             'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
              'published_at': _iso(row.get('published_at') or row['first_seen_at'])} for row in page]}
 
-    def match(self, skills: Iterable[str], profession: str | None, place: str | None, level: str | None,
-              offset: int, limit: int, q: str | None = None, has_salary: bool = False,
-              source: str | None = None, bucket: str = 'all') -> dict:
-        rows = self._filtered(profession, place, level, q=q, has_salary=has_salary, source=source)
+    def match(
+        self,
+        skills: Iterable[str],
+        profession: str | None,
+        place: str | None,
+        level: str | None,
+        offset: int,
+        limit: int,
+        q: str | None = None,
+        has_salary: bool = False,
+        source: str | None = None,
+        bucket: str = 'all',
+        city: str | None = None,
+        work_format: str | None = None,
+        published_after: datetime | None = None,
+    ) -> dict:
+        rows = self._filtered(
+            profession, place, level, q=q, has_salary=has_salary, source=source,
+            city=city, work_format=work_format, published_after=published_after,
+        )
         known = canonical_skills(skills)
         scored: list[tuple[dict, list[str], list[str], list[str], list[str], bool]] = []
         counts = {'all': len(rows), 'exact': 0, 'one': 0, 'almost': 0, 'matched': 0}
@@ -107,6 +159,7 @@ class MarketVacancies:
             'items': [
                 {
                     **{field: row.get(field) for field in PUBLIC_FIELDS},
+                    'work_format': effective_work_format(row),
                     'profession': row['profession'],
                     'skills': job_skills[:SKILLS_SHOWN],
                     'matched_skills': matched,
@@ -118,6 +171,12 @@ class MarketVacancies:
                 for row, job_skills, matched, missing, nice, matchable in page
             ],
         }
+
+
+def _aware(value: datetime | None) -> datetime:
+    if not isinstance(value, datetime):
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def _timestamp(value: datetime | None) -> float:

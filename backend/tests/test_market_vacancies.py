@@ -111,3 +111,52 @@ def test_match_postings_by_skills_buckets_and_filters(client, monkeypatch):
     assert [item['title'] for item in early['items']] == ['One Away DE']
 
     assert client.post('/market/vacancies/match', json={'skills': ['Python'], 'bucket': 'bad'}).status_code == 422
+
+
+
+def test_city_work_format_all_levels_and_published_after_filters(client, monkeypatch):
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Junior Office Astana', country='KZ', location_city='astana', work_format='office', seniority='Entry-level', days_ago=1),
+        posting('Middle Hybrid Almaty', country='KZ', location_city='almaty', work_format='hybrid', seniority='Mid-level', days_ago=2),
+        posting('Senior Remote Global', country=None, location_city=None, work_format=None, is_remote=True, seniority='Senior', days_ago=4),
+        posting('Team Lead Astana', country='KZ', location_city='astana', work_format='hybrid', seniority='Manager', days_ago=5),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    # City filter normalizes Russian/English names.
+    astana = client.get('/market/vacancies', params={'city': 'Астана'}).json()
+    assert [i['title'] for i in astana['items']] == ['Junior Office Astana', 'Team Lead Astana']
+
+    # Work format filter (including fallback to 'remote' when DB work_format is None and is_remote=True).
+    office = client.get('/market/vacancies', params={'city': 'astana', 'work_format': 'office'}).json()
+    assert [i['title'] for i in office['items']] == ['Junior Office Astana']
+    hybrid = client.get('/market/vacancies', params={'work_format': 'hybrid'}).json()
+    assert [i['title'] for i in hybrid['items']] == ['Middle Hybrid Almaty', 'Team Lead Astana']
+    remote = client.get('/market/vacancies', params={'work_format': 'remote'}).json()
+    assert [i['title'] for i in remote['items']] == ['Senior Remote Global']
+    assert remote['items'][0]['work_format'] == 'remote'
+
+    # Full seniority level filtering.
+    assert [i['title'] for i in client.get('/market/vacancies', params={'level': 'middle'}).json()['items']] == ['Middle Hybrid Almaty']
+    assert [i['title'] for i in client.get('/market/vacancies', params={'level': 'senior'}).json()['items']] == ['Senior Remote Global']
+    assert [i['title'] for i in client.get('/market/vacancies', params={'level': 'lead'}).json()['items']] == ['Team Lead Astana']
+
+    # Incremental published_after filter.
+    cutoff = (NOW - timedelta(days=3)).isoformat()
+    recent = client.get('/market/vacancies', params={'published_after': cutoff}).json()
+    assert [i['title'] for i in recent['items']] == ['Junior Office Astana', 'Middle Hybrid Almaty']
+
+    # Filtered /market/salaries by place and level.
+    salary_rows = [
+        *[posting(f'KZ Mid {i}', country='KZ', seniority='Mid-level', salary_min=700000, salary_max=700000, salary_currency='KZT', salary_period='month') for i in range(5)],
+        *[posting(f'Rem Sen {i}', country=None, seniority='Senior', salary_min=5000, salary_max=5000, salary_currency='USD', salary_period='month') for i in range(5)],
+    ]
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: salary_rows)
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    kz_sal = client.get('/market/salaries', params={'profession': 'Data Analyst', 'place': 'country', 'level': 'middle'}).json()
+    assert kz_sal['open'] == 5 and kz_sal['place'] == 'country' and kz_sal['level'] == 'middle'
+    assert len(kz_sal['groups']) == 1 and kz_sal['groups'][0]['currency'] == 'KZT' and kz_sal['groups'][0]['median'] == 700000
+    rem_sal = client.get('/market/salaries', params={'profession': 'Data Analyst', 'place': 'remote', 'level': 'senior'}).json()
+    assert rem_sal['open'] == 5 and rem_sal['groups'][0]['currency'] == 'USD' and rem_sal['groups'][0]['median'] == 5000

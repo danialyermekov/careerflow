@@ -22,9 +22,70 @@ STALE_AFTER = timedelta(days=60)
 # level, or, without a senior label, when its title says so. About half of the postings carry no label at all;
 # they are not counted as junior. hh's "1-3 years" is not junior by itself: it is shown separately.
 JUNIOR_LABELS = {'intern', 'entry-level'}
+MIDDLE_LABELS = {'mid-level', 'middle'}
 SENIOR_LABELS = {'senior', 'manager', 'director'}
+LEAD_LABELS = {'manager', 'director', 'lead', 'staff', 'principal'}
+WORK_FORMATS = ('office', 'hybrid', 'remote')
+VACANCY_LEVELS = ('junior', 'junior-1-3', 'middle', 'senior', 'lead')
 JUNIOR_TITLE = re.compile(r'\b(junior|jr\.?|intern(ship)?|trainee|graduate|entry[- ]level)\b|джун|джуниор|стаж[её]р|младш|начинающ',
                           re.IGNORECASE)
+MIDDLE_TITLE = re.compile(r'(?<!\w)(?:middle|mid(?:-level)?|мидл\w*)(?!\w)', re.IGNORECASE)
+SENIOR_TITLE = re.compile(r'(?<!\w)(?:senior|sr\.?|ведущ\w*|старш\w*|сеньор\w*)(?!\w)', re.IGNORECASE)
+LEAD_TITLE = re.compile(r'(?<!\w)(?:lead|team\s*lead|tech\s*lead|principal|staff|head|chief|главн\w*|тимлид\w*|лид)(?!\w)',
+                        re.IGNORECASE)
+
+# Canonical lowercase city slugs for Kazakhstan (handles EN, RU, KK, and former names).
+CITY_ALIASES: dict[str, str] = {
+    'astana': 'astana', 'астана': 'astana', 'nur-sultan': 'astana', 'nursultan': 'astana', 'нур-султан': 'astana',
+    'almaty': 'almaty', 'алматы': 'almaty', 'alma-ata': 'almaty', 'алма-ата': 'almaty',
+    'shymkent': 'shymkent', 'шымкент': 'shymkent', 'чимкент': 'shymkent',
+    'karaganda': 'karaganda', 'karagandy': 'karaganda', 'караганда': 'karaganda', 'қарағанды': 'karaganda',
+    'atyrau': 'atyrau', 'атырау': 'atyrau',
+    'aktau': 'aktau', 'актау': 'aktau', 'ақтау': 'aktau',
+    'aktobe': 'aktobe', 'актобе': 'aktobe', 'ақтөбе': 'aktobe',
+    'kostanay': 'kostanay', 'костанай': 'kostanay', 'қостанай': 'kostanay',
+    'pavlodar': 'pavlodar', 'павлодар': 'pavlodar',
+    'oskemen': 'oskemen', 'ust-kamenogorsk': 'oskemen', 'усть-каменогорск': 'oskemen', 'өскемен': 'oskemen',
+    'oral': 'oral', 'uralsk': 'oral', 'уральск': 'oral', 'орал': 'oral',
+    'semey': 'semey', 'семей': 'semey', 'семипалатинск': 'semey',
+    'taraz': 'taraz', 'тараз': 'taraz',
+    'petropavl': 'petropavl', 'petropavlovsk': 'petropavl', 'петропавловск': 'petropavl', 'петропавл': 'petropavl',
+    'kokshetau': 'kokshetau', 'кокшетау': 'kokshetau', 'көкшетау': 'kokshetau',
+    'kyzylorda': 'kyzylorda', 'кызылорда': 'kyzylorda', 'қызылорда': 'kyzylorda',
+    'taldykorgan': 'taldykorgan', 'талдыкорган': 'taldykorgan', 'талдықорған': 'taldykorgan',
+    'turkestan': 'turkestan', 'turkistan': 'turkestan', 'туркестан': 'turkestan', 'түркістан': 'turkestan',
+    'zhezkazgan': 'zhezkazgan', 'жезказган': 'zhezkazgan', 'жезқазған': 'zhezkazgan',
+    'ekibastuz': 'ekibastuz', 'экибастуз': 'ekibastuz', 'екібастұз': 'ekibastuz',
+    'temirtau': 'temirtau', 'темиртау': 'temirtau', 'теміртау': 'temirtau',
+    'konaev': 'konaev', 'конаев': 'konaev', 'қонаев': 'konaev',
+}
+_COUNTRY_NAMES = {'kazakhstan', 'казахстан', 'қазақстан', 'kz', 'remote', 'удалённо', 'удаленно', 'worldwide'}
+
+
+def normalize_city(raw: str | None) -> str | None:
+    """Normalize a city name (EN/RU/KK) to a lowercase slug; returns None for country-wide/empty values."""
+    if not raw:
+        return None
+    cleaned = ' '.join(str(raw).strip().lower().replace('ё', 'е').split())
+    if not cleaned or cleaned in _COUNTRY_NAMES:
+        return None
+    if cleaned in CITY_ALIASES:
+        return CITY_ALIASES[cleaned]
+    # Handle strings like "Астана, Казахстан" or "Almaty, KZ".
+    first = cleaned.split(',', 1)[0].strip()
+    if first in CITY_ALIASES:
+        return CITY_ALIASES[first]
+    return None
+
+
+def effective_work_format(row: dict) -> str | None:
+    """Return stored `work_format`, falling back to `'remote'` for older rows collected before the column existed."""
+    fmt = (row.get('work_format') or '').strip().lower()
+    if fmt in WORK_FORMATS:
+        return fmt
+    if row.get('is_remote'):
+        return 'remote'
+    return None
 
 
 # Sources whose terms forbid passing their postings to third-party services (hh.kz's API agreement). Their
@@ -64,6 +125,51 @@ def is_junior_or_early(row: dict) -> bool:
     if is_junior(row):
         return True
     return row.get('experience') == '1-3' and (row.get('seniority') or '').lower() not in SENIOR_LABELS
+
+
+def is_lead(row: dict) -> bool:
+    label = (row.get('seniority') or '').lower()
+    if label in LEAD_LABELS:
+        return True
+    return bool(LEAD_TITLE.search(row.get('title') or '')) and label not in JUNIOR_LABELS
+
+
+def is_senior(row: dict) -> bool:
+    label = (row.get('seniority') or '').lower()
+    if label == 'senior':
+        return True
+    if label in JUNIOR_LABELS or label in MIDDLE_LABELS:
+        return False
+    title = row.get('title') or ''
+    if SENIOR_TITLE.search(title):
+        return True
+    return row.get('experience') == '6+' and not is_lead(row)
+
+
+def is_middle(row: dict) -> bool:
+    label = (row.get('seniority') or '').lower()
+    if label in MIDDLE_LABELS:
+        return True
+    if label in JUNIOR_LABELS or label in SENIOR_LABELS or label in LEAD_LABELS:
+        return False
+    title = row.get('title') or ''
+    if MIDDLE_TITLE.search(title):
+        return True
+    return row.get('experience') == '3-6' and not is_junior(row) and not is_senior(row) and not is_lead(row)
+
+
+def matches_level(row: dict, level: str) -> bool:
+    if level == 'junior':
+        return is_junior(row)
+    if level == 'junior-1-3':
+        return is_junior_or_early(row)
+    if level == 'middle':
+        return is_middle(row)
+    if level == 'senior':
+        return is_senior(row)
+    if level == 'lead':
+        return is_lead(row)
+    return False
 
 
 _LOOK_ALIKES = str.maketrans('асеорхукнвмт', 'aceopxykhbmt')

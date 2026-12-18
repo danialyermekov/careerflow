@@ -15,6 +15,8 @@ class Vacancy:
     is_remote: bool
     worldwide: bool  # remote with no restriction on where the candidate lives
     location_country: str | None = None  # ISO 3166-1 alpha-2 of the office, for on-site/hybrid jobs
+    location_city: str | None = None  # normalized lowercase city slug (e.g. 'astana', 'almaty')
+    work_format: str | None = None  # 'office', 'hybrid', or 'remote'
     eligible_countries: tuple[str, ...] = field(default=())  # countries the source confirmed can apply
     seniority: str | None = None
     experience: str | None = None  # required work experience when the source states it: 'none', '1-3', '3-6', '6+'

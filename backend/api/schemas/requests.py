@@ -24,7 +24,10 @@ class MarketVacancyMatchRequest(BaseModel):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
     place: Optional[Literal['country', 'remote']] = None
-    level: Optional[Literal['junior', 'junior-1-3']] = None
+    level: Optional[Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']] = None
+    city: Optional[str] = Field(default=None, max_length=60)
+    work_format: Optional[Literal['office', 'hybrid', 'remote']] = None
+    published_after: Optional[datetime] = None
     q: Optional[str] = Field(default=None, max_length=100)
     has_salary: bool = False
     source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None

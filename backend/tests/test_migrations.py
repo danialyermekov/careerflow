@@ -97,3 +97,13 @@ def test_cli_auth_migration_is_private_and_cascades_with_the_user():
     assert 'CONSTRAINT uq_cli_token_hash UNIQUE (token_hash)' in sql
     assert sql.count('ENABLE ROW LEVEL SECURITY') == 2
     assert 'DROP TABLE' not in sql
+
+
+def test_vacancy_city_and_format_migration_only_adds_columns():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0016_cli_auth:0017_vacancy_city_and_format', sql=True)
+    sql = output.getvalue()
+    assert 'ALTER TABLE careerflow.vacancies ADD COLUMN location_city VARCHAR(60)' in sql
+    assert 'ALTER TABLE careerflow.vacancies ADD COLUMN work_format VARCHAR(16)' in sql
+    assert 'DROP' not in sql
