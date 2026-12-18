@@ -300,3 +300,11 @@ def test_free_course_rows_fit_the_course_table(isolated_db):
     with database.get_connection() as conn:
         rows = conn.execute(sa.select(database.skill_courses.c.lang)).scalars().all()
     assert sorted(rows) == ['kk', 'ru']
+
+
+def test_skills_no_course_source_covers_have_a_curated_free_course():
+    # Stepik, Microsoft Learn and Coursera found no free course for these skills (dry run, 2026-12-18).
+    covered = {skill for item in fc.load_curated() for skill in item['skills']}
+    gaps = {'redis', 'microservices', 'snowflake', 'siem', 'cisco', 'vpn', 'xml', 'adobe after effects',
+            'adobe indesign', 'itil', 'risk management', 'stakeholder management', 'design systems', 'vmware'}
+    assert gaps <= covered
