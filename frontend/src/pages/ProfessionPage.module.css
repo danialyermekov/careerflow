@@ -1,19 +1,75 @@
-.breadcrumb { color: var(--text-3); font-size: var(--text-caption); margin-bottom: -12px; }
-.breadcrumb a { color: var(--text-2); }
+.breadcrumb {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: -4px;
+}
+.breadcrumb a { color: var(--text-2); text-decoration: none; }
+.breadcrumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.salary + .salary { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--border); }
-.salary p { margin: 0 0 6px; color: var(--text-2); font-size: var(--text-ui); }
-.median { color: var(--text) !important; font-size: var(--text-h2) !important; font-weight: 650; font-variant-numeric: tabular-nums; }
-.median span { color: var(--text-3); font-size: var(--text-caption); font-weight: 450; }
+.salary + .salary { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.salary p { margin: 0 0 6px; color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.median {
+  color: var(--data-positive-ink) !important;
+  font-family: var(--font-mono) !important;
+  font-size: var(--text-metric) !important;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+.median span { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; }
+
+/* /professions index catalog */
 .index { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.indexCard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); transition: border-color var(--transition); }
-.indexCard:hover { border-color: var(--border-hover); }
-.indexHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.indexLink { color: var(--text); font-weight: 600; font-size: var(--text-ui); text-decoration: none; }
+.indexCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  transition: border-color var(--transition), background var(--transition);
+}
+.indexCard:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
+.indexHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.indexLink { color: var(--text); font-weight: 600; font-size: var(--text-body); text-decoration: none; }
 .indexLink::after { content: ''; position: absolute; inset: 0; }
 .indexCard:hover .indexLink { text-decoration: underline; text-underline-offset: 3px; }
-.indexOpen { color: var(--text-3); font-size: var(--text-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.indexStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: var(--text-caption); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.indexOpen {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--data-positive-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.indexStats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
 .indexStats strong { color: var(--text); font-weight: 600; }
-.indexSkills { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; }
-.indexSkills span { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-2); font-size: var(--text-caption); }
+.indexSkills { display: flex; flex-wrap: wrap; gap: 5px; margin: auto 0 0; }
+.indexSkills span {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
