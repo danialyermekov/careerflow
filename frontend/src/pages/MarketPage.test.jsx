@@ -311,6 +311,17 @@ test('vacancies filter by a city from the server\'s options and by work format, 
   expect(list.textContent).toContain('Almaty Analyst')
 })
 
+test('a remote card says remote once, in its eligibility chip', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, items: [
+    job('Remote Analyst', { is_remote: true, work_format: 'remote', worldwide: true, eligibility: 'worldwide' })] })
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  const tags = [...container.querySelectorAll('[aria-labelledby="market-vacancies"] li span')].map(span => span.textContent)
+  expect(tags).toContain(text.eligibility.worldwide)
+  expect(tags).not.toContain(text.places.remote)
+})
+
 test('active vacancy filters show as removable chips with reset all and mobile toggle', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   api.getMarketVacancies.mockResolvedValue({

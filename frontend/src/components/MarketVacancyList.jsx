@@ -845,7 +845,8 @@ export default function MarketVacancyList({ profession, place, level, externalSe
             {dateText && <span className={styles.jobDate}>{dateText}</span>}
           </div>}
           <div className={styles.jobTags}>
-            <span className={styles.jobTag}>{locationTag}</span>
+            {/* "Remote · any country" already says remote: a bare "Remote" chip beside it would repeat it. */}
+            {!(eligibilityTag && locationTag === text.places.remote) && <span className={styles.jobTag}>{locationTag}</span>}
             {eligibilityTag && <span className={styles.jobTagMuted}>{eligibilityTag}</span>}
             {salary && <span className={styles.jobSalaryTag}>{salary}</span>}
           </div>
