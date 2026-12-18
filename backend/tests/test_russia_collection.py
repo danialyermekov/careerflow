@@ -166,3 +166,23 @@ def test_russia_alone_reads_neither_remote_board(monkeypatch):
 def test_unknown_market_is_refused():
     with pytest.raises(SystemExit):
         run.main(['--dry-run', '--countries', 'KZ,US', '--sources', 'remoteok'])
+
+
+@pytest.mark.parametrize('title,profession', [
+    ('Специалист по информационной безопасности', 'Security Engineer'),
+    ('Ведущий специалист отдела мониторинга и контроля ИТ-безопасности', 'Security Engineer'),
+    ('Специалист по защите информации', 'Security Engineer'),
+    ('Инженер по пожарной безопасности', None),
+    ('Специалист по промышленной безопасности', None),
+    ('Преподаватель-организатор основ безопасности жизнедеятельности', None),
+    ('Инспектор транспортной безопасности', None),
+    ('IT-архитектор', 'Solutions Architect'),
+    ('Архитектор IP сети ЦОД', 'Solutions Architect'),
+    ('Системный архитектор', 'Solutions Architect'),
+    ('Главный архитектор проекта', None),
+    ('Ландшафтный архитектор', None),
+    ('Архитектор', None),
+])
+def test_safety_officers_and_building_architects_from_russias_job_portal_are_not_it(title, profession):
+    from ingestion.classify import profession_for_title
+    assert profession_for_title(title) == profession

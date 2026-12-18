@@ -89,7 +89,10 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('Security Engineer', (
         r'\bsecurity\b', r'\bcyber', r'\binfosec\b', r'\bsoc\b', r'\bpentest', r'\bpenetration', r'\bappsec\b', r'\biam\b',
-        r'безопасност', r'\bиб\b', r'пентест', r'\bddos\b',
+        # Information security only: fire, industrial, transport or economic safety titles say just "безопасность".
+        r'(?:информационн\w*|кибер\w*|компьютерн\w*|сетев\w*|прикладн\w*|цифров\w*)\s+безопасност',
+        r'(?<!\w)(?:ит|it)[-\s]безопасност', r'безопасност\w*\s+(?:информаци|приложени|сет|данных|ит(?!\w))',
+        r'защит\w*\s+(?:информаци|данных)', r'кибер', r'\bиб\b', r'пентест', r'\bddos\b',
     )),
     ('System Administrator', (
         r'\bsys\s*admin', r'\bsystems?\s+administrator', r'\bdatabase\s+(?:administrator|engineer)', r'\bdba\b',
@@ -113,7 +116,12 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('Solutions Architect', (
         r'\bsolutions?\s+(?:architect|engineer|consultant)', r'\b(?:software|enterprise|technical|system|integration|it|principal)\s+architect',
-        r'\barchitect\b', r'\bpre[\s-]?sales?\s+(?:engineer|инженер)', r'архитектор',
+        r'\barchitect\b', r'\bpre[\s-]?sales?\s+(?:engineer|инженер)',
+        # A bare "архитектор" is a building or city architect as often as not (Russia's job portal lists hundreds).
+        r'архитектор\w*\s+(?:ит|it|ip|решени|систем|данных|по(?!\w)|программ|приложени|1с|1c|облач|корпоратив|предприят|'
+        r'инфраструктур|сет|безопасност|bi|dwh|хранилищ|интеграц|enterprise|solution|software|data|cloud|бизнес-?систем)',
+        r'(?:ит|it|solutions?|data|enterprise|software|cloud|системн\w*|облачн\w*|корпоративн\w*|программн\w*|'
+        r'технич\w*|технологич\w*|бизнес|интеграцион\w*)[\s-]+архитектор',
     )),
     ('Software Engineer', (
         r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\bmobile\s+engineer', r'\bsdk\s+engineer', r'\bintegration\s+engineer',
