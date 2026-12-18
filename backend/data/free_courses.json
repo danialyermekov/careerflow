@@ -1232,5 +1232,272 @@
   "level": "Beginner",
   "certificate": false,
   "description": "Free SAP learning journeys on SAP products and technologies."
+ },
+ {
+  "skills": [
+   "redis"
+  ],
+  "title": "Redis Quick Start Guide",
+  "platform": "redis.io",
+  "url": "https://redis.io/tutorials/howtos/quick-start/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Install Redis, connect from code and run the basic data structures and queries."
+ },
+ {
+  "skills": [
+   "microservices"
+  ],
+  "title": "Микрослужбы .NET. Архитектура контейнерных приложений .NET",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/dotnet/architecture/microservices/",
+  "language": "ru",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Бесплатная книга Microsoft: проектирование микрослужб, контейнеры, взаимодействие сервисов и устойчивость."
+ },
+ {
+  "skills": [
+   "microservices"
+  ],
+  "title": ".NET Microservices: Architecture for Containerized .NET Applications",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/dotnet/architecture/microservices/",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "A free Microsoft guide to designing microservices: containers, communication between services and resilience."
+ },
+ {
+  "skills": [
+   "microservices"
+  ],
+  "title": "Microservice Architecture patterns",
+  "platform": "microservices.io",
+  "url": "https://microservices.io/patterns/microservices.html",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Chris Richardson's catalogue of microservice patterns: decomposition, data, messaging and deployment."
+ },
+ {
+  "skills": [
+   "snowflake"
+  ],
+  "title": "Snowflake Hands-On Essentials",
+  "platform": "Snowflake",
+  "url": "https://learn.snowflake.com/en/pages/hands-on-essentials-track/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Free hands-on workshops with short videos and graded labs; badges for completed workshops."
+ },
+ {
+  "skills": [
+   "siem"
+  ],
+  "title": "Настройка среды Microsoft Sentinel",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/paths/sc-200-configure-azure-sentinel-environment/",
+  "language": "ru",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Учебный путь по SIEM Microsoft Sentinel: рабочие области, подключение данных и правила обнаружения."
+ },
+ {
+  "skills": [
+   "siem"
+  ],
+  "title": "Configure your Microsoft Sentinel environment",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/paths/sc-200-configure-azure-sentinel-environment/",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "A learning path on the Microsoft Sentinel SIEM: workspaces, data connectors and detection rules."
+ },
+ {
+  "skills": [
+   "siem"
+  ],
+  "title": "Splunk free courses",
+  "platform": "Splunk",
+  "url": "https://www.splunk.com/en_us/training/free-courses/overview.html",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free self-paced Splunk courses, starting with searching and reporting on machine data."
+ },
+ {
+  "skills": [
+   "cisco"
+  ],
+  "title": "Networking Basics",
+  "platform": "Cisco Networking Academy",
+  "url": "https://www.netacad.com/courses/networking-basics",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Free Cisco course on how networks work: addressing, Ethernet, wireless and basic configuration."
+ },
+ {
+  "skills": [
+   "vpn"
+  ],
+  "title": "Общие сведения о VPN-шлюзе Azure",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/modules/intro-to-azure-vpn-gateway/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Короткий модуль о том, как работают VPN-шлюзы и туннели между сетями."
+ },
+ {
+  "skills": [
+   "vpn"
+  ],
+  "title": "Introduction to Azure VPN Gateway",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/modules/intro-to-azure-vpn-gateway/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "A short module on how VPN gateways and tunnels between networks work."
+ },
+ {
+  "skills": [
+   "xml"
+  ],
+  "title": "XML Tutorial",
+  "platform": "W3Schools",
+  "url": "https://www.w3schools.com/xml/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "XML syntax, elements, attributes, namespaces, XPath and validation with small examples."
+ },
+ {
+  "skills": [
+   "xml"
+  ],
+  "title": "XML — введение",
+  "platform": "MDN",
+  "url": "https://developer.mozilla.org/ru/docs/Web/XML/Guides/XML_introduction",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Введение в XML от MDN: структура документа, правильность разметки и проверка."
+ },
+ {
+  "skills": [
+   "adobe after effects"
+  ],
+  "title": "Изучение After Effects",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/ru/learn/after-effects",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Официальные бесплатные уроки Adobe по анимации, эффектам и композитингу."
+ },
+ {
+  "skills": [
+   "adobe after effects"
+  ],
+  "title": "Learn After Effects",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/learn/after-effects",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Adobe's free official tutorials on animation, effects and compositing."
+ },
+ {
+  "skills": [
+   "adobe indesign"
+  ],
+  "title": "Изучение InDesign",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/ru/learn/indesign",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Официальные бесплатные уроки Adobe по вёрстке: страницы, текст, графика, экспорт."
+ },
+ {
+  "skills": [
+   "adobe indesign"
+  ],
+  "title": "Learn InDesign",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/learn/indesign",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Adobe's free official tutorials on layout: pages, text, graphics and export."
+ },
+ {
+  "skills": [
+   "itil"
+  ],
+  "title": "ITIL 4 Foundation (free course)",
+  "platform": "Simplilearn SkillUp",
+  "url": "https://www.simplilearn.com/free-itil-v-four-course-skillup",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "A free introductory ITIL 4 course: service value system, practices and key concepts. Not the official exam."
+ },
+ {
+  "skills": [
+   "risk management"
+  ],
+  "title": "Risk management",
+  "platform": "OpenLearn",
+  "url": "https://www.open.edu/openlearn/mod/oucontent/view.php?id=79735",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Free Open University course in eight sessions: identifying, assessing and responding to risk.",
+  "hours": 24
+ },
+ {
+  "skills": [
+   "stakeholder management"
+  ],
+  "title": "Introduction to Stakeholder Management",
+  "platform": "Alison",
+  "url": "https://alison.com/course/introduction-to-stakeholder-management",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "A short free course on identifying stakeholders, mapping their interest and influence, and engaging them.",
+  "hours": 3
+ },
+ {
+  "skills": [
+   "design systems"
+  ],
+  "title": "Introduction to design systems",
+  "platform": "Figma Learn",
+  "url": "https://help.figma.com/hc/en-us/sections/14548397990423-Introduction-to-design-systems",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Figma's free course: defining, building, documenting and maintaining a design system.",
+  "hours": 2
+ },
+ {
+  "skills": [
+   "vmware"
+  ],
+  "title": "VMware Hands-on Labs",
+  "platform": "VMware",
+  "url": "https://www.vmware.com/resources/hands-on-labs",
+  "language": "en",
+  "level": "Intermediate",
+  "certificate": false,
+  "description": "Free documented labs in a cloud environment to try vSphere and other VMware products."
  }
 ]
