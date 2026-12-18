@@ -19,6 +19,19 @@ class VacancyMatchRequest(BaseModel):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
     country: Literal['KZ'] = 'KZ'
 
+
+class MarketVacancyMatchRequest(BaseModel):
+    skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
+    profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    place: Optional[Literal['country', 'remote']] = None
+    level: Optional[Literal['junior', 'junior-1-3']] = None
+    q: Optional[str] = Field(default=None, max_length=100)
+    has_salary: bool = False
+    source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
+    bucket: Literal['all', 'exact', 'one', 'almost', 'matched'] = 'all'
+    offset: int = Field(default=0, ge=0, le=10000)
+    limit: int = Field(default=20, ge=1, le=50)
+
 class ChatMessage(BaseModel):
     role: Literal['user', 'assistant']
     content: str = Field(max_length=16000)

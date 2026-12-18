@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 
-from api.schemas.requests import VacancyMatchRequest
+from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse
 from application.junior_market import junior_market
 from application.market_history import MarketHistory
@@ -40,11 +40,12 @@ def vacancy_matches(request: VacancyMatchRequest):
 
 @router.get('/market/history', response_model=MarketResponse)
 def market(profession: str | None = Query(None, min_length=1, max_length=100), days: int = Query(30, ge=7, le=30),
-           place: Literal['country', 'remote'] | None = None, level: Literal['junior'] | None = None):
+           place: Literal['country', 'remote'] | None = None,
+           level: Literal['junior', 'junior-1-3'] | None = None):
     """Open vacancies a resident of Kazakhstan can apply to, per day, profession and skill.
 
     `place` keeps postings located in Kazakhstan (`country`) or only remote ones; `level=junior` keeps postings
-    open to juniors."""
+    open to juniors, and `level=junior-1-3` also includes postings asking for 1–3 years of experience."""
     try:
         return {'country': COUNTRY, 'profession': profession, 'place': place, 'level': level,
                 **market_history.get(profession, days, place, level)}
@@ -66,6 +67,19 @@ def market_postings(profession: str | None = Query(None, min_length=1, max_lengt
         return market_vacancies.get(profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source)
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
+        raise HTTPException(503, 'Vacancies are unavailable right now.') from None
+
+
+@router.post('/market/vacancies/match')
+def market_postings_match(request: MarketVacancyMatchRequest):
+    """Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters."""
+    try:
+        return market_vacancies.match(
+            request.skills, request.profession, request.place, request.level,
+            request.offset, request.limit, q=request.q, has_salary=request.has_salary,
+            source=request.source, bucket=request.bucket)
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market vacancies match', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
 
 
