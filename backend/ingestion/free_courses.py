@@ -9,9 +9,15 @@ Four sources, all free to learn from:
 - Microsoft Learn's public catalog (English and Russian), titles about the skill rather than a Microsoft product;
 - Coursera's public catalog: university and DeepLearning.AI courses, free to audit.
 
-Up to three courses are chosen per skill and language: the reader's language first, and within it one course
-from each source (hand-picked, Stepik, Microsoft Learn, Coursera) before a second from any. Skills with no
-free course keep the course from the older catalog (data/all_courses.csv), marked with its price as before.
+Up to three courses are chosen per skill and language. The first is the main course a learning plan shows:
+in the reader's language, free, for beginners and at most MAIN_MAX_HOURS long, the hand-picked list first and
+then the best rated. The others follow as before: the reader's language first, and within it one course from
+each source (hand-picked, Stepik, Microsoft Learn, Coursera) before a second from any.
+
+Each course carries `hours` when its source states a length: Stepik's time to complete, Microsoft Learn's
+duration, Coursera's workload, or `hours` in the hand-picked list. Skills with no free course take only free
+courses from the older catalog (data/all_courses.csv); with none there either they are stored with no course,
+and the plan says so instead of offering a paid one.
 """
 import argparse
 import json
@@ -36,6 +42,28 @@ STEPIK_QUERIES: dict[str, str] = {
     'c': 'язык C', 'r': 'язык R', 'go': 'Golang', 'powerbi': 'Power BI', 'react.js': 'React', 'vue.js': 'Vue',
     'angular.js': 'Angular', 'no-sql': 'NoSQL', 'a/b testing': 'A/B тест', '1c': '1С', 'ci/cd': 'CI/CD',
     'rest api': 'REST API', 'ms project': 'MS Project', 'iso 27001': 'ISO 27001',
+}
+# Russian courses name these skills in Russian, so Russian and Kazakh searches also look for the Russian
+# name, and a title counts as about the skill when it contains one of the stems.
+RU_TERMS: dict[str, tuple[str, tuple[str, ...]]] = {
+    'a/b testing': ('A/B тестирование', ('a/b', 'а/б', 'ab-тест', 'аб-тест')),
+    'agile': ('Agile Scrum', ('agile', 'scrum', 'скрам', 'гибкие методолог')),
+    'product analytics': ('продуктовая аналитика', ('продуктовая аналитик', 'продуктовой аналитик', 'продуктовую аналитик')),
+    'product management': ('продуктовый менеджмент', ('продуктовый менеджмент', 'управление продуктом', 'продакт-менеджмент',
+                                                      'product management')),
+    'requirements': ('управление требованиями', ('требовани',)),
+    'risk management': ('управление рисками', ('управление риск', 'управления риск', 'риск-менеджмент')),
+    'stakeholder management': ('стейкхолдеры', ('стейкхолдер', 'заинтересованных сторон')),
+    'ux research': ('UX-исследования', ('ux-исследован', 'ux исследован', 'исследования пользовател', 'юзабилити')),
+    'prototyping': ('прототипирование', ('прототипирован',)),
+    'design systems': ('дизайн-система', ('дизайн-систем', 'дизайн систем')),
+    'vulnerability management': ('управление уязвимостями', ('уязвимост',)),
+    'firewalls': ('межсетевой экран', ('межсетев', 'брандмауэр', 'firewall')),
+    'iam': ('управление доступом', ('управление доступом', 'управления доступом', 'управление учетными')),
+    'pmp': ('управление проектами', ('управление проект', 'управления проект', 'pmbok')),
+    'etl': ('ETL процессы', ('etl',)),
+    'ci/cd': ('CI/CD', ('ci/cd', 'непрерывн интеграц', 'непрерывной интеграц')),
+    'owasp': ('безопасность веб-приложений', ('owasp', 'безопасность веб', 'уязвимости веб')),
 }
 # Words that open a course title before the skill: "Introduction to Docker" is about Docker.
 TITLE_LEADS = re.compile(r'^(?:an? )?(?:introduction to|intro to|get started with|getting started with|fundamentals of|'
@@ -91,11 +119,13 @@ def skill_matcher(skill: str) -> re.Pattern:
 
 
 def _course(title: str, platform: str, url: str, language: str, level: str, certificate: bool, description: str,
-            checked: str, rating: float = 0.0, reviews: int = 0, access: str | None = None) -> dict:
-    """A course in the shape the site already shows for catalog courses."""
+            checked: str, rating: float = 0.0, reviews: int = 0, access: str | None = None,
+            hours: int | None = None) -> dict:
+    """A course in the shape the site already shows for catalog courses, plus its length when known."""
     course = {'title': title, 'description': description, 'platform': platform, 'rating': round(rating, 2),
               'reviews': reviews, 'difficulty': level, 'level': level, 'certificate': certificate,
-              'course_url': url, 'language': language, 'price_type': 'free', 'price': None, 'checked_at': checked}
+              'course_url': url, 'language': language, 'price_type': 'free', 'price': None, 'checked_at': checked,
+              'hours': hours}
     if access:
         course['access'] = access
     return course
@@ -148,7 +178,7 @@ def curated_courses(items: list[dict], checked: str, alive: Callable[[str], bool
             print(f"dead link dropped: {item['url']}", file=sys.stderr)
             continue
         course = _course(item['title'], item['platform'], item['url'], item['language'], item['level'],
-                         bool(item.get('certificate')), item['description'], checked)
+                         bool(item.get('certificate')), item['description'], checked, hours=item.get('hours'))
         for skill in item['skills']:
             by_skill.setdefault(skill, []).append(course)
     return by_skill
@@ -214,20 +244,62 @@ class Stepik:
 
     def courses(self, skill: str, lang: str, checked: str, limit: int = 3) -> list[dict]:
         pattern = skill_matcher(skill)
-        # Kazakh courses are few, one search page finds them all.
-        hits = self.search(STEPIK_QUERIES.get(skill, skill), lang, pages=1 if lang == 'kk' else 3)
+        queries = [STEPIK_QUERIES.get(skill, skill)]
+        stems: tuple[str, ...] = ()
+        if lang in ('ru', 'kk') and skill in RU_TERMS:
+            query, stems = RU_TERMS[skill]
+            queries.append(query)
+
+        def names_skill(title: str) -> bool:
+            lowered = title.lower()
+            return bool(pattern.search(lowered)) or any(stem in lowered for stem in stems)
+        hits: list[tuple[int, str]] = []
+        for query in queries:
+            # Kazakh courses are few, one search page finds them all.
+            hits += self.search(query, lang, pages=1 if lang == 'kk' else 3)
         # Details are fetched only for titles that name the skill: most search hits do not.
-        ids = [course_id for course_id, title in hits if pattern.search(title.lower())]
+        ids = [course_id for course_id, title in hits if names_skill(title)]
         self.load(ids)
         found = [self.details[i] for i in dict.fromkeys(ids) if i in self.details]
         found = [course for course in found if course.get('language') == lang and self.offered(course)
-                 and pattern.search((course.get('title') or '').lower()) and not ARCHIVED.search(course.get('title') or '')]
+                 and names_skill(course.get('title') or '') and not ARCHIVED.search(course.get('title') or '')]
         found.sort(key=self.score, reverse=True)
         return [_course(course['title'].strip(), 'Stepik', course.get('canonical_url') or f"https://stepik.org/course/{course['id']}/",
                         lang, STEPIK_LEVELS.get(course.get('difficulty') or '', 'Mixed'), bool(course.get('with_certificate')),
                         (course.get('summary') or '').strip()[:300], checked,
-                        rating=course['_reviews'].get('average') or 0.0, reviews=course['_reviews'].get('count') or 0)
+                        rating=course['_reviews'].get('average') or 0.0, reviews=course['_reviews'].get('count') or 0,
+                        hours=whole_hours((course.get('time_to_complete') or 0) / 3600))
                 for course in found[:limit]]
+
+
+def whole_hours(value: float | None) -> int | None:
+    """A length in whole hours, at least one; None when the source gives none."""
+    if not value or value <= 0:
+        return None
+    return max(1, round(value))
+
+
+WORKLOAD_HOURS = re.compile(r'(\d+(?:[.,]\d+)?)\s*(?:(?:-|–|to)\s*(\d+(?:[.,]\d+)?)\s*)?(?:hours?|hrs?)\b', re.I)
+WORKLOAD_WEEKS = re.compile(r'(\d+)\s*weeks?\b', re.I)
+WORKLOAD_MINUTES = re.compile(r'(\d+)\s*(?:minutes?|mins?)\b', re.I)
+
+
+def workload_hours(text: str | None) -> int | None:
+    """Total hours from Coursera's free-text workload: "Approx. 14 hours to complete", "4 weeks, 2-3 hours/week".
+    A weekly load without the number of weeks says nothing about the total, so it gives None."""
+    if not text:
+        return None
+    found = WORKLOAD_HOURS.search(text)
+    if not found:
+        minutes = WORKLOAD_MINUTES.search(text)
+        return whole_hours(int(minutes.group(1)) / 60) if minutes else None
+    low = float(found.group(1).replace(',', '.'))
+    high = float((found.group(2) or found.group(1)).replace(',', '.'))
+    hours = (low + high) / 2
+    if re.search(r'(?:per|/|a|each)\s*week', text, re.I):
+        weeks = WORKLOAD_WEEKS.search(text)
+        return whole_hours(hours * int(weeks.group(1))) if weeks else None
+    return whole_hours(hours)
 
 
 def title_names_skill(pattern: re.Pattern, title: str) -> str | None:
@@ -285,7 +357,8 @@ def coursera_courses(catalog: list[dict], skill: str, lang: str, checked: str, l
             matches.append((place != 'start', len(title), title, row))
     matches.sort(key=lambda item: item[:3])
     return [_course(title, 'Coursera', f"https://www.coursera.org/learn/{row['slug']}", lang, 'Mixed', False,
-                    (row.get('description') or '').strip()[:300], checked, access='audit')
+                    (row.get('description') or '').strip()[:300], checked, access='audit',
+                    hours=workload_hours(row.get('workload')))
             for _, _, title, row in matches[:limit]]
 
 
@@ -331,13 +404,16 @@ def mslearn_courses(catalog: list[dict], skill: str, lang: str, checked: str, li
         levels = row.get('levels') or []
         level = MSLEARN_LEVELS.get(levels[0], 'Mixed') if levels else 'Mixed'
         courses.append(_course(title, 'Microsoft Learn', (row.get('url') or '').split('?')[0], lang, level, False,
-                               (row.get('summary') or '').strip()[:300], checked))
+                               (row.get('summary') or '').strip()[:300], checked,
+                               hours=whole_hours((row.get('duration_in_minutes') or 0) / 60)))
     return [course for course in courses if course['course_url']]
 
 
 # ── Choosing courses ─────────────────────────────────────────────────────────
 
 COURSES_PER_SKILL = 3
+MAIN_MAX_HOURS = 30  # a first course longer than this is a programme, not a step of a plan
+MAIN_LEVELS = frozenset({'Beginner', 'Mixed'})
 
 
 def language_order(lang: str) -> tuple[str, ...]:
@@ -345,9 +421,17 @@ def language_order(lang: str) -> tuple[str, ...]:
     return {'kk': ('kk', 'ru', 'en'), 'ru': ('ru', 'en'), 'en': ('en',)}.get(lang, ('en',))
 
 
+def main_course_key(course: dict, source: int, language: int) -> tuple:
+    """Sort key of a candidate for the main course: smaller is better."""
+    hours = course.get('hours')
+    return (language, course.get('level') not in MAIN_LEVELS, hours is not None and hours > MAIN_MAX_HOURS,
+            source != 0, -(course.get('rating') or 0) * math.log1p(course.get('reviews') or 0), hours is None, source)
+
+
 def choose(pools: list[dict[str, list[dict]]], lang: str, limit: int = COURSES_PER_SKILL) -> list[dict]:
-    """Up to `limit` free courses, best first: the reader's language before others, and within a language the
-    first course of each source (in `pools` order) before a second course from any source."""
+    """Up to `limit` free courses. The first is the main course (`main_course_key`); the rest keep the reader's
+    language before others, and within a language the first course of each source (in `pools` order) before a
+    second course from any source."""
     chosen: list[dict] = []
     seen: set[str] = set()
 
@@ -361,9 +445,21 @@ def choose(pools: list[dict[str, list[dict]]], lang: str, limit: int = COURSES_P
         seen.update(keys(course))
         chosen.append(course)
         return True
-    for language in language_order(lang):
+    order = language_order(lang)
+    ranked = sorted(((main_course_key(course, source, language), index, code, source, course)
+                     for language, code in enumerate(order) for source, pool in enumerate(pools)
+                     for index, course in enumerate(pool.get(code, []))
+                     if not MIXED_SCRIPT.search(course['title'])), key=lambda item: item[:2])
+    main_from = None
+    if ranked:
+        *_, code, source, course = ranked[0]
+        take(course)
+        main_from = (code, source)  # that source has had its turn
+    for language in order:
         candidates = [pool.get(language, []) for pool in pools]
-        for courses in candidates:
+        for source, courses in enumerate(candidates):
+            if (language, source) == main_from:
+                continue
             for course in courses:
                 if take(course):
                     break
@@ -399,7 +495,9 @@ def collect(skills: Iterable[str], checked: str, *, curated: dict[str, list[dict
             if courses:
                 entries.append((skill, lang, courses))
             elif fallback is not None:
-                entries.append((skill, lang, fallback(skill, lang)))
+                # A plan offers free courses only: a paid one from the old catalog is not a step anyone can take.
+                entries.append((skill, lang, [course for course in fallback(skill, lang)
+                                              if course.get('price_type') != 'paid']))
     return entries
 
 
@@ -430,7 +528,11 @@ def refresh(connection: Any, countries: Iterable[str], now: datetime, *, dry_run
     if dry_run:
         for skill, lang, courses in entries:
             for course in courses:
-                print(f"{skill:24} {lang}  {course.get('platform', '—'):22} {course.get('price_type', ''):5} {course.get('title', '')[:70]}")
+                hours = course.get('hours')
+                print(f"{skill:24} {lang}  {course.get('platform', '—'):22} {course.get('price_type', ''):5} "
+                      f"{(str(hours) + 'h') if hours else '—':>5}  {course.get('language', ''):2}  {course.get('title', '')[:60]}")
+            if not courses:
+                print(f'{skill:24} {lang}  no free course')
         return len(entries)
     return upsert_skill_courses(entries, connection=connection, updated_at=now)
 

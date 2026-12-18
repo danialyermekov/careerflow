@@ -256,6 +256,9 @@ class RecommendationService:
             else:
                 self.runtime.fill_courses_in_background(unmatched, lang, store=stored is not None)
 
+        # A plan offers free courses only; paid ones from the old catalog stay until the weekly refresh replaces them.
+        found = {skill: [course for course in courses or [] if course.get('price_type') != 'paid']
+                 for skill, courses in found.items()}
         summaries = {}
         for name, plan in plans.items():
             with_courses = {

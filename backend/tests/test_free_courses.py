@@ -73,8 +73,10 @@ def test_link_check_gives_a_second_chance_to_network_errors(monkeypatch):
     assert fc.link_alive('https://x.example/', opener=down) is False
 
 
-def _stepik_course(course_id, title, *, paid=False, language='ru', average=4.8, count=200, learners=5000, archived=False):
+def _stepik_course(course_id, title, *, paid=False, language='ru', average=4.8, count=200, learners=5000, archived=False,
+                   time_to_complete=None):
     return {'id': course_id, 'title': title, 'is_paid': paid, 'is_public': True, 'is_active': True,
+            'time_to_complete': time_to_complete,
             'is_archived': archived, 'readiness': 1.0, 'language': language, 'learners_count': learners,
             'review_summary': course_id * 10, 'difficulty': 'easy', 'with_certificate': True, 'summary': 's',
             'canonical_url': f'https://stepik.org/course/{course_id}/', '_average': average, '_count': count}
@@ -195,14 +197,58 @@ def test_microsoft_learn_keeps_titles_about_the_skill_and_skips_product_courses(
     assert [course['title'] for course in fc.mslearn_courses(azure, 'azure', 'en', CHECKED)] == ['Azure fundamentals']
 
 
-def test_skills_without_a_free_course_keep_the_catalog_course():
-    entries = fc.collect(['docker', 'sap'], CHECKED, curated={'docker': [_free('Docker Learn', 'en')]}, stepik=None,
-                         catalog=[], mslearn={'en': [], 'ru': []},
-                         fallback=lambda skill, lang: [{'title': f'catalog {skill} {lang}', 'price_type': 'paid'}])
-    chosen = {(skill, lang): courses[0]['title'] for skill, lang, courses in entries}
-    assert chosen[('docker', 'ru')] == 'Docker Learn'
-    assert chosen[('sap', 'kk')] == 'catalog sap kk'
-    assert len(entries) == 6
+def test_skills_without_a_free_course_take_only_free_catalog_courses():
+    def fallback(skill, lang):
+        return [{'title': f'paid {skill} {lang}', 'price_type': 'paid'}] + (
+            [{'title': f'free {skill} {lang}', 'price_type': 'free'}] if skill == 'sap' else [])
+    entries = fc.collect(['docker', 'sap', 'zabbix'], CHECKED, curated={'docker': [_free('Docker Learn', 'en')]}, stepik=None,
+                         catalog=[], mslearn={'en': [], 'ru': []}, fallback=fallback)
+    chosen = {(skill, lang): [course['title'] for course in courses] for skill, lang, courses in entries}
+    assert chosen[('docker', 'ru')] == ['Docker Learn']
+    assert chosen[('sap', 'kk')] == ['free sap kk']
+    assert chosen[('zabbix', 'en')] == []  # stored with no course: the plan says so instead of offering a paid one
+    assert len(entries) == 9
+
+
+def test_course_lengths_come_from_each_source():
+    assert fc.workload_hours('Approx. 14 hours to complete') == 14
+    assert fc.workload_hours('4 weeks of study, 2-3 hours/week') == 10
+    assert fc.workload_hours('3-5 hours per week') is None  # no number of weeks, no total
+    assert fc.workload_hours('45 minutes') == 1
+    assert fc.workload_hours('') is None and fc.workload_hours('Self-paced') is None
+    assert fc.whole_hours(201666 / 3600) == 56 and fc.whole_hours(0) is None
+    stepik = _fake_stepik([_stepik_course(1, 'Основы SQL', average=4.6, count=50, time_to_complete=36000)])
+    assert stepik.courses('sql', 'ru', CHECKED)[0]['hours'] == 10
+    catalog = [{'title': 'Introduction to SQL', 'url': 'https://learn.microsoft.com/sql', 'levels': ['beginner'],
+                'duration_in_minutes': 102, '_path': True}]
+    assert fc.mslearn_courses(catalog, 'sql', 'en', CHECKED)[0]['hours'] == 2
+
+
+def test_the_main_course_is_in_the_reader_language_free_for_beginners_and_short():
+    def course(title, language='en', level='Beginner', hours=None, rating=0.0, reviews=0):
+        return {**_free(title, language), 'level': level, 'hours': hours, 'rating': rating, 'reviews': reviews}
+    zoomcamp = course('Zoomcamp', level='Intermediate', hours=120, rating=4.9, reviews=900)
+    long_beginner = course('Long beginner', hours=80, rating=4.8, reviews=500)
+    short = course('Short one', hours=6, rating=4.2, reviews=40)
+    better = course('Better rated', hours=12, rating=4.7, reviews=300)
+    assert fc.choose([{}, {'en': [zoomcamp, long_beginner, short, better]}], 'en')[0]['title'] == 'Better rated'
+    # The hand-picked list wins among suitable courses, whatever the ratings.
+    picked = course('Picked', hours=10)
+    assert fc.choose([{'en': [picked]}, {'en': [better]}], 'en')[0]['title'] == 'Picked'
+    # A Russian reader gets a Russian course first even when an English one is rated higher.
+    russian = course('Русский курс', language='ru', hours=8, rating=4.3, reviews=20)
+    assert fc.choose([{}, {'ru': [russian], 'en': [better]}], 'ru')[0]['title'] == 'Русский курс'
+    # With nothing short or for beginners, the best of what there is still comes first.
+    assert fc.choose([{}, {'en': [zoomcamp]}], 'en')[0]['title'] == 'Zoomcamp'
+
+
+def test_russian_searches_also_use_the_russian_name_of_the_skill():
+    stepik = _fake_stepik([
+        _stepik_course(1, 'Продуктовая аналитика с нуля', average=4.7, count=80),
+        _stepik_course(2, 'Аналитика продаж', average=4.9, count=900),
+    ])
+    found = stepik.courses('product analytics', 'ru', CHECKED)
+    assert [course['title'] for course in found] == ['Продуктовая аналитика с нуля']
 
 
 def test_daily_precompute_adds_missing_skills_and_keeps_free_courses(isolated_db):
