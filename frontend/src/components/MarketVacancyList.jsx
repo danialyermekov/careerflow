@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { countryParam, marketText, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
@@ -29,8 +30,10 @@ import {
 const PAGE = 20
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
+const RU_SOURCES = ['hh', 'freehire']  // Russia's market is collected from these two
 const WORK_FORMATS = ['office', 'hybrid', 'remote']
-const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed']
+const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed']
+const eligibilityOptions = country => (country === 'RU' ? ['ru', 'worldwide', 'ru_listed'] : ['kz', 'worldwide', 'kz_listed'])
 const FRESH_OPTIONS = ['1', '3', '7']
 const MISSING_OPTIONS = ['0', '1', '2', '3']
 const BUCKETS = ['all', 'matched', 'exact', 'one', 'almost']
@@ -116,22 +119,23 @@ function formatVacancyDate(publishedAt, lang, text) {
   return formatDay(dayStr, lang, { day: 'numeric', month: 'short' })
 }
 
-function buildLocationTag(job, lang, text) {
+function buildLocationTag(job, lang, text, country = 'KZ') {
   const cityText = job.location_city ? cityName(job.location_city, lang) : ''
   const formatText = job.work_format && job.work_format !== 'remote' ? text.formats[job.work_format] : ''
   if (cityText && formatText) return `${cityText} · ${formatText}`
   if (cityText) return cityText
-  if (job.location_country === 'KZ') return text.places.country
+  if (job.location_country && job.location_country === country) return text.places.country
   return text.places.remote
 }
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
-export default function MarketVacancyList({ profession, place, level, externalSearch = null }) {
+export default function MarketVacancyList({ profession, place, level, country = 'KZ', externalSearch = null }) {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
-  const text = t.shell.marketPage
+  const text = marketText(t.shell.marketPage, country)
   const ef = text.extraFilters
+  const eligibilities = eligibilityOptions(country)
   const sm = text.skillMatch
   const vacText = t.vacancies
 
@@ -145,7 +149,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
   const city = place === 'remote' ? '' : chosenCity
   const [workFormat, setWorkFormat] = useState(initial.workFormat)
   const [freshDays, setFreshDays] = useState(initial.freshDays)
-  const [eligibility, setEligibility] = useState(initial.eligibility)
+  const [eligibility, setEligibility] = useState(eligibilities.includes(initial.eligibility) ? initial.eligibility : '')
   const [minSalaryInput, setMinSalaryInput] = useState(initial.minSalaryInput)
   const [minSalary, setMinSalary] = useState(initial.minSalaryKzt)
   const [excludeInput, setExcludeInput] = useState(initial.exclude)
@@ -342,7 +346,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
     let active = true
     setState(previous => ({ ...previous, status: 'loading', items: offset ? previous.items : [] }))
     const params = {
-      profession, place, level, offset, limit: PAGE,
+      profession, place, level, offset, limit: PAGE, ...countryParam(country),
       ...(q ? { q } : {}),
       ...(hasSalary ? { hasSalary: true } : {}),
       ...(source ? { source } : {}),
@@ -502,6 +506,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
     if (!cleanName) return
     setSaveState({ status: 'saving', message: '' })
     const filters = {
+      ...countryParam(country),
       ...(profession ? { profession } : {}),
       ...(place ? { place } : {}),
       ...(level ? { level } : {}),
@@ -535,7 +540,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
     setExportState({ status: 'loading', error: '' })
     try {
       const baseParams = {
-        profession, place, level,
+        profession, place, level, ...countryParam(country),
         ...(q ? { q } : {}),
         ...(hasSalary ? { hasSalary: true } : {}),
         ...(source ? { source } : {}),
@@ -718,7 +723,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
         </select>
         <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
           <option value="">{text.allSources}</option>
-          {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
+          {(country === 'RU' ? RU_SOURCES : SOURCES).map(key => <option key={key} value={key}>{country === 'RU' && key === 'hh' ? 'hh.ru' : SOURCE_NAMES[key]}</option>)}
         </select>
         <label className={styles.jobCheck}>
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
@@ -752,7 +757,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
           <span>{ef.eligibilityLabel}</span>
           <select className={styles.jobSelect} aria-label={ef.eligibilityLabel} value={eligibility} onChange={event => setEligibility(event.target.value)}>
             <option value="">{ef.anyEligibility}</option>
-            {ELIGIBILITIES.map(key => <option key={key} value={key}>{ef.eligibilityOptions[key]}</option>)}
+            {eligibilities.map(key => <option key={key} value={key}>{ef.eligibilityOptions[key]}</option>)}
           </select>
         </label>
 
@@ -828,7 +833,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
       const missingSkills = Array.isArray(job.missing_skills) ? job.missing_skills : []
       const dateText = formatVacancyDate(job.published_at, lang, text)
-      const locationTag = buildLocationTag(job, lang, text)
+      const locationTag = buildLocationTag(job, lang, text, country)
       const eligibilityTag = job.eligibility && job.eligibility !== 'kz' ? text.eligibility[job.eligibility] : ''
       return <li key={job.url}>
         <div className={styles.jobBody}>
@@ -862,7 +867,7 @@ export default function MarketVacancyList({ profession, place, level, externalSe
           </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skillLabel).join(', ')}</p>)}
         </div>
         <div className={styles.jobSide}>
-          <span className={styles.jobSource}>{SOURCE_NAMES[job.source] || job.source}</span>
+          <span className={styles.jobSource}>{sourceSite(job, SOURCE_NAMES)}</span>
           <ApplyButton job={job} place={profession ? 'professions' : 'market'} />
         </div>
       </li>

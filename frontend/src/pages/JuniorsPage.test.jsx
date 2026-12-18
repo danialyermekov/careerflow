@@ -67,7 +67,7 @@ test('toggles 1-3 years experience, syncs URL query, reloads summary and vacanci
   await render('ru')
   expect(api.getMarketJuniors).toHaveBeenCalledWith('')
   expect(container.textContent).toContain('Режим «1–3 года»')
-  const buttons = [...container.querySelectorAll('[role="group"] button')]
+  const buttons = [...container.querySelector('[role="group"]').querySelectorAll('button')]
   expect(buttons.map(button => button.textContent)).toEqual(['Только для джуниоров', 'Плюс опыт 1–3 года'])
   expect(buttons[0].getAttribute('aria-pressed')).toBe('true')
 
@@ -90,7 +90,7 @@ test('initializes 1-3 years toggle from ?experience=1-3 in the address', async (
   await render('en')
   expect(api.getMarketJuniors).toHaveBeenCalledWith('1-3')
   expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ profession: null, level: 'junior-1-3' }))
-  const buttons = [...container.querySelectorAll('[role="group"] button')]
+  const buttons = [...container.querySelector('[role="group"]').querySelectorAll('button')]
   expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
 })
 
@@ -104,4 +104,19 @@ test('long lists show their top rows first and the rest on request', async () =>
   await act(async () => more.click())
   expect(card.querySelectorAll('tbody tr')).toHaveLength(12)
   expect([...card.querySelectorAll('button')].some(button => button.textContent.startsWith('Show'))).toBe(false)
+})
+
+test("juniors of Russia's market: the switch asks for RU and keeps the Telegram follow for Kazakhstan", async () => {
+  window.history.replaceState({}, '', '/juniors?country=ru')
+  api.getMarketJuniors.mockResolvedValue(summary({ country: 'RU' }))
+  api.getTelegramBot.mockResolvedValue({ username: 'careerflow_live_bot' })
+  await render('ru')
+  expect(api.getMarketJuniors).toHaveBeenLastCalledWith('', 'RU')
+  expect(container.querySelector('h1').textContent).toBe('IT-вакансии для джуниоров в России')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU', level: 'junior' }))
+  expect(api.getTelegramBot).not.toHaveBeenCalled()
+  const kazakhstan = [...container.querySelectorAll('button')].find(button => button.textContent === 'Казахстан')
+  await act(async () => kazakhstan.click())
+  expect(api.getMarketJuniors).toHaveBeenLastCalledWith('')
+  expect(window.location.search).not.toContain('country')
 })

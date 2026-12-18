@@ -30,9 +30,9 @@ export function useVacancyMatches(profession, skills) {
 }
 
 // Daily history of open vacancies for a profession, or the whole market when profession is ''.
-export function useMarket(profession, days = 30, { place = '', level = '' } = {}) {
-  return useLoad(() => getMarket(profession || null, days, { place, level }),
-    profession == null ? null : `${profession}\u0001${days}\u0001${place}\u0001${level}`,
+export function useMarket(profession, days = 30, { place = '', level = '', country = 'KZ' } = {}) {
+  return useLoad(() => getMarket(profession || null, days, { place, level, ...(country !== 'KZ' ? { country } : {}) }),
+    profession == null ? null : `${profession}\u0001${days}\u0001${place}\u0001${level}\u0001${country}`,
     data => !!data && Array.isArray(data.series))
 }
 
@@ -43,8 +43,8 @@ export function useMarketSalaries(profession) {
 }
 
 // The entry-level view of the market (backend application/junior_market.py).
-export function useJuniorMarket(experience = '') {
-  return useLoad(() => getMarketJuniors(experience), `juniors\u0001${experience}`,
+export function useJuniorMarket(experience = '', country = 'KZ') {
+  return useLoad(() => (country === 'KZ' ? getMarketJuniors(experience) : getMarketJuniors(experience, country)), `juniors\u0001${experience}\u0001${country}`,
     data => !!data && Array.isArray(data.professions) && Array.isArray(data.skills) && !!data.salary)
 }
 
@@ -55,15 +55,15 @@ export function useMarketProfessions() {
 }
 
 // Top hiring companies for /market and /professions/<slug>.
-export function useMarketCompanies(profession, { place = '', level = '' } = {}, limit = 30) {
-  return useLoad(() => getMarketCompanies({ profession: profession || undefined, place: place || undefined, level: level || undefined, limit }),
-    `companies\u0001${profession || ''}\u0001${place}\u0001${level}\u0001${limit}`,
+export function useMarketCompanies(profession, { place = '', level = '', country = 'KZ' } = {}, limit = 30) {
+  return useLoad(() => getMarketCompanies({ profession: profession || undefined, place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
+    `companies\u0001${profession || ''}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 
 // Daily skill shares history for sparklines and multi-skill trend chart.
-export function useMarketSkillsHistory(profession, days = 30, { place = '', level = '' } = {}, limit = 15) {
-  return useLoad(() => getMarketSkillsHistory({ profession: profession || undefined, days, place: place || undefined, level: level || undefined, limit }),
-    `skills-history\u0001${profession || ''}\u0001${days}\u0001${place}\u0001${level}\u0001${limit}`,
+export function useMarketSkillsHistory(profession, days = 30, { place = '', level = '', country = 'KZ' } = {}, limit = 15) {
+  return useLoad(() => getMarketSkillsHistory({ profession: profession || undefined, days, place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
+    `skills-history\u0001${profession || ''}\u0001${days}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
     data => !!data && Array.isArray(data.dates) && Array.isArray(data.skills))
 }

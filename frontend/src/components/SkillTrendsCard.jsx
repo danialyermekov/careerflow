@@ -200,6 +200,7 @@ export default function SkillTrendsCard({
   profession = null,
   place = '',
   level = '',
+  country = 'KZ',
   collapsedPhone = false,
   collapsedDesktop = false,
   moreRows = null,
@@ -211,7 +212,7 @@ export default function SkillTrendsCard({
   const [mode, setMode] = useState('now')
   const [customSelected, setCustomSelected] = useState(null)
 
-  const historyState = useMarketSkillsHistory(profession, days, { place, level }, 15)
+  const historyState = useMarketSkillsHistory(profession, days, { place, level, ...(country !== 'KZ' ? { country } : {}) }, 15)
   const history = historyState.status === 'done' ? historyState.data : null
   const historyBySkill = useMemo(
     () => Object.fromEntries((history?.skills || []).map(item => [item.skill.toLowerCase(), item])),
