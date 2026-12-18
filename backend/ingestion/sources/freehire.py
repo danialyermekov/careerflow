@@ -120,7 +120,6 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         salary_currency=(enrichment.get('salary_currency') or '').upper()[:3] or None,
         salary_period=PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
         published_at=_date(job.get('posted_at')),
-        description=description,
     )
 
 

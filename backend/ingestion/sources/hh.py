@@ -23,7 +23,6 @@ import httpx
 
 import re
 
-from application.vacancy_import import text_of
 from domain.postings import normalize_city
 from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title, without_company_skills
 from ingestion.record import Vacancy
@@ -167,7 +166,6 @@ def parse(item: dict) -> Vacancy | None:
         # Older postings have no mode; hh's salary was monthly before modes existed.
         salary_period=PERIODS.get(mode or 'MONTH') if salary.get('from') or salary.get('to') else None,
         published_at=_date(item.get('published_at')),
-        description=text_of(item.get('description')) or None,
     )
 
 

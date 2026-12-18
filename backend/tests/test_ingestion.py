@@ -179,6 +179,9 @@ def test_upsert_keeps_first_seen_and_refreshes_the_rest():
     assert 'ON CONFLICT (source, source_id) DO UPDATE' in sql
     assert 'first_seen_at = excluded.first_seen_at' not in sql and 'last_seen_at = excluded.last_seen_at' in sql
     assert rows[0]['skills'] == ['airflow', 'snowflake', 'dbt'] and rows[0]['first_seen_at'] == seen
+    # Only Himalayas keeps its text (its pages answer the tracker 403); other sources store none and clear an old one.
+    assert rows[0]['description'] == 'Airflow, dbt and Snowflake.' and 'description = excluded.description' in sql
+    assert freehire.parse(FREEHIRE_JOB).description is None  # type: ignore[union-attr]
 
 
 def test_skill_sections_split_required_and_nice_to_have():
@@ -252,8 +255,7 @@ def test_freehire_job_maps_to_vacancy():
         skills=('python', 'sql', 'airflow'), nice_skills=('kafka',), is_remote=False, worldwide=False,
         location_country='KZ', location_city=None, work_format='office', eligible_countries=('KZ',), seniority='Mid-level', salary_min=900000,
         salary_max=1200000, salary_currency='KZT', salary_period='month',
-        published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc),
-        description='Требования:\n\n• Python, SQL, Airflow\nБудет плюсом:\n\n• Kafka')
+        published_at=datetime(2026, 12, 15, 15, 0, 38, tzinfo=timezone.utc))
     hybrid = freehire.parse({**FREEHIRE_JOB, 'work_mode': 'hybrid', 'cities': ['Astana'], 'location': 'Астана'})
     assert hybrid is not None and hybrid.work_format == 'hybrid' and hybrid.location_city == 'astana' and not hybrid.is_remote
 

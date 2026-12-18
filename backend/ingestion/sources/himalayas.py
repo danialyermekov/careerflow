@@ -66,8 +66,8 @@ def parse(job: dict) -> Vacancy | None:
         salary_max=_int(job.get('maxSalary')),
         salary_currency=job.get('currency') or None,
         salary_period=job.get('salaryPeriod') or None,
-        published_at=datetime.fromtimestamp(published, timezone.utc) if published else None,
         description=text_of(job.get('description')) or None,
+        published_at=datetime.fromtimestamp(published, timezone.utc) if published else None,
     )
 
 
