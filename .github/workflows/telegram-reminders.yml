@@ -21,7 +21,8 @@ jobs:
           python-version: '3.12'
       - run: uv sync --locked --no-dev
         working-directory: backend
-      # Asks about job applications with no update for a week, in chats linked from the tracker page.
+      # Asks about job applications with no update for a week, in chats linked from the tracker page, and on Mondays
+      # sends the next step of a learning plan to those who turned the weekly plan reminder on.
       # Without the TELEGRAM_BOT_TOKEN secret the script prints that there is nothing to do and exits successfully.
       - name: Send reminders
         run: uv run --locked --no-dev python -m ingestion.telegram_reminders

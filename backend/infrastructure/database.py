@@ -527,13 +527,17 @@ def get_recommendation_state(session_id, user_id):
         return {'results': row['result_json'], 'progress': row['progress_json'], 'filters': filters or {}}
 
 def update_recommendation_progress(*, session_id, user_id, done_skills, category_order, skill_orders, selected_profession=None,
-                                   priority=None, weekly_hours=None):
+                                   priority=None, weekly_hours=None, remind_weekly=False):
     progress = dict(doneSkills=done_skills, categoryOrder=category_order, skillOrders=skill_orders, selectedProfession=selected_profession,
-                    priority=list(priority or []), weeklyHours=weekly_hours)
+                    priority=list(priority or []), weeklyHours=weekly_hours, remindWeekly=bool(remind_weekly))
     with get_connection() as conn:
-        if _owned(conn, session_id, user_id, lock=True) is None:
+        owned = _owned(conn, session_id, user_id, lock=True)
+        if owned is None:
             return {'saved': False}
-        conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=progress, updated_at=now()))
+        # The last weekly plan reminder is the server's to keep: the page does not send it back.
+        reminded = (owned['progress_json'] or {}).get(PLAN_REMINDED_KEY)
+        stored = {**progress, PLAN_REMINDED_KEY: reminded} if reminded else progress
+        conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=stored, updated_at=now()))
         conn.execute(roadmap.update().where(roadmap.c.session_id == session_id).values(is_done=False))
         for key in done_skills:
             if '::' in key:
@@ -834,6 +838,44 @@ def delete_telegram_link(user_id: str | None = None, chat_id: int | None = None)
     column, value = (telegram_links.c.user_id, user_id) if user_id is not None else (telegram_links.c.chat_id, chat_id)
     with get_connection() as conn:
         return conn.execute(telegram_links.delete().where(column == value)).rowcount > 0
+
+
+PLAN_REMINDED_KEY = 'planRemindedAt'
+
+
+def list_weekly_plans(user_ids: list[str]) -> list[dict]:
+    """For each of `user_ids`, the latest saved analysis whose plan asks for a weekly Telegram reminder: the profession
+    picked in it, the profile's skills, the plan's steps for that profession and the progress saved with it."""
+    if not user_ids:
+        return []
+    plans = {}
+    with get_connection() as conn:
+        rows = conn.execute(sa.select(sessions).where(sessions.c.user_id.in_(user_ids))
+                            .order_by(sessions.c.updated_at.desc())).mappings()
+        for row in rows:
+            progress = row['progress_json'] or {}
+            user_id = str(row['user_id'])
+            if user_id in plans or not progress.get('remindWeekly'):
+                continue
+            profession = progress.get('selectedProfession') or row['top_profession']
+            items = conn.execute(sa.select(roadmap.c.category, roadmap.c.skill, roadmap.c.is_done)
+                                 .where(roadmap.c.session_id == row['id'], roadmap.c.profession == profession)
+                                 .order_by(roadmap.c.category_position, roadmap.c.position)).mappings()
+            plans[user_id] = {
+                'user_id': user_id, 'session_id': str(row['id']), 'profession': profession,
+                'skills': list((row['profile_json'] or {}).get('skills') or []),
+                'steps': [dict(item) for item in items], 'priority': list(progress.get('priority') or []),
+                'weekly_hours': progress.get('weeklyHours'), 'reminded_at': progress.get(PLAN_REMINDED_KEY),
+            }
+    return list(plans.values())
+
+
+def mark_plan_reminded(session_id: str, at: datetime) -> None:
+    with get_connection() as conn:
+        progress = conn.scalar(sa.select(sessions.c.progress_json).where(sessions.c.id == session_id).with_for_update())
+        if progress is not None:
+            conn.execute(sessions.update().where(sessions.c.id == session_id)
+                         .values(progress_json={**progress, PLAN_REMINDED_KEY: at.isoformat()}))
 
 
 def mark_application_reminded(application_id: str, at: datetime) -> None:

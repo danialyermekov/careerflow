@@ -61,6 +61,8 @@ class RoadmapProgressRequest(BaseModel):
     priority: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=50)
     # Hours a week the learner plans to study; the plan turns it into dates.
     weeklyHours: Optional[int] = Field(default=None, ge=1, le=60)
+    # The next step of the plan in Telegram on Mondays, for an account with a linked chat.
+    remindWeekly: bool = False
 
 
 class ProgressImpactRequest(BaseModel):

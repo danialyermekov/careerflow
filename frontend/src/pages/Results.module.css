@@ -247,6 +247,19 @@
 .planStep + .planStep { border-top: 1px solid var(--border); }
 .planStepNumber { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-2); font-size: var(--text-caption); font-weight: 650; font-variant-numeric: tabular-nums; }
 .planStepBody { min-width: 0; }
+.planPace { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.planPace label { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: var(--text-caption); }
+.planPace select { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; }
+.planPace p { margin: 0; }
+.planRemind { display: flex; flex-direction: column; gap: 4px; }
+.planRemind label { align-items: flex-start; color: var(--text); font-size: var(--text-ui); }
+.planRemind input { margin-top: 3px; }
+.planRemind small { color: var(--text-3); font-size: var(--text-caption); }
+.planRemind a { color: var(--accent); }
+.planProject { padding: var(--space-6); border: 1px dashed var(--border-hover); border-radius: var(--radius-md); background: var(--panel); }
+.planProject h3 { margin: 0 0 8px; color: var(--text); font-size: var(--text-h3); }
+.planProject > p:not(.planNowLabel):not(.planStepMeta) { margin: 0 0 8px; max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
+.planProject small { color: var(--text-3); font-size: var(--text-caption); }
 .planDone { padding: 16px 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 .planDone h3 { margin: 0 0 8px; color: var(--text-2); font-size: var(--text-caption); font-weight: 650; }
 .planDone ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -668,6 +681,7 @@
   .planStep { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 14px 16px; }
   .planStepNumber { width: 24px; height: 24px; }
   .planDone, .planMore { padding-inline: 16px; }
+  .planProject { padding: 16px; }
   .skillDemandMeta { flex-basis: 100%; margin-left: 0; }
 }
 

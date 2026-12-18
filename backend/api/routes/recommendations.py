@@ -161,6 +161,7 @@ def save_roadmap_progress(session_id: str, request: RoadmapProgressRequest,
         session_id=session_id, user_id=user['id'], done_skills=request.doneSkills,
         category_order=request.categoryOrder, skill_orders=request.skillOrders,
         selected_profession=request.selectedProfession, priority=request.priority, weekly_hours=request.weeklyHours,
+        remind_weekly=request.remindWeekly,
     )
     if not saved.get('saved'):
         raise HTTPException(404, 'Recommendation session not found.')

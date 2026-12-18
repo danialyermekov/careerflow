@@ -24,6 +24,7 @@ import AdvisorDrawer from './results/AdvisorDrawer'
 import VacancyMatches, { skillLabel } from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
 import { professionPath } from '../data/professionPages'
+import { portfolioProject } from '../data/portfolioProjects'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
 import { LLM_PROVIDERS, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
@@ -752,6 +753,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [doneSkills, setDoneSkills] = useState(new Set())
   // Skills asked to come first (assistant action), ahead of the plan's own order.
   const [priority, setPriority] = useState([])
+  // Hours a week for the plan's dates, and the Monday Telegram reminder of its next step.
+  const [weeklyHours, setWeeklyHours] = useState(null)
+  const [remindWeekly, setRemindWeekly] = useState(false)
   const [sortBy,       setSortBy]       = useState('score')
   const [selectedProf, setSelectedProf] = useState(null)
   const [messages,     setMessages]     = useState([])
@@ -977,6 +981,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setSkillOrders(Object.fromEntries(keys.map(cat => [cat, roadmapAdapted[cat].map(item => item.skill)])))
     setDoneSkills(new Set())
     setPriority([])
+    setWeeklyHours(null)
+    setRemindWeekly(false)
     setCourseFilters(COURSE_FILTER_DEFAULTS)
     let cancelled = false
     setStateLoaded(false)
@@ -992,6 +998,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
           const progress = hasServerProgress ? serverProgress : (guestFallback || serverProgress)
           if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set(progress.doneSkills))
           if (Array.isArray(progress.priority)) setPriority(progress.priority)
+          if (Number.isInteger(progress.weeklyHours)) setWeeklyHours(progress.weeklyHours)
+          if (progress.remindWeekly) setRemindWeekly(true)
           if (Array.isArray(progress.categoryOrder) && progress.categoryOrder.length) setCategoryOrder(progress.categoryOrder)
           if (progress.skillOrders) setSkillOrders(progress.skillOrders)
           if (progress.selectedProfession) setSelectedProf(progress.selectedProfession)
@@ -1015,6 +1023,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
       skillOrders,
       selectedProfession: activeProfName,
       priority,
+      weeklyHours,
+      remindWeekly,
     }
     if (!user || results._isDemo || isDemoSession(results.session_id)) {
       rememberGuestProgress(results.session_id, payload)
@@ -1023,7 +1033,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       saveRoadmapProgress(results.session_id, payload).catch(() => setPersistenceError(true))
     }, 350)
     return () => clearTimeout(timer)
-  }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded, priority])
+  }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded, priority, weeklyHours, remindWeekly])
 
   useEffect(() => {
     if (!results.session_id || !stateLoaded) return
@@ -1913,7 +1923,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
             <LearningRoadmapPanel
               profession={profLabel(activeProfName)} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
               doneSkills={doneSkills} onToggleSkill={toggleSkill} path={learningPath.data?.profession === activeProfName || learningPath.loading || learningPath.error ? learningPath : null}
-              impact={progressImpact} onShowVacancies={showVacancies} priority={priority}
+              impact={progressImpact} onShowVacancies={showVacancies} priority={priority} lang={lang}
+              weeklyHours={weeklyHours} onWeeklyHours={setWeeklyHours} project={portfolioProject(activeProfName, lang)}
+              remind={user && !isDemo && results.session_id ? { on: remindWeekly, set: setRemindWeekly } : null}
               t={t} formatSkill={cap} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
               fallbackNotice={activeProfName !== top_profession && !results.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses && rawRoadmap ? t.review.roadmapFallback(profLabel(top_profession)) : null}
               dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} />}

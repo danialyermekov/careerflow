@@ -9,6 +9,8 @@ import * as api from '../utils/api'
 import * as usage from '../utils/usage'
 import Results, { getCourseProviderUrl } from './Results'
 import * as auth from '../context/AuthContext'
+import { portfolioProject } from '../data/portfolioProjects'
+import { formatDay } from '../components/MarketChart'
 
 jest.mock('../utils/api')
 
@@ -674,7 +676,7 @@ describe('editorial Learning Roadmap', () => {
     expect(skill('python').textContent).toContain('Manually completed')
     expect(container.querySelector('.dependencyNode[data-skill="pandas"]').textContent).toContain('Ready')
     await settleWrites()
-    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', { doneSkills: ['programming::python'], categoryOrder: ['programming', 'libraries', 'analyst_tools'], skillOrders: { programming: ['python', 'r'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] }, selectedProfession: 'Data Analyst', priority: [] })
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', { doneSkills: ['programming::python'], categoryOrder: ['programming', 'libraries', 'analyst_tools'], skillOrders: { programming: ['python', 'r'], libraries: ['pandas', 'numpy'], analyst_tools: ['tableau'] }, selectedProfession: 'Data Analyst', priority: [], weeklyHours: null, remindWeekly: false })
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: false } }))
     expect(checkbox('Python').checked).toBe(false)
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
@@ -835,6 +837,10 @@ describe('editorial Learning Roadmap', () => {
     expect(skill('python').textContent).toContain(translations.en.plan.share(60))
     expect(container.querySelector('.planSummary').textContent).toContain(translations.en.plan.summary(2, 5, 20))
     expect(container.querySelector('.planSummary').textContent).toContain(translations.en.plan.totalHours(27))
+    // Without hours for every step there are no dates; the guest gets no Telegram reminder.
+    expect(container.querySelector('.planDue')).toBeNull()
+    expect(container.querySelector('.planRemind')).toBeNull()
+    expect(container.querySelector('#plan-project-title').textContent).toBe(portfolioProject('Data Analyst', 'en').title)
     // Marking the current step moves the next one up.
     await act(async () => Simulate.change(checkbox('Tableau'), { target: { checked: true } }))
     expect(container.querySelector('.planNow').dataset.skill).toBe('python')
@@ -842,6 +848,38 @@ describe('editorial Learning Roadmap', () => {
     // The overview's next step is the plan's next step.
     await click(container.querySelector('#results-tab-best'))
     expect(container.querySelector('.bestPanel').textContent).toContain('Python')
+  })
+
+  test('a weekly pace puts a date on each step and is saved with the progress', async () => {
+    const steps = ['python', 'r', 'pandas', 'numpy', 'tableau'].map((skill, index) => ({ category: 'x', skill, hours: 10 * (index + 1), hours_estimated: true, share: 0.1, unlocks: 0, gain: 0, ready_after: 0 }))
+    api.getLearningPath.mockResolvedValue({ profession: 'Data Analyst', total: 4, ready_before: 0, steps })
+    const inDays = days => {
+      const day = new Date(); day.setDate(day.getDate() + days)
+      return formatDay([day.getFullYear(), day.getMonth() + 1, day.getDate()].map(part => String(part).padStart(2, '0')).join('-'), 'en')
+    }
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'paced' }); await openRoadmap()
+    await act(async () => Simulate.change(container.querySelector('.planPace select'), { target: { value: '5' } }))
+    // 10 h at 5 h a week is two weeks; the five steps take 150 h, 30 weeks.
+    expect(container.querySelector('.planNow .planDue').textContent).toBe(translations.en.plan.dueBy(inDays(14)))
+    expect(container.querySelector('.planPace').textContent).toContain(translations.en.plan.finishBy(inDays(210)))
+    await settleWrites()
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('paced', expect.objectContaining({ weeklyHours: 5, remindWeekly: false }))
+  })
+
+  test('signed-in learners can turn on the Monday reminder, which is restored with the progress', async () => {
+    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    api.getRecommendationHistory.mockResolvedValue({ items: [] })
+    api.getRecommendationState.mockResolvedValueOnce({ progress: { weeklyHours: 3, remindWeekly: true } })
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'reminded' }); await openRoadmap()
+    expect(container.querySelector('.planPace select').value).toBe('3')
+    const remind = container.querySelector('.planRemind input')
+    expect(remind.checked).toBe(true)
+    expect(container.querySelector('.planRemind a').getAttribute('href')).toBe('/#applications')
+    await act(async () => Simulate.change(remind, { target: { checked: false } }))
+    await settleWrites()
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('reminded', expect.objectContaining({ weeklyHours: 3, remindWeekly: false }))
   })
 
   test('without a learning path the plan keeps the roadmap order and says so on failure', async () => {
