@@ -6,30 +6,47 @@ from starlette.responses import JSONResponse
 # shortcut: limits are per process/IP; keep one worker and add edge limits before scaling.
 buckets = {}
 lock = Lock()
+# Read-only market data (site, CLI, bot) shares one bucket per address. A CLI `compare` of every profession sends
+# about 40 requests at once, so a person stays far below this; a script polling in a loop does not.
+MARKET_READ_LIMIT = 240
+
+
+def _allowed(key, limit: int) -> bool:
+    current = monotonic()
+    with lock:
+        for old in [k for k, times in buckets.items() if not times or times[-1] < current - 60]:
+            del buckets[old]
+        times = buckets.setdefault(key, deque())
+        while times and times[0] < current - 60:
+            times.popleft()
+        if len(times) >= limit or len(buckets) > 10000:
+            return False
+        times.append(current)
+        return True
+
+
+def _too_many():
+    return JSONResponse({"detail": "Too many requests. Try again shortly."}, 429, headers={"Retry-After": "60"})
 
 class PublicRequestLimits:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "DELETE"}:
+        if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"]
+        client = scope.get("client", ("unknown",))[0]
+        if scope["method"] in {"GET", "HEAD"} and path.startswith("/market/"):
+            if not _allowed((client, "market-read"), MARKET_READ_LIMIT):
+                return await _too_many()(scope, receive, send)
+            return await self.app(scope, receive, send)
+        if scope["method"] not in {"POST", "PUT", "DELETE"}:
+            return await self.app(scope, receive, send)
         # Telegram delivers every chat's updates from a few addresses; the webhook checks its own secret.
         limit = 5 if path == "/feedback" else 600 if path == "/telegram/webhook" else 30
-        key = (scope.get("client", ("unknown",))[0], path.split('/')[1])
-        current = monotonic()
-        with lock:
-            for old in [k for k, times in buckets.items() if not times or times[-1] < current - 60]:
-                del buckets[old]
-            times = buckets.setdefault(key, deque())
-            while times and times[0] < current - 60:
-                times.popleft()
-            blocked = len(times) >= limit or len(buckets) > 10000
-            if not blocked:
-                times.append(current)
-        if blocked:
-            return await JSONResponse({"detail": "Too many requests. Try again shortly."}, 429, headers={"Retry-After": "60"})(scope, receive, send)
+        if not _allowed((client, path.split('/')[1]), limit):
+            return await _too_many()(scope, receive, send)
         maximum = 8 * 1024 * 1024 if path in {"/parse-resume", "/voice/transcribe"} else 1024 * 1024
         body = bytearray()
         while True:
