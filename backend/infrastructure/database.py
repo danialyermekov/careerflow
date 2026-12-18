@@ -526,16 +526,23 @@ def get_recommendation_state(session_id, user_id):
         filters = conn.scalar(sa.select(preferences.c.filters_json).where(preferences.c.session_id == row['id']))
         return {'results': row['result_json'], 'progress': row['progress_json'], 'filters': filters or {}}
 
+PLAN_DEFAULTS = {'priority': [], 'weeklyHours': None, 'remindWeekly': False}
+
+
 def update_recommendation_progress(*, session_id, user_id, done_skills, category_order, skill_orders, selected_profession=None,
-                                   priority=None, weekly_hours=None, remind_weekly=False):
-    progress = dict(doneSkills=done_skills, categoryOrder=category_order, skillOrders=skill_orders, selectedProfession=selected_profession,
-                    priority=list(priority or []), weeklyHours=weekly_hours, remindWeekly=bool(remind_weekly))
+                                   plan: dict | None = None):
+    """Saves the progress. Plan settings (PLAN_DEFAULTS keys) missing from `plan` keep their stored values: a client
+    that does not know them, such as an older CLI, must not reset the pace or turn the weekly reminder off."""
     with get_connection() as conn:
         owned = _owned(conn, session_id, user_id, lock=True)
         if owned is None:
             return {'saved': False}
+        previous = owned['progress_json'] or {}
+        settings = {key: (plan or {}).get(key, previous.get(key, default)) for key, default in PLAN_DEFAULTS.items()}
+        progress = dict(doneSkills=done_skills, categoryOrder=category_order, skillOrders=skill_orders,
+                        selectedProfession=selected_profession, **settings)
         # The last weekly plan reminder is the server's to keep: the page does not send it back.
-        reminded = (owned['progress_json'] or {}).get(PLAN_REMINDED_KEY)
+        reminded = previous.get(PLAN_REMINDED_KEY)
         stored = {**progress, PLAN_REMINDED_KEY: reminded} if reminded else progress
         conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=stored, updated_at=now()))
         conn.execute(roadmap.update().where(roadmap.c.session_id == session_id).values(is_done=False))

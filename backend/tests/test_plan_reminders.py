@@ -93,3 +93,18 @@ def test_weekly_plans_come_from_the_latest_analysis_that_asks_for_them(client, i
                json={**progress, 'weeklyHours': 3, 'remindWeekly': True}, headers=a)
     [found] = database.list_weekly_plans([A])
     assert found['reminded_at'] == MONDAY.isoformat() and found['weekly_hours'] == 3
+
+
+def test_a_client_that_omits_plan_settings_keeps_them(client, identities):  # noqa: F811
+    a, _ = identities
+    session = client.post("/recommend", json=TEST_PROFILE, headers=a).json()['session_id']
+    url = f'/recommendation/{session}/progress'
+    base = {'doneSkills': [], 'categoryOrder': [], 'skillOrders': {}}
+    client.put(url, json={**base, 'weeklyHours': 5, 'remindWeekly': True, 'priority': ['sql']}, headers=a)
+    # The CLI sends only the steps it knows about.
+    saved = client.put(url, json={**base, 'doneSkills': ['programming::python']}, headers=a).json()['progress']
+    assert (saved['weeklyHours'], saved['remindWeekly'], saved['priority']) == (5, True, ['sql'])
+    assert saved['doneSkills'] == ['programming::python']
+    # The page sends every field, so it can still clear them.
+    cleared = client.put(url, json={**base, 'weeklyHours': None, 'remindWeekly': False, 'priority': []}, headers=a).json()['progress']
+    assert (cleared['weeklyHours'], cleared['remindWeekly'], cleared['priority']) == (None, False, [])
