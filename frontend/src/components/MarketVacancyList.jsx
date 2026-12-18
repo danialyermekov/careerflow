@@ -30,6 +30,29 @@ function sameSkillSet(a, b) {
   return b.every(s => setA.has(s.toLowerCase()))
 }
 
+function formatVacancyDate(publishedAt, lang, text) {
+  if (!publishedAt) return ''
+  const dayStr = publishedAt.slice(0, 10)
+  const parsed = new Date(`${dayStr}T00:00:00Z`)
+  if (!Number.isNaN(parsed.getTime())) {
+    const now = new Date()
+    const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    const diffDays = Math.floor((todayUtc - parsed.getTime()) / 86400000)
+    if (diffDays === 0) return text.today
+    if (diffDays >= 1 && diffDays <= 3) return text.daysAgo(diffDays)
+  }
+  return formatDay(dayStr, lang, { day: 'numeric', month: 'short' })
+}
+
+function buildLocationTag(job, lang, text) {
+  const cityText = job.location_city ? cityName(job.location_city, lang) : ''
+  const formatText = job.work_format && job.work_format !== 'remote' ? text.formats[job.work_format] : ''
+  if (cityText && formatText) return `${cityText} · ${formatText}`
+  if (cityText) return cityText
+  if (job.location_country === 'KZ') return text.places.country
+  return text.places.remote
+}
+
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
 export default function MarketVacancyList({ profession, place, level }) {
   const { t, lang } = useApp()
@@ -46,6 +69,7 @@ export default function MarketVacancyList({ profession, place, level }) {
   // Remote vacancies have no city: a city chosen before switching to remote does not apply.
   const city = place === 'remote' ? '' : chosenCity
   const [workFormat, setWorkFormat] = useState('')
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   const [profileSkills, setProfileSkills] = useState([])
   const [skills, setSkills] = useState(() => readMarketSkillsOverride() || [])
@@ -169,6 +193,23 @@ export default function MarketVacancyList({ profession, place, level }) {
 
   const canPullProfile = profileSkills.length > 0 && !sameSkillSet(skills, profileSkills)
 
+  const activeChips = []
+  if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
+  if (city) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
+  if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
+  if (source) activeChips.push({ key: 'source', label: SOURCE_NAMES[source] || source, remove: () => setSource('') })
+  if (hasSalary) activeChips.push({ key: 'hasSalary', label: text.withSalary, remove: () => setHasSalary(false) })
+
+  const activeControlCount = [city, workFormat, source, hasSalary].filter(Boolean).length
+  const resetAllFilters = () => {
+    setSearchInput('')
+    setQ('')
+    setCity('')
+    setWorkFormat('')
+    setSource('')
+    setHasSalary(false)
+  }
+
   return <section className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
@@ -227,34 +268,55 @@ export default function MarketVacancyList({ profession, place, level }) {
       </> : <p className={styles.skillBarHint}>{sm.emptyHint}</p>}
     </div>
 
-    <div className={styles.jobFilters}>
-      <input
-        type="search"
-        className={styles.jobSearch}
-        aria-label={text.searchLabel}
-        placeholder={text.searchPlaceholder}
-        value={searchInput}
-        onChange={event => setSearchInput(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Enter') setQ(searchInput.trim()) }}
-      />
-      <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
-        <option value="">{text.allSources}</option>
-        {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
-      </select>
-      {(cityOptions.length > 0 || city) && place !== 'remote' && (
-        <select className={styles.jobSelect} aria-label={text.cityLabel} value={city} onChange={event => setCity(event.target.value)}>
-          <option value="">{text.allCities}</option>
-          {cityOptions.map(item => <option key={item.city} value={item.city}>{cityName(item.city, lang)} ({formatNumber(item.count, lang)})</option>)}
+    <div className={styles.jobFiltersWrap}>
+      <div className={styles.jobFiltersSearchRow}>
+        <input
+          type="search"
+          className={styles.jobSearch}
+          aria-label={text.searchLabel}
+          placeholder={text.searchPlaceholder}
+          value={searchInput}
+          onChange={event => setSearchInput(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') setQ(searchInput.trim()) }}
+        />
+        <button
+          type="button"
+          className={styles.mobileFiltersBtn}
+          aria-expanded={mobileFiltersOpen}
+          onClick={() => setMobileFiltersOpen(open => !open)}
+        >
+          {text.filtersBtn(activeControlCount)}
+        </button>
+      </div>
+      <div className={styles.jobFiltersRow} data-mobile-open={mobileFiltersOpen || undefined}>
+        {(cityOptions.length > 0 || city) && place !== 'remote' && (
+          <select className={styles.jobSelect} aria-label={text.cityLabel} value={city} onChange={event => setCity(event.target.value)}>
+            <option value="">{text.allCities}</option>
+            {cityOptions.map(item => <option key={item.city} value={item.city}>{cityName(item.city, lang)} ({formatNumber(item.count, lang)})</option>)}
+          </select>
+        )}
+        <select className={styles.jobSelect} aria-label={text.formatLabel} value={workFormat} onChange={event => setWorkFormat(event.target.value)}>
+          <option value="">{text.anyFormat}</option>
+          {['office', 'hybrid', 'remote'].map(key => <option key={key} value={key}>{text.formats[key]}</option>)}
         </select>
-      )}
-      <select className={styles.jobSelect} aria-label={text.formatLabel} value={workFormat} onChange={event => setWorkFormat(event.target.value)}>
-        <option value="">{text.anyFormat}</option>
-        {['office', 'hybrid', 'remote'].map(key => <option key={key} value={key}>{text.formats[key]}</option>)}
-      </select>
-      <label className={styles.jobCheck}>
-        <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
-        <span>{text.withSalary}</span>
-      </label>
+        <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
+          <option value="">{text.allSources}</option>
+          {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
+        </select>
+        <label className={styles.jobCheck}>
+          <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
+          <span>{text.withSalary}</span>
+        </label>
+      </div>
+      {activeChips.length > 0 && <div className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
+        {activeChips.map(chip => (
+          <button key={chip.key} type="button" className={styles.filterChip} onClick={chip.remove}>
+            <span>{chip.label}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        ))}
+        <button type="button" className={styles.filterResetBtn} onClick={resetAllFilters}>{text.resetFilters}</button>
+      </div>}
     </div>
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
@@ -262,15 +324,27 @@ export default function MarketVacancyList({ profession, place, level }) {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
       const missingSkills = Array.isArray(job.missing_skills) ? job.missing_skills : []
+      const dateText = formatVacancyDate(job.published_at, lang, text)
+      const locationTag = buildLocationTag(job, lang, text)
+      const eligibilityTag = job.eligibility && job.eligibility !== 'kz' ? text.eligibility[job.eligibility] : ''
       return <li key={job.url}>
         <div className={styles.jobBody}>
-          <a className={styles.jobTitle} href={job.url} target="_blank" rel="noopener noreferrer"
-            onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
-          <p className={styles.jobMeta}>{[job.company, !profession && name(job.profession),
-            text.eligibility[job.eligibility] || (job.location_country === 'KZ' ? text.places.country : text.places.remote),
-            job.location_city && cityName(job.location_city, lang), job.work_format !== 'remote' && text.formats[job.work_format],
-            salary,
-            job.published_at && formatDay(job.published_at.slice(0, 10), lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}</p>
+          <div className={styles.jobRowTop}>
+            <a className={styles.jobTitle} href={job.url} target="_blank" rel="noopener noreferrer"
+              onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
+          </div>
+          {(job.company || (!profession && job.profession) || dateText) && <div className={styles.jobCompanyRow}>
+            <span className={styles.jobCompanyMeta}>
+              {job.company && <span className={styles.jobCompany}>{job.company}</span>}
+              {!profession && job.profession && <span className={styles.jobProfession}>{name(job.profession)}</span>}
+            </span>
+            {dateText && <span className={styles.jobDate}>{dateText}</span>}
+          </div>}
+          <div className={styles.jobTags}>
+            <span className={styles.jobTag}>{locationTag}</span>
+            {eligibilityTag && <span className={styles.jobTagMuted}>{eligibilityTag}</span>}
+            {salary && <span className={styles.jobSalaryTag}>{salary}</span>}
+          </div>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>
             {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skillLabel).join(', ')}</p>}
             {job.matchable && missingSkills.length === 0

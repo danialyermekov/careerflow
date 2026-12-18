@@ -172,7 +172,8 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   const link = list.querySelector('a')
   expect(link.getAttribute('href')).toBe('https://example.org/Junior Analyst')
   expect(link.getAttribute('target')).toBe('_blank')
-  expect(list.textContent).toContain(`Co Junior Analyst · ${text.places.country}`)
+  expect(list.textContent).toContain('Co Junior Analyst')
+  expect(list.textContent).toContain(text.places.country)
   expect(list.textContent).toContain('SQL, Power BI')
   await act(async () => list.querySelector('.more').click())
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 1, limit: 20 })
@@ -210,7 +211,7 @@ test('vacancy list formats salaries and sends server-side search, salary and sou
   expect(list.textContent).toContain('/мес.')
 
   const search = list.querySelector('input[type="search"]')
-  const sourceSelect = list.querySelector('select')
+  const sourceSelect = list.querySelector(`select[aria-label="${translations.ru.shell.marketPage.sourceLabel}"]`)
   const salaryCheck = list.querySelector('input[type="checkbox"]')
   await act(async () => {
     const nativeInput = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
@@ -307,4 +308,43 @@ test('vacancies filter by a city from the server\'s options and by work format, 
     profession: null, place: null, level: null, offset: 0, limit: 20, city: 'almaty', workFormat: 'office',
   })
   expect(list.textContent).toContain('Almaty Analyst')
+})
+
+test('active vacancy filters show as removable chips with reset all and mobile toggle', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({
+    total: 1, offset: 0, cities: [{ city: 'almaty', count: 10 }],
+    items: [job('Analyst', { location_country: 'KZ', location_city: 'almaty', work_format: 'office', source: 'hh' })],
+  })
+  await render(<MarketPage />, 'ru')
+  const text = translations.ru.shell.marketPage
+  const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+
+  const mobileBtn = list.querySelector('button[aria-expanded]')
+  expect(mobileBtn.getAttribute('aria-expanded')).toBe('false')
+  expect(mobileBtn.textContent).toBe(text.filtersBtn(0))
+  await act(async () => mobileBtn.click())
+  expect(mobileBtn.getAttribute('aria-expanded')).toBe('true')
+
+  const change = async (select, value) => act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  await change(list.querySelector(`select[aria-label="${text.cityLabel}"]`), 'almaty')
+  await change(list.querySelector(`select[aria-label="${text.formatLabel}"]`), 'office')
+  expect(mobileBtn.textContent).toBe(text.filtersBtn(2))
+
+  const chip = label => [...list.querySelectorAll('.filterChip')].find(btn => btn.textContent.includes(label))
+  expect(chip('Алматы')).toBeTruthy()
+  expect(chip(text.formats.office)).toBeTruthy()
+
+  await act(async () => chip('Алматы').click())
+  expect(chip('Алматы')).toBeUndefined()
+  expect(chip(text.formats.office)).toBeTruthy()
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20, workFormat: 'office',
+  })
+
+  await act(async () => list.querySelector('.filterResetBtn').click())
+  expect(list.querySelectorAll('.filterChip')).toHaveLength(0)
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith({
+    profession: null, place: null, level: null, offset: 0, limit: 20,
+  })
 })
