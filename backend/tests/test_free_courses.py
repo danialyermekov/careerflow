@@ -308,3 +308,19 @@ def test_skills_no_course_source_covers_have_a_curated_free_course():
     gaps = {'redis', 'microservices', 'snowflake', 'siem', 'cisco', 'vpn', 'xml', 'adobe after effects',
             'adobe indesign', 'itil', 'risk management', 'stakeholder management', 'design systems', 'vmware'}
     assert gaps <= covered
+
+
+def test_off_topic_courses_are_dropped_but_curated_ones_stay():
+    tf = {'title': 'Data Pipelines with TensorFlow Data Services', 'course_url': 'https://x/tf'}
+    ok = {'title': 'Intro to ETL', 'course_url': 'https://x/etl'}
+    assert fc.on_topic('etl', [tf, ok]) == [ok]
+    assert fc.on_topic('sql', [tf]) == [tf]
+    curated = {'title': 'TensorFlow ETL done right', 'course_url': 'https://x/c', 'language': 'en', 'level': 'Beginner'}
+    rows = fc.collect(['etl'], '2026-12-18', curated={'etl': [curated]}, stepik=None,
+                      catalog=[], mslearn=None)
+    assert rows[0][2][0]['title'] == 'TensorFlow ETL done right'
+
+
+def test_the_replacements_for_off_topic_courses_are_curated():
+    covered = {skill for item in fc.load_curated() for skill in item['skills']}
+    assert {'etl', 'aws', 'gcp', 'ci/cd', 'excel', 'databricks', 'iso 27001', 'adobe photoshop'} <= covered

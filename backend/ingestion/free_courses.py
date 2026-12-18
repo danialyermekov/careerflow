@@ -412,6 +412,28 @@ def mslearn_courses(catalog: list[dict], skill: str, lang: str, checked: str, li
 # ── Choosing courses ─────────────────────────────────────────────────────────
 
 COURSES_PER_SKILL = 3
+# Words in a found course's title that show it teaches something else (checked by hand on 2026-12-18): such a
+# course matched the skill's name but is no first step for it. Curated courses are never dropped.
+OFF_TOPIC: dict[str, tuple[str, ...]] = {
+    'etl': ('tensorflow',),
+    'aws': ('dynamodb',),
+    'ci/cd': ('machine learning',),
+    'excel': ('vba',),
+    'databricks': ('llm',),
+    'iso 27001': ('ai act', 'ai legal'),
+    'adobe photoshop': ('html5', 'css3'),
+    'figma': ('слайд',),
+    'ios': ('тестировщик',),
+    'sap': ('сертифицированных sap', 'sap-certified', 'sap certified'),
+    'microsoft 365': ('copilot',),
+    'postgresql': ('оптимизац', 'optimization'),
+}
+
+
+def on_topic(skill: str, courses: list[dict]) -> list[dict]:
+    """`courses` without those whose title marks them as teaching something else (`OFF_TOPIC`)."""
+    words = OFF_TOPIC.get(skill, ())
+    return [course for course in courses if not any(word in course['title'].lower() for word in words)]
 MAIN_MAX_HOURS = 30  # a first course longer than this is a programme, not a step of a plan
 MAIN_LEVELS = frozenset({'Beginner', 'Mixed'})
 
@@ -490,8 +512,10 @@ def collect(skills: Iterable[str], checked: str, *, curated: dict[str, list[dict
         microsoft = {language: mslearn_courses(rows, skill, language, checked)
                      for language, rows in (mslearn or {}).items()}
         coursera_found = {'en': coursera_courses(catalog, skill, 'en', checked)} if catalog else {}
+        found = [{language: on_topic(skill, courses) for language, courses in pool.items()}
+                 for pool in (stepik_found, microsoft, coursera_found)]
         for lang in LANGUAGES:
-            courses = choose([picked, stepik_found, microsoft, coursera_found], lang)
+            courses = choose([picked, *found], lang)
             if courses:
                 entries.append((skill, lang, courses))
             elif fallback is not None:
