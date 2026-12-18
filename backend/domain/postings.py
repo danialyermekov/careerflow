@@ -78,6 +78,18 @@ def normalize_city(raw: str | None) -> str | None:
     return None
 
 
+def eligibility(row: dict, country: str) -> str | None:
+    """Why a resident of `country` may apply: 'kz' (the job is in the country), 'worldwide' (open to every
+    country) or 'kz_listed' (remote, the country is among those the posting accepts). None when neither holds."""
+    if row.get('location_country') == country:
+        return 'kz'
+    if row.get('worldwide'):
+        return 'worldwide'
+    if country in (row.get('eligible_countries') or ()):
+        return 'kz_listed'
+    return None
+
+
 def effective_work_format(row: dict) -> str | None:
     """Return stored `work_format`, falling back to `'remote'` for older rows collected before the column existed."""
     fmt = (row.get('work_format') or '').strip().lower()

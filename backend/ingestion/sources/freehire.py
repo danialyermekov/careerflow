@@ -9,6 +9,7 @@ Only the `is_tech=tech` facet is collected: it held about 96% of the postings ou
 apart. Postings freehire itself took from Himalayas or Remote OK are skipped, because those sources
 are collected directly.
 """
+import re
 import time
 from collections.abc import Iterator
 from datetime import datetime
@@ -16,7 +17,7 @@ from datetime import datetime
 import httpx
 
 from application.vacancy_import import text_of
-from domain.postings import normalize_city
+from domain.postings import CITY_ALIASES, normalize_city
 from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title
 from ingestion.record import Vacancy
 
@@ -90,6 +91,8 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         work_format = None
         remote = False
     city = _extract_city(job)
+    description = text_of(job.get('description')) or None
+    open_to = open_to_searched(job, description or '') if searched else 'no'
     skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('company'))
     if len(skills) < 2:
         # Short postings (Telegram channels, some hh.ru ads) say little; freehire's own tags fill in.
@@ -106,19 +109,63 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         skills=skills,
         nice_skills=nice_skills,
         is_remote=remote,
-        worldwide=False,  # freehire lists the countries a remote job accepts; it never says "anywhere"
-        location_country=countries[0] if not remote and len(countries) == 1 else None,
+        worldwide=open_to == 'anywhere',
+        location_country=countries[0] if not remote and len(countries) == 1 and open_to != 'no' else None,
         location_city=city,
         work_format=work_format,
-        eligible_countries=tuple(sorted({searched} if searched else set())),
+        eligible_countries=(str(searched),) if open_to == 'listed' else (),
         seniority=SENIORITY.get(str(seniority).lower()) if seniority else None,
         salary_min=_int(enrichment.get('salary_min')),
         salary_max=_int(enrichment.get('salary_max')),
         salary_currency=(enrichment.get('salary_currency') or '').upper()[:3] or None,
         salary_period=PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
         published_at=_date(job.get('posted_at')),
-        description=text_of(job.get('description')) or None,
+        description=description,
     )
+
+
+# freehire answers a country search with every posting whose region covers the country: a remote job "in India" or
+# "Warsaw, Poland" comes back for Kazakhstan because freehire expands APAC, CIS or EMEA into dozens of countries.
+# The posting's own location text and its wording are what say who may apply (sample of 408 postings, December
+# 2026: about a third named only other places), so they decide; an empty or generic location keeps freehire's word.
+OUR_PLACES = re.compile(r'kazakh|казах|қазақ|\bkz\b|central asia|центральн\w* ази|\bcis\b|\bснг\b|'
+                        + '|'.join(re.escape(alias) for alias in CITY_ALIASES), re.I)
+EVERYWHERE = re.compile(r'\b(?:anywhere|worldwide|global(?:ly)?)\b|по всему миру|из любой страны', re.I)
+# Words that say nothing about who may apply, and regions wide enough to include Kazakhstan.
+GENERIC_LOCATION = re.compile(r'(?:\(?\s*(?:fully\s+|100%\s+)?remote(?:\s+job)?\s*\)?|home\s?office|wfh|удал[её]нн?о|'
+                              r'удал[её]нная работа|emea|asia|europe,? middle east,? (?:and|&) africa|xx)', re.I)
+AVAILABLE_FROM = re.compile(r'offer is available from:\s*([^\n.]+)', re.I)
+ELSEWHERE_ONLY = re.compile(r"""
+    (?:must|should|need\s+to|required\s+to|have\s+to)\s+(?:be\s+)?(?:currently\s+)?
+        (?:located|based|resid(?:e|ing)|living)\s+(?:in|within)\s+(?:the\s+)?[A-Z]
+  | (?:open|available|limited)\s+(?:only\s+)?to\s+(?:candidates|applicants|residents)\s+(?:currently\s+)?
+        (?:residing|based|located|living)\s+in\s+(?:the\s+)?[A-Z]
+  | \b(?:US|U\.S\.|USA|UK|EU|LATAM|India|Canada|Brazil|Philippines|Pakistan|Germany|Poland)[-\s]only\b
+  | only\s+(?:candidates|applicants|residents)\s+(?:from|in|based\s+in|located\s+in)\s+(?:the\s+)?[A-Z]
+  | authori[sz]ed\s+to\s+work\s+in\s+(?:the\s+)?(?:US|U\.S\.|United\s+States|UK|United\s+Kingdom|EU|Canada|Australia|India)\b
+  | \b[A-Z][a-z]+(?:\s[A-Z][a-z]+)?-based\s+(?:senior\s+|junior\s+)?(?:candidates|engineers?|developers?|applicants)\b
+  | must\s+be\s+an?\s+[A-Z][a-z]+\s+citizen
+""", re.X)
+
+
+def open_to_searched(job: dict, description: str) -> str:
+    """Whether a posting freehire returned for a country search is open there: 'anywhere' (every country),
+    'listed' (the country, one of its cities or its region is named, or nothing says otherwise) or 'no'.
+
+    Where the posting says where it is "available from" (Jobgether's wording) that list is read, else the location.
+    A place list that names only other places, or wording that limits the job to another country, means 'no'."""
+    stated = AVAILABLE_FROM.search(description)
+    raw = stated.group(1) if stated else str(job.get('location') or '')
+    places = [' '.join(part.split()) for part in re.split(r'[,;|/]|\s-\s', raw)]
+    everywhere = any(EVERYWHERE.fullmatch(place) for place in places)
+    specific = [place for place in places if place and not GENERIC_LOCATION.fullmatch(place)
+                and not EVERYWHERE.fullmatch(place)]
+    if specific and not any(OUR_PLACES.search(place) for place in specific):
+        return 'no'
+    restriction = ELSEWHERE_ONLY.search(description)
+    if restriction and not OUR_PLACES.search(description[max(0, restriction.start() - 200):restriction.end() + 200]):
+        return 'no'
+    return 'anywhere' if everywhere and not specific else 'listed'
 
 
 TAG_ALIASES = {'ci-cd': 'ci/cd', 'csharp': 'c#', 'cpp': 'c++', 'plsql': 'oracle', 'nodejs': 'node.js'}

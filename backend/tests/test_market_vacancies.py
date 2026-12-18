@@ -160,3 +160,13 @@ def test_city_work_format_all_levels_and_published_after_filters(client, monkeyp
     assert len(kz_sal['groups']) == 1 and kz_sal['groups'][0]['currency'] == 'KZT' and kz_sal['groups'][0]['median'] == 700000
     rem_sal = client.get('/market/salaries', params={'profession': 'Data Analyst', 'place': 'remote', 'level': 'senior'}).json()
     assert rem_sal['open'] == 5 and rem_sal['groups'][0]['currency'] == 'USD' and rem_sal['groups'][0]['median'] == 5000
+
+
+def test_each_posting_says_why_it_is_open_to_kazakhstan():
+    rows = [posting('Office', country='KZ'), posting('World', worldwide=True),
+            posting('Listed', eligible_countries=['KZ', 'GE']), posting('Unknown')]
+    market = MarketVacancies(lambda profession: rows, clock=lambda: 0)
+    by_title = {item['title']: item['eligibility'] for item in market.get(None, None, None, 0, 10)['items']}
+    assert by_title == {'Office': 'kz', 'World': 'worldwide', 'Listed': 'kz_listed', 'Unknown': None}
+    matched = market.match(['sql'], None, None, None, 0, 10)['items']
+    assert {item['title']: item['eligibility'] for item in matched} == by_title

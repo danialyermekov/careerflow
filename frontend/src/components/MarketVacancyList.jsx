@@ -246,7 +246,7 @@ export default function MarketVacancyList({ profession, place, level }) {
           <a className={styles.jobTitle} href={job.url} target="_blank" rel="noopener noreferrer"
             onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
           <p className={styles.jobMeta}>{[job.company, !profession && name(job.profession),
-            job.location_country === 'KZ' ? text.places.country : text.places.remote,
+            text.eligibility[job.eligibility] || (job.location_country === 'KZ' ? text.places.country : text.places.remote),
             salary,
             job.published_at && formatDay(job.published_at.slice(0, 10), lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}</p>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>

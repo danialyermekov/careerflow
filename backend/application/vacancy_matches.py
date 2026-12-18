@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime
 
+from domain.postings import eligibility
 from domain.skills_taxonomy import normalize_skill
 from ingestion.classify import SKILL_PATTERNS, extract_skills
 
@@ -73,6 +74,7 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: s
         if len(missing) > ALMOST_MAX_MISSING:
             continue
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
+        item['eligibility'] = eligibility(row, country)
         item['matched_skills'] = [skill for skill in job_skills if skill in known]
         item['missing_skills'] = missing
         # Nice-to-have skills the user already has are no news to them.
