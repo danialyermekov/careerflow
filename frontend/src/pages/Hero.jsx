@@ -57,7 +57,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <span className="visuallyHidden" role="status">{demoLoading ? t.experience.preparingDemo : ''}</span>
     <div className={styles.landing} aria-busy={demoLoading}>
     <section className={`${styles.container} ${styles.hero}`}>
-      <a className={styles.eyebrow} href="/market">{since ? text.eyebrow(since) : text.eyebrowFallback}</a>
       <h1 className={styles.title}>{t.hero.titleStart}<span>{t.hero.titleEnd}</span></h1>
       <p className={styles.subtitle}>{snapshot ? text.subtitle(count(snapshot.open), count(snapshot.country), count(snapshot.remote)) : text.subtitleFallback}</p>
       <div className={styles.ctaGroup}>
@@ -65,6 +64,22 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         {demoButton}
       </div>
       <p className={styles.ctaNote}>{text.ctaNote} · <a href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a></p>
+    </section>
+
+    <section className={`${styles.container} ${styles.marketStrip}`} aria-label={text.marketTitle}>
+      <div className={styles.marketStripHead}>
+        <span className={styles.label}>{text.marketTitle}{since ? ` · ${t.shell.chartSince(since)}` : ''}</span>
+        <div className={styles.marketStripLinks}>
+          <a className={styles.textLink} href="/market">{text.marketLink} →</a>
+          <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
+        </div>
+      </div>
+      {snapshot && <dl className={styles.marketStats}>
+        <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
+        <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
+        <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
+        <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
+      </dl>}
     </section>
 
     <section className={`${styles.container} ${styles.previewSection}`} id="interactive-preview" aria-labelledby="preview-title">
@@ -96,12 +111,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.section}`} id="market">
       <header className={styles.sectionHeader}><h2>{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      {snapshot && <dl className={styles.marketStats}>
-        <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
-        <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
-        <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
-        <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
-      </dl>}
       <div className={styles.marketChart}><MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} /></div>
       <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
         <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>

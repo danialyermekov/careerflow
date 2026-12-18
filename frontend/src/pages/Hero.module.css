@@ -40,34 +40,18 @@
 .demoError button { margin-top: 8px; }
 .ctaGroup { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 
-.hero { padding-top: 52px; padding-bottom: 44px; }
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transition: border-color var(--transition), color var(--transition);
+.hero { padding-top: 48px; padding-bottom: 32px; }
+.marketStrip { padding-bottom: 40px; }
+.marketStripHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
 }
-.eyebrow::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-xs);
-  background: var(--data-positive);
-  flex-shrink: 0;
-}
-.eyebrow:hover { color: var(--text); border-color: var(--border-hover); }
+.marketStripLinks { display: inline-flex; flex-wrap: wrap; gap: 8px 18px; }
+.marketStrip .marketStats { margin-bottom: 0; }
 .title { max-width: 24ch; margin: 0 0 16px; font-size: var(--text-display); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .title span { color: var(--text-3); }
 .subtitle { max-width: 58ch; margin: 0 0 24px; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
