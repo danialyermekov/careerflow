@@ -165,6 +165,9 @@ def test_market_filters_by_place_and_junior_level(client, isolated_db, monkeypat
 
     both = client.get('/market/history', params={'place': 'remote', 'level': 'junior', 'profession': 'Data Analyst'})
     assert both.json()['snapshot']['open'] == 1
+    early = client.get('/market/history', params={'level': 'junior-1-3'})
+    assert early.status_code == 200
+    assert early.json()['level'] == 'junior-1-3'
     assert client.get('/market/history', params={'place': 'moon'}).status_code == 422
 
 

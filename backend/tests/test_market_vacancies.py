@@ -70,3 +70,44 @@ def test_search_salary_and_source_filters_paginate_on_the_server(client, monkeyp
     assert [item['company'] for item in by_source_page2['items']] == ['Halyk']
 
     assert client.get('/market/vacancies', params={'source': 'unknown'}).status_code == 422
+
+
+def test_match_postings_by_skills_buckets_and_filters(client, monkeypatch):
+    from api.routes import vacancies
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Exact DS', profession='Data Scientist', skills=['python', 'sql'], country='KZ', source='hh', experience='none', days_ago=1),
+        posting('One Away DE', profession='Data Engineer', skills=['python', 'sql', 'airflow'], country=None, source='freehire', experience='1-3', days_ago=2),
+        posting('Two Away DS', profession='Data Scientist', skills=['python', 'sql', 'spark', 'docker'], country='KZ', source='hh', experience='none', days_ago=3),
+        posting('Four Away', profession='Backend Developer', skills=['python', 'go', 'docker', 'kubernetes', 'kafka', 'aws'], country=None, source='himalayas', days_ago=4),
+        posting('Sparse Job', profession='Data Scientist', skills=['python'], country='KZ', source='hh', experience='none', days_ago=5),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    all_res = client.post('/market/vacancies/match', json={'skills': ['Python', 'SQL']}).json()
+    assert all_res['counts'] == {'all': 5, 'exact': 1, 'one': 1, 'almost': 1, 'matched': 3}
+    assert all_res['total'] == 5
+
+    exact = client.post('/market/vacancies/match', json={'skills': ['Python', 'SQL'], 'bucket': 'exact'}).json()
+    assert [item['title'] for item in exact['items']] == ['Exact DS']
+    assert exact['items'][0]['matched_skills'] == ['python', 'sql']
+    assert exact['items'][0]['missing_skills'] == []
+    assert exact['items'][0]['matchable'] is True
+
+    one = client.post('/market/vacancies/match', json={'skills': ['Python', 'SQL'], 'bucket': 'one'}).json()
+    assert [item['title'] for item in one['items']] == ['One Away DE']
+    assert one['items'][0]['missing_skills'] == ['airflow']
+
+    almost = client.post('/market/vacancies/match', json={'skills': ['Python', 'SQL'], 'bucket': 'almost'}).json()
+    assert [item['title'] for item in almost['items']] == ['Two Away DS']
+    assert almost['items'][0]['missing_skills'] == ['spark', 'docker']
+
+    kz_only = client.post('/market/vacancies/match', json={
+        'skills': ['Python', 'SQL'], 'profession': 'Data Scientist', 'place': 'country', 'level': 'junior', 'bucket': 'matched',
+    }).json()
+    assert kz_only['counts'] == {'all': 3, 'exact': 1, 'one': 0, 'almost': 1, 'matched': 2}
+    assert [item['title'] for item in kz_only['items']] == ['Exact DS', 'Two Away DS']
+
+    early = client.post('/market/vacancies/match', json={'skills': ['Python', 'SQL'], 'level': 'junior-1-3', 'bucket': 'one'}).json()
+    assert [item['title'] for item in early['items']] == ['One Away DE']
+
+    assert client.post('/market/vacancies/match', json={'skills': ['Python'], 'bucket': 'bad'}).status_code == 422
