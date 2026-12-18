@@ -1499,5 +1499,128 @@
   "level": "Intermediate",
   "certificate": false,
   "description": "Free documented labs in a cloud environment to try vSphere and other VMware products."
+ },
+ {
+  "skills": [
+   "etl"
+  ],
+  "title": "ETL and Data Pipelines with Shell, Airflow and Kafka",
+  "platform": "Coursera",
+  "url": "https://www.coursera.org/learn/etl-and-data-pipelines-shell-airflow-kafka",
+  "language": "en",
+  "level": "Mixed",
+  "certificate": false,
+  "description": "IBM course on extracting, transforming and loading data: ETL vs ELT, shell scripts, Airflow pipelines and Kafka streams. Free to audit."
+ },
+ {
+  "skills": [
+   "aws"
+  ],
+  "title": "AWS Cloud Practitioner Essentials",
+  "platform": "AWS Training",
+  "url": "https://aws.amazon.com/training/digital/aws-cloud-practitioner-essentials/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free official introduction to AWS: core services, pricing, security and the shared responsibility model."
+ },
+ {
+  "skills": [
+   "gcp"
+  ],
+  "title": "Google Cloud Fundamentals: Core Infrastructure",
+  "platform": "Google Skills",
+  "url": "https://www.skills.google/course_templates/60",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Free introductory course with videos and hands-on labs on Google Cloud compute, storage and resource management; ends with a badge.",
+  "hours": 5
+ },
+ {
+  "skills": [
+   "ci/cd"
+  ],
+  "title": "Introduction to GitHub Actions",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/en-us/training/modules/introduction-to-github-actions/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "What workflows, jobs, steps and actions are, and how GitHub Actions builds, tests and deploys code.",
+  "hours": 1
+ },
+ {
+  "skills": [
+   "ci/cd"
+  ],
+  "title": "Общие сведения о действиях GitHub",
+  "platform": "Microsoft Learn",
+  "url": "https://learn.microsoft.com/ru-ru/training/modules/introduction-to-github-actions/",
+  "language": "ru",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Что такое рабочие процессы, задания, шаги и действия GitHub Actions и как с ними собирать, тестировать и выкладывать код.",
+  "hours": 1
+ },
+ {
+  "skills": [
+   "excel"
+  ],
+  "title": "Excel: Foundations",
+  "platform": "GCFGlobal",
+  "url": "https://edu.gcfglobal.org/en/excel/",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free step-by-step Excel lessons from the basics: cells, formulas, functions, sorting, filtering, charts and pivot tables."
+ },
+ {
+  "skills": [
+   "databricks"
+  ],
+  "title": "Databricks Fundamentals",
+  "platform": "Databricks",
+  "url": "https://www.databricks.com/learn/training/databricks-fundamentals",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": true,
+  "description": "Free self-paced introduction to the Databricks platform, the lakehouse and its main tools; ends with a free accreditation."
+ },
+ {
+  "skills": [
+   "iso 27001"
+  ],
+  "title": "ISO 27001 - Information Security Management Systems",
+  "platform": "Alison",
+  "url": "https://alison.com/course/iso-27001-information-security-management-systems",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Free course on the ISO 27001 standard: an information security management system, risk assessment and the controls."
+ },
+ {
+  "skills": [
+   "adobe photoshop"
+  ],
+  "title": "Photoshop tutorials",
+  "platform": "Adobe Learn",
+  "url": "https://www.adobe.com/learn/photoshop",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Adobe's official free tutorials, from first steps to retouching, selections, layers and masks."
+ },
+ {
+  "skills": [
+   "figma"
+  ],
+  "title": "Figma Design for beginners",
+  "platform": "Figma Learn",
+  "url": "https://help.figma.com/hc/en-us/sections/30880632542743-Figma-Design-for-beginners",
+  "language": "en",
+  "level": "Beginner",
+  "certificate": false,
+  "description": "Figma's free beginner course: frames, shapes, text, auto layout, components and prototyping, by building a small app design."
  }
 ]
