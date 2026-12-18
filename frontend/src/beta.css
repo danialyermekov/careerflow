@@ -1,6 +1,6 @@
-.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 32px) var(--gutter) 56px; min-height: 50vh; display: grid; gap: 16px; align-content: start; }
-.betaPageStack { display: grid; gap: 16px; }
-.betaCard { padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
+.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 36px) var(--gutter) 64px; min-height: 50vh; display: grid; gap: 28px; align-content: start; }
+.betaPageStack { display: grid; gap: 24px; }
+.betaCard { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
 .betaCard h1, .betaCard h2 { margin-bottom: 10px; }
 .betaCard p, .betaCard li { font-size: var(--text-body); line-height: var(--leading-body); color: var(--text-2); margin-bottom: 10px; overflow-wrap: anywhere; }
 .betaCard :is(p, li), .publicSection :is(p, li) { max-width: var(--measure); }

@@ -1,4 +1,4 @@
-.bestPanel { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.bestPanel { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
 .bestPanel > * { grid-column: 1 / -1; }
 
 .head { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
