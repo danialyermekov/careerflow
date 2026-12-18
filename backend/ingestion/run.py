@@ -22,7 +22,7 @@ import httpx
 from ingestion.classify import is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
-from ingestion.store import merge_duplicates, purge, purge_unseen, stored_skills, upsert
+from ingestion.store import merge_duplicates, partial_column, purge, purge_unseen, stored_skills, upsert
 
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
 SUPPORTED = ('KZ', 'RU')
@@ -33,7 +33,7 @@ USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
 def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = None,
             hh_stored: dict | None = None, hh_unmatched: Counter | None = None, countries: tuple[str, ...] = COUNTRIES,
-            hh_new_limit: int | None = None, hh_deferred: Counter | None = None
+            hh_new_limit: int | None = None, hh_deferred: Counter | None = None, hh_partial: bool = False
             ) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
     """Vacancies of every source in `sources`. hh is read only with `hh_api`; then freehire's copies of hh
     postings are skipped, since hh's own are more complete."""
@@ -44,7 +44,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
     with_hh = 'hh' in sources and hh_api is not None
     if with_hh and hh_api is not None:
         api = hh_api
-        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred)))
+        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred, hh_partial)))
     if 'himalayas' in sources and 'KZ' in countries:
         feeds.append((himalayas, himalayas.parse, lambda: himalayas.fetch(client, 'KZ')))
     if 'freehire' in sources:
@@ -96,13 +96,16 @@ def main(argv: list[str] | None = None) -> int:
         if 'hh' in sources and hh_api is None:
             print('hh: skipped, HH_ACCESS_TOKEN or HH_CONTACT_EMAIL is not set')
         stored = {}
-        if hh_api and not args.dry_run:
+        partial = True  # postings beyond the read-in-full limit are still counted (needs 0019_skills_partial)
+        if not args.dry_run:
             from infrastructure.database import get_connection
             with get_connection() as connection:
-                stored = stored_skills(connection, hh.NAME)
+                partial = partial_column(connection)
+                if hh_api:
+                    stored = stored_skills(connection, hh.NAME)
         unmatched: Counter = Counter()
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched, countries,
-                                        args.hh_new_limit or None, deferred)
+                                        args.hh_new_limit or None, deferred, partial)
     hh_complete = hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
     for source, counter in stats.items():
         kept = sum(value for key, value in counter.items() if key not in ('fetched', 'not IT'))
@@ -112,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         f"{country} {sum(1 for job in jobs if job.worldwide or job.location_country == country or country in job.eligible_countries)}"
         for country in countries))
     if deferred:
-        print('hh: left for the next runs (read-in-full limit reached): '
+        print(('hh: counted with skills from the search snippet, read in full by the next runs: ' if partial else
+               'hh: left for the next runs (read-in-full limit reached): ')
               + ', '.join(f'{country} {count}' for country, count in deferred.items()))
     if unmatched:  # postings in hh's IT roles that fit no CareerFlow profession: candidates for new professions
         roles: Counter = Counter()
@@ -135,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
 
         now = datetime.now(timezone.utc)
         with get_connection() as connection:
-            written = upsert(connection, jobs, now)
+            written = upsert(connection, jobs, now, partial_column=partial)
             removed = purge(connection, now)
             # hh's terms: postings moved to the archive are deleted. A full read of hh lists every open one.
             archived = purge_unseen(connection, hh.NAME, now, [f'https://{hh.HOSTS[country]}/' for country in countries]) \

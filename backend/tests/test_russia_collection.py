@@ -186,3 +186,41 @@ def test_unknown_market_is_refused():
 def test_safety_officers_and_building_architects_from_russias_job_portal_are_not_it(title, profession):
     from ingestion.classify import profession_for_title
     assert profession_for_title(title) == profession
+
+
+def test_postings_beyond_the_limit_are_counted_with_snippet_skills_and_read_in_full_later(monkeypatch):
+    monkeypatch.setattr(hh, 'ROLES', ('96',))
+    calls = []
+    snippet = {'requirement': 'Опыт работы с <highlighttext>Python</highlighttext> и PostgreSQL', 'responsibility': 'Писать API'}
+
+    def handler(request):
+        if request.url.path == '/vacancies':
+            return httpx.Response(200, json={'found': 3, 'pages': 1, 'items': [
+                ru_item(str(n), snippet=snippet, work_format=[{'id': 'REMOTE'}]) for n in range(1, 4)]})
+        return httpx.Response(200, json={'description': '<p>Python, Django. Рассматриваем кандидатов из Казахстана.</p>',
+                                         'key_skills': []})
+
+    deferred: Counter = Counter()
+    raw = list(hh.fetch(api_for(handler, calls), countries=('RU',), new_limit=1, deferred=deferred, partial=True))
+    assert [item['id'] for item in raw] == ['1', '2', '3'] and deferred == Counter({'RU': 2})
+    assert len([request for request in calls if request.url.path != '/vacancies']) == 1
+    full, *partial = [hh.parse(item) for item in raw]
+    assert full and not full.skills_partial and full.eligible_countries == ('KZ', 'RU')
+    assert all(item and item.skills_partial and item.skills == ('python', 'postgresql') for item in partial)
+    # Read from a snippet only, so not yet known to be open to Kazakhstan.
+    assert all(item and item.eligible_countries == ('RU',) for item in partial)
+
+
+def test_without_the_partial_column_the_store_drops_it():
+    from ingestion.store import upsert
+
+    class Recording:
+        def execute(self, statement, rows=None):
+            self.rows = rows
+
+    item = hh.parse({**ru_item('9'), '_skills': (('python',), ())})
+    connection = Recording()
+    upsert(connection, [item], datetime(2026, 12, 19, tzinfo=timezone.utc), partial_column=False)  # type: ignore[arg-type,list-item]
+    assert 'skills_partial' not in connection.rows[0]
+    upsert(connection, [item], datetime(2026, 12, 19, tzinfo=timezone.utc))  # type: ignore[arg-type,list-item]
+    assert connection.rows[0]['skills_partial'] is False

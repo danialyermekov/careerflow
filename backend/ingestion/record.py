@@ -26,6 +26,7 @@ class Vacancy:
     salary_period: str | None = None
     published_at: datetime | None = None
     nice_skills: tuple[str, ...] = field(default=())  # listed only as nice to have
+    skills_partial: bool = False  # skills read from a search snippet; a later run reads the full posting
     # The posting's text, kept only for sources whose pages the application tracker cannot read later (Himalayas
     # answers the server 403). Others leave it empty: everything CareerFlow needs is read from it during the run.
     description: str | None = None

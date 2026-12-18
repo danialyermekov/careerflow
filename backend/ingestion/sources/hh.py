@@ -13,7 +13,8 @@ Terms of the API (dev.hh.ru developer agreement) that shape what is stored and s
 - hh data is not passed to third-party services: single hh postings are left out of what the AI assistant
   and the Telegram digest send (domain.postings.SHAREABLE), only aggregate counts include them.
 
-Search pages give only a snippet; skills come from the full posting (description and key skills), so a
+Every run counts every posting of the search list (title, employer, place, format, salary and experience come with
+it). Search pages give only a snippet; skills come from the full posting (description and key skills), so a
 posting's detail is read once, when it first appears, and its stored skills are reused on later runs.
 """
 import time
@@ -124,13 +125,14 @@ def _stamp(at: datetime) -> str:
 
 def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counter | None = None,
           countries: tuple[str, ...] = ('KZ',), new_limit: int | None = None,
-          deferred: Counter | None = None) -> Iterator[dict]:
+          deferred: Counter | None = None, partial: bool = False) -> Iterator[dict]:
     """Search results of every country, each with the skills it needs: stored ones for postings seen before
     (`stored`: source_id -> (skills, nice skills[, countries that may apply])), otherwise the full posting is read.
     Titles no CareerFlow profession matches are counted in `unmatched` as (hh role, title) and skipped.
 
     At most `new_limit` postings are read in full per run (a first run over Russia meets tens of thousands); the
-    rest are counted in `deferred` by country and read by the next runs, newest first."""
+    rest are counted in `deferred` by country and read by the next runs, newest first. With `partial` they are still
+    yielded, marked `_partial`, with skills from the search snippet: the counts stay whole while the texts are read."""
     stored = stored or {}
     budget = new_limit
     for country in countries:
@@ -149,6 +151,8 @@ def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counte
             if budget is not None and budget <= 0:
                 if deferred is not None:
                     deferred[country] += 1
+                if partial:
+                    yield {**item, '_partial': True}
                 continue
             if budget is not None:
                 budget -= 1
@@ -167,6 +171,10 @@ def parse(item: dict) -> Vacancy | None:
     company = (item.get('employer') or {}).get('name') or None
     if '_skills' in item:
         skills, nice_skills = (without_company_skills(tuple(found), company) for found in item['_skills'])
+    elif item.get('_partial'):
+        snippet = item.get('snippet') or {}
+        skills = extract_skills(title, text_of(snippet.get('requirement')), text_of(snippet.get('responsibility')))
+        skills, nice_skills = without_company_skills(tuple(skills), company), ()
     else:
         key_skills = ', '.join(str(skill.get('name') or '') for skill in item.get('key_skills') or [])
         skills, nice_skills = extract_skill_sections(title, item.get('description'), company=company)
@@ -203,6 +211,7 @@ def parse(item: dict) -> Vacancy | None:
         location_city=city,
         work_format=work_format,
         eligible_countries=_eligible(item, country, remote),
+        skills_partial=bool(item.get('_partial')),
         seniority=seniority(title, (item.get('experience') or {}).get('id') or ''),
         experience=YEARS.get((item.get('experience') or {}).get('id') or ''),
         salary_min=_int(salary.get('from')),

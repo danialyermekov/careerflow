@@ -129,6 +129,9 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
     sa.Column('salary_period', sa.String(10)),
+    # hh postings counted from the search list before their full text was read: skills come from the snippet until a
+    # later run reads them (ingestion.sources.hh.fetch). Every other field is complete.
+    sa.Column('skills_partial', sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column('description', sa.Text),  # Himalayas only since December 2026 (its pages answer 403); the tracker reads other texts from the link
     sa.Column('published_at', sa.DateTime(timezone=True)),
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
@@ -285,7 +288,7 @@ def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
     start = datetime(latest.year, latest.month, latest.day, tzinfo=latest.tzinfo or timezone.utc)
     return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
 
-_OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format'})
+_OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format', 'skills_partial'})
 
 
 def _execute_vacancy_select(conn: sa.Connection, columns: list, build_query):
