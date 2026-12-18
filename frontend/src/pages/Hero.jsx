@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useApp } from '../context/AppContext'
-import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
+import MarketChart, { formatCount } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
@@ -20,7 +20,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const { t, lang } = useApp()
   const text = t.shell.landing
   const market = useMarket('')
-  const previewMarket = useMarket(PREVIEW_PROFESSION)
   const preview = useVacancyMatches(PREVIEW_PROFESSION, DEMO_PROFILE.skills)
   const demoButton = <>
     <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={onDemo} disabled={demoLoading}
@@ -47,10 +46,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
-  // The chart below starts at the first day of the series, so the line above it names that day too.
-  const first = data?.series?.[0]?.day || data?.counted_since
-  const since = first ? formatDay(first, lang) : null
-  const previewData = previewMarket.status === 'done' ? previewMarket.data : null
+  const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
   const professionCount = data?.professions?.length || tracks.length
 
   return <>
@@ -66,23 +62,22 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <p className={styles.ctaNote}>{text.ctaNote} · <a href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a></p>
     </section>
 
-    <section className={`${styles.container} ${styles.marketStrip}`} aria-label={text.marketTitle}>
-      <div className={styles.marketStripHead}>
-        <span className={styles.label}>{text.marketTitle}{since ? ` · ${t.shell.chartSince(since)}` : ''}</span>
-        <div className={styles.marketStripLinks}>
-          <a className={styles.textLink} href="/market">{text.marketLink} →</a>
-          <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
-        </div>
-      </div>
+    <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
+      <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
       {snapshot && <dl className={styles.marketStats}>
         <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
         <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
         <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
         <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
       </dl>}
+      <div className={styles.marketChart}><MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} /></div>
+      <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
+        <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
+        <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
+        <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
     </section>
 
-    <section className={`${styles.container} ${styles.previewSection}`} id="interactive-preview" aria-labelledby="preview-title">
+    <section className={`${styles.container} ${styles.section} ${styles.previewSection}`} id="interactive-preview" aria-labelledby="preview-title">
       <header className={styles.sectionHeader}><h2 id="preview-title">{text.previewTitle}</h2><p>{text.previewIntro}</p></header>
       <div className={styles.preview}>
         <aside className={styles.previewSide}>
@@ -93,9 +88,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         <div className={styles.previewMain}>
           <div className={styles.previewHead}>
             <span className={styles.label}>{t.professions[PREVIEW_PROFESSION]}</span>
-            {previewData && <strong>{count(previewData.snapshot.open)} <small>{t.shell.openVacancies}</small></strong>}
+            {previewOpen != null && <strong>{count(previewOpen)} <small>{t.shell.openVacancies}</small></strong>}
           </div>
-          <MarketChart series={previewData?.series} title={t.shell.chartTitle} countedSince={previewData?.counted_since} />
           <SkillDemand matches={preview} />
         </div>
       </div>
@@ -107,15 +101,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <ol className={styles.flow}>{t.review.steps.map(([title, body], index) => <li key={title}>
         <span className={styles.stepNumber}>{String(index + 1).padStart(2, '0')}</span><h3>{title}</h3><p>{body}</p>
       </li>)}</ol>
-    </section>
-
-    <section className={`${styles.container} ${styles.section}`} id="market">
-      <header className={styles.sectionHeader}><h2>{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      <div className={styles.marketChart}><MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} /></div>
-      <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
-        <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
-        <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
-        <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="scoring-engine">

@@ -40,18 +40,8 @@
 .demoError button { margin-top: 8px; }
 .ctaGroup { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 
-.hero { padding-top: 48px; padding-bottom: 32px; }
-.marketStrip { padding-bottom: 40px; }
-.marketStripHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 10px;
-}
-.marketStripLinks { display: inline-flex; flex-wrap: wrap; gap: 8px 18px; }
-.marketStrip .marketStats { margin-bottom: 0; }
+.hero { padding-top: 48px; padding-bottom: 36px; }
+.marketFirst { padding-top: 8px; padding-bottom: 8px; scroll-margin-top: 76px; }
 .title { max-width: 24ch; margin: 0 0 16px; font-size: var(--text-display); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .title span { color: var(--text-3); }
 .subtitle { max-width: 58ch; margin: 0 0 24px; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
