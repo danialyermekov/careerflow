@@ -72,7 +72,8 @@ def test_robots_sitemap_and_hashed_assets(built_client):
     assert 'immutable' in bundle.headers['cache-control']
 
 
-@pytest.mark.parametrize('path', ['/?code=qa-code', '/?error=access_denied', '/auth/callback?code=qa-code'])
+@pytest.mark.parametrize('path', ['/?code=qa-code', '/?error=access_denied', '/auth/callback?code=qa-code',
+                                  '/professions/compare?p=data-analyst,data-engineer', '/ru/professions/compare?p=data-analyst,qa-engineer'])
 def test_callback_shell_is_noindex_and_not_cached(built_client, path):
     response = built_client.get(path)
     assert response.status_code == 200
@@ -80,6 +81,7 @@ def test_callback_shell_is_noindex_and_not_cached(built_client, path):
     assert response.headers['X-Robots-Tag'] == 'noindex, follow'
     assert response.headers['cache-control'] == 'no-store'
     assert 'Public home' not in response.text
+    assert 'professions/compare' not in site.PUBLIC_PAGES
 
 
 def test_private_api_stays_protected_and_noindex(built_client):

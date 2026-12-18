@@ -78,3 +78,165 @@
   font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
+.indexCardSelected { border-color: var(--data-positive); }
+.indexFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.compareCheck {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: var(--text-caption);
+  cursor: pointer;
+  user-select: none;
+}
+.compareCheck input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--data-positive);
+  cursor: pointer;
+}
+.compareCheck input:disabled { cursor: not-allowed; }
+.compareBar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+.compareBarNames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: var(--text-caption);
+}
+.compareBarChip {
+  padding: 2px 8px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-caption);
+}
+.compareBarActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.compareClearBtn {
+  min-height: var(--control-md);
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+.compareClearBtn:hover { color: var(--text); border-color: var(--border-hover); }
+
+/* /professions/compare */
+.compareTableWrap { width: 100%; overflow-x: auto; }
+.compareTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-ui);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.compareTable th, .compareTable td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+.compareTable th:first-child, .compareTable td:first-child { border-left: 0; }
+.compareTable thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text);
+  font-weight: 600;
+}
+.compareTable thead th a { color: var(--text); text-decoration: none; }
+.compareTable thead th a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.compareTable tbody th {
+  color: var(--text-3);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.compareTable tbody td {
+  font-family: var(--font-mono);
+  font-size: var(--text-ui);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.compareSkillList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.compareSkillTag {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+.compareSkillCommon {
+  border-color: color-mix(in srgb, var(--data-positive) 45%, var(--border));
+  background: var(--success-surface);
+  color: var(--data-positive-ink);
+}
+.compareCards { display: none; gap: 14px; }
+.compareCard {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.compareCard h2 { margin: 0; font-size: var(--text-h3); }
+.compareCard h2 a { color: var(--text); text-decoration: none; }
+.compareDl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.compareDl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.compareDl dt { color: var(--text-3); font-size: var(--text-caption); }
+.compareDl dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .compareTableWrap { display: none; }
+  .compareCards { display: grid; }
+}

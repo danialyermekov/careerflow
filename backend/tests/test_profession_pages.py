@@ -61,17 +61,21 @@ def test_professions_overview_and_endpoint(client, monkeypatch):
     rows = [
         *[posting(2000, profession='Data Analyst',
                   skills=['sql', 'python', 'powerbi'] if idx < MIN_SAMPLE - 1 else ['sql', 'excel'],
-                  seniority='Entry-level' if idx < 2 else 'Senior') for idx in range(MIN_SAMPLE)],
+                  seniority='Entry-level' if idx < 2 else 'Senior',
+                  first_seen_at=NOW if idx < 3 else NOW.replace(day=1)) for idx in range(MIN_SAMPLE)],
         posting(None, profession='QA Engineer', skills=['selenium', 'python'], seniority='Entry-level'),
     ]
     overview = professions_overview(rows)
     by_name = {item['profession']: item for item in overview}
     da = by_name['Data Analyst']
     assert da['open'] == MIN_SAMPLE
+    assert da['new_7d'] == 3
     assert da['junior'] == 2 and da['junior_share'] == round(2 / MIN_SAMPLE, 3)
     assert da['salary']['median'] == 2000 and da['salary']['currency'] == 'USD'
+    assert da['salary_kzt'] == 1_000_000
     assert len(da['top_skills']) == 3 and 'sql' in da['top_skills']
     assert by_name['QA Engineer']['salary'] is None and by_name['QA Engineer']['junior_share'] == 1.0
+    assert by_name['QA Engineer']['new_7d'] == 1
 
     monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: rows)
     monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})

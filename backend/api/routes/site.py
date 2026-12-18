@@ -21,6 +21,7 @@ ENGLISH_PAGES = {
 } | {f'professions/{slug}' for slug in PROFESSIONS_BY_SLUG}
 # Every public page also exists in Russian and Kazakh under /ru and /kk (frontend/src/data/seoLocalized.js).
 PUBLIC_PAGES = ENGLISH_PAGES | {f'{lang}/{page}'.rstrip('/') for lang in ('ru', 'kk') for page in ENGLISH_PAGES}
+NOINDEX_SPA_PAGES = frozenset({'auth/callback', 'professions/compare', 'ru/professions/compare', 'kk/professions/compare'})
 CANONICAL_ORIGIN = get_settings().canonical_origin
 PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
@@ -165,7 +166,7 @@ def serve_frontend_routes(full_path: str, request: Request):
         if full_path.endswith('/'):
             return RedirectResponse(str(request.url.replace(path='/' + page)), status_code=308)
         return _public_frontend(page, request)
-    if page == 'auth/callback':
+    if page in NOINDEX_SPA_PAGES:
         return FileResponse(FRONTEND_BUILD_DIR / 'app-shell.html',
                             headers={'X-Robots-Tag': 'noindex, follow', 'Cache-Control': 'no-store'})
     # sqljs/ and python/ hold the browser practice engines and Web Worker.
