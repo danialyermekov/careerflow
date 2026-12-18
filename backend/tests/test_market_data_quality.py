@@ -1,4 +1,5 @@
 """Market data fixes from the 18 December 2026 QA audit (docs/qa-audit-2026-12-18.md, items 1-8)."""
+import pytest
 from datetime import date, datetime, timedelta, timezone
 
 from application.market_history import build
@@ -149,3 +150,17 @@ def test_an_offer_counts_as_reaching_an_interview():
     from application.job_applications import summary
     data = summary([{'status': 'offer', 'history': [{'status': 'applied'}]}], [])
     assert data['reached'] == {'interview': 1, 'offer': 1}
+
+
+@pytest.mark.parametrize('title, profession', [
+    ('.NET Developer', 'Backend Developer'),
+    ('.NET Developer Trainee', 'Backend Developer'),
+    ('Senior .Net Developer (SP)', 'Backend Developer'),
+    ('Strong Middle Golang (Almaty)', 'Backend Developer'),
+    ('Senior Java', 'Backend Developer'),
+    ('Senior Java Android Developer', 'Mobile Developer'),
+    ('Middle Java QA Automation', 'QA Engineer'),
+    ('Senior Go-to-Market Manager', None),
+])
+def test_dotnet_and_grade_with_a_server_language_are_backend(title, profession):
+    assert profession_for_title(title) == profession
