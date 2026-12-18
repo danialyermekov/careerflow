@@ -34,6 +34,7 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 - **AI assistant (optional).** Three free Gemini questions after sign-in, or your own Claude or Gemini key kept in the browser. The assistant answers from your results and can look up vacancies and courses. Nothing else needs an AI key.
 - **Telegram digest.** "Follow in Telegram" on a profession's market view opens the bot; every Monday it sends one market card in the site's style (open now, in Kazakhstan, remote and for juniors, open vacancies by day once five days are counted, the skills asked for most with their weekly change, the stated salary and the week's new postings; an HTML page photographed by headless Chromium from the `digest` extra), followed by that profession's open vacancies and their change, how many are in Kazakhstan, remote and open to juniors, the stated salary when enough postings give one, the skills asked for most and those rising, and the newest postings and junior postings with links. `/stop` unsubscribes. Off until `TELEGRAM_BOT_TOKEN` is set.
 - **Accounts.** Google or GitHub sign-in through Supabase saves history and progress. Guests get the same results without saving.
+- **Terminal app.** [careerflow-cli](https://github.com/danialyermekov/careerflow-cli) shows the market, entry-level roles, vacancies and the skill match in the terminal, and signs in with a device code confirmed on [`/cli`](https://careerflow.live/cli). [`tests/test_cli_contract.py`](backend/tests/test_cli_contract.py) keeps the API fields it reads.
 
 | Results | Market | Learning plan |
 | --- | --- | --- |
@@ -152,6 +153,7 @@ Interactive docs are at `/docs` on a running backend. The main routes:
 | `POST /parse-resume` | extract skills from a PDF résumé |
 | `POST /ai/preview`, `POST /chat/stream` | free preview and own-key assistant |
 | `GET /api/roadmap`, `GET /api/feedback`, `POST /feedback` | public roadmap and feedback |
+| `POST /cli/auth/start`, `POST /cli/auth/poll`, `GET /cli/auth/tokens`, `POST /cli/auth/logout` | device-code sign-in and tokens for careerflow-cli |
 | `GET /health`, `GET /ready` | liveness and database readiness |
 
 ## Deployment
