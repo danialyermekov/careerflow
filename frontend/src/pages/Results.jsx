@@ -1268,7 +1268,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
       lines.push(catLabel(cat).toUpperCase())
       skills.forEach(s => {
         lines.push(`  - ${cap(s.skill)}`)
-        s.courses.forEach(c => lines.push(`    ${c.title} (${c.platform})`))
+        s.courses.forEach(c => {
+          const url = getCourseProviderUrl(c)
+          lines.push(`    ${c.title} (${c.platform})${url ? `: ${url}` : ''}`)
+        })
       })
     })
     copyText(`${t.results.roadmap}: ${profLabel(activeProfName)}\n\n` + lines.join('\n'))
@@ -1874,7 +1877,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
         <h1 className="visuallyHidden" ref={resultHeading} tabIndex={-1}>{t.results.title}</h1>
         {hasNotice ? <div className={styles.sessionNotice}>
             {isDemo && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
-            {!user ? <details className={styles.guestNotice}><summary>{t.review.guestTemporary}</summary><p>{t.beta.guestNote} <a href="#login">{t.beta.login}</a></p></details>
+            {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
+              <a className={styles.guestSignIn} href="#login" onClick={() => {
+                if (!['#login', '#account'].includes(window.location.hash)) {
+                  sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
+                }
+              }}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
             {persistenceError && <p role="alert">{t.beta.saveError}</p>}
           </div> : <span hidden />}

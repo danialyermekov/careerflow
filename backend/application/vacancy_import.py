@@ -125,6 +125,7 @@ def read(url: str, *, stored: Callable[[str, str | None], dict | None], hh: Call
     if vacancy:
         result.update(source=vacancy['source'], source_id=vacancy['source_id'], url=vacancy['url'], title=vacancy['title'],
                       company=vacancy.get('company') or result['company'],
+                      description=result['description'] or vacancy.get('description'),
                       published_at=vacancy.get('published_at') or result['published_at'],
                       skills=list(dict.fromkeys([*(vacancy.get('skills') or []), *result['skills']])))
     result['title'] = (result['title'] or '')[:300]

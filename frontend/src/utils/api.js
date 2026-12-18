@@ -115,6 +115,12 @@ export async function clearRecommendationHistory() {
   return res.json()
 }
 
+export async function deleteRecommendationSession(sessionId) {
+  const res = await authorizedFetch(`${BASE}/recommendation/history/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res.json()
+}
+
 export async function getRecommendationState(sessionId) {
   const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId) })
   if (!res.ok) throw new Error(`API error: ${res.status}`)

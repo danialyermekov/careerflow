@@ -419,7 +419,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(aside.querySelector('.sidebarScores')).toBeNull()
     expect(aside.querySelector('.roadmapPreview')).toBeNull()
     expect(container.querySelector('.contextTools')).toBeNull()
-    expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestNote)).toHaveLength(2)
+    expect(container.querySelector('.sessionNotice').textContent.split(translations.en.beta.guestResultsNotice)).toHaveLength(2)
     const actions = container.querySelector('.actionsDisclosure')
     expect(actions).not.toBeNull()
     await act(async () => actions.querySelector('summary').click())
@@ -1154,7 +1154,7 @@ describe('editorial History and Feedback', () => {
     auth.useAuth.mockReturnValue({ user: null }); api.getRecommendationHistory.mockClear()
     await act(async () => root.render(<AppProvider><Results results={{ ...result, persistent: false }} /></AppProvider>)); await openHistory()
     expect(container.querySelector('.historyPanel').textContent).not.toContain(translations.en.beta.guestShortNote)
-    expect(container.querySelector('.sessionNotice').textContent).toContain(translations.en.beta.guestNote)
+    expect(container.querySelector('.sessionNotice').textContent).toContain(translations.en.beta.guestResultsNotice)
     expect(container.querySelector('.historyPanel .historyClear')).toBeNull()
     expect(api.getRecommendationHistory).not.toHaveBeenCalled()
   })
@@ -1430,5 +1430,77 @@ describe('assistant actions on the page', () => {
     api.addApplication.mockRejectedValue(new Error('offline'))
     await confirm(3)
     expect(card(3).textContent).toContain(translations.en.experience.actions.failed)
+  })
+})
+
+describe('Copy roadmap URLs and visible guest expiry notice', () => {
+  let localContainer, localRoot
+  const sampleResult = {
+    session_id: 'guest-copy-1',
+    top_profession: 'Data Analyst',
+    alternative_profession: 'Data Scientist',
+    final_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.7 },
+    skill_scores: { 'Data Analyst': 0.9, 'Data Scientist': 0.7 },
+    demand_scores: { 'Data Analyst': { market_share: 0.2 }, 'Data Scientist': { market_share: 0.1 } },
+    scoring_weights: { skill_matcher: 0.85, demand_market_share: 0.15 },
+    full_roadmap: { programming: ['python'] },
+    roadmap_with_courses: {
+      programming: {
+        python: {
+          courses: [{ title: 'Python Basics', platform: 'Stepik', rating: 4.9, reviews: 500, course_url: 'https://stepik.org/course/67' }],
+        },
+      },
+    },
+    roadmaps_by_profession: {
+      'Data Analyst': {
+        full: { programming: ['python'] },
+        gap: { programming: ['python'] },
+        roadmap_with_courses: {
+          programming: {
+            python: {
+              courses: [{ title: 'Python Basics', platform: 'Stepik', rating: 4.9, reviews: 500, course_url: 'https://stepik.org/course/67' }],
+            },
+          },
+        },
+      },
+    },
+    _formData: { skills: ['SQL'], lang: 'en' },
+    persistent: false,
+  }
+
+  beforeEach(() => {
+    global.IS_REACT_ACT_ENVIRONMENT = true
+    api.getRecommendationState.mockResolvedValue({ progress: {}, filters: {} })
+    api.getVacancyMatches.mockResolvedValue({ profession: 'Data Analyst', total: 0, days: 30, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: null, skills: [] } })
+    api.getMarket.mockResolvedValue({ series: [], snapshot: { open: 0, country: 0, remote: 0, sources: {} }, professions: [], skills: [] })
+    localContainer = document.createElement('div')
+    document.body.appendChild(localContainer)
+    localRoot = createRoot(localContainer)
+  })
+  afterEach(() => {
+    act(() => localRoot.unmount())
+    localContainer.remove()
+    jest.clearAllMocks()
+  })
+
+  test('Copy roadmap includes course links', async () => {
+    const writeText = jest.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await act(async () => localRoot.render(<AppProvider initialLanguage="en"><Results results={sampleResult} /></AppProvider>))
+    const copyBtn = [...localContainer.querySelectorAll('button')].find(b => b.textContent.includes(translations.en.results.copyRoadmap))
+    await act(async () => copyBtn.click())
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0][0]).toContain('Python Basics (Stepik): https://stepik.org/course/67')
+  })
+
+  test.each(['en', 'ru', 'kk'])('guest results visibly show 2-hour lifetime notice and sign-in link in %s', async lang => {
+    await act(async () => localRoot.render(<AppProvider initialLanguage={lang}><Results results={sampleResult} /></AppProvider>))
+    const notice = localContainer.querySelector('.guestNotice')
+    expect(notice).not.toBeNull()
+    expect(notice.tagName).toBe('P')
+    expect(notice.textContent).toContain(translations[lang].beta.guestResultsNotice)
+    const link = notice.querySelector('a[href="#login"]')
+    expect(link).not.toBeNull()
+    expect(link.textContent).toBe(translations[lang].beta.signInToSave)
   })
 })

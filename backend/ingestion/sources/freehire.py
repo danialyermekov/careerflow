@@ -15,6 +15,7 @@ from datetime import datetime
 
 import httpx
 
+from application.vacancy_import import text_of
 from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title
 from ingestion.record import Vacancy
 
@@ -100,6 +101,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         salary_currency=(enrichment.get('salary_currency') or '').upper()[:3] or None,
         salary_period=PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
         published_at=_date(job.get('posted_at')),
+        description=text_of(job.get('description')) or None,
     )
 
 
