@@ -382,6 +382,9 @@
 .moreCoursesList { display: flex; flex-direction: column; margin-top: 4px; }
 .courseCopyBtn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-sm); width: var(--control-sm); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-2); cursor: pointer; }
 .courseCopyBtn:hover { background: var(--bg-tertiary); color: var(--accent); border-color: var(--accent); }
+.courseBrokenBtn { margin-left: auto; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--text-caption); cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.courseBrokenBtn:hover { color: var(--text-2); text-decoration-color: currentColor; }
+.courseBrokenThanks { margin-left: auto; color: var(--text-3); font-size: var(--text-caption); }
 .courseFallback, .courseEmptyState { color: var(--text-2); font-family: var(--font-sans); font-size: var(--text-ui); line-height: var(--leading-body); margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; }
 
 /* ─── Course Description Modal ─────────────────────────────────────────────── */

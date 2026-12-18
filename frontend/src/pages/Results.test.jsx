@@ -7,7 +7,7 @@ import { translations } from '../i18n'
 import { clearLLMSettings, getLLMSettings, saveLLMSettings } from '../utils/llmSettings'
 import * as api from '../utils/api'
 import * as usage from '../utils/usage'
-import Results, { getCourseProviderUrl } from './Results'
+import Results, { brokenLinkDetail, getCourseProviderUrl } from './Results'
 import * as auth from '../context/AuthContext'
 import { portfolioProject } from '../data/portfolioProjects'
 import { formatDay } from '../components/MarketChart'
@@ -880,6 +880,18 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => Simulate.change(remind, { target: { checked: false } }))
     await settleWrites()
     expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('reminded', expect.objectContaining({ weeklyHours: 3, remindWeekly: false }))
+  })
+
+  test('a course link can be reported as broken once, with the bare link as the event detail', async () => {
+    const trackSpy = jest.spyOn(usage, 'track')
+    const card = skill('python').querySelector('.courseBrokenBtn').closest('.courseWrap')
+    expect(skill('python').querySelectorAll('.courseBrokenBtn')).toHaveLength(1) // the course with no link gets no button
+    await click(card.querySelector('.courseBrokenBtn'))
+    expect(trackSpy).toHaveBeenCalledWith('course_broken', 'results', 'example.com/python')
+    expect(card.querySelector('.courseBrokenBtn')).toBeNull()
+    expect(card.querySelector('[role="status"]').textContent).toBe(translations.en.results.courseBrokenThanks)
+    trackSpy.mockRestore()
+    expect(brokenLinkDetail('https://www.coursera.org/learn/sql?utm=x#top')).toBe('coursera.org/learn/sql')
   })
 
   test('a step with practice shows tasks solved in this browser and offers to mark it once most are solved', async () => {

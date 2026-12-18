@@ -445,9 +445,20 @@ export function getCourseProviderUrl(course) {
   return `https://www.google.com/search?q=${encodeURIComponent(`${course.platform || ''} ${course.title || ''}`.trim())}`
 }
 
+// The course link without scheme, query or fragment: what the weekly usage report lists as a broken link.
+export function brokenLinkDetail(url) {
+  const bare = String(url || '').replace(/^https?:\/\/(www\.)?/i, '').split(/[?#]/)[0].replace(/[^A-Za-z0-9 ._:/+#-]/g, '')
+  return bare.slice(0, 100)
+}
+
 function CourseCard({ course, t, onOpen, onCopy, copied, primary = false }) {
   const { lang } = useApp()
   const providerUrl = getCourseProviderUrl(course)
+  const [reported, setReported] = useState(false)
+  const reportBroken = () => {
+    track('course_broken', 'results', brokenLinkDetail(course.url))
+    setReported(true)
+  }
   return (
     <div className={styles.courseWrap}>
       <button type="button" className={styles.course} onClick={() => onOpen(course)}>
@@ -472,6 +483,9 @@ function CourseCard({ course, t, onOpen, onCopy, copied, primary = false }) {
         <button type="button" className={styles.courseCopyBtn} aria-label={`${t.results.copy}: ${course.title || t.review.courseUntitled}`} onClick={onCopy}>
         {copied ? <CheckIcon/> : <CopyIcon/>}
         </button>
+        {course.url && (reported
+          ? <span className={styles.courseBrokenThanks} role="status">{t.results.courseBrokenThanks}</span>
+          : <button type="button" className={styles.courseBrokenBtn} onClick={reportBroken}>{t.results.courseBroken}</button>)}
       </div>
     </div>
   )

@@ -28,7 +28,8 @@ def report(days: int) -> str:
     lines += [f'  {name:<18} {count:>6}  {count / first:>6.0%}' for name, count in result['steps']]
     pages = ', '.join(f'{page} {count}' for page, count in result['pages']) or '-'
     lines.append('Page views: ' + pages)
-    for name, top in result['details'].items():
+    # Course links people reported as broken come first: a long report is cut at the end.
+    for name, top in sorted(result['details'].items(), key=lambda item: item[0] != 'course_broken'):
         lines.append(f'{name}: ' + ', '.join(f'{detail} {count}' for detail, count in top))
     return '\n'.join(lines)
 
