@@ -198,9 +198,12 @@ class MarketSnapshot(BaseModel):
     sources: dict[str, int]
 
 
-class MarketFound(BaseModel):
+class MarketPlaces(BaseModel):
     day: date
-    total: int  # vacancies found up to this day, closed ones included
+    kazakhstan: int
+    russia: int
+    remote: int  # open to residents of Kazakhstan or Russia
+    reconstructed: bool
 
 
 class MarketNote(BaseModel):
@@ -223,7 +226,7 @@ class MarketResponse(BaseModel):
     skills: list[MarketSkillTrend]
     snapshot: MarketSnapshot
     notes: list[MarketNote] = []
-    found: list[MarketFound] = []  # for the whole market only, without filters
+    everywhere: list[MarketPlaces] = []  # both markets, each posting once; only in Kazakhstan's unfiltered answer
 
 
 class CoursesResponse(BaseModel):

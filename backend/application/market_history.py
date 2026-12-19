@@ -17,7 +17,6 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, timedelta
-from itertools import accumulate
 from threading import Lock, Thread
 
 from domain.postings import (
@@ -28,13 +27,6 @@ from ingestion.history import TOTAL
 
 log = logging.getLogger(__name__)
 
-# Vacancies first found on each day before RULES_SINCE, recounted on 19 December 2026 from the stored postings with the
-# rules of that day. `vacancy_daily` counted those days by the older rules, which let in non-IT postings and remote ones
-# closed to Kazakhstan, and the postings themselves are deleted with time. Later days come from `vacancy_daily`.
-FOUND_BEFORE_RULES: dict[str, dict[date, int]] = {
-    'KZ': {date(2026, 12, 15): 334, date(2026, 12, 16): 1614, date(2026, 12, 17): 431, date(2026, 12, 18): 75},
-    'RU': {date(2026, 12, 15): 164, date(2026, 12, 16): 293, date(2026, 12, 17): 11, date(2026, 12, 18): 7},
-}
 SKILLS_TOP = 15
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
 CACHE_SECONDS = 1800
@@ -225,15 +217,6 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
     }
 
 
-def found_series(new_by_day: dict[date, int], country: str, days: int) -> list[dict]:
-    """Vacancies found up to each day, closed ones included, for the last `days` days with a count."""
-    base = FOUND_BEFORE_RULES.get(country, {})
-    counts = {**base, **{day: new for day, new in new_by_day.items() if not base or day > max(base)}}
-    ordered = sorted(counts)
-    return [{'day': day, 'total': total}
-            for day, total in zip(ordered, accumulate(counts[day] for day in ordered), strict=True)][-days:]
-
-
 def chart_notes(days: list[date], sources_since: dict[str, date]) -> list[dict]:
     """Days inside the series where counts jump for a reason other than the market: a source was first collected
     (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_SINCE). Charts mark them."""
@@ -301,11 +284,12 @@ class MarketHistory:
                  today: Callable[[], date], clock: Callable[[], float] = time.monotonic,
                  load_postings: Callable[[date], list[dict]] | None = None, country: str = 'KZ',
                  load_sources: Callable[[], dict[str, date]] | None = None,
-                 load_new: Callable[[], dict[date, int]] | None = None,
+                 load_places: Callable[[date, date], list[dict]] | None = None,
                  version: Callable[[], object | None] | None = None) -> None:
-        """`load_new` gives the vacancies first found on each day. With `version` (application.data_version) an
-        expired result is kept while the data is the same, and served while one thread rebuilds it when it changed."""
-        self._load_new = load_new
+        """`load_places(since, today)` gives the open postings of all markets by day and place. With `version`
+        (application.data_version) an expired result is kept while the data is the same, and served while one thread
+        rebuilds it when it changed."""
+        self._load_places = load_places
         self._data_version = version
         self._versions: dict[tuple, object] = {}
         self._refreshing: set[tuple] = set()
@@ -407,8 +391,9 @@ class MarketHistory:
         version = self._version()  # before the data, so a change in between is noticed
         totals, skills, snapshot = self._tables(profession, days, place, level)
         result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None)
-        if self._load_new and result['series'] and not (profession or place or level):
-            result['found'] = found_series(self._load_new(), self._country, days)
+        if self._load_places and not (profession or place or level):
+            today = self._today()
+            result['everywhere'] = self._load_places(today - timedelta(days=days - 1), today)
         self._store(key, result, version)
         return result
 

@@ -1,5 +1,5 @@
 """Collected vacancies matched against a user's skills, and the daily history of the market."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,10 +18,21 @@ from application.weekly_summary import weekly_summary
 from core.logging import log_failure
 from domain.postings import MARKETS as MARKET_CODES, day_start, eligibility_values, market_day
 from infrastructure import database
+from ingestion.history import places_by_day
 
 router = APIRouter()
 WINDOW = timedelta(days=30)
 COUNTRY = 'KZ'  # the default market; account pages, matches, SEO pages and Telegram stay on it
+
+
+def _open_by_place(since: date, today: date) -> list[dict]:
+    """The stored daily counts by place, or, before the collector has written any, counts of the stored postings."""
+    stored = database.list_open_by_place(since)
+    if stored:
+        return stored
+    postings = database.list_place_postings(MARKET_CODES)
+    latest = max((market_day(row['last_seen_at']) for row in postings), default=today)
+    return [point for point in places_by_day(postings, min(latest, today)) if point['day'] >= since]
 
 
 def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
@@ -32,7 +43,7 @@ def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
         load_postings=lambda since: database.list_market_postings(country, day_start(since)),
         country=country,
         load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()},
-        load_new=lambda: database.list_new_by_day(country),
+        load_places=_open_by_place if country == COUNTRY else None,
         version=version)
     postings = MarketVacancies(
         lambda profession: database.list_recent_vacancies(profession, country, database.now() - WINDOW),

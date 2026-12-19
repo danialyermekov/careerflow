@@ -154,6 +154,10 @@ vacancy_daily = sa.Table('vacancy_daily', metadata,
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
     sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
 
+# `country` values of the rows that count the postings of both markets once, by place: one row a day for each, with no
+# profession or skill. A remote posting is open to both markets, so the markets' own rows cannot be added up.
+PLACE_CODES = {'kazakhstan': '@K', 'russia': '@R', 'remote': '@-'}
+
 # Precomputed top courses per skill and locale; populated by ingestion and filled on demand when a skill is missing.
 skill_courses = sa.Table('skill_courses', metadata,
     sa.Column('skill', sa.String(200), primary_key=True),
@@ -526,19 +530,38 @@ def list_source_first_seen(country: str) -> dict[str, datetime]:
                 for row in conn.execute(query).mappings() if row['first_seen_at'] is not None}
 
 
-def list_new_by_day(country: str) -> dict[date, int]:
-    """Vacancies open to `country` first found on each counted day (`vacancy_daily`)."""
-    query = (sa.select(vacancy_daily.c.day, sa.func.sum(vacancy_daily.c.new_vacancies).label('new'))
-             .where(vacancy_daily.c.country == country, vacancy_daily.c.skill == '').group_by(vacancy_daily.c.day))
+def list_open_by_place(since: date) -> list[dict]:
+    """Open postings of both markets on each day from `since`, by place (PLACE_CODES)."""
+    places = {code: place for place, code in PLACE_CODES.items()}
+    query = sa.select(vacancy_daily.c.day, vacancy_daily.c.country, vacancy_daily.c.open_vacancies,
+                      vacancy_daily.c.reconstructed).where(
+        vacancy_daily.c.country.in_(places), vacancy_daily.c.day >= since)
+    days: dict[date, dict] = {}
     with get_engine().connect() as conn:
-        return {row.day.date() if isinstance(row.day, datetime) else row.day: int(row.new) for row in conn.execute(query)}
+        for row in conn.execute(query):
+            day = row.day.date() if isinstance(row.day, datetime) else row.day
+            point = days.setdefault(day, {'day': day, **dict.fromkeys(PLACE_CODES, 0), 'reconstructed': False})
+            point[places[row.country]] = row.open_vacancies
+            point['reconstructed'] = point['reconstructed'] or bool(row.reconstructed)
+    return [days[day] for day in sorted(days)]
+
+
+def list_place_postings(countries: tuple[str, ...], conn: sa.Connection | None = None) -> list[dict]:
+    """Every stored posting open to one of `countries`, with the fields that decide the days and the place it counts in."""
+    query = sa.select(vacancies.c.profession, vacancies.c.company, vacancies.c.title, vacancies.c.location_country,
+                      vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
+        sa.or_(*(_open_to(country) for country in countries)))
+    if conn is not None:
+        return [dict(row._mapping) for row in conn.execute(query)]
+    with get_engine().connect() as own:
+        return [dict(row._mapping) for row in own.execute(query)]
 
 
 def market_data_version(country: str) -> tuple:
     """A value that changes whenever the collector writes or deletes postings of `country`, or writes its daily counts."""
     postings = sa.select(sa.func.max(vacancies.c.last_seen_at), sa.func.count()).where(_open_to(country))
     daily = sa.select(sa.func.max(vacancy_daily.c.day), sa.func.sum(vacancy_daily.c.open_vacancies)).where(
-        vacancy_daily.c.country == country, vacancy_daily.c.skill == '')
+        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), vacancy_daily.c.skill == '')
     with get_engine().connect() as conn:
         return (*conn.execute(postings).one(), *conn.execute(daily).one())
 

@@ -3,11 +3,9 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
-import pytest
-
 from application import market_history
 from application.data_version import DataVersion
-from application.market_history import MarketHistory, found_series
+from application.market_history import MarketHistory
 from application.market_vacancies import CACHE_SECONDS, MarketVacancies
 
 SEEN = datetime(2026, 12, 19, tzinfo=timezone.utc)
@@ -91,7 +89,7 @@ def history(version, clock, loads, today=None):
         return ([{'day': DAY, 'profession': 'Data Analyst', 'open_vacancies': len(loads), 'new_vacancies': 1,
                   'reconstructed': False}], [], {'open': len(loads)})
     return MarketHistory(load, lambda: today[0] if today else DAY, clock=lambda: clock[0], country='RU',
-                         load_new=lambda: {DAY: 1}, version=lambda: version[0])
+                         version=lambda: version[0])
 
 
 def test_history_is_rebuilt_only_when_the_data_or_the_day_changes():
@@ -121,15 +119,31 @@ def test_the_version_is_read_once_a_minute_and_is_none_when_it_cannot_be_read():
     assert DataVersion(fail)() is None
 
 
-def test_found_totals_only_grow_and_start_from_the_recounted_days():
-    new = {date(2026, 12, 15): 3040, date(2026, 12, 17): 890, DAY: 218, DAY + timedelta(days=1): 0, DAY + timedelta(days=2): 5}
-    found = found_series(new, 'KZ', 30)
-    assert [point['total'] for point in found] == [334, 1948, 2379, 2454, 2672, 2672, 2677]
-    assert found_series(new, 'KZ', 2) == found[-2:]  # a shorter window keeps the running total
+def test_open_by_place_counts_each_posting_of_both_markets_once_and_keeps_earlier_days(isolated_db):
+    from api.routes.vacancies import _open_by_place
+    from infrastructure import database
+    from ingestion.history import record_places
 
+    def add(number, location, countries=(), first=DAY - timedelta(days=1), **extra):
+        seen = datetime(first.year, first.month, first.day, 6, tzinfo=timezone.utc)
+        return {'source': 'hh', 'source_id': str(number), 'title': f'Post {number}', 'company': f'Acme {number}', 'url': 'u',
+                'profession': 'Data Analyst', 'skills': [], 'nice_skills': [], 'is_remote': location is None, 'worldwide': False,
+                'location_country': location, 'eligible_countries': list(countries), 'published_at': seen,
+                'first_seen_at': seen, 'last_seen_at': datetime(2026, 12, 19, 6, tzinfo=timezone.utc), **extra}
 
-@pytest.mark.parametrize('filters', [{'profession': 'Data Analyst'}, {'place': 'remote'}, {'level': 'junior'}])
-def test_found_totals_are_for_the_whole_market_only(filters):
-    market = history([1], [0.0], [])
-    assert market.get(None, 30)['found'][-1] == {'day': DAY, 'total': 476}
-    assert 'found' not in market.get(filters.get('profession'), 30, filters.get('place'), filters.get('level'))
+    now = datetime(2026, 12, 19, 6, tzinfo=timezone.utc)
+    rows = [add(1, 'KZ', ['KZ']), add(2, 'RU', ['RU'], first=DAY), add(3, 'RU', ['RU'], first=DAY),
+            add(4, None, ['KZ', 'RU']),  # open to both markets: one posting
+            add(5, None, ['PL'])]  # open to neither
+    with database.get_connection() as conn:
+        for row in rows:
+            conn.execute(database.vacancies.insert().values(row))
+    before, today = ({'day': DAY - timedelta(days=1), 'kazakhstan': 1, 'russia': 0, 'remote': 1, 'reconstructed': True},
+                     {'day': DAY, 'kazakhstan': 1, 'russia': 2, 'remote': 1, 'reconstructed': False})
+    assert _open_by_place(DAY - timedelta(days=29), DAY) == [before, today]  # counted from the postings
+    with database.get_connection() as conn:
+        assert record_places(conn, now) == 6
+        conn.execute(database.vacancies.delete().where(database.vacancies.c.source_id == '1'))  # closed and deleted
+        assert record_places(conn, now) == 3  # today again; the day before keeps its counts
+    assert _open_by_place(DAY - timedelta(days=29), DAY) == [before, {**today, 'kazakhstan': 0}]
+    assert _open_by_place(DAY, DAY) == [{**today, 'kazakhstan': 0}]

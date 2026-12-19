@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useApp } from '../context/AppContext'
-import MarketChart, { formatCount } from '../components/MarketChart'
+import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
@@ -46,9 +46,16 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
-  // Every vacancy found so far, closed ones included: the open count alone drops whenever the counting rules change.
-  // These totals follow today's rules on every day, so only the days a source joined are marked.
-  const found = data?.found?.length ? data.found.map(point => ({ day: point.day, open: point.total })) : null
+  // Both markets together: open vacancies of each day in Kazakhstan, in Russia and remote.
+  const everywhere = data?.everywhere?.length
+    ? data.everywhere.map(point => ({ ...point, open: point.kazakhstan + point.russia + point.remote })) : null
+  const latest = everywhere?.[everywhere.length - 1]
+  const places = t.shell.chartPlaces
+  const parts = ['kazakhstan', 'russia', 'remote'].map(key => ({ key, label: places[key] }))
+  const firstRussia = everywhere?.findIndex(point => point.russia > 0) ?? -1
+  const placeNotes = everywhere && [...(data.notes || []).filter(note => note.kind === 'source'),
+    ...(firstRussia > 0 ? [{ day: everywhere[firstRussia].day, kind: 'russia', source: null }] : [])]
+  const rebuiltUntil = everywhere?.find(point => !point.reconstructed)
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
   const professionCount = data?.professions?.length || tracks.length
 
@@ -67,15 +74,19 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
       <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      {snapshot && <dl className={styles.marketStats}>
+      {latest ? <dl className={styles.marketStats}>
+        <div><dt>{t.shell.marketPage.open}</dt><dd>{count(latest.open)}</dd></div>
+        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{count(latest[part.key])}</dd></div>)}
+      </dl> : snapshot && <dl className={styles.marketStats}>
         <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
         <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
         <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
         <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
       </dl>}
-      <div className={styles.marketChart}>{found
-        ? <MarketChart series={found} title={t.shell.chartFoundTitle} countedSince={found[0].day}
-          notes={data.notes?.filter(note => note.kind === 'source')} detail={t.shell.chartFoundDetail} />
+      <div className={styles.marketChart}>{everywhere
+        ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
+          detail={everywhere[0].reconstructed && rebuiltUntil
+            ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
         : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
       <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
         <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>

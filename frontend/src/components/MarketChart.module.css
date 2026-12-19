@@ -62,3 +62,16 @@
 }
 .note { font-size: var(--text-caption); color: var(--text-3); line-height: var(--leading-ui); }
 .empty { font-size: var(--text-caption); color: var(--text-3); }
+
+/* Stacked places. The order and the colours pass the colour-blind check in both themes on --panel. */
+.band { stroke: var(--panel); stroke-width: 1.5; stroke-linejoin: round; }
+.kazakhstan { --place: #16A34A; }
+.russia { --place: #2563EB; }
+.remote { --place: #B45309; }
+:global([data-theme="dark"]) .russia { --place: #3B82F6; }
+:global([data-theme="dark"]) .remote { --place: #D97706; }
+.band { fill: var(--place); }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--text-caption); color: var(--text-2); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend strong { font-family: var(--font-mono); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.swatch { width: 9px; height: 9px; border-radius: 2px; background: var(--place); }

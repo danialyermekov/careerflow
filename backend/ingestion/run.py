@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from domain.postings import MARKETS
 from ingestion.classify import is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
@@ -136,16 +137,21 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.dry_run and jobs:
         from infrastructure.database import get_connection
+        from ingestion import history
 
         now = datetime.now(timezone.utc)
         with get_connection() as connection:
             written = upsert(connection, jobs, now, partial_column=partial)
+        if set(MARKETS) <= set(countries):
+            with get_connection() as connection:  # before the purge: closed postings still count on their earlier days
+                print(f'open by place: {history.record_places(connection, now, rebuild=args.rebuild_history)} rows written')
+        with get_connection() as connection:
             removed = purge(connection, now)
             # hh's terms: postings moved to the archive are deleted. A full read of hh lists every open one.
             archived = purge_unseen(connection, hh.NAME, now, [f'https://{hh.HOSTS[country]}/' for country in countries]) \
                 if hh_complete else 0
         print(f'stored {written}, removed {removed} not seen for 90 days, {archived} closed on hh')
-        from ingestion import courses as ingestion_courses, history
+        from ingestion import courses as ingestion_courses
         from sqlalchemy.exc import SQLAlchemyError
 
         with get_connection() as connection:  # its own transaction: a failure here keeps the vacancies stored
