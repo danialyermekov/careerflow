@@ -3,11 +3,12 @@
 A posting is listed when it was seen on the latest collected day, like the "open now" count of the snapshot
 (application/market_history.py), so the list and the count agree.
 """
+import logging
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
-from threading import Lock
+from threading import Lock, Thread
 from typing import TypeVar
 
 from application.market_history import segment
@@ -15,6 +16,7 @@ from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBL
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
 
 T = TypeVar('T')
+log = logging.getLogger(__name__)
 
 CACHE_SECONDS = 600
 MAX_CACHE_ENTRIES = 64
@@ -75,8 +77,15 @@ LOADING = Lock()  # one market list is read from the database at a time: Russia'
 class MarketVacancies:
     def __init__(self, load: Callable[[str | None], list[dict]], country: str = 'KZ',
                  clock: Callable[[], float] = time.monotonic,
-                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
-        self.load, self.country, self.clock, self.now = load, country, clock, now
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 version: Callable[[], object | None] | None = None) -> None:
+        """`version` tells when the stored data changed (application.data_version). With it, a list older than
+        CACHE_SECONDS is kept while the data is the same; when it changed, the old list is served while one thread
+        reads the new one: Russia's takes about ten seconds on the host. Without it, the list is read again."""
+        self.load, self.country, self.clock, self.now, self.version = load, country, clock, now, version
+        self._versions: dict[str | None, object | None] = {}
+        self._refresh_lock = Lock()
+        self._refreshing: set[str | None] = set()
         self._cache: dict[str | None, tuple[float, list[dict]]] = {}
         self._derived_lock = Lock()
         self._derived_source: list[dict] | None = None
@@ -94,6 +103,8 @@ class MarketVacancies:
         value = build(rows)
         with self._derived_lock:
             if self._derived_source is rows:
+                while len(self._derived) >= MAX_CACHE_ENTRIES:
+                    del self._derived[next(iter(self._derived))]
                 self._derived[key] = value
         return value
 
@@ -107,9 +118,10 @@ class MarketVacancies:
             return cached if cached is not None else self._read(profession)
 
     def _prune_cache(self, now: float) -> None:
-        expired = [k for k, (stamp, _) in self._cache.items() if now - stamp >= CACHE_SECONDS]
+        expired = [k for k, (stamp, _) in list(self._cache.items()) if now - stamp >= CACHE_SECONDS
+                   and not (k is None and self.version)]  # the whole market is checked or replaced, not dropped
         for k in expired:
-            del self._cache[k]
+            self._cache.pop(k, None)
         while len(self._cache) >= MAX_CACHE_ENTRIES:
             victim = next((k for k in self._cache if k is not None), next(iter(self._cache)))
             del self._cache[victim]
@@ -121,24 +133,65 @@ class MarketVacancies:
             cached = self._cache.get(key)
             if cached is None:
                 continue
-            if now - cached[0] < CACHE_SECONDS:
-                if key == profession:
-                    return cached[1]
-                part = [row for row in cached[1] if row['profession'] == profession]
+            current = now - cached[0] < CACHE_SECONDS
+            if not current and key is not None and None in self._cache:
+                self._cache.pop(key, None)  # taken again from the whole market below
+                continue
+            if not current and self._unchanged(key):
+                cached = (now, cached[1])
+                self._cache[key] = cached
+                current = True
+            if not current and not self._refresh_in_background(key):
+                self._cache.pop(key, None)
+                continue
+            if key == profession:
+                return cached[1]
+            part = [row for row in cached[1] if row['profession'] == profession]
+            if current:
                 self._prune_cache(now)
                 self._cache[profession] = (cached[0], part)
-                return part
-            self._cache.pop(key, None)
+                self._versions[profession] = self._versions.get(None)
+            return part
         return None
 
+    def _unchanged(self, key: str | None) -> bool:
+        version = self.version() if self.version else None
+        return version is not None and version == self._versions.get(key)
+
+    def _refresh_in_background(self, key: str | None) -> bool:
+        """Start reading `key` again unless a thread already does. False when the list has no known version."""
+        if self.version is None or self._versions.get(key) is None:
+            return False
+        with self._refresh_lock:
+            if key in self._refreshing:
+                return True
+            self._refreshing.add(key)
+
+        def refresh() -> None:
+            try:
+                with LOADING:
+                    self._read(key)
+            except Exception:
+                log.exception('Could not refresh the open postings of %s', self.country)
+            finally:
+                with self._refresh_lock:
+                    self._refreshing.discard(key)
+
+        Thread(target=refresh, name=f'postings-refresh-{self.country}', daemon=True).start()
+        return True
+
     def _read(self, profession: str | None) -> list[dict]:
+        version = self.version() if self.version else None  # before the rows, so a change in between is noticed
         rows = self.load(profession)
         latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
         current = [row for row in rows if market_day(row['last_seen_at']) == latest]
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
         now = self.clock()
         self._prune_cache(now)
+        if profession is None:
+            self._cache.clear()  # the parts were taken from the previous list
         self._cache[profession] = (now, current)
+        self._versions[profession] = version
         return current
 
     def _filtered(
@@ -205,11 +258,14 @@ class MarketVacancies:
         limit: int = 20,
     ) -> list[dict]:
         """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills and sources."""
-        rows = self._filtered(
-            profession, place, level,
-            city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter,
-        )
-        return aggregate_companies(rows, limit=limit)
+        def build(_: list[dict]) -> list[dict]:
+            return aggregate_companies(self._filtered(
+                profession, place, level,
+                city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter,
+            ), limit=limit)
+
+        key = ('companies', profession, place, level, city, work_format, source, eligibility_filter, limit)
+        return self.cached_view(key, build)
 
     def count_saved_search(self, filters: dict, since: datetime | None = None) -> tuple[int, int]:
         """Return (open_count, new_count) for a saved search using the cached open postings."""

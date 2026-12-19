@@ -12,11 +12,13 @@ Filtered views (only postings located in the country or only remote ones, only p
 counted from the stored postings themselves with the same daily rule as `vacancy_daily`. Postings are kept 90
 days after they were last seen, so a window of up to 30 days is counted exactly.
 """
+import logging
 import time
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, timedelta
-from threading import Lock
+from itertools import accumulate
+from threading import Lock, Thread
 
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
@@ -24,6 +26,15 @@ from domain.postings import (
 from ingestion.classify import RULES_SINCE
 from ingestion.history import TOTAL
 
+log = logging.getLogger(__name__)
+
+# Vacancies first found on each day before RULES_SINCE, recounted on 19 December 2026 from the stored postings with the
+# rules of that day. `vacancy_daily` counted those days by the older rules, which let in non-IT postings and remote ones
+# closed to Kazakhstan, and the postings themselves are deleted with time. Later days come from `vacancy_daily`.
+FOUND_BEFORE_RULES: dict[str, dict[date, int]] = {
+    'KZ': {date(2026, 12, 15): 334, date(2026, 12, 16): 1614, date(2026, 12, 17): 431, date(2026, 12, 18): 75},
+    'RU': {date(2026, 12, 15): 164, date(2026, 12, 16): 293, date(2026, 12, 17): 11, date(2026, 12, 18): 7},
+}
 SKILLS_TOP = 15
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
 CACHE_SECONDS = 1800
@@ -214,6 +225,15 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
     }
 
 
+def found_series(new_by_day: dict[date, int], country: str, days: int) -> list[dict]:
+    """Vacancies found up to each day, closed ones included, for the last `days` days with a count."""
+    base = FOUND_BEFORE_RULES.get(country, {})
+    counts = {**base, **{day: new for day, new in new_by_day.items() if not base or day > max(base)}}
+    ordered = sorted(counts)
+    return [{'day': day, 'total': total}
+            for day, total in zip(ordered, accumulate(counts[day] for day in ordered), strict=True)][-days:]
+
+
 def chart_notes(days: list[date], sources_since: dict[str, date]) -> list[dict]:
     """Days inside the series where counts jump for a reason other than the market: a source was first collected
     (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_SINCE). Charts mark them."""
@@ -280,7 +300,15 @@ class MarketHistory:
     def __init__(self, load: Callable[[str | None, date], tuple[list[dict], list[dict], dict]],
                  today: Callable[[], date], clock: Callable[[], float] = time.monotonic,
                  load_postings: Callable[[date], list[dict]] | None = None, country: str = 'KZ',
-                 load_sources: Callable[[], dict[str, date]] | None = None) -> None:
+                 load_sources: Callable[[], dict[str, date]] | None = None,
+                 load_new: Callable[[], dict[date, int]] | None = None,
+                 version: Callable[[], object | None] | None = None) -> None:
+        """`load_new` gives the vacancies first found on each day. With `version` (application.data_version) an
+        expired result is kept while the data is the same, and served while one thread rebuilds it when it changed."""
+        self._load_new = load_new
+        self._data_version = version
+        self._versions: dict[tuple, object] = {}
+        self._refreshing: set[tuple] = set()
         self._load = load
         self._load_sources = load_sources
         self._load_postings = load_postings
@@ -291,7 +319,11 @@ class MarketHistory:
         self._cache: dict[tuple, tuple[float, dict]] = {}
         self._counts: dict[tuple, tuple[float, tuple[list[dict], list[dict], dict]]] = {}
 
-    def _cached(self, key: tuple) -> dict | None:
+    def _version(self) -> object | None:
+        version = self._data_version() if self._data_version else None
+        return None if version is None else (self._today(), version)  # the window moves with the day
+
+    def _cached(self, key: tuple, rebuild: Callable[[], dict] | None = None) -> dict | None:
         now = self._clock()
         with self._lock:
             cached = self._cache.get(key)
@@ -299,22 +331,53 @@ class MarketHistory:
                 return None
             if cached[0] > now:
                 return cached[1]
-            self._cache.pop(key, None)
-            return None
+            known = self._versions.get(key)
+        version = self._version() if known is not None else None
+        with self._lock:
+            if known is not None and version == known:
+                self._cache[key] = (now + CACHE_SECONDS, cached[1])
+                return cached[1]
+            if known is None or rebuild is None:
+                self._cache.pop(key, None)
+                self._versions.pop(key, None)
+                return None
+            if key in self._refreshing:
+                return cached[1]
+            self._refreshing.add(key)
 
-    def _store(self, key: tuple, result: dict) -> None:
+        def refresh() -> None:
+            try:
+                with BUILDING:
+                    rebuild()
+            except Exception:
+                log.exception('Could not refresh the market history of %s', self._country)
+            finally:
+                with self._lock:
+                    self._refreshing.discard(key)
+
+        Thread(target=refresh, name=f'history-refresh-{self._country}', daemon=True).start()
+        return cached[1]
+
+    def _store(self, key: tuple, result: dict, version: object | None = None) -> None:
         now = self._clock()
         with self._lock:
-            expired = [k for k, (exp, _) in self._cache.items() if exp <= now]
+            # A result with a version can still be served after it expires; MAX_CACHE_ENTRIES bounds them all.
+            expired = [k for k, (exp, _) in self._cache.items() if exp <= now and k not in self._versions]
             for k in expired:
                 del self._cache[k]
             while len(self._cache) >= MAX_CACHE_ENTRIES and key not in self._cache:
-                self._cache.pop(next(iter(self._cache)))
+                oldest = next(iter(self._cache))
+                self._cache.pop(oldest)
+                self._versions.pop(oldest, None)
             self._cache[key] = (now + CACHE_SECONDS, result)
+            if version is None:
+                self._versions.pop(key, None)
+            else:
+                self._versions[key] = version
 
     def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
         key = (profession, days, place, level)
-        if (cached := self._cached(key)) is not None:
+        if (cached := self._cached(key, lambda: self._build(key, profession, days, place, level))) is not None:
             return cached
         with BUILDING:
             if (cached := self._cached(key)) is not None:
@@ -330,7 +393,7 @@ class MarketHistory:
             return self._load(profession, since)
         now = self._clock()
         self._counts = {key: entry for key, entry in self._counts.items() if entry[0] > now}
-        key = (today, profession, days, place, level)
+        key = (today, self._version(), profession, days, place, level)
         if key in self._counts:
             return self._counts[key][1]
         rows = segment(self._load_postings(since), self._country, profession, place, level)
@@ -341,9 +404,12 @@ class MarketHistory:
         return tables
 
     def _build(self, key: tuple, profession: str | None, days: int, place: str | None, level: str | None) -> dict:
+        version = self._version()  # before the data, so a change in between is noticed
         totals, skills, snapshot = self._tables(profession, days, place, level)
         result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None)
-        self._store(key, result)
+        if self._load_new and result['series'] and not (profession or place or level):
+            result['found'] = found_series(self._load_new(), self._country, days)
+        self._store(key, result, version)
         return result
 
     def skills_history(
@@ -357,7 +423,8 @@ class MarketHistory:
     ) -> dict:
         """Daily open counts and shares per skill from `vacancy_daily` (or postings when filtered by place/level)."""
         key = ('skills_history', profession, days, place, level, skills_filter, limit)
-        if (cached := self._cached(key)) is not None:
+        if (cached := self._cached(key, lambda: self._build_skills(
+                key, profession, days, skills_filter, limit, place, level))) is not None:
             return cached
         with BUILDING:
             if (cached := self._cached(key)) is not None:
@@ -366,6 +433,7 @@ class MarketHistory:
 
     def _build_skills(self, key: tuple, profession: str | None, days: int, skills_filter: tuple[str, ...], limit: int,
                       place: str | None, level: str | None) -> dict:
+        version = self._version()
         totals, skill_rows, _ = self._tables(profession, days, place, level)
         result = build_skills_history(
             totals,
@@ -375,7 +443,7 @@ class MarketHistory:
             limit=limit,
             sources_since=self._load_sources() if self._load_sources else None,
         )
-        self._store(key, result)
+        self._store(key, result, version)
         return result
 
 

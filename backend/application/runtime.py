@@ -1,5 +1,6 @@
 """Per-application lazy runtime dependencies, with per-service serialized first loading."""
 import logging
+from collections.abc import Callable
 from importlib import import_module
 from threading import Lock, Thread
 from typing import Any
@@ -15,6 +16,7 @@ class Runtime:
         self._warm_up_thread: Thread | None = None
         self.skill_courses_retry_at: float = 0.0
         self._pending_courses: set[tuple[str, str]] = set()
+        self.warm_up_last: Callable[[], None] | None = None  # runs at the end of the warm-up
 
     def get(self, name: str) -> Any:
         if name in self.instances:
@@ -67,13 +69,16 @@ class Runtime:
     def warm_up_in_background(self) -> Thread:
         """Prime live market profiles, then the course catalog, off the request path; legacy 2023 models stay lazy.
 
-        The catalog goes last: it takes seconds on a small host, and the first course request would wait for it."""
+        The catalog goes after the profiles: it takes seconds on a small host, and the first course request would wait
+        for it. `warm_up_last` (the market pages) follows."""
         def load() -> None:
             self.get('llm')
             market = self.get('market')
             if market is not None:
                 market.get()
             self.get('course_finder')
+            if self.warm_up_last is not None:
+                self.warm_up_last()
 
         thread = Thread(target=load, name='runtime-warm-up', daemon=True)
         self._warm_up_thread = thread

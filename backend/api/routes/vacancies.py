@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest, parse_exclude_terms
 from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
+from application.data_version import DataVersion
 from application.junior_market import junior_market
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
@@ -24,16 +25,20 @@ COUNTRY = 'KZ'  # the default market; account pages, matches, SEO pages and Tele
 
 
 def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
+    version = DataVersion(lambda: database.market_data_version(country))
     history = MarketHistory(
         lambda profession, since: database.list_market(country, profession, since),
         lambda: market_day(database.now()),
         load_postings=lambda since: database.list_market_postings(country, day_start(since)),
         country=country,
-        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()})
+        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()},
+        load_new=lambda: database.list_new_by_day(country),
+        version=version)
     postings = MarketVacancies(
         lambda profession: database.list_recent_vacancies(profession, country, database.now() - WINDOW),
         country,
-        now=database.now)
+        now=database.now,
+        version=version)
     return history, postings
 
 
@@ -48,6 +53,26 @@ def _history(country: str) -> MarketHistory:
 
 def _postings(country: str) -> MarketVacancies:
     return market_vacancies if country == COUNTRY else MARKETS[country][1]
+
+
+def _junior_summary(country: str, experience: str | None) -> dict:
+    return _postings(country).cached_view(
+        ('juniors', experience),
+        lambda rows: junior_market(rows, country, include_one_to_three=(experience == '1-3')),
+    )
+
+
+def warm_up_markets() -> None:
+    """Build what the market pages open with, so the first visitor does not wait for a market to be read."""
+    for country in MARKETS:
+        history, postings = _history(country), _postings(country)
+        for build in (lambda: history.get(None, 30), lambda: history.skills_history(None, 30, limit=15),
+                      lambda: postings.companies(limit=30), lambda: _junior_summary(country, None),
+                      lambda: postings.cached_view('professions', professions_overview)):
+            try:
+                build()
+            except (SQLAlchemyError, RuntimeError) as error:
+                log_failure('Market warm-up', error)
 
 
 def market_country(country: str = Query(COUNTRY, pattern=r'^(?i:kz|ru)$',
@@ -232,10 +257,7 @@ def market_professions(country: str = Depends(market_country)):
 def market_juniors(experience: Literal['1-3'] | None = None, country: str = Depends(market_country)):
     """Open vacancies a junior in Kazakhstan can apply to: by profession, skill, salary and employer."""
     try:
-        summary = _postings(country).cached_view(
-            ('juniors', experience),
-            lambda rows: junior_market(rows, country, include_one_to_three=(experience == '1-3')),
-        )
+        summary = _junior_summary(country, experience)
         return {'country': country, 'experience_filter': experience, **summary}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Junior market', error)

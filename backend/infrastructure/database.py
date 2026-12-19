@@ -1,7 +1,7 @@
 """Private SQLAlchemy Core persistence. Apply schema changes with Alembic."""
 from collections.abc import Mapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import lru_cache
 import sys
 from typing import Any
@@ -140,6 +140,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
+sa.Index('ix_vacancies_last_seen', vacancies.c.last_seen_at.desc())
 
 # Market history: vacancies open on each day and first seen that day, per profession and required skill.
 # Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
@@ -523,6 +524,23 @@ def list_source_first_seen(country: str) -> dict[str, datetime]:
     with get_engine().connect() as conn:
         return {row['source']: _aware(row['first_seen_at'])
                 for row in conn.execute(query).mappings() if row['first_seen_at'] is not None}
+
+
+def list_new_by_day(country: str) -> dict[date, int]:
+    """Vacancies open to `country` first found on each counted day (`vacancy_daily`)."""
+    query = (sa.select(vacancy_daily.c.day, sa.func.sum(vacancy_daily.c.new_vacancies).label('new'))
+             .where(vacancy_daily.c.country == country, vacancy_daily.c.skill == '').group_by(vacancy_daily.c.day))
+    with get_engine().connect() as conn:
+        return {row.day.date() if isinstance(row.day, datetime) else row.day: int(row.new) for row in conn.execute(query)}
+
+
+def market_data_version(country: str) -> tuple:
+    """A value that changes whenever the collector writes or deletes postings of `country`, or writes its daily counts."""
+    postings = sa.select(sa.func.max(vacancies.c.last_seen_at), sa.func.count()).where(_open_to(country))
+    daily = sa.select(sa.func.max(vacancy_daily.c.day), sa.func.sum(vacancy_daily.c.open_vacancies)).where(
+        vacancy_daily.c.country == country, vacancy_daily.c.skill == '')
+    with get_engine().connect() as conn:
+        return (*conn.execute(postings).one(), *conn.execute(daily).one())
 
 
 def list_market_postings(country: str, since: datetime) -> list[Any]:

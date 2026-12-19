@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
         status: {'model': ErrorResponse} for status in (400, 401, 403, 404, 413, 422, 429, 500, 503)
     })
     app.state.runtime = Runtime()
+    app.state.runtime.warm_up_last = vacancies.warm_up_markets
     app.middleware('http')(site.indexing_and_canonical_host)
     register_error_handlers(app)
     app.add_middleware(PublicRequestLimits)
