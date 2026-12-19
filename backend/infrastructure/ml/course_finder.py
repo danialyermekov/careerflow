@@ -1,12 +1,15 @@
-import pandas as pd
-import numpy as np
+import csv
+import json
+import math
 import re
+import sys
 import threading
+from functools import lru_cache
 from typing import Any
-from domain.roadmap import generate_roadmap
+
+from core import config
 from core.config import TOP_N_COURSES
-from infrastructure.ml.artifacts import load_courses
-from utils.python_types import safe
+from domain.roadmap import generate_roadmap
 
 # How each skill is named in course titles and catalog topics, as regular expressions over lowercase text.
 # Skills not listed are searched by their own name as a whole word. Ambiguous names (c, r, go, 1c, soc)
@@ -100,6 +103,18 @@ SEARCH_TERMS: dict[str, tuple[str, ...]] = {
     'ssis': (r'\bssis\b', r'\bsql server integration services\b'),
 }
 
+_KK_RE = re.compile(r'[ӘәҒғҚқҢңӨөҰұҮүҺһІі]')
+_RU_RE = re.compile(r'[А-Яа-яЁё]')
+_EN_RE = re.compile(r'[A-Za-z]')
+
+# Default NA markers recognized by pandas.read_csv so empty/NA cells match previous None output.
+_CSV_NA = frozenset({
+    '', '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan',
+    '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null',
+})
+
+MAX_COURSE_CACHE = 512
+
 
 def skill_pattern(skill: str) -> str:
     """A regular expression for the skill in lowercase course titles and topics."""
@@ -108,6 +123,11 @@ def skill_pattern(skill: str) -> str:
         return '|'.join(f'(?:{term})' for term in terms)
     name = re.escape(skill.lower().replace('_', ' '))
     return rf'(?<![\w+#.]){name}(?![\w+#])'
+
+
+@lru_cache(maxsize=256)
+def _compiled_skill_pattern(skill: str) -> re.Pattern[str]:
+    return re.compile(skill_pattern(skill))
 
 
 def course_matches_filters(course: dict, filters: dict[str, Any]) -> bool:
@@ -130,133 +150,244 @@ def course_matches_filters(course: dict, filters: dict[str, Any]) -> bool:
     return True
 
 
-class CourseFinderService:
-    def __init__(self):
-        self.courses, self.profession_profiles = load_courses()
-        # Thread-safe in-memory cache for course matching
-        self._cache_lock = threading.Lock()
-        self._course_cache = {}
-        # Precompute the prepared dataframe once at startup
-        self._df_prepared = self._prepare_base_dataframe()
+def _clean_text(raw: str | None) -> str | None:
+    if raw is None or raw in _CSV_NA:
+        return None
+    return raw
 
-    def _normalize_level(self, raw) -> str:
-        text = str(safe(raw) or '').strip().lower()
-        if text in {'0', '0.0'} or 'beginner' in text or 'нач' in text:
-            return 'Beginner'
-        if text in {'1', '1.0'} or 'intermediate' in text or 'сред' in text:
-            return 'Intermediate'
-        if text in {'2', '2.0'} or 'advanced' in text or 'продвин' in text or 'профессион' in text:
-            return 'Advanced'
-        return 'Mixed'
 
-    def _normalize_certificate(self, raw) -> bool:
-        text = str(safe(raw) or '').strip().lower()
-        return text in {'true', '1', 'yes', 'y', 'да', 'certificate', 'сертификат'}
+def _parse_float(raw: str | None) -> float | None:
+    text = _clean_text(raw)
+    if text is None:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return None if math.isnan(value) else value
 
-    def _detect_language(self, row) -> str:
-        if 'language' in row and safe(row.get('language')):
-            text = str(row.get('language')).strip().lower()
-            if text.startswith('en'):
-                return 'en'
-            if text.startswith('ru'):
-                return 'ru'
-            if text.startswith('kk') or text.startswith('kz'):
-                return 'kk'
-            return 'other'
 
-        text = f"{safe(row.get('title')) or ''} {safe(row.get('description')) or ''}"
-        if re.search(r'[ӘәҒғҚқҢңӨөҰұҮүҺһІі]', text):
-            return 'kk'
-        if re.search(r'[А-Яа-яЁё]', text):
-            return 'ru'
-        if re.search(r'[A-Za-z]', text):
+def _normalize_level(raw: str | None) -> str:
+    text = (_clean_text(raw) or '').strip().lower()
+    if text in {'0', '0.0'} or 'beginner' in text or 'нач' in text:
+        return 'Beginner'
+    if text in {'1', '1.0'} or 'intermediate' in text or 'сред' in text:
+        return 'Intermediate'
+    if text in {'2', '2.0'} or 'advanced' in text or 'продвин' in text or 'профессион' in text:
+        return 'Advanced'
+    return 'Mixed'
+
+
+def _normalize_certificate(raw: str | None) -> bool:
+    text = (_clean_text(raw) or '').strip().lower()
+    return text in {'true', '1', 'yes', 'y', 'да', 'certificate', 'сертификат'}
+
+
+def _detect_language(title: str | None, description: str | None, language: str | None = None) -> str:
+    lang = _clean_text(language)
+    if lang:
+        text = lang.strip().lower()
+        if text.startswith('en'):
             return 'en'
+        if text.startswith('ru'):
+            return 'ru'
+        if text.startswith('kk') or text.startswith('kz'):
+            return 'kk'
         return 'other'
 
-    def _infer_price_type(self, row) -> str:
-        for col in ('price_type', 'price', 'is_paid', 'is_free'):
-            if col not in row or pd.isna(row.get(col)):
-                continue
-            numeric = pd.to_numeric(row.get(col), errors='coerce')
-            if pd.notna(numeric):
-                if col == 'is_paid':
-                    return 'paid' if float(numeric) > 0 else 'free'
-                if col == 'is_free':
-                    return 'free' if float(numeric) > 0 else 'paid'
-                return 'free' if float(numeric) <= 0 else 'paid'
-            text = str(row.get(col)).strip().lower()
-            if text in {'free', '0', '0.0', 'false', 'no', 'бесплатно', 'тегін'}:
-                return 'free'
-            if text in {'paid', 'true', 'yes', 'платно', 'ақылы'}:
-                return 'paid'
-        
-        platform = str(safe(row.get('platform')) or '').strip().lower()
-        if platform in {'udemy', 'udacity'}:
-            return 'paid'
-        if platform in {'stepik', 'coursera', 'edx'}:
+    text = f'{title or ""} {description or ""}'
+    if _KK_RE.search(text):
+        return 'kk'
+    if _RU_RE.search(text):
+        return 'ru'
+    if _EN_RE.search(text):
+        return 'en'
+    return 'other'
+
+
+def _infer_price_type(row: dict[str, str | None], platform_lower: str) -> str:
+    for col in ('price_type', 'price', 'is_paid', 'is_free'):
+        raw = _clean_text(row.get(col))
+        if raw is None:
+            continue
+        numeric = _parse_float(raw)
+        if numeric is not None:
+            if col == 'is_paid':
+                return 'paid' if numeric > 0 else 'free'
+            if col == 'is_free':
+                return 'free' if numeric > 0 else 'paid'
+            return 'free' if numeric <= 0 else 'paid'
+        text = raw.strip().lower()
+        if text in {'free', '0', '0.0', 'false', 'no', 'бесплатно', 'тегін'}:
             return 'free'
-        return 'unknown'
+        if text in {'paid', 'true', 'yes', 'платно', 'ақылы'}:
+            return 'paid'
 
-    def _normalize_price_amount(self, row):
-        if 'price' not in row or pd.isna(row.get('price')):
-            return None
-        numeric = pd.to_numeric(row.get('price'), errors='coerce')
-        if pd.isna(numeric):
-            return None
-        return round(float(numeric), 2)
+    if platform_lower in {'udemy', 'udacity'}:
+        return 'paid'
+    if platform_lower in {'stepik', 'coursera', 'edx'}:
+        return 'free'
+    return 'unknown'
 
-    def _serialize_course_row(self, row) -> dict:
-        level = self._normalize_level(row.get('difficulty'))
+
+class _CourseRecord:
+    __slots__ = (
+        'title', 'description', 'platform', 'platform_lower', 'course_url',
+        'title_lower', 'topic_lower', 'rating', 'reviews', 'fair_score',
+        'level', 'level_lower', 'certificate', 'language', 'price_type', 'price', 'priority',
+    )
+
+    def __init__(
+        self,
+        *,
+        title: str | None,
+        description: str | None,
+        platform: str | None,
+        platform_lower: str,
+        course_url: str | None,
+        title_lower: str,
+        topic_lower: str,
+        rating: float,
+        reviews: int,
+        fair_score: float,
+        level: str,
+        level_lower: str,
+        certificate: bool,
+        language: str,
+        price_type: str,
+        price: float | None,
+        priority: float | None,
+    ) -> None:
+        self.title = title
+        self.description = description
+        self.platform = platform
+        self.platform_lower = platform_lower
+        self.course_url = course_url
+        self.title_lower = title_lower
+        self.topic_lower = topic_lower
+        self.rating = rating
+        self.reviews = reviews
+        self.fair_score = fair_score
+        self.level = level
+        self.level_lower = level_lower
+        self.certificate = certificate
+        self.language = language
+        self.price_type = price_type
+        self.price = price
+        self.priority = priority
+
+    def serialize(self) -> dict[str, Any]:
         return {
-            'title': safe(row['title']),
-            'description': safe(row['description']),
-            'platform': safe(row['platform']),
-            'rating': round(float(safe(row.get('rating')) or 0), 2),
-            'reviews': int(safe(row.get('number_of_reviews')) or 0),
-            'difficulty': level,
-            'level': level,
-            'certificate': self._normalize_certificate(row.get('certificate')),
-            'course_url': safe(row.get('course_url')),
-            'language': self._detect_language(row),
-            'price_type': self._infer_price_type(row),
-            'price': self._normalize_price_amount(row),
+            'title': self.title,
+            'description': self.description,
+            'platform': self.platform,
+            'rating': round(self.rating, 2),
+            'reviews': self.reviews,
+            'difficulty': self.level,
+            'level': self.level,
+            'certificate': self.certificate,
+            'course_url': self.course_url,
+            'language': self.language,
+            'price_type': self.price_type,
+            'price': self.price,
         }
 
-    def _apply_dynamic_filters(self, df: pd.DataFrame, filters: dict[str, Any]) -> pd.DataFrame:
-        """Применяет кастомные пользовательские фильтры к DataFrame перед ранжированием."""
-        if not filters:
-            return df
 
-        # Фильтр по уровню сложности (передается списком или строкой, например: ['Beginner', 'Intermediate'])
-        if 'levels' in filters and filters['levels']:
-            target_levels = [level.lower() for level in filters['levels']]
-            df = df[df['_level_normalized'].str.lower().isin(target_levels)]
+def _load_catalog() -> tuple[tuple[_CourseRecord, ...], dict[str, Any]]:
+    with config.ROADMAP_PATH.open(encoding='utf-8') as source:
+        profiles = json.load(source)
 
-        # Фильтр по типу цены ('free', 'paid')
-        if 'price_types' in filters and filters['price_types']:
-            target_prices = [p.lower() for p in filters['price_types']]
-            df = df[df['_price_type_inferred'].str.lower().isin(target_prices)]
+    records: list[_CourseRecord] = []
+    intern = sys.intern
+    with config.COURSES_PATH.open(encoding='utf-8', newline='') as source:
+        for row in csv.DictReader(source):
+            title = _clean_text(row.get('title'))
+            description = _clean_text(row.get('description'))
+            platform_raw = _clean_text(row.get('platform'))
+            platform = intern(platform_raw) if platform_raw is not None else None
+            platform_lower = intern((platform_raw or '').strip().lower())
+            course_url = _clean_text(row.get('course_url'))
+            topic_raw = _clean_text(row.get('topic')) or ''
+            topic_lower = intern(topic_raw.lower())
+            title_lower = (title or '').lower()
 
-        # Фильтр по платформам (например: ['stepik', 'coursera'])
-        if 'platforms' in filters and filters['platforms']:
-            target_platforms = [p.lower() for p in filters['platforms']]
-            df = df[df['platform'].astype(str).str.lower().isin(target_platforms)]
+            rating_val = _parse_float(row.get('rating'))
+            rating = rating_val if rating_val is not None else 0.0
+            reviews_val = _parse_float(row.get('number_of_reviews'))
+            reviews = int(reviews_val) if reviews_val is not None else 0
+            fair_score = rating * math.log1p(reviews)
 
-        # Фильтр по языкам (например: ['ru', 'en'])
-        if 'languages' in filters and filters['languages']:
-            df = df[df['_lang_detected'].isin(filters['languages'])]
+            level = intern(_normalize_level(row.get('difficulty')))
+            level_lower = intern(level.lower())
+            certificate = _normalize_certificate(row.get('certificate'))
+            language = intern(_detect_language(title, description, row.get('language')))
+            price_type = intern(_infer_price_type(row, platform_lower))
+            price_val = _parse_float(row.get('price'))
+            price = round(price_val, 2) if price_val is not None else None
+            priority = _parse_float(row.get('priority'))
 
-        # Наличие сертификата (bool)
-        if 'has_certificate' in filters and filters['has_certificate'] is not None:
-            df = df[df['_cert_normalized'] == bool(filters['has_certificate'])]
+            records.append(_CourseRecord(
+                title=title,
+                description=description,
+                platform=platform,
+                platform_lower=platform_lower,
+                course_url=course_url,
+                title_lower=title_lower,
+                topic_lower=topic_lower,
+                rating=rating,
+                reviews=reviews,
+                fair_score=fair_score,
+                level=level,
+                level_lower=level_lower,
+                certificate=certificate,
+                language=language,
+                price_type=price_type,
+                price=price,
+                priority=priority,
+            ))
+    return tuple(records), profiles
 
-        # Дополнительный текстовый текстовый поиск внутри результатов (подстрока)
-        if 'search_query' in filters and filters['search_query']:
-            q = str(filters['search_query']).lower().strip()
-            df = df[df['_title_lower'].str.contains(q, regex=False, na=False) | 
-                    df['_desc_lower'].str.contains(q, regex=False, na=False)]
 
-        return df
+def _record_matches_filters(rec: _CourseRecord, filters: dict[str, Any]) -> bool:
+    levels = filters.get('levels')
+    if levels:
+        target = {str(v).lower() for v in ([levels] if isinstance(levels, str) else levels)}
+        if rec.level_lower not in target:
+            return False
+    price_types = filters.get('price_types')
+    if price_types:
+        target = {str(v).lower() for v in ([price_types] if isinstance(price_types, str) else price_types)}
+        if rec.price_type not in target:
+            return False
+    platforms = filters.get('platforms')
+    if platforms:
+        target = {str(v).lower() for v in ([platforms] if isinstance(platforms, str) else platforms)}
+        if rec.platform_lower not in target:
+            return False
+    languages = filters.get('languages')
+    if languages:
+        target = set([languages] if isinstance(languages, str) else languages)
+        if rec.language not in target:
+            return False
+    if filters.get('has_certificate') is not None and rec.certificate != bool(filters['has_certificate']):
+        return False
+    search_query = filters.get('search_query')
+    if search_query:
+        q = str(search_query).lower().strip()
+        if q and q not in rec.title_lower and q not in (rec.description or '').lower():
+            return False
+    return True
+
+
+class CourseFinderService:
+    def __init__(self):
+        self._records, self.profession_profiles = _load_catalog()
+        self._ru_records = tuple(rec for rec in self._records if rec.priority is not None)
+        self._unique_topics = frozenset(rec.topic_lower for rec in self._records if rec.topic_lower)
+        self._ru_unique_topics = frozenset(rec.topic_lower for rec in self._ru_records if rec.topic_lower)
+        # Thread-safe in-memory cache for course matching (bounded to avoid unbounded growth on arbitrary filters).
+        self._cache_lock = threading.Lock()
+        self._course_cache: dict[tuple, list] = {}
 
     def _merge_course_lists(self, *course_lists: list, limit: int | None = None) -> list:
         merged = []
@@ -286,54 +417,30 @@ class CourseFinderService:
                     return frozenset((k, make_hashable(v)) for k, v in val.items())
                 return val
             filters_key = frozenset((k, make_hashable(v)) for k, v in filters.items() if v is not None)
-            
+
         cache_key = (skill, lang, filters_key)
-        
+
         with self._cache_lock:
             if cache_key in self._course_cache:
                 return self._course_cache[cache_key]
 
         if lang == 'en':
             primary = self._find_courses_en(skill, filters=filters)
-            secondary = self._find_courses_ru(skill, filters=filters)
+            result = self._merge_course_lists(primary, limit=TOP_N_COURSES)
+            if len(result) < TOP_N_COURSES:
+                result = self._merge_course_lists(primary, self._find_courses_ru(skill, filters=filters), limit=TOP_N_COURSES)
         else:
             primary = self._find_courses_ru(skill, filters=filters)
-            secondary = self._find_courses_en(skill, filters=filters)
-            
-        result = self._merge_course_lists(primary, secondary, limit=TOP_N_COURSES)
-        
-        with self._cache_lock:
-            self._course_cache[cache_key] = result
-            
-        return result
+            result = self._merge_course_lists(primary, limit=TOP_N_COURSES)
+            if len(result) < TOP_N_COURSES:
+                result = self._merge_course_lists(primary, self._find_courses_en(skill, filters=filters), limit=TOP_N_COURSES)
 
-    def _prepare_base_dataframe(self) -> pd.DataFrame:
-        """Предварительно вычисляет базовые признаки для фильтрации и ранжирования."""
-        if not hasattr(self, '_df_prepared') or self._df_prepared is None:
-            if not hasattr(self, 'courses') or self.courses is None:
-                return pd.DataFrame()
-            df = self.courses.copy()
-            # Downcast ratings and review counts to minimize memory footprint and speed up calculations
-            df['rating'] = pd.to_numeric(df['rating'], errors='coerce').fillna(0).astype(np.float32)
-            df['number_of_reviews'] = pd.to_numeric(df['number_of_reviews'], errors='coerce').fillna(0).astype(np.int32)
-            df['_title_lower'] = df['title'].str.lower()
-            df['_desc_lower'] = df['description'].astype(str).str.lower()
-            df['_topic_lower'] = df['topic'].fillna('').astype(str).str.lower()
-            
-            # Ленивая нормализация для применения фильтров на уровне векторных операций
-            df['_level_normalized'] = df['difficulty'].apply(self._normalize_level).astype('category')
-            df['_price_type_inferred'] = df.apply(self._infer_price_type, axis=1).astype('category')
-            df['_lang_detected'] = df.apply(self._detect_language, axis=1).astype('category')
-            df['_cert_normalized'] = df['certificate'].apply(self._normalize_certificate)
-            
-            if 'priority' in df.columns:
-                df['priority'] = pd.to_numeric(df['priority'], errors='coerce')
-            
-            if 'platform' in df.columns:
-                df['platform'] = df['platform'].astype('category')
-                
-            self._df_prepared = df
-        return self._df_prepared
+        with self._cache_lock:
+            if len(self._course_cache) >= MAX_COURSE_CACHE and cache_key not in self._course_cache:
+                self._course_cache.pop(next(iter(self._course_cache)))
+            self._course_cache[cache_key] = result
+
+        return result
 
     def _find_courses_en(self, skill: str, top_n: int = TOP_N_COURSES, filters: dict[str, Any] | None = None) -> list:
         return self._search(skill, top_n, filters, prefer_russian=False)
@@ -348,23 +455,41 @@ class CourseFinderService:
         under "monitoring". Russian search keeps only courses with a catalog priority (Russian-language
         platforms first) and sorts by it.
         """
-        pattern = skill_pattern(skill)
-        df = self._prepare_base_dataframe()
-        if prefer_russian:
-            df = df[df['priority'].notna()]
-        in_topic = df['_topic_lower'].str.contains(pattern, regex=True, na=False)
-        in_title = df['_title_lower'].str.contains(pattern, regex=True, na=False)
-        df = self._apply_dynamic_filters(df[in_topic | in_title].copy(), filters or {})
-        if df.empty:
+        pattern = _compiled_skill_pattern(skill)
+        search = pattern.search
+        pool = self._ru_records if prefer_russian else self._records
+        topics = self._ru_unique_topics if prefer_russian else self._unique_topics
+        matching_topics = {topic for topic in topics if search(topic) is not None}
+        active_filters = filters or {}
+
+        matches: list[tuple[tuple, _CourseRecord]] = []
+        for rec in pool:
+            title_match = search(rec.title_lower)
+            if title_match is None and rec.topic_lower not in matching_topics:
+                continue
+            if active_filters and not _record_matches_filters(rec, active_filters):
+                continue
+            if title_match is not None:
+                match_level = 1 if title_match.end() <= 40 or search(rec.title_lower[:40]) is not None else 2
+            else:
+                match_level = 3
+            key = (rec.priority, match_level, -rec.fair_score) if prefer_russian else (match_level, -rec.fair_score)
+            matches.append((key, rec))
+
+        if not matches:
             return []
-        title_start = df['_title_lower'].str[:40].str.contains(pattern, regex=True, na=False)
-        in_title = df['_title_lower'].str.contains(pattern, regex=True, na=False)
-        df['match_level'] = np.select([title_start, in_title], [1, 2], default=3)  # 3: topic only
-        df['fair_score'] = df['rating'] * np.log1p(df['number_of_reviews'])
-        order = ['priority', 'match_level', 'fair_score'] if prefer_russian else ['match_level', 'fair_score']
-        df = df.sort_values(by=order, ascending=[True] * (len(order) - 1) + [False])
-        df = df.drop_duplicates(subset=['title'], keep='first')
-        return [self._serialize_course_row(row) for _, row in df.head(top_n).iterrows()]
+        matches.sort(key=lambda item: item[0])
+
+        result: list[dict[str, Any]] = []
+        seen_titles: set[str | None] = set()
+        for _, rec in matches:
+            if rec.title in seen_titles:
+                continue
+            seen_titles.add(rec.title)
+            result.append(rec.serialize())
+            if len(result) >= top_n:
+                break
+        return result
 
     def find_courses(self, skill: str, lang: str = 'en') -> list:
         """Courses for one skill in the user's language, best first."""
@@ -375,7 +500,7 @@ class CourseFinderService:
         profession: str,
         student_skills: list[str],
         lang: str = 'en',
-        filters: dict[str, Any] | None = None
+        filters: dict[str, Any] | None = None,
     ) -> tuple[dict, list]:
         """Генерация базовой карты (вызывается один раз при инициализации)."""
         profession_profile = self.profession_profiles.get(profession, {})
@@ -397,13 +522,13 @@ class CourseFinderService:
         return result, roadmap['full']
 
     def update_courses_by_filters(
-        self, 
-        skills_gaps: list[str], 
-        lang: str = 'en', 
-        filters: dict[str, Any] | None = None
+        self,
+        skills_gaps: list[str],
+        lang: str = 'en',
+        filters: dict[str, Any] | None = None,
     ) -> dict[str, list]:
         """Быстрый пересчет только курсов для переданного списка навыков при изменении фильтров.
-        
+
         Принимает плоский список навыков (gaps), требующих обучения.
         """
         updated_courses = {}
@@ -421,7 +546,7 @@ class CourseFinderService:
                 student_raw_skills=student_skills,
                 profession_profile=profession_profile,
             )
-            
+
             # Находим курсы для всех gap-скиллов этой профессии
             roadmap_with_courses = {}
             for cat, skills in roadmap['gap'].items():
@@ -430,10 +555,10 @@ class CourseFinderService:
                     roadmap_with_courses[cat][skill] = {
                         'courses': self._find_courses_for_locale(skill, lang)
                     }
-                    
+
             summaries[profession] = {
-                "full": roadmap["full"],
-                "gap": roadmap["gap"],
-                "roadmap_with_courses": roadmap_with_courses
+                'full': roadmap['full'],
+                'gap': roadmap['gap'],
+                'roadmap_with_courses': roadmap_with_courses,
             }
         return summaries
