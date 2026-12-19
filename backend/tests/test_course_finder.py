@@ -91,3 +91,29 @@ def test_ambiguous_skills_need_context():
     assert matches('java', 'java для начинающих') and not matches('java', 'погружение в javascript')
     assert matches('c', 'c programming: language foundations') and not matches('c', 'программирование на языке c++')
     assert matches('kafka', 'apache kafka для начинающих') and not matches('kafka', 'kafkaesque stories')
+
+
+def test_course_finder_does_not_require_pandas_or_numpy():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    code = (
+        'import sys; '
+        'from infrastructure.ml.course_finder import CourseFinderService; '
+        'finder = CourseFinderService(); '
+        'assert finder.find_courses("python", "ru"); '
+        'assert "pandas" not in sys.modules and "numpy" not in sys.modules'
+    )
+    proc = subprocess.run([sys.executable, '-c', code], cwd=str(backend_dir), capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_course_cache_is_bounded(monkeypatch):
+    service = make_course_finder(monkeypatch)
+    monkeypatch.setattr(course_finder_module, 'MAX_COURSE_CACHE', 3)
+    for idx in range(6):
+        service.find_courses(f'skill-{idx}', 'en')
+    assert len(service._course_cache) == 3
+
