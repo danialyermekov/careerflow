@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" alt="Demo: the job market with open vacancies, vacancies that match your skills and those one to three skills away, marking a skill in the learning plan, solving a Python task in the browser" width="960">
+  <img src="docs/screenshots/demo.gif" alt="Demo: open vacancies by day in Kazakhstan, Russia and remote, the market of Russia, vacancies that match your skills and those one to three skills away, marking a skill in the learning plan, solving a Python task in the browser" width="960">
 </p>
 
 <p align="center">
@@ -42,6 +42,8 @@ CareerFlow compares the skills you list with the IT vacancies a resident of Kaza
 | Results | Market | Learning plan |
 | --- | --- | --- |
 | ![Results](docs/screenshots/results-overview-desktop.png) | ![Market](docs/screenshots/market-desktop.png) | ![Learning plan](docs/screenshots/plan-desktop.png) |
+| **Home** | **Profession page** | **Python practice** |
+| ![Home](docs/screenshots/landing-desktop.png) | ![Profession page](docs/screenshots/profession-desktop.png) | ![Python practice](docs/screenshots/practice-desktop.png) |
 
 ## How the data is collected
 
