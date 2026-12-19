@@ -26,8 +26,33 @@ def test_lists_postings_open_on_the_latest_day_newest_first_with_filters():
     assert [item['title'] for item in market.get(None, None, 'junior', 0, 20)['items']] == ['Intern', 'Junior Analyst']
     assert market.get(None, 'remote', 'junior', 0, 20)['total'] == 1
     page = market.get(None, None, None, 2, 1)
-    assert page == {'total': 4, 'offset': 2, 'cities': [], 'items': [page['items'][0]]} and page['items'][0]['title'] == 'Junior Analyst'
+    assert page == {'updated': '2026-12-16', 'total': 4, 'sources': {'freehire': 4}, 'with_salary': 0, 'offset': 2,
+                    'cities': [], 'items': [page['items'][0]]} and page['items'][0]['title'] == 'Junior Analyst'
     assert calls == [None]  # cached
+
+
+def test_sources_and_salaries_describe_every_counted_posting_not_the_page():
+    rows = [posting('Hh month', source='hh', salary_min=300, salary_currency='KZT', salary_period='month', days_ago=1),
+            posting('Hourly', salary_max=60, salary_currency='USD', salary_period='hourly', days_ago=2),
+            posting('Hh none', source='hh', days_ago=3, skills=['java', 'go', 'rust']),
+            posting('Other', source='hh', profession='Backend Developer', days_ago=4)]
+    market = MarketVacancies(lambda profession: rows, clock=lambda: 0)
+    facts = {'updated': '2026-12-16', 'total': 4, 'sources': {'hh': 3, 'freehire': 1}, 'with_salary': 2}
+    for offset, limit in ((0, 1), (0, 20), (3, 1), (20, 5)):
+        page = market.get(None, None, None, offset, limit)
+        assert {key: page[key] for key in facts} == facts
+    assert market.get(None, None, None, 0, 1, has_salary=True)['total'] == facts['with_salary']
+    assert market.get(None, None, None, 0, 1, source='hh')['sources'] == {'hh': 3}
+
+    for limit in (1, 20):  # they follow `total`: the postings left by missing_max, not all the filters keep
+        matched = market.match(['sql', 'python'], 'Data Analyst', None, None, 0, limit, missing_max=0)
+        everything = market.match(['sql', 'python'], 'Data Analyst', None, None, 0, limit)
+        assert everything['total'] == sum(everything['sources'].values()) == 3 and everything['updated'] == '2026-12-16'
+        assert matched['total'] == sum(matched['sources'].values()) and matched['total'] < everything['total']
+
+    nothing = market.get(None, None, None, 0, 20, q='no such title')
+    assert (nothing['total'], nothing['sources'], nothing['with_salary'], nothing['updated']) == (0, {}, 0, '2026-12-16')
+    assert MarketVacancies(lambda profession: [], clock=lambda: 0).get(None, None, None, 0, 20)['updated'] is None
 
 
 def test_endpoint(client, monkeypatch):
