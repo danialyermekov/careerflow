@@ -67,6 +67,7 @@ def _matches_any_term(row: dict, terms: list[str]) -> bool:
     return False
 
 
+TOP_MISSING = 10  # skills listed in a match's `top_missing`
 LOADING = Lock()  # one market list is read from the database at a time: Russia's holds about 20,000 postings
 
 
@@ -295,18 +296,22 @@ class MarketVacancies:
         # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.
         scored: list[tuple[dict, int, int, bool]] = []
         counts = {'all': len(rows), 'exact': 0, 'one': 0, 'almost': 0, 'matched': 0}
+        # Over every close posting the filters keep, whatever bucket or page is asked for: how many lack the skill, and
+        # how many lack only it.
+        lacking: Counter = Counter()
+        only_lacking: Counter = Counter()
         for row in rows:
-            raw_skills = row.get('skills') or ()
-            if raw_skills:
-                unique = dict.fromkeys(raw_skills)
-                total_skills = len(unique)
-                matched_count = sum(1 for skill in unique if skill in known)
-            else:
-                total_skills = 0
-                matched_count = 0
+            unique = dict.fromkeys(row.get('skills') or ())
+            total_skills = len(unique)
+            matched_count = sum(1 for skill in unique if skill in known)
             gap = total_skills - matched_count
             matchable = total_skills >= MIN_JOB_SKILLS
             if matchable:
+                if 0 < gap <= ALMOST_MAX_MISSING:
+                    missing = [skill for skill in unique if skill not in known]
+                    lacking.update(missing)
+                    if gap == 1:
+                        only_lacking.update(missing)
                 if gap == 0:
                     counts['exact'] += 1
                     counts['matched'] += 1
@@ -377,6 +382,8 @@ class MarketVacancies:
             'total': len(selected),
             'offset': offset,
             'counts': counts,
+            'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill]}
+                            for skill, count in sorted(lacking.items(), key=lambda pair: (-pair[1], pair[0]))[:TOP_MISSING]],
             'cities': cities,
             'items': items,
         }
