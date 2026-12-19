@@ -13,6 +13,7 @@ import re
 import time
 from collections.abc import Collection, Iterator
 from datetime import datetime
+from hashlib import sha256
 
 import httpx
 
@@ -28,6 +29,7 @@ JOB_URL = 'https://freehire.me/jobs/{slug}'
 PAGE = 100  # the API's maximum
 MAX_PAGES = 20  # per category; Kazakhstan's largest had ~520 tech jobs in December 2026 (~3,800 in 59 pages overall)
 COLLECTED_DIRECTLY = {'himalayas', 'remoteok'}
+MAX_ID = 200  # vacancies.source_id
 SENIORITY = {'intern': 'Intern', 'junior': 'Entry-level', 'middle': 'Mid-level', 'senior': 'Senior',
              'lead': 'Senior', 'staff': 'Senior', 'principal': 'Senior'}
 PERIODS = {'year': 'annual', 'yearly': 'annual', 'annual': 'annual', 'month': 'month', 'monthly': 'month',
@@ -110,7 +112,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
     seniority = enrichment.get('seniority') or job.get('experience_level')
     return Vacancy(
         source=NAME,
-        source_id=slug,
+        source_id=_source_id(slug),
         title=title,
         company=job.get('company') or None,
         url=JOB_URL.format(slug=slug),
@@ -130,6 +132,15 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         salary_period=PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
         published_at=_date(job.get('posted_at')),
     )
+
+
+def _source_id(slug: str) -> str:
+    """The slug, or its start and a hash when it does not fit the column: Russian state postings (trudvsem) carry
+    the employer's full name and run past 400 characters. The same slug always gives the same id."""
+    if len(slug) <= MAX_ID:
+        return slug
+    digest = sha256(slug.encode()).hexdigest()[:32]
+    return f'{slug[:MAX_ID - len(digest) - 1]}-{digest}'
 
 
 # freehire answers a country search with every posting whose region covers the country: a remote job "in India" or

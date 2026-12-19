@@ -1,10 +1,12 @@
 """Write vacancies to careerflow.vacancies and drop the ones no source has listed for a while."""
+import sys
 from collections.abc import Iterable
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DataError
 
 from infrastructure.database import vacancies
 from ingestion.record import Vacancy
@@ -35,7 +37,11 @@ def merge_duplicates(items: Iterable[Vacancy]) -> list[Vacancy]:
 
 def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, partial_column: bool = True) -> int:
     """Insert new postings and refresh stored ones. A posting stored with a text it no longer carries (the texts
-    of sources other than Himalayas are not kept since December 2026) loses it here."""
+    of sources other than Himalayas are not kept since December 2026) loses it here.
+
+    A posting the database refuses (a value too long or out of range) is reported and left out: a run takes over an
+    hour, and one such row used to throw all of it away. Returns the number of rows written."""
+    written = 0
     for start in range(0, len(items), BATCH):
         rows = [_row(item, seen_at) for item in items[start:start + BATCH]]
         if not partial_column:  # 0019_skills_partial not migrated yet: the run stores no partial postings then
@@ -44,8 +50,20 @@ def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, p
         statement = insert(vacancies)
         updated = {column: statement.excluded[column] for column in rows[0]
                    if column not in {'source', 'source_id', 'first_seen_at'}}
-        connection.execute(statement.on_conflict_do_update(index_elements=['source', 'source_id'], set_=updated), rows)
-    return len(items)
+        statement = statement.on_conflict_do_update(index_elements=['source', 'source_id'], set_=updated)
+        try:
+            with connection.begin_nested():
+                connection.execute(statement, rows)
+            written += len(rows)
+        except DataError:
+            for row in rows:
+                try:
+                    with connection.begin_nested():
+                        connection.execute(statement, [row])
+                    written += 1
+                except DataError as error:
+                    print(f"skipped {row['source']} {row['source_id'][:80]}: {str(error.orig).splitlines()[0]}", file=sys.stderr)
+    return written
 
 
 def purge(connection: sa.Connection, now: datetime) -> int:

@@ -167,6 +167,38 @@ class RecordingConnection:
         from sqlalchemy.dialects import postgresql
         self.calls.append((str(statement.compile(dialect=postgresql.dialect())), rows))
 
+    def begin_nested(self):
+        from contextlib import nullcontext
+        return nullcontext()
+
+
+def test_a_posting_the_database_refuses_does_not_lose_the_run(capsys):
+    from sqlalchemy.exc import DataError
+    from dataclasses import replace
+    from ingestion.store import upsert
+    item = himalayas.parse(HIMALAYAS_JOB)
+    assert item
+
+    class Refusing(RecordingConnection):
+        def execute(self, statement, rows=None):
+            if any(row['source_id'] == 'bad' for row in rows or ()):
+                raise DataError('INSERT', {}, Exception('value too long for type character varying(200)'))
+            super().execute(statement, rows)
+
+    connection = Refusing()
+    jobs = [replace(item, source_id=key) for key in ('a', 'bad', 'b')]
+    assert upsert(connection, jobs, datetime(2026, 12, 19, tzinfo=timezone.utc)) == 2  # type: ignore[arg-type]
+    assert [row['source_id'] for _, rows in connection.calls for row in rows] == ['a', 'b']
+    assert 'skipped himalayas bad: value too long' in capsys.readouterr().err
+
+
+def test_a_long_freehire_slug_gets_a_stable_id_that_fits_and_keeps_its_link():
+    slug = 'sistemnyi-administrator-' + 'x' * 380
+    first, again, other = (freehire.parse({**FREEHIRE_JOB, 'public_slug': value}) for value in (slug, slug, slug + 'y'))
+    assert first and again and other
+    assert len(first.source_id) == 200 and first.source_id == again.source_id != other.source_id
+    assert first.url.endswith(slug)
+
 
 def test_upsert_keeps_first_seen_and_refreshes_the_rest():
     from ingestion.store import upsert
