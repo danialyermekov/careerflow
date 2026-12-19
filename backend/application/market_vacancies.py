@@ -64,6 +64,7 @@ def _matches_any_term(row: dict, terms: list[str]) -> bool:
     return False
 
 
+TOP_MISSING = 10  # skills listed in a match's `top_missing`
 LOADING = Lock()  # one market list is read from the database at a time: Russia's holds about 20,000 postings
 
 
@@ -276,6 +277,10 @@ class MarketVacancies:
         known = canonical_skills(skills)
         scored: list[tuple[dict, list[str], list[str], list[str], list[str], bool]] = []
         counts = {'all': len(rows), 'exact': 0, 'one': 0, 'almost': 0, 'matched': 0}
+        # Over every close posting the filters keep, whatever bucket or page is asked for: how many lack the skill, and
+        # how many lack only it.
+        lacking: Counter = Counter()
+        only_lacking: Counter = Counter()
         for row in rows:
             job_skills = list(dict.fromkeys(row.get('skills') or []))
             matched = [skill for skill in job_skills if skill in known]
@@ -285,6 +290,10 @@ class MarketVacancies:
             matchable = len(job_skills) >= MIN_JOB_SKILLS
             if matchable:
                 gap = len(missing)
+                if gap <= ALMOST_MAX_MISSING:
+                    lacking.update(missing)
+                if gap == 1:
+                    only_lacking.update(missing)
                 if gap == 0:
                     counts['exact'] += 1
                     counts['matched'] += 1
@@ -329,6 +338,8 @@ class MarketVacancies:
             'total': len(selected),
             'offset': offset,
             'counts': counts,
+            'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill]}
+                            for skill, count in sorted(lacking.items(), key=lambda pair: (-pair[1], pair[0]))[:TOP_MISSING]],
             'cities': self.cities(
                 profession, place, level, q=q, has_salary=has_salary, source=source,
                 work_format=work_format, published_after=published_after,
