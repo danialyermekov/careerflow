@@ -15,20 +15,57 @@ from datetime import date, datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from domain.postings import STALE_AFTER, distinct_postings, market_day, posted_at
-from infrastructure.database import _open_to, vacancies, vacancy_daily
+from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
+from infrastructure.database import PLACE_CODES, _open_to, list_place_postings, vacancies, vacancy_daily
 
 TOTAL = ''  # the skill value of a profession's own row
 Key = tuple[str, str]  # (profession, skill)
+
+
+def open_on(rows: Iterable[dict], day: date) -> list[dict]:
+    """The postings listed on `day` and not stale then, reposts once."""
+    return distinct_postings(
+        row for row in rows if market_day(row['first_seen_at']) <= day <= market_day(row['last_seen_at'])
+        and market_day(posted_at(row)) >= day - STALE_AFTER)
+
+
+def place_counts(rows: Iterable[dict], day: date) -> dict[str, int]:
+    """Postings of both markets open on `day`, by place: in Kazakhstan, in Russia, or remote and open to either."""
+    places = {'KZ': 'kazakhstan', 'RU': 'russia'}
+    counts = Counter(places.get(row['location_country'] or '', 'remote') for row in open_on(rows, day))
+    return {place: counts[place] for place in PLACE_CODES}
+
+
+def places_by_day(rows: list[dict], today: date) -> list[dict]:
+    """`place_counts` of every day since the oldest stored posting, all marked reconstructed but `today`."""
+    if not rows:
+        return []
+    start = min(market_day(row['first_seen_at']) for row in rows)
+    days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
+    return [{'day': day, **place_counts(rows, day), 'reconstructed': day != today} for day in days]
+
+
+def record_places(connection: sa.Connection, now: datetime, rebuild: bool = False) -> int:
+    """Write today's `place_counts` and those of earlier days that have none. Call it after collecting every market:
+    the postings of a market left out were not seen today and would count as closed. Returns rows written."""
+    today = market_day(now)
+    stored = {row.day for row in connection.execute(
+        sa.select(vacancy_daily.c.day).where(vacancy_daily.c.country.in_(PLACE_CODES.values())).distinct())}
+    written = 0
+    for point in places_by_day(list_place_postings(MARKETS, connection), today):
+        day = point['day']
+        if day != today and day in stored and not rebuild:
+            continue
+        for place, code in PLACE_CODES.items():
+            written += _write(connection, code, day, {(TOTAL, TOTAL): (point[place], 0)}, point['reconstructed'])
+    return written
 
 
 def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
     """(open, new) per (profession, skill) and per (profession, TOTAL) for one day."""
     open_count: Counter = Counter()
     new_count: Counter = Counter()
-    listed = [row for row in rows if market_day(row['first_seen_at']) <= day <= market_day(row['last_seen_at'])
-              and market_day(posted_at(row)) >= day - STALE_AFTER]
-    for row in distinct_postings(listed):
+    for row in open_on(rows, day):
         first = market_day(row['first_seen_at'])
         keys = [(row['profession'], TOTAL)] + [(row['profession'], skill) for skill in dict.fromkeys(row['skills'] or ())]
         open_count.update(keys)

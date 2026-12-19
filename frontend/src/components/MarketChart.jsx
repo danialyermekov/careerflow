@@ -24,18 +24,19 @@ const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalay
 
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 // `notes` mark days when counts jump for a reason other than the market (a new source, new counting rules).
-// `detail` is one more sentence under the chart, after the day the history starts.
-export default function MarketChart({ series, title, countedSince, notes = [], detail = '' }) {
+// With `parts` ([{ key, label }], bottom first) the chart stacks point[key] of each part up to `open`, from zero, and a
+// legend gives every part's number for the day shown. `detail` replaces the note on how the history was counted.
+export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '' }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
   if (!series?.length) return <figure className={styles.chart}><figcaption>{title}</figcaption><p className={styles.empty}>{text.chartEmpty}</p></figure>
   const values = series.map(point => point.open)
   const max = Math.max(...values)
-  const min = Math.min(...values)
+  const min = parts ? 0 : Math.min(...values)
   // Small margin so flat or gently sloping lines stay proportional, mirroring CLI charts.py.
   const low = max > min ? Math.max(0, Math.floor(min * 0.94)) : Math.max(0, min - 5)
-  const high = max > min ? Math.max(low + 1, Math.ceil(max * 1.04)) : max + 5
+  const high = parts ? Math.max(1, max) : max > min ? Math.max(low + 1, Math.ceil(max * 1.04)) : max + 5
   const span = high - low || 1
   const mid = Math.round((max + min) / 2)
   const x = index => series.length === 1 ? WIDTH / 2 : PAD.left + index * (WIDTH - PAD.left - PAD.right) / (series.length - 1)
@@ -48,6 +49,12 @@ export default function MarketChart({ series, title, countedSince, notes = [], d
     const bottom = HEIGHT - PAD.bottom
     return `${path(points)} L${x(last).toFixed(1)},${bottom} L${x(first).toFixed(1)},${bottom} Z`
   }
+  const bands = (parts || []).map((part, order) => {
+    const upTo = (item, count) => parts.slice(0, count).reduce((sum, { key }) => sum + item[key], 0)
+    const top = series.map((item, index) => [index, upTo(item, order + 1)])
+    const bottom = series.map((item, index) => [index, upTo(item, order)]).reverse()
+    return { ...part, d: `${path(top)} ${path(bottom).replace('M', 'L')} Z` }
+  })
   const firstCounted = series.findIndex(point => !point.reconstructed)
   const split = firstCounted === -1 ? series.length - 1 : firstCounted
   const rebuilt = series.slice(0, split + 1).map((point, index) => [index, point.open])
@@ -75,7 +82,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], d
   const yBot = HEIGHT - PAD.bottom
   const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => note.kind === 'rules' ? text.chartNoteRules : text.chartNoteSource(SOURCE_NAMES[note.source] || note.source)
+  const noteText = note => note.kind === 'rules' ? text.chartNoteRules : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(SOURCE_NAMES[note.source] || note.source)
 
   return (
     <figure className={styles.chart}>
@@ -92,14 +99,16 @@ export default function MarketChart({ series, title, countedSince, notes = [], d
         <div className={styles.plotCol}>
           <div className={styles.plot}>
             <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" tabIndex={0}
-              aria-label={`${title}. ${series.map(item => text.chartPoint(formatDay(item.day, lang), item.open)).join('; ')}`}
+              aria-label={`${title}. ${series.map(item => [text.chartPoint(formatDay(item.day, lang), item.open),
+                ...(parts || []).map(part => `${part.label} ${item[part.key]}`)].join(', ')).join('; ')}`}
               onMouseMove={pick} onMouseLeave={() => setActive(null)} onKeyDown={onKey} onBlur={() => setActive(null)}>
               <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yTop} y2={yTop} vectorEffect="non-scaling-stroke" />
               <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yMid} y2={yMid} vectorEffect="non-scaling-stroke" />
               <line className={styles.base} x1={PAD.left} x2={WIDTH - PAD.right} y1={yBot} y2={yBot} vectorEffect="non-scaling-stroke" />
-              {counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
-              {rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
-              {counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
+              {bands.map(band => <path key={band.key} className={`${styles.band} ${styles[band.key]}`} d={band.d} vectorEffect="non-scaling-stroke" />)}
+              {!parts && counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
+              {!parts && rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
+              {!parts && counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
               {marks.map(note => <line key={`${note.day}-${note.kind}-${note.source}`} className={styles.noteLine}
                 x1={x(note.index)} x2={x(note.index)} y1={yTop} y2={yBot} vectorEffect="non-scaling-stroke" />)}
               <line className={styles.cursor} x1={x(shown)} x2={x(shown)} y1={yTop} y2={yBot} vectorEffect="non-scaling-stroke" />
@@ -113,11 +122,14 @@ export default function MarketChart({ series, title, countedSince, notes = [], d
           </div>
         </div>
       </div>
+      {parts && <ul className={styles.legend}>{parts.map(part => <li key={part.key}>
+        <span className={`${styles.swatch} ${styles[part.key]}`} aria-hidden="true" />{part.label} <strong>{formatCount(point[part.key], lang)}</strong>
+      </li>)}</ul>}
       {marks.length > 0 && <ul className={styles.notes}>{marks.map(note =>
         <li key={`${note.day}-${note.kind}-${note.source}`}>
           <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
         </li>)}</ul>}
-      {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), series.some(item => item.reconstructed) && text.chartReconstructed, detail].filter(Boolean).join(' · ')}</p>}
+      {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), detail || (series.some(item => item.reconstructed) && text.chartReconstructed)].filter(Boolean).join(' · ')}</p>}
     </figure>
   )
 }
