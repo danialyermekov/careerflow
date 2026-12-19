@@ -157,6 +157,11 @@ def _skills(rows: list[dict], first: date, last: date, first_total: int, last_to
     return sorted(result, key=lambda row: (-row['share'], row['skill']))[:SKILLS_TOP]
 
 
+# Counting a filtered view loads every posting of a market (about 20,000 in Russia). One at a time across markets:
+# several at once neared the host's 512 MB, and a repeated request finds the first one's result in the cache.
+BUILDING = Lock()
+
+
 class MarketHistory:
     """`get(profession, days, place, level)` built from the loaders, kept for CACHE_SECONDS per arguments.
 
@@ -175,12 +180,21 @@ class MarketHistory:
         self._lock = Lock()
         self._cache: dict[tuple, tuple[float, dict]] = {}
 
-    def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
-        key = (profession, days, place, level)
+    def _cached(self, key: tuple) -> dict | None:
         with self._lock:
             cached = self._cache.get(key)
-            if cached and cached[0] > self._clock():
-                return cached[1]
+            return cached[1] if cached and cached[0] > self._clock() else None
+
+    def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
+        key = (profession, days, place, level)
+        if (cached := self._cached(key)) is not None:
+            return cached
+        with BUILDING:
+            if (cached := self._cached(key)) is not None:
+                return cached
+            return self._build(key, profession, days, place, level)
+
+    def _build(self, key: tuple, profession: str | None, days: int, place: str | None, level: str | None) -> dict:
         today = self._today()
         since = today - timedelta(days=days - 1)
         if (place or level) and self._load_postings is not None:
@@ -204,10 +218,15 @@ class MarketHistory:
     ) -> dict:
         """Daily open counts and shares per skill from `vacancy_daily` (or postings when filtered by place/level)."""
         key = ('skills_history', profession, days, place, level, skills_filter, limit)
-        with self._lock:
-            cached = self._cache.get(key)
-            if cached and cached[0] > self._clock():
-                return cached[1]
+        if (cached := self._cached(key)) is not None:
+            return cached
+        with BUILDING:
+            if (cached := self._cached(key)) is not None:
+                return cached
+            return self._build_skills(key, profession, days, skills_filter, limit, place, level)
+
+    def _build_skills(self, key: tuple, profession: str | None, days: int, skills_filter: tuple[str, ...], limit: int,
+                      place: str | None, level: str | None) -> dict:
         today = self._today()
         since = today - timedelta(days=days - 1)
         if (place or level) and self._load_postings is not None:

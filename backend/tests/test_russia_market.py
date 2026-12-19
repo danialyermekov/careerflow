@@ -65,3 +65,37 @@ def test_saved_search_filters_keep_the_market():
     assert MarketVacancyFilters().country == 'KZ'
     with pytest.raises(ValidationError):
         MarketVacancyFilters(country='RU', eligibility='kz')
+
+
+def test_a_profession_is_taken_from_the_loaded_market_without_another_read():
+    from datetime import datetime, timezone
+    from application.market_vacancies import MarketVacancies
+    seen = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    rows = [{'profession': name, 'first_seen_at': seen, 'last_seen_at': seen} for name in ('QA Engineer', 'Data Analyst')]
+    loads, clock = [], [0.0]
+    market = MarketVacancies(lambda profession: loads.append(profession) or rows, 'RU', clock=lambda: clock[0])
+    assert len(market.open_postings(None)) == 2
+    part = market.open_postings('Data Analyst')
+    assert [row['profession'] for row in part] == ['Data Analyst'] and part[0] is rows[1]
+    assert market.open_postings('Data Analyst') is part and loads == [None]
+    clock[0] = 10 ** 6  # the part expires with the market it was taken from
+    market.open_postings('Data Analyst')
+    assert loads == [None, 'Data Analyst']
+
+
+def test_simultaneous_requests_count_a_filtered_market_once():
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+    from application.market_history import MarketHistory
+    loads = []
+
+    def load(since):
+        loads.append(since)
+        time.sleep(0.05)
+        return []
+
+    market = MarketHistory(lambda profession, since: ([], [], {}), lambda: date(2026, 12, 19), load_postings=load, country='RU')
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: market.get(None, 30, 'country'), range(4)))
+    assert len(loads) == 1 and all(result is results[0] for result in results)
