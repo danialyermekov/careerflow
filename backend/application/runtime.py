@@ -37,7 +37,7 @@ class Runtime:
             return self.instances[name]
 
     def fill_courses_in_background(self, skills: list[str], lang: str, store: bool) -> Thread | None:
-        """Find courses for `skills` off the request path; loading the course catalog takes a minute on a small host.
+        """Find courses for `skills` off the request path; loading the course catalog takes seconds on a small host.
 
         With `store`, the courses are written to careerflow.skill_courses so later requests read them. Skills already
         being filled are skipped. Returns the thread, or None when there was nothing new to fill."""
@@ -65,12 +65,15 @@ class Runtime:
         return thread
 
     def warm_up_in_background(self) -> Thread:
-        """Prime live market profiles off the request path; legacy 2023 models and course catalog stay lazy."""
+        """Prime live market profiles, then the course catalog, off the request path; legacy 2023 models stay lazy.
+
+        The catalog goes last: it takes seconds on a small host, and the first course request would wait for it."""
         def load() -> None:
             self.get('llm')
             market = self.get('market')
             if market is not None:
                 market.get()
+            self.get('course_finder')
 
         thread = Thread(target=load, name='runtime-warm-up', daemon=True)
         self._warm_up_thread = thread

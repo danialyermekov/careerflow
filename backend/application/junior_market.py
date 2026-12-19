@@ -41,7 +41,7 @@ def junior_market(rows: Iterable[dict], country: str, include_one_to_three: bool
                        'one_to_three': sum(row.get('experience') == '1-3' for row in current)},
         'professions': professions,
         'skills': [{'skill': skill, 'share': round(count / len(juniors), 3)}
-                   for skill, count in skills.most_common(SKILLS_SHOWN)],
+                   for skill, count in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))[:SKILLS_SHOWN]],
         'companies': [{'company': row['company'], 'open': row['open']} for row in companies],
         'salary': salary_summary(juniors),
     }
