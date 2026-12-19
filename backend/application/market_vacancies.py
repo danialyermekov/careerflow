@@ -7,6 +7,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
+from threading import Lock
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
@@ -63,6 +64,9 @@ def _matches_any_term(row: dict, terms: list[str]) -> bool:
     return False
 
 
+LOADING = Lock()  # one market list is read from the database at a time: Russia's holds about 20,000 postings
+
+
 class MarketVacancies:
     def __init__(self, load: Callable[[str | None], list[dict]], country: str = 'KZ',
                  clock: Callable[[], float] = time.monotonic,
@@ -72,9 +76,26 @@ class MarketVacancies:
 
     def open_postings(self, profession: str | None) -> list[dict]:
         """Postings seen on the latest collected day, newest first; cached for CACHE_SECONDS."""
-        cached = self._cache.get(profession)
-        if cached and self.clock() - cached[0] < CACHE_SECONDS:
-            return cached[1]
+        cached = self._cached(profession)
+        if cached is not None:
+            return cached
+        with LOADING:
+            cached = self._cached(profession)
+            return cached if cached is not None else self._read(profession)
+
+    def _cached(self, profession: str | None) -> list[dict] | None:
+        """The cached list, or the profession's part of the cached whole market, which shares its rows."""
+        for key in dict.fromkeys((profession, None)):
+            cached = self._cache.get(key)
+            if cached and self.clock() - cached[0] < CACHE_SECONDS:
+                if key == profession:
+                    return cached[1]
+                part = [row for row in cached[1] if row['profession'] == profession]
+                self._cache[profession] = (cached[0], part)
+                return part
+        return None
+
+    def _read(self, profession: str | None) -> list[dict]:
         rows = self.load(profession)
         latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
         current = [row for row in rows if market_day(row['last_seen_at']) == latest]
