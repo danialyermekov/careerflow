@@ -73,7 +73,7 @@ def test_market_salaries_keeps_the_fields_the_cli_reads(client, monkeypatch):
         salary_posting(2000) for _ in range(MIN_SAMPLE)])
     monkeypatch.setattr(vacancy_routes.market_vacancies, '_cache', {})
     body = client.get('/market/salaries', params={'profession': 'Data Analyst', 'place': 'remote'}).json()
-    assert not missing(SALARIES, body)
+    assert not missing(SALARIES | {'updated'}, body)
     assert body['groups'] and not missing(SALARY_GROUP, body['groups'][0])
 
 
@@ -86,7 +86,10 @@ def test_market_vacancies_keeps_the_fields_and_filters_the_cli_uses(client, monk
     response = client.get('/market/vacancies', params=params)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert not missing(VACANCIES, body)
+    assert not missing(VACANCIES | {'updated', 'sources', 'with_salary'}, body)
+    match = client.post('/market/vacancies/match', json={'skills': ['sql', 'python'], 'limit': 1})
+    assert match.status_code == 200, match.text
+    assert not missing({'updated', 'sources', 'with_salary'}, match.json())
     for level in ('junior', 'junior-1-3', 'middle', 'senior', 'lead'):
         assert client.get('/market/vacancies', params={'level': level}).status_code == 200
     assert client.get('/market/vacancies', params={'city': 'astana', 'work_format': 'office'}).status_code == 200

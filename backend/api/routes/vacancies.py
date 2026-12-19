@@ -284,10 +284,12 @@ def market_salaries(
 ):
     """Monthly salaries stated in a profession's open postings, per currency with enough postings to summarise."""
     try:
-        rows = _postings(country).open_postings(profession)
+        postings = _postings(country)
+        rows = postings.open_postings(profession)
         if place or level:
             rows = segment(rows, country, profession, place, level)
-        return {'country': country, 'profession': profession, 'place': place, 'level': level, **salary_summary(rows)}
+        return {'country': country, 'profession': profession, 'place': place, 'level': level,
+                'updated': postings.updated(profession), **salary_summary(rows)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market salaries', error)
         raise HTTPException(503, 'Salaries are unavailable right now.') from None

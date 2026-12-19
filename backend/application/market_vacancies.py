@@ -117,6 +117,11 @@ class MarketVacancies:
             cached = self._cached(profession)
             return cached if cached is not None else self._read(profession)
 
+    def updated(self, profession: str | None) -> str | None:
+        """The day the open postings were collected on; None when there are none. They all share it (see _read)."""
+        rows = self.open_postings(profession)
+        return market_day(rows[0]['last_seen_at']).isoformat() if rows else None
+
     def _prune_cache(self, now: float) -> None:
         expired = [k for k, (stamp, _) in list(self._cache.items()) if now - stamp >= CACHE_SECONDS
                    and not (k is None and self.version)]  # the whole market is checked or replaced, not dropped
@@ -216,7 +221,7 @@ class MarketVacancies:
             rows = [row for row in rows
                     if query in (row.get('title') or '').lower() or query in (row.get('company') or '').lower()]
         if has_salary:
-            rows = [row for row in rows if (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0]
+            rows = [row for row in rows if _states_salary(row)]
         if source:
             rows = [row for row in rows if row.get('source') == source]
         if city:
@@ -326,7 +331,7 @@ class MarketVacancies:
             exclude=exclude, min_salary=min_salary,
         )
         new_cutoff = _aware(new_since) if new_since is not None else None
-        return {'total': len(rows), 'offset': offset, 'cities': cities, 'items': [
+        return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
@@ -454,7 +459,9 @@ class MarketVacancies:
                 **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {}),
             })
         return {
+            'updated': self.updated(profession),
             'total': len(selected),
+            **_facts(entry[0] for entry in selected),
             'offset': offset,
             'counts': counts,
             'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill],
@@ -463,6 +470,21 @@ class MarketVacancies:
             'cities': cities,
             'items': items,
         }
+
+
+def _states_salary(row: dict) -> bool:
+    return (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0
+
+
+def _facts(rows: Iterable[dict]) -> dict:
+    """Sources and stated salaries of everything `total` counts, not of the returned page. `with_salary` agrees with
+    the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay."""
+    sources: Counter = Counter()
+    with_salary = 0
+    for row in rows:
+        sources[row.get('source') or 'unknown'] += 1
+        with_salary += _states_salary(row)
+    return {'sources': dict(sources.most_common()), 'with_salary': with_salary}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:
