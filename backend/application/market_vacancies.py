@@ -14,6 +14,7 @@ from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBL
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
 
 CACHE_SECONDS = 600
+MAX_CACHE_ENTRIES = 64
 SKILLS_SHOWN = 6
 CURRENCY_TO_KZT: dict[str, float] = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
 _ANNUAL_PERIODS = frozenset({'annual', 'year', 'yearly'})
@@ -83,16 +84,29 @@ class MarketVacancies:
             cached = self._cached(profession)
             return cached if cached is not None else self._read(profession)
 
+    def _prune_cache(self, now: float) -> None:
+        expired = [k for k, (stamp, _) in self._cache.items() if now - stamp >= CACHE_SECONDS]
+        for k in expired:
+            del self._cache[k]
+        while len(self._cache) >= MAX_CACHE_ENTRIES:
+            victim = next((k for k in self._cache if k is not None), next(iter(self._cache)))
+            del self._cache[victim]
+
     def _cached(self, profession: str | None) -> list[dict] | None:
         """The cached list, or the profession's part of the cached whole market, which shares its rows."""
+        now = self.clock()
         for key in dict.fromkeys((profession, None)):
             cached = self._cache.get(key)
-            if cached and self.clock() - cached[0] < CACHE_SECONDS:
+            if cached is None:
+                continue
+            if now - cached[0] < CACHE_SECONDS:
                 if key == profession:
                     return cached[1]
                 part = [row for row in cached[1] if row['profession'] == profession]
+                self._prune_cache(now)
                 self._cache[profession] = (cached[0], part)
                 return part
+            self._cache.pop(key, None)
         return None
 
     def _read(self, profession: str | None) -> list[dict]:
@@ -100,7 +114,9 @@ class MarketVacancies:
         latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
         current = [row for row in rows if market_day(row['last_seen_at']) == latest]
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
-        self._cache[profession] = (self.clock(), current)
+        now = self.clock()
+        self._prune_cache(now)
+        self._cache[profession] = (now, current)
         return current
 
     def _filtered(
