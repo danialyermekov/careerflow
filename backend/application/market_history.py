@@ -27,6 +27,7 @@ from ingestion.history import TOTAL
 SKILLS_TOP = 15
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
 CACHE_SECONDS = 1800
+MAX_CACHE_ENTRIES = 128
 
 
 PLACES = ('country', 'remote')
@@ -286,9 +287,25 @@ class MarketHistory:
         self._cache: dict[tuple, tuple[float, dict]] = {}
 
     def _cached(self, key: tuple) -> dict | None:
+        now = self._clock()
         with self._lock:
             cached = self._cache.get(key)
-            return cached[1] if cached and cached[0] > self._clock() else None
+            if cached is None:
+                return None
+            if cached[0] > now:
+                return cached[1]
+            self._cache.pop(key, None)
+            return None
+
+    def _store(self, key: tuple, result: dict) -> None:
+        now = self._clock()
+        with self._lock:
+            expired = [k for k, (exp, _) in self._cache.items() if exp <= now]
+            for k in expired:
+                del self._cache[k]
+            while len(self._cache) >= MAX_CACHE_ENTRIES and key not in self._cache:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[key] = (now + CACHE_SECONDS, result)
 
     def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
         key = (profession, days, place, level)
@@ -308,8 +325,7 @@ class MarketHistory:
         else:
             totals, skills, snapshot = self._load(profession, since)
         result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None)
-        with self._lock:
-            self._cache[key] = (self._clock() + CACHE_SECONDS, result)
+        self._store(key, result)
         return result
 
     def skills_history(
@@ -347,8 +363,7 @@ class MarketHistory:
             limit=limit,
             sources_since=self._load_sources() if self._load_sources else None,
         )
-        with self._lock:
-            self._cache[key] = (self._clock() + CACHE_SECONDS, result)
+        self._store(key, result)
         return result
 
 
