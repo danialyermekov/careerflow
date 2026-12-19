@@ -140,6 +140,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
+sa.Index('ix_vacancies_last_seen', vacancies.c.last_seen_at.desc())
 
 # Market history: vacancies open on each day and first seen that day, per profession and required skill.
 # Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
