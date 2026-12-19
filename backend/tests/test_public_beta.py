@@ -88,9 +88,10 @@ def test_bad_tokens_never_fall_back_to_guest(client, identities, header):
 
 @pytest.mark.parametrize('token', ['malformed-token', 'expired-token', 'wrong-signature'])
 def test_supabase_verification_rejects_invalid_tokens(monkeypatch, token):
+    auth.clear_token_cache()
     transport = Mock()
     transport.get.return_value = httpx.Response(401)
-    monkeypatch.setattr(auth.httpx, 'Client', Mock(return_value=Mock(__enter__=Mock(return_value=transport), __exit__=Mock(return_value=False))))
+    monkeypatch.setattr(auth.httpx, 'Client', Mock(return_value=transport))
     monkeypatch.setattr(auth, 'SUPABASE_URL', 'https://test.supabase.co')
     monkeypatch.setattr(auth, 'SUPABASE_PUBLISHABLE_KEY', 'public-key')
     with pytest.raises(HTTPException) as error:
@@ -99,9 +100,10 @@ def test_supabase_verification_rejects_invalid_tokens(monkeypatch, token):
     assert transport.get.call_args.kwargs['headers']['Authorization'] == f'Bearer {token}'
 
 def test_verified_identity_comes_only_from_auth_response(monkeypatch):
+    auth.clear_token_cache()
     transport = Mock()
     transport.get.return_value = httpx.Response(200, json={'id': A, 'user_metadata': {'name': 'Verified'}})
-    monkeypatch.setattr(auth.httpx, 'Client', Mock(return_value=Mock(__enter__=Mock(return_value=transport), __exit__=Mock(return_value=False))))
+    monkeypatch.setattr(auth.httpx, 'Client', Mock(return_value=transport))
     monkeypatch.setattr(auth, 'SUPABASE_URL', 'https://test.supabase.co')
     monkeypatch.setattr(auth, 'SUPABASE_PUBLISHABLE_KEY', 'public-key')
     assert auth.verify_access_token('opaque-token') == {'id': A, 'display_name': 'Verified'}
