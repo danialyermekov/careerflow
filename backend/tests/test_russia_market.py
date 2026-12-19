@@ -99,3 +99,25 @@ def test_simultaneous_requests_count_a_filtered_market_once():
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(lambda _: market.get(None, 30, 'country'), range(4)))
     assert len(loads) == 1 and all(result is results[0] for result in results)
+
+
+def test_top_missing_skills_cover_every_close_posting_not_the_page_asked_for():
+    from datetime import datetime, timezone
+    from application.market_vacancies import MarketVacancies
+    seen = datetime(2026, 12, 19, tzinfo=timezone.utc)
+
+    def posting(number, skills):
+        return {'source': 'freehire', 'source_id': str(number), 'title': f'Data Analyst {number}', 'company': f'Acme {number}',
+                'url': f'https://example.com/{number}', 'profession': 'Data Analyst', 'skills': skills, 'nice_skills': [],
+                'is_remote': False, 'worldwide': False, 'location_country': 'RU', 'eligible_countries': [],
+                'first_seen_at': seen, 'last_seen_at': seen}
+
+    rows = [posting(1, ['python', 'sql', 'docker']), posting(2, ['python', 'sql', 'docker']),
+            posting(3, ['python', 'sql', 'airflow', 'docker']), posting(4, ['python', 'sql']),
+            posting(5, ['java', 'kafka', 'spring', 'redis', 'go', 'rust'])]  # too far: says nothing about the next skill
+    market = MarketVacancies(lambda profession: rows, 'RU')
+    expected = [{'skill': 'docker', 'count': 3, 'only_missing': 2}, {'skill': 'airflow', 'count': 1, 'only_missing': 0}]
+    for bucket, limit in (('all', 1), ('exact', 20)):
+        result = market.match(['python', 'sql'], None, None, None, 0, limit, bucket=bucket)
+        assert result['top_missing'] == expected
+    assert result['counts'] == {'all': 5, 'exact': 1, 'one': 2, 'almost': 1, 'matched': 4}
