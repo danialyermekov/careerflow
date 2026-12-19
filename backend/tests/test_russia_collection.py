@@ -228,3 +228,34 @@ def test_without_the_partial_column_the_store_drops_it():
     assert 'skills_partial' not in connection.rows[0]
     upsert(connection, [item], datetime(2026, 12, 19, tzinfo=timezone.utc))  # type: ignore[arg-type,list-item]
     assert connection.rows[0]['skills_partial'] is False
+
+
+def test_postings_hh_refuses_to_open_are_kept_with_snippet_skills_and_the_run_stops_asking(monkeypatch):
+    monkeypatch.setattr(hh, 'ROLES', ('96',))
+    calls = []
+    snippet = {'requirement': 'Python и PostgreSQL'}
+
+    def handler(request):
+        if request.url.path == '/vacancies':
+            return httpx.Response(200, json={'found': 8, 'pages': 1, 'items': [ru_item(str(n), snippet=snippet) for n in range(8)]})
+        if request.url.path == '/vacancies/0':
+            return httpx.Response(200, json={'description': '<p>Python, Django</p>', 'key_skills': []})
+        return httpx.Response(403)
+
+    deferred: Counter = Counter()
+    jobs = [hh.parse(item) for item in hh.fetch(api_for(handler, calls), countries=('RU',), deferred=deferred, partial=True)]
+    assert [job.skills_partial for job in jobs if job] == [False] + [True] * 7 and deferred == Counter({'RU': 7})
+    opened = [request for request in calls if request.url.path != '/vacancies']
+    assert len(opened) == 1 + hh.MAX_REFUSED
+
+
+def test_a_dropped_connection_to_hh_is_retried():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) < 3:
+            raise httpx.ReadTimeout('timed out')
+        return httpx.Response(200, json={'found': 0})
+
+    assert api_for(handler, []).get('/vacancies').json() == {'found': 0} and len(attempts) == 3

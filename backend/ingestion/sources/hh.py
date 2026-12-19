@@ -46,6 +46,7 @@ ROLES = ('96', '160', '156', '165', '164', '10', '150', '148', '124', '113', '11
 EXPERIENCE = ('noExperience', 'between1And3', 'between3And6', 'moreThan6')
 RECENT = timedelta(days=30)  # a search still too deep by experience is split by publication time, newest month first
 MIN_WINDOW = timedelta(hours=1)  # narrower windows are not split further
+MAX_REFUSED = 5  # full postings hh refuses in a row before the run stops asking for them
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
 # The level a title states wins over the one read from required experience: hh files a "Senior Data Analyst"
 # asking for 3-6 years under the same experience as a middle one.
@@ -69,7 +70,13 @@ class Client:
 
     def get(self, path: str, params: dict | None = None, host: str = HOST) -> httpx.Response:
         for attempt in range(3):
-            response = self._client.get(f'{API}{path}', params={**(params or {}), 'host': host}, headers=self._headers)
+            try:
+                response = self._client.get(f'{API}{path}', params={**(params or {}), 'host': host}, headers=self._headers)
+            except httpx.TransportError:  # a dropped connection or a timeout
+                if attempt == 2:
+                    raise
+                self._sleep(5 * (attempt + 1))
+                continue
             self._sleep(self._pause)
             if response.status_code != 429 and response.status_code < 500:
                 break
@@ -132,9 +139,11 @@ def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counte
 
     At most `new_limit` postings are read in full per run (a first run over Russia meets tens of thousands); the
     rest are counted in `deferred` by country and read by the next runs, newest first. With `partial` they are still
-    yielded, marked `_partial`, with skills from the search snippet: the counts stay whole while the texts are read."""
+    yielded, marked `_partial`, with skills from the search snippet: the counts stay whole while the texts are read.
+    So are postings hh refuses to open; after MAX_REFUSED in a row the run stops opening postings."""
     stored = stored or {}
     budget = new_limit
+    refused = 0
     for country in countries:
         for item in search(api, country):
             if item.get('archived'):
@@ -156,7 +165,19 @@ def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counte
                 continue
             if budget is not None:
                 budget -= 1
-            detail = api.get(f'/vacancies/{item["id"]}', host=HOSTS[country])
+            try:
+                detail = api.get(f'/vacancies/{item["id"]}', host=HOSTS[country])
+            except httpx.HTTPError:
+                if not partial:
+                    raise
+                refused += 1
+                if refused >= MAX_REFUSED:
+                    budget = 0
+                if deferred is not None:
+                    deferred[country] += 1
+                yield {**item, '_partial': True}
+                continue
+            refused = 0
             if detail.status_code == 404:
                 continue
             yield {**item, **detail.json()}

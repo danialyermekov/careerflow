@@ -30,8 +30,9 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     # hh reads a new posting in full once (about half a second each), at most 6,000 a run: the first runs over
-    # Russia take most of this, later runs only the day's new postings.
-    timeout-minutes: 150
+    # Russia take over an hour, later runs only the day's new postings. Reading everything at once (hh_new_limit 0)
+    # takes about two and a half hours for both markets; GitHub's own limit is six.
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
