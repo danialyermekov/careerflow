@@ -218,6 +218,10 @@ def test_without_the_partial_column_the_store_drops_it():
         def execute(self, statement, rows=None):
             self.rows = rows
 
+        def begin_nested(self):
+            from contextlib import nullcontext
+            return nullcontext()
+
     item = hh.parse({**ru_item('9'), '_skills': (('python',), ())})
     connection = Recording()
     upsert(connection, [item], datetime(2026, 12, 19, tzinfo=timezone.utc), partial_column=False)  # type: ignore[arg-type,list-item]

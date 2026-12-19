@@ -91,6 +91,8 @@ def fresh_history(monkeypatch):
     history = MarketHistory(lambda profession, since: database.list_market('KZ', profession, since),
                             lambda: database.now().date())
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
+    # These tests count yesterday and today; the day the counting rules changed must not fall between them.
+    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
 
 
 def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
