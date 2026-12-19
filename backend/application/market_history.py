@@ -28,6 +28,10 @@ SKILLS_TOP = 15
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
 CACHE_SECONDS = 1800
 MAX_CACHE_ENTRIES = 128
+# The market page asks for the history and the skill history of one filter together. Their shared counts are kept just
+# long enough for the second request, and few at a time: each holds a row per skill and day.
+COUNTS_SECONDS = 120
+MAX_COUNTS = 4
 
 
 PLACES = ('country', 'remote')
@@ -285,6 +289,7 @@ class MarketHistory:
         self._clock = clock
         self._lock = Lock()
         self._cache: dict[tuple, tuple[float, dict]] = {}
+        self._counts: dict[tuple, tuple[float, tuple[list[dict], list[dict], dict]]] = {}
 
     def _cached(self, key: tuple) -> dict | None:
         now = self._clock()
@@ -316,14 +321,27 @@ class MarketHistory:
                 return cached
             return self._build(key, profession, days, place, level)
 
-    def _build(self, key: tuple, profession: str | None, days: int, place: str | None, level: str | None) -> dict:
+    def _tables(self, profession: str | None, days: int, place: str | None,
+                level: str | None) -> tuple[list[dict], list[dict], dict]:
+        """The (totals, skills, snapshot) both histories are built from. Call with BUILDING held; do not change them."""
         today = self._today()
         since = today - timedelta(days=days - 1)
-        if (place or level) and self._load_postings is not None:
-            rows = segment(self._load_postings(since), self._country, profession, place, level)
-            totals, skills, snapshot = counted_tables(rows, self._country, since, today)
-        else:
-            totals, skills, snapshot = self._load(profession, since)
+        if not (place or level) or self._load_postings is None:
+            return self._load(profession, since)
+        now = self._clock()
+        self._counts = {key: entry for key, entry in self._counts.items() if entry[0] > now}
+        key = (today, profession, days, place, level)
+        if key in self._counts:
+            return self._counts[key][1]
+        rows = segment(self._load_postings(since), self._country, profession, place, level)
+        tables = counted_tables(rows, self._country, since, today)
+        while len(self._counts) >= MAX_COUNTS:
+            del self._counts[next(iter(self._counts))]
+        self._counts[key] = (self._clock() + COUNTS_SECONDS, tables)
+        return tables
+
+    def _build(self, key: tuple, profession: str | None, days: int, place: str | None, level: str | None) -> dict:
+        totals, skills, snapshot = self._tables(profession, days, place, level)
         result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None)
         self._store(key, result)
         return result
@@ -348,13 +366,7 @@ class MarketHistory:
 
     def _build_skills(self, key: tuple, profession: str | None, days: int, skills_filter: tuple[str, ...], limit: int,
                       place: str | None, level: str | None) -> dict:
-        today = self._today()
-        since = today - timedelta(days=days - 1)
-        if (place or level) and self._load_postings is not None:
-            rows = segment(self._load_postings(since), self._country, profession, place, level)
-            totals, skill_rows, _ = counted_tables(rows, self._country, since, today)
-        else:
-            totals, skill_rows, _ = self._load(profession, since)
+        totals, skill_rows, _ = self._tables(profession, days, place, level)
         result = build_skills_history(
             totals,
             skill_rows,

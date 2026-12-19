@@ -1,4 +1,4 @@
-"""Startup warm-up primes live market profiles while keeping legacy models and course catalog lazy."""
+"""Startup warm-up primes live market profiles and then the course catalog, while legacy models stay lazy."""
 from fastapi.testclient import TestClient
 
 import main
@@ -6,12 +6,12 @@ from application.market_profiles import ProfessionProfile
 from application.runtime import Runtime
 
 
-def test_warm_up_loads_only_lightweight_live_services(monkeypatch):
+def test_warm_up_loads_live_services_and_the_catalog_last(monkeypatch):
     loaded = []
     runtime = Runtime()
     monkeypatch.setattr(runtime, 'get', loaded.append)
     runtime.warm_up_in_background().join(timeout=5)
-    assert loaded == ['llm', 'market']
+    assert loaded == ['llm', 'market', 'course_finder']
 
 
 def test_startup_warms_up_only_when_enabled(monkeypatch):
@@ -26,7 +26,7 @@ def test_startup_warms_up_only_when_enabled(monkeypatch):
     assert started == [True]
 
 
-def test_warm_up_primes_market_without_loading_legacy_models_or_course_finder():
+def test_warm_up_primes_market_without_loading_legacy_models():
     class Market:
         def __init__(self):
             self.calls = 0
@@ -37,7 +37,7 @@ def test_warm_up_primes_market_without_loading_legacy_models_or_course_finder():
 
     runtime = Runtime()
     market = Market()
-    runtime.instances = {'market': market}
+    runtime.instances = {'market': market, 'course_finder': object()}
     runtime.warm_up_in_background().join(timeout=5)
     assert market.calls == 1
-    assert set(runtime.instances) == {'llm', 'market'}
+    assert set(runtime.instances) == {'llm', 'market', 'course_finder'}

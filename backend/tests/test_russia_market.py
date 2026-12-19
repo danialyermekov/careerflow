@@ -121,3 +121,50 @@ def test_top_missing_skills_cover_every_close_posting_not_the_page_asked_for():
         result = market.match(['python', 'sql'], None, None, None, 0, limit, bucket=bucket)
         assert result['top_missing'] == expected
     assert result['counts'] == {'all': 5, 'exact': 1, 'one': 2, 'almost': 1, 'matched': 4}
+
+
+def test_both_histories_of_one_filter_count_the_market_once_and_do_not_keep_the_counts_for_long():
+    from datetime import date, datetime, timezone
+    from application import market_history
+    seen = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    rows = [{'source': 'hh', 'profession': 'Data Analyst', 'company': f'Acme {number}', 'title': 'Data Analyst',
+             'skills': ['sql', 'python'][:1 + number % 2], 'seniority': None, 'experience': None, 'location_country': 'RU',
+             'published_at': seen, 'first_seen_at': seen, 'last_seen_at': seen} for number in range(6)]
+    loads, clock, today = [], [0.0], [date(2026, 12, 19)]
+
+    def new_market():
+        def load(since):
+            loads.append(since)
+            return rows
+        return market_history.MarketHistory(lambda profession, since: ([], [], {}), lambda: today[0], lambda: clock[0],
+                                            load_postings=load, country='RU')
+
+    market = new_market()
+    history, skills = market.get(None, 30, 'country'), market.skills_history(None, 30, place='country')
+    assert len(loads) == 1
+    assert history == new_market().get(None, 30, 'country')  # the same answers as counting each on its own
+    assert skills == new_market().skills_history(None, 30, place='country')
+
+    loads.clear()
+    market.skills_history(None, 30, place='remote')  # another filter has its own counts
+    assert len(loads) == 1
+    clock[0] += market_history.COUNTS_SECONDS + 1
+    market.skills_history(None, 30, place='country', limit=5)
+    assert len(loads) == 2 and len(market._counts) == 1  # expired counts are dropped, not kept in memory
+    today[0] = date(2026, 12, 20)
+    market.skills_history(None, 30, place='country', limit=6)
+    assert len(loads) == 3  # a new day is counted again
+    for days in range(7, 17):
+        market.get(None, days, 'country')
+    assert len(market._counts) == market_history.MAX_COUNTS
+
+
+def test_equally_common_junior_skills_keep_one_order():
+    from datetime import datetime, timezone
+    from application.junior_market import junior_market
+    seen = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    skills = ['sql', 'react.js', 'go', 'python', 'linux', 'javascript']
+    rows = [{'source': 'hh', 'title': f'Junior analyst {number}', 'company': f'Acme {number}', 'profession': 'Data Analyst',
+             'skills': skills, 'experience': 'none', 'location_country': 'RU',
+             'published_at': seen, 'first_seen_at': seen, 'last_seen_at': seen} for number in range(3)]
+    assert [row['skill'] for row in junior_market(rows, 'RU')['skills']] == sorted(skills)
