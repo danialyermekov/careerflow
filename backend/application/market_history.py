@@ -18,9 +18,11 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock
 
-from domain.postings import VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level
+from domain.postings import (
+    STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
+)
 from ingestion.classify import RULES_SINCE
-from ingestion.history import TOTAL, daily_counts
+from ingestion.history import TOTAL
 
 SKILLS_TOP = 15
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
@@ -41,20 +43,123 @@ def segment(rows: list[dict], country: str, profession: str | None, place: str |
 
 def counted_tables(rows: list[dict], country: str, since: date, today: date) -> tuple[list[dict], list[dict], dict]:
     """The (totals, skills, snapshot) that `list_market` reads from `vacancy_daily`, counted from postings."""
-    totals: list[dict] = []
-    skills: dict[tuple[date, str], int] = defaultdict(int)
-    listed_days = [market_day(row['last_seen_at']) for row in rows]
-    last_day = min(max(listed_days), today) if listed_days else today
-    day = since
-    while day <= last_day:
-        for (profession, skill), (open_, new) in daily_counts(rows, day).items():
+    if not rows:
+        return [], [], _snapshot(rows, country, today)
+
+    parsed_days: list[tuple[date, date, date, dict]] = []
+    max_seen: date | None = None
+    for row in rows:
+        first_day = market_day(row['first_seen_at'])
+        seen_day = market_day(row['last_seen_at'])
+        posted_day = market_day(posted_at(row))
+        if max_seen is None or seen_day > max_seen:
+            max_seen = seen_day
+        parsed_days.append((first_day, seen_day, posted_day, row))
+
+    last_day = min(max_seen, today) if max_seen is not None else today
+    if since > last_day:
+        return [], [], _snapshot(rows, country, last_day)
+
+    num_days = (last_day - since).days + 1
+    days = [since + timedelta(days=offset) for offset in range(num_days)]
+
+    prof_open_diff: dict[str, list[int]] = {}
+    prof_new: dict[str, list[int]] = {}
+    skill_open_diff: dict[str, list[int]] = {}
+
+    def add_span(profession: str, unique_skills: tuple[str, ...], start_i: int, end_i: int, first_i: int) -> None:
+        p_diff = prof_open_diff.get(profession)
+        if p_diff is None:
+            p_diff = [0] * (num_days + 1)
+            prof_open_diff[profession] = p_diff
+        p_diff[start_i] += 1
+        p_diff[end_i + 1] -= 1
+        if start_i <= first_i <= end_i:
+            p_new = prof_new.get(profession)
+            if p_new is None:
+                p_new = [0] * num_days
+                prof_new[profession] = p_new
+            p_new[first_i] += 1
+        for skill in unique_skills:
             if skill == TOTAL:
-                totals.append({'day': day, 'profession': profession, 'open_vacancies': open_,
-                               'new_vacancies': new, 'reconstructed': False})
+                p_diff[start_i] += 1
+                p_diff[end_i + 1] -= 1
+                if start_i <= first_i <= end_i:
+                    p_new = prof_new.get(profession)
+                    if p_new is None:
+                        p_new = [0] * num_days
+                        prof_new[profession] = p_new
+                    p_new[first_i] += 1
             else:
-                skills[(day, skill)] += open_
-        day += timedelta(days=1)
-    skill_rows = [{'day': day, 'skill': skill, 'open_vacancies': count} for (day, skill), count in skills.items()]
+                s_diff = skill_open_diff.get(skill)
+                if s_diff is None:
+                    s_diff = [0] * (num_days + 1)
+                    skill_open_diff[skill] = s_diff
+                s_diff[start_i] += 1
+                s_diff[end_i + 1] -= 1
+
+    # Group rows by dedup key; unique keys (~97% of postings) apply in O(1) via difference arrays.
+    # Duplicate keys resolve the most-recently-published copy per day identically to distinct_postings.
+    groups: dict[tuple[str, str, str], list[tuple[int, int, int, object, str, tuple[str, ...]]]] = {}
+    for first_day, seen_day, posted_day, row in parsed_days:
+        start_day = first_day if first_day > since else since
+        end_day = seen_day if seen_day < last_day else last_day
+        expiry_day = posted_day + STALE_AFTER
+        if expiry_day < end_day:
+            end_day = expiry_day
+        if start_day > end_day:
+            continue
+        start_i = (start_day - since).days
+        end_i = (end_day - since).days
+        first_i = (first_day - since).days
+        profession = row['profession']
+        unique_skills = tuple(dict.fromkeys(row['skills'] or ()))
+        key = posting_key(row)
+        if not key[1]:
+            add_span(profession, unique_skills, start_i, end_i, first_i)
+        else:
+            pub = row.get('published_at') or row['first_seen_at']
+            groups.setdefault(key, []).append((start_i, end_i, first_i, pub, profession, unique_skills))
+
+    for items in groups.values():
+        if len(items) == 1:
+            start_i, end_i, first_i, _, profession, unique_skills = items[0]
+            add_span(profession, unique_skills, start_i, end_i, first_i)
+            continue
+        g_start = min(item[0] for item in items)
+        g_end = max(item[1] for item in items)
+        for day_i in range(g_start, g_end + 1):
+            best = None
+            for item in items:
+                if item[0] <= day_i <= item[1]:
+                    if best is None or item[3] > best[3]:  # type: ignore[operator]
+                        best = item
+            if best is not None:
+                add_span(best[4], best[5], day_i, day_i, best[2])
+
+    totals: list[dict] = []
+    for profession, p_diff in prof_open_diff.items():
+        p_new = prof_new.get(profession)
+        running = 0
+        for day_i, day in enumerate(days):
+            running += p_diff[day_i]
+            if running:
+                totals.append({
+                    'day': day,
+                    'profession': profession,
+                    'open_vacancies': running,
+                    'new_vacancies': p_new[day_i] if p_new is not None else 0,
+                    'reconstructed': False,
+                })
+
+    skill_rows: list[dict] = []
+    for skill, s_diff in skill_open_diff.items():
+        running = 0
+        for day_i, day in enumerate(days):
+            running += s_diff[day_i]
+            if running:
+                skill_rows.append({'day': day, 'skill': skill, 'open_vacancies': running})
+
     return totals, skill_rows, _snapshot(rows, country, last_day)
 
 

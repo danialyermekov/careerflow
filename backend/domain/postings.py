@@ -15,6 +15,7 @@ The daily history, the market snapshot and the juniors page use this one rule, s
 import re
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta, timezone
+from functools import lru_cache
 
 STALE_AFTER = timedelta(days=60)
 
@@ -244,6 +245,7 @@ def matches_level(row: dict, level: str) -> bool:
 
 
 _LOOK_ALIKES = str.maketrans('асеорхукнвмт', 'aceopxykhbmt')
+_COMPANY_STRIP = re.compile(r'\([^)]*\)|[«»"“”]')
 _NOT_WORD = re.compile(r'[^\w+#]+')
 _LEGAL_FORM = re.compile(r'\b(?:ао|тоо|ооо|оао|зао|ип|кгу|ркп|гу|llp|llc|jsc|inc|ltd|limited|plc|gmbh|тм|tm)\b')
 _DEPARTMENT = re.compile(r'\.\s.*$|,\s.*$')  # "Заммлер Казахстан. ИТ Департамент", "Beeline, ТМ"
@@ -254,12 +256,14 @@ def _loose(text: str) -> str:
     return ' '.join(_NOT_WORD.sub(' ', text.lower().translate(_LOOK_ALIKES)).split())
 
 
+@lru_cache(maxsize=4096)
 def company_key(company: str | None) -> str:
-    name = re.sub(r'\([^)]*\)|[«»"“”]', ' ', (company or '').lower())
+    name = _COMPANY_STRIP.sub(' ', (company or '').lower())
     name = _DEPARTMENT.sub('', name.strip())
     return _loose(_LEGAL_FORM.sub(' ', ' '.join(_NOT_WORD.sub(' ', name).split())))
 
 
+@lru_cache(maxsize=4096)
 def company_group_key(company: str | None) -> str:
     """Normalized company key for employer leaderboards: merges legal forms, case and domain suffixes (ТОО Kaspi == Kaspi.kz)."""
     cleaned = _DOMAIN_SUFFIX.sub('', (company or '').strip())
