@@ -24,7 +24,8 @@ const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalay
 
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 // `notes` mark days when counts jump for a reason other than the market (a new source, new counting rules).
-export default function MarketChart({ series, title, countedSince, notes = [] }) {
+// `detail` is one more sentence under the chart, after the day the history starts.
+export default function MarketChart({ series, title, countedSince, notes = [], detail = '' }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
@@ -116,7 +117,7 @@ export default function MarketChart({ series, title, countedSince, notes = [] })
         <li key={`${note.day}-${note.kind}-${note.source}`}>
           <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
         </li>)}</ul>}
-      {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), series.some(item => item.reconstructed) && text.chartReconstructed].filter(Boolean).join(' · ')}</p>}
+      {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), series.some(item => item.reconstructed) && text.chartReconstructed, detail].filter(Boolean).join(' · ')}</p>}
     </figure>
   )
 }

@@ -156,6 +156,22 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
 })
 
+test.each(['en', 'ru', 'kk'])('landing charts every vacancy found so far, marked only where a source joined, in %s', async lang => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-17', 3440), day('2026-12-18', 1946), day('2026-12-19', 2035)], {
+    found: [{ day: '2026-12-17', total: 2379 }, { day: '2026-12-18', total: 2454 }, { day: '2026-12-19', total: 2672 }],
+    notes: [{ day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null }],
+  }))
+  api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
+  await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
+  const text = translations[lang].shell
+  const chart = container.querySelector('#market figure')
+  expect(chart.querySelector('figcaption').textContent).toContain(text.chartFoundTitle)
+  expect(chart.querySelector('figcaption strong').textContent).toContain((2672).toLocaleString(lang === 'kk' ? 'kk-KZ' : lang))
+  expect(chart.textContent).toContain(text.chartFoundDetail)
+  expect(chart.textContent).toContain(text.chartNoteSource('hh.kz'))
+  expect(chart.textContent).not.toContain(text.chartNoteRules)
+})
+
 const job = (title, extra = {}) => ({ title, company: `Co ${title}`, url: `https://example.org/${title}`, source: 'freehire',
   profession: 'Data Analyst', skills: ['sql', 'power bi'], location_country: null, published_at: '2026-12-15T08:00:00+00:00', ...extra })
 

@@ -198,6 +198,11 @@ class MarketSnapshot(BaseModel):
     sources: dict[str, int]
 
 
+class MarketFound(BaseModel):
+    day: date
+    total: int  # vacancies found up to this day, closed ones included
+
+
 class MarketNote(BaseModel):
     day: date
     kind: Literal['source', 'rules']  # a source was first collected, or the counting rules changed
@@ -218,6 +223,7 @@ class MarketResponse(BaseModel):
     skills: list[MarketSkillTrend]
     snapshot: MarketSnapshot
     notes: list[MarketNote] = []
+    found: list[MarketFound] = []  # for the whole market only, without filters
 
 
 class CoursesResponse(BaseModel):

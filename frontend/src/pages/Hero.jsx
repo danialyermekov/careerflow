@@ -46,6 +46,9 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
+  // Every vacancy found so far, closed ones included: the open count alone drops whenever the counting rules change.
+  // These totals follow today's rules on every day, so only the days a source joined are marked.
+  const found = data?.found?.length ? data.found.map(point => ({ day: point.day, open: point.total })) : null
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
   const professionCount = data?.professions?.length || tracks.length
 
@@ -70,7 +73,10 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
         <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
       </dl>}
-      <div className={styles.marketChart}><MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} /></div>
+      <div className={styles.marketChart}>{found
+        ? <MarketChart series={found} title={t.shell.chartFoundTitle} countedSince={found[0].day}
+          notes={data.notes?.filter(note => note.kind === 'source')} detail={t.shell.chartFoundDetail} />
+        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
       <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
         <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
         <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
