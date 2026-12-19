@@ -35,3 +35,36 @@ def test_market_read_limit_leaves_room_for_a_full_cli_compare():
     # `careerflow compare` of every tracked profession sends juniors + history and salaries per profession.
     from ingestion.classify import PROFESSION_RULES
     assert security.MARKET_READ_LIMIT >= 4 * (1 + 2 * len(PROFESSION_RULES))
+
+
+def test_rate_limiter_sweeps_periodically_and_preserves_bucket_cap(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(security, 'monotonic', lambda: now[0])
+    monkeypatch.setattr(security, 'MAX_BUCKETS', 3)
+    monkeypatch.setattr(security, 'SWEEP_INTERVAL', 5.0)
+    security.buckets.clear()
+    security._last_sweep = 0.0
+
+    # Fill to cap
+    assert security._allowed(('ip-1', 'market-read'), 10) is True
+    assert security._allowed(('ip-2', 'market-read'), 10) is True
+    assert security._allowed(('ip-3', 'market-read'), 10) is True
+    # 4th distinct key is rejected while active buckets are at cap
+    assert security._allowed(('ip-4', 'market-read'), 10) is False
+    assert len(security.buckets) == 3
+
+    # Existing key still works within its own limit
+    assert security._allowed(('ip-1', 'market-read'), 10) is True
+
+    # After window expires, hitting cap forces a sweep even before SWEEP_INTERVAL elapses
+    now[0] = 162.0
+    security._last_sweep = 161.0
+    assert security._allowed(('ip-4', 'market-read'), 10) is True
+    assert list(security.buckets.keys()) == [('ip-4', 'market-read')]
+
+    # Normal periodic sweep removes stale keys once SWEEP_INTERVAL passes
+    now[0] = 225.0
+    assert security._allowed(('ip-5', 'market-read'), 10) is True
+    assert list(security.buckets.keys()) == [('ip-5', 'market-read')]
+    security.buckets.clear()
+
