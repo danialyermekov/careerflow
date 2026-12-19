@@ -116,11 +116,17 @@ def test_top_missing_skills_cover_every_close_posting_not_the_page_asked_for():
             posting(3, ['python', 'sql', 'airflow', 'docker']), posting(4, ['python', 'sql']),
             posting(5, ['java', 'kafka', 'spring', 'redis', 'go', 'rust'])]  # too far: says nothing about the next skill
     market = MarketVacancies(lambda profession: rows, 'RU')
-    expected = [{'skill': 'docker', 'count': 3, 'only_missing': 2}, {'skill': 'airflow', 'count': 1, 'only_missing': 0}]
+    expected = [{'skill': 'docker', 'count': 3, 'only_missing': 2, 'one_of_two': 1},
+                {'skill': 'airflow', 'count': 1, 'only_missing': 0, 'one_of_two': 1}]
     for bucket, limit in (('all', 1), ('exact', 20)):
         result = market.match(['python', 'sql'], None, None, None, 0, limit, bucket=bucket)
         assert result['top_missing'] == expected
     assert result['counts'] == {'all': 5, 'exact': 1, 'one': 2, 'almost': 1, 'matched': 4}
+    # With three missing skills, learning one of them still leaves two: it is not one of two.
+    further = market.match(['python'], None, None, None, 0, 1)['top_missing']
+    assert further[0] == {'skill': 'sql', 'count': 4, 'only_missing': 1, 'one_of_two': 2}
+    assert further[1] == {'skill': 'docker', 'count': 3, 'only_missing': 0, 'one_of_two': 2}
+    assert further[2] == {'skill': 'airflow', 'count': 1, 'only_missing': 0, 'one_of_two': 0}
 
 
 def test_both_histories_of_one_filter_count_the_market_once_and_do_not_keep_the_counts_for_long():
