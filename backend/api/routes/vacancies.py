@@ -221,7 +221,8 @@ def market_companies(
 def market_professions(country: str = Depends(market_country)):
     """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills."""
     try:
-        return {'country': country, 'items': professions_overview(_postings(country).open_postings(None))}
+        items = _postings(country).cached_view('professions', professions_overview)
+        return {'country': country, 'items': items}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market professions', error)
         raise HTTPException(503, 'Professions data is unavailable right now.') from None
@@ -231,8 +232,11 @@ def market_professions(country: str = Depends(market_country)):
 def market_juniors(experience: Literal['1-3'] | None = None, country: str = Depends(market_country)):
     """Open vacancies a junior in Kazakhstan can apply to: by profession, skill, salary and employer."""
     try:
-        return {'country': country, 'experience_filter': experience,
-                **junior_market(_postings(country).open_postings(None), country, include_one_to_three=(experience == '1-3'))}
+        summary = _postings(country).cached_view(
+            ('juniors', experience),
+            lambda rows: junior_market(rows, country, include_one_to_three=(experience == '1-3')),
+        )
+        return {'country': country, 'experience_filter': experience, **summary}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Junior market', error)
         raise HTTPException(503, 'Market data is unavailable right now.') from None

@@ -8,12 +8,16 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from threading import Lock
+from typing import TypeVar
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
 
+T = TypeVar('T')
+
 CACHE_SECONDS = 600
+MAX_CACHE_ENTRIES = 64
 SKILLS_SHOWN = 6
 CURRENCY_TO_KZT: dict[str, float] = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
 _ANNUAL_PERIODS = frozenset({'annual', 'year', 'yearly'})
@@ -74,6 +78,24 @@ class MarketVacancies:
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self.load, self.country, self.clock, self.now = load, country, clock, now
         self._cache: dict[str | None, tuple[float, list[dict]]] = {}
+        self._derived_lock = Lock()
+        self._derived_source: list[dict] | None = None
+        self._derived: dict[object, object] = {}
+
+    def cached_view(self, key: object, build: Callable[[list[dict]], T]) -> T:
+        """Cache a small aggregate derived from `open_postings(None)` until that snapshot refreshes."""
+        rows = self.open_postings(None)
+        with self._derived_lock:
+            if self._derived_source is not rows:
+                self._derived_source = rows
+                self._derived.clear()
+            if key in self._derived:
+                return self._derived[key]  # type: ignore[return-value]
+        value = build(rows)
+        with self._derived_lock:
+            if self._derived_source is rows:
+                self._derived[key] = value
+        return value
 
     def open_postings(self, profession: str | None) -> list[dict]:
         """Postings seen on the latest collected day, newest first; cached for CACHE_SECONDS."""
@@ -84,16 +106,29 @@ class MarketVacancies:
             cached = self._cached(profession)
             return cached if cached is not None else self._read(profession)
 
+    def _prune_cache(self, now: float) -> None:
+        expired = [k for k, (stamp, _) in self._cache.items() if now - stamp >= CACHE_SECONDS]
+        for k in expired:
+            del self._cache[k]
+        while len(self._cache) >= MAX_CACHE_ENTRIES:
+            victim = next((k for k in self._cache if k is not None), next(iter(self._cache)))
+            del self._cache[victim]
+
     def _cached(self, profession: str | None) -> list[dict] | None:
         """The cached list, or the profession's part of the cached whole market, which shares its rows."""
+        now = self.clock()
         for key in dict.fromkeys((profession, None)):
             cached = self._cache.get(key)
-            if cached and self.clock() - cached[0] < CACHE_SECONDS:
+            if cached is None:
+                continue
+            if now - cached[0] < CACHE_SECONDS:
                 if key == profession:
                     return cached[1]
                 part = [row for row in cached[1] if row['profession'] == profession]
+                self._prune_cache(now)
                 self._cache[profession] = (cached[0], part)
                 return part
+            self._cache.pop(key, None)
         return None
 
     def _read(self, profession: str | None) -> list[dict]:
@@ -101,7 +136,9 @@ class MarketVacancies:
         latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
         current = [row for row in rows if market_day(row['last_seen_at']) == latest]
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
-        self._cache[profession] = (self.clock(), current)
+        now = self.clock()
+        self._prune_cache(now)
+        self._cache[profession] = (now, current)
         return current
 
     def _filtered(
@@ -154,10 +191,7 @@ class MarketVacancies:
     def cities(self, profession: str | None, place: str | None, level: str | None, **filters) -> list[dict]:
         """Cities of the postings matching every filter but the city, most vacancies first: the city picker's
         options, so it never offers a city with nothing to show."""
-        counts = Counter(row.get('location_city') for row in self._filtered(profession, place, level, **filters))
-        counts.pop(None, None)
-        counts.pop('', None)
-        return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+        return _count_cities(self._filtered(profession, place, level, **filters))
 
     def companies(
         self,
@@ -229,7 +263,7 @@ class MarketVacancies:
         if sort == 'salary':
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
-        cities = self.cities(
+        cities = _count_cities(rows) if not city else self.cities(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
@@ -275,25 +309,25 @@ class MarketVacancies:
             exclude=exclude, min_salary=min_salary,
         )
         known = canonical_skills(skills)
-        scored: list[tuple[dict, list[str], list[str], list[str], list[str], bool]] = []
+        # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.
+        scored: list[tuple[dict, int, int, bool]] = []
         counts = {'all': len(rows), 'exact': 0, 'one': 0, 'almost': 0, 'matched': 0}
         # Over every close posting the filters keep, whatever bucket or page is asked for: how many lack the skill, and
         # how many lack only it.
         lacking: Counter = Counter()
         only_lacking: Counter = Counter()
         for row in rows:
-            job_skills = list(dict.fromkeys(row.get('skills') or []))
-            matched = [skill for skill in job_skills if skill in known]
-            missing = [skill for skill in job_skills if skill not in known]
-            nice = [skill for skill in dict.fromkeys(row.get('nice_skills') or [])
-                    if skill not in job_skills and skill not in known]
-            matchable = len(job_skills) >= MIN_JOB_SKILLS
+            unique = dict.fromkeys(row.get('skills') or ())
+            total_skills = len(unique)
+            matched_count = sum(1 for skill in unique if skill in known)
+            gap = total_skills - matched_count
+            matchable = total_skills >= MIN_JOB_SKILLS
             if matchable:
-                gap = len(missing)
-                if gap <= ALMOST_MAX_MISSING:
+                if 0 < gap <= ALMOST_MAX_MISSING:
+                    missing = [skill for skill in unique if skill not in known]
                     lacking.update(missing)
-                if gap == 1:
-                    only_lacking.update(missing)
+                    if gap == 1:
+                        only_lacking.update(missing)
                 if gap == 0:
                     counts['exact'] += 1
                     counts['matched'] += 1
@@ -303,28 +337,28 @@ class MarketVacancies:
                 elif gap <= ALMOST_MAX_MISSING:
                     counts['almost'] += 1
                     counts['matched'] += 1
-            scored.append((row, job_skills, matched, missing, nice, matchable))
+            scored.append((row, matched_count, gap, matchable))
 
         if bucket == 'exact':
-            selected = [entry for entry in scored if entry[5] and len(entry[3]) == 0]
+            selected = [entry for entry in scored if entry[3] and entry[2] == 0]
         elif bucket == 'one':
-            selected = [entry for entry in scored if entry[5] and len(entry[3]) == 1]
+            selected = [entry for entry in scored if entry[3] and entry[2] == 1]
         elif bucket == 'almost':
-            selected = [entry for entry in scored if entry[5] and 2 <= len(entry[3]) <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in scored if entry[3] and 2 <= entry[2] <= ALMOST_MAX_MISSING]
         elif bucket == 'matched':
-            selected = [entry for entry in scored if entry[5] and len(entry[3]) <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in scored if entry[3] and entry[2] <= ALMOST_MAX_MISSING]
         else:
             selected = scored
 
         if missing_max is not None:
-            selected = [entry for entry in selected if entry[5] and len(entry[3]) <= missing_max]
+            selected = [entry for entry in selected if entry[3] and entry[2] <= missing_max]
 
         effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
         if effective_sort == 'fit':
             selected = sorted(selected, key=lambda entry: (
-                not entry[5],
-                len(entry[3]),
-                -len(entry[2]),
+                not entry[3],
+                entry[2],
+                -entry[1],
                 -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']),
             ))
         elif effective_sort == 'salary':
@@ -334,35 +368,48 @@ class MarketVacancies:
 
         page = selected[offset:offset + limit]
         new_cutoff = _aware(new_since) if new_since is not None else None
+        cities = _count_cities(rows) if not city else self.cities(
+            profession, place, level, q=q, has_salary=has_salary, source=source,
+            work_format=work_format, published_after=published_after,
+            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
+            exclude=exclude, min_salary=min_salary,
+        )
+        items = []
+        for row, _, _, matchable in page:
+            job_skills = list(dict.fromkeys(row.get('skills') or ()))
+            matched = [skill for skill in job_skills if skill in known]
+            missing = [skill for skill in job_skills if skill not in known]
+            nice = [skill for skill in dict.fromkeys(row.get('nice_skills') or ())
+                    if skill not in job_skills and skill not in known]
+            items.append({
+                **{field: row.get(field) for field in PUBLIC_FIELDS},
+                'work_format': effective_work_format(row),
+                'eligibility': eligibility(row, self.country),
+                'profession': row['profession'],
+                'skills': job_skills[:SKILLS_SHOWN],
+                'matched_skills': matched,
+                'missing_skills': missing,
+                'nice_skills': nice,
+                'matchable': matchable,
+                'published_at': _iso(row.get('published_at') or row['first_seen_at']),
+                **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {}),
+            })
         return {
             'total': len(selected),
             'offset': offset,
             'counts': counts,
             'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill]}
                             for skill, count in sorted(lacking.items(), key=lambda pair: (-pair[1], pair[0]))[:TOP_MISSING]],
-            'cities': self.cities(
-                profession, place, level, q=q, has_salary=has_salary, source=source,
-                work_format=work_format, published_after=published_after,
-                eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-                exclude=exclude, min_salary=min_salary,
-            ),
-            'items': [
-                {
-                    **{field: row.get(field) for field in PUBLIC_FIELDS},
-                    'work_format': effective_work_format(row),
-                    'eligibility': eligibility(row, self.country),
-                    'profession': row['profession'],
-                    'skills': job_skills[:SKILLS_SHOWN],
-                    'matched_skills': matched,
-                    'missing_skills': missing,
-                    'nice_skills': nice,
-                    'matchable': matchable,
-                    'published_at': _iso(row.get('published_at') or row['first_seen_at']),
-                    **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {}),
-                }
-                for row, job_skills, matched, missing, nice, matchable in page
-            ],
+            'cities': cities,
+            'items': items,
         }
+
+
+def _count_cities(rows: Iterable[dict]) -> list[dict]:
+    counts = Counter(row.get('location_city') for row in rows)
+    counts.pop(None, None)
+    counts.pop('', None)
+    return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
 def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1) -> list[dict]:

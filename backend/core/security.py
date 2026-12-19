@@ -9,17 +9,36 @@ lock = Lock()
 # Read-only market data (site, CLI, bot) shares one bucket per address. A CLI `compare` of every profession sends
 # about 40 requests at once, so a person stays far below this; a script polling in a loop does not.
 MARKET_READ_LIMIT = 240
+MAX_BUCKETS = 10000
+SWEEP_INTERVAL = 5.0
+_last_sweep = 0.0
+
+
+def _sweep(current: float) -> None:
+    global _last_sweep
+    cutoff = current - 60
+    for old in [k for k, times in buckets.items() if not times or times[-1] < cutoff]:
+        del buckets[old]
+    _last_sweep = current
 
 
 def _allowed(key, limit: int) -> bool:
     current = monotonic()
     with lock:
-        for old in [k for k, times in buckets.items() if not times or times[-1] < current - 60]:
-            del buckets[old]
-        times = buckets.setdefault(key, deque())
-        while times and times[0] < current - 60:
+        if current - _last_sweep >= SWEEP_INTERVAL or current < _last_sweep:
+            _sweep(current)
+        times = buckets.get(key)
+        if times is None:
+            if len(buckets) >= MAX_BUCKETS:
+                _sweep(current)
+                if len(buckets) >= MAX_BUCKETS:
+                    return False
+            times = deque()
+            buckets[key] = times
+        cutoff = current - 60
+        while times and times[0] < cutoff:
             times.popleft()
-        if len(times) >= limit or len(buckets) > 10000:
+        if len(times) >= limit:
             return False
         times.append(current)
         return True
