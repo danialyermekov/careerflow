@@ -130,3 +130,13 @@ def test_skills_partial_migration_only_adds_a_column_with_a_default():
     sql = output.getvalue()
     assert 'ALTER TABLE careerflow.vacancies ADD COLUMN skills_partial BOOLEAN DEFAULT false NOT NULL' in sql
     assert 'DROP' not in sql
+
+
+def test_vacancies_last_seen_index_migration_is_additive():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0019_skills_partial:0020_vacancies_last_seen_index', sql=True)
+    sql = output.getvalue()
+    assert 'CREATE INDEX ix_vacancies_last_seen ON careerflow.vacancies (last_seen_at DESC)' in sql
+    assert 'DROP' not in sql
+
