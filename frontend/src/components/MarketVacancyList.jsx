@@ -29,8 +29,8 @@ import {
 
 const PAGE = 20
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
+// Both markets list the same sources: Himalayas and Remote OK postings open worldwide count in Russia too.
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
-const RU_SOURCES = ['hh', 'freehire']  // Russia's market is collected from these two
 const WORK_FORMATS = ['office', 'hybrid', 'remote']
 const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed']
 const eligibilityOptions = country => (country === 'RU' ? ['ru', 'worldwide', 'ru_listed'] : ['kz', 'worldwide', 'kz_listed'])
@@ -723,7 +723,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </select>
         <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
           <option value="">{text.allSources}</option>
-          {(country === 'RU' ? RU_SOURCES : SOURCES).map(key => <option key={key} value={key}>{country === 'RU' && key === 'hh' ? 'hh.ru' : SOURCE_NAMES[key]}</option>)}
+          {SOURCES.map(key => <option key={key} value={key}>{country === 'RU' && key === 'hh' ? 'hh.ru' : SOURCE_NAMES[key]}</option>)}
         </select>
         <label className={styles.jobCheck}>
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />

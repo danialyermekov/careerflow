@@ -9,6 +9,7 @@
 <p align="center">
   <b>Which IT profession fits your skills — measured against vacancies open to Kazakhstan today.</b><br>
   IT job market of Kazakhstan and Russia, counted daily. Free, no sign-up, no API key.<br>
+  No ads and no third-party trackers, only anonymous visit statistics.<br>
   <a href="https://careerflow.live">careerflow.live</a> ·
   <a href="https://careerflow.live/market">Job market</a> ·
   <a href="https://careerflow.live/learn">SQL practice</a> ·
