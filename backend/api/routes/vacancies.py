@@ -10,6 +10,7 @@ from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
 from application.data_version import DataVersion
 from application.junior_market import junior_market
+from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_pages import professions_overview, salary_summary
@@ -55,6 +56,29 @@ def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
 
 MARKETS = {country: _market(country) for country in MARKET_CODES}
 market_history, market_vacancies = MARKETS[COUNTRY]
+
+
+def _build_analytics(country: str) -> MarketAnalytics:
+    version = DataVersion(lambda: database.market_data_version(country))
+    return MarketAnalytics(
+        country,
+        today=lambda: market_day(database.now()),
+        load_salary_daily=lambda prof, lvl, since, cur: database.list_salary_daily(country, prof, lvl, since, cur),
+        load_breakdown_daily=lambda dim, prof, since: database.list_market_breakdown_daily(country, dim, prof, since),
+        load_metrics_daily=lambda prof, since: database.list_profession_metrics_daily(country, prof, since),
+        load_company_weekly=lambda since_week: database.list_company_weekly(country, since_week),
+        load_postings=lambda: database.list_analytics_postings(country),
+        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()},
+        version=version,
+    )
+
+
+MARKET_ANALYTICS = {country: _build_analytics(country) for country in MARKET_CODES}
+market_analytics = MARKET_ANALYTICS[COUNTRY]
+
+
+def _analytics(country: str) -> MarketAnalytics:
+    return market_analytics if country == COUNTRY else MARKET_ANALYTICS[country]
 
 
 def _history(country: str) -> MarketHistory:
@@ -124,6 +148,7 @@ LevelFilter = Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']
 WorkFormatFilter = Literal['office', 'hybrid', 'remote']
 EligibilityFilter = Literal['kz', 'ru', 'worldwide', 'kz_listed', 'ru_listed']
 VacancySort = Literal['newest', 'salary']
+BreakdownDimension = Literal['level', 'experience', 'work_format', 'eligibility', 'city', 'source']
 
 
 @router.get('/market/history', response_model=MarketResponse)
@@ -293,3 +318,71 @@ def market_salaries(
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market salaries', error)
         raise HTTPException(503, 'Salaries are unavailable right now.') from None
+
+
+@router.get('/market/salaries/history')
+def market_salaries_history(
+    profession: str | None = Query(None, min_length=1, max_length=100),
+    level: LevelFilter | None = None,
+    currency: str | None = Query(None, pattern=r'^[A-Za-z]{3}$'),
+    days: int = Query(30, ge=7, le=365),
+    country: str = Depends(market_country),
+):
+    """Daily monthly-salary quantiles (p25/median/p75 with MIN_SAMPLE=5) and salary transparency share."""
+    try:
+        return _analytics(country).salaries_history(
+            profession=profession,
+            level=level,
+            currency=currency.upper() if currency else None,
+            days=days,
+        )
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market salaries history', error)
+        raise HTTPException(503, 'Salary history is unavailable right now.') from None
+
+
+@router.get('/market/breakdown/history')
+def market_breakdown_history(
+    dimension: BreakdownDimension = Query(...),
+    profession: str | None = Query(None, min_length=1, max_length=100),
+    days: int = Query(30, ge=7, le=365),
+    country: str = Depends(market_country),
+):
+    """Daily market composition across level, experience, work_format, eligibility, city, or source."""
+    try:
+        return _analytics(country).breakdown_history(
+            dimension=dimension,
+            profession=profession,
+            days=days,
+        )
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market breakdown history', error)
+        raise HTTPException(503, 'Market breakdown history is unavailable right now.') from None
+
+
+@router.get('/market/metrics/history')
+def market_metrics_history(
+    profession: str | None = Query(None, min_length=1, max_length=100),
+    days: int = Query(30, ge=7, le=365),
+    country: str = Depends(market_country),
+):
+    """Daily hiring velocity: open, new, closed vacancies, median days open, and unique hiring companies."""
+    try:
+        return _analytics(country).metrics_history(profession=profession, days=days)
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market metrics history', error)
+        raise HTTPException(503, 'Market velocity history is unavailable right now.') from None
+
+
+@router.get('/market/companies/weekly')
+def market_companies_weekly(
+    weeks: int = Query(8, ge=1, le=52),
+    limit: int = Query(20, ge=1, le=50),
+    country: str = Depends(market_country),
+):
+    """Weekly top hiring companies with open vacancy counts, salary transparency, and top professions."""
+    try:
+        return _analytics(country).companies_weekly(weeks=weeks, limit=limit)
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market companies weekly', error)
+        raise HTTPException(503, 'Weekly company history is unavailable right now.') from None
