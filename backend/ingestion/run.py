@@ -145,6 +145,20 @@ def main(argv: list[str] | None = None) -> int:
         if set(MARKETS) <= set(countries):
             with get_connection() as connection:  # before the purge: closed postings still count on their earlier days
                 print(f'open by place: {history.record_places(connection, now, rebuild=args.rebuild_history)} rows written')
+        from sqlalchemy.exc import SQLAlchemyError
+        try:
+            from ingestion import analytics as ingestion_analytics
+            with get_connection() as connection:  # before purge_unseen: archived hh postings count in closed velocity
+                counts = ingestion_analytics.record_analytics(
+                    connection, countries, now, rebuild=args.rebuild_history, hh_complete=hh_complete,
+                )
+                print(
+                    'market analytics: '
+                    f"{counts['salary']} salary, {counts['breakdown']} breakdown, "
+                    f"{counts['metrics']} metrics, {counts['companies']} company-weekly rows written"
+                )
+        except SQLAlchemyError as error:
+            print(f'market analytics skipped ({type(error).__name__})', file=sys.stderr)
         with get_connection() as connection:
             removed = purge(connection, now)
             # hh's terms: postings moved to the archive are deleted. A full read of hh lists every open one.
@@ -152,7 +166,6 @@ def main(argv: list[str] | None = None) -> int:
                 if hh_complete else 0
         print(f'stored {written}, removed {removed} not seen for 90 days, {archived} closed on hh')
         from ingestion import courses as ingestion_courses
-        from sqlalchemy.exc import SQLAlchemyError
 
         with get_connection() as connection:  # its own transaction: a failure here keeps the vacancies stored
             print(f'market history: {history.record(connection, countries, now, rebuild=args.rebuild_history)} daily rows written')

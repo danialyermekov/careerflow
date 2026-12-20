@@ -154,6 +154,63 @@ vacancy_daily = sa.Table('vacancy_daily', metadata,
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
     sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
 
+# Daily salary distributions and salary transparency per country, profession ('' = all), level ('' = all),
+# and currency ('' = segment totals row with open_count/with_salary_count/hourly_count).
+salary_daily = sa.Table('salary_daily', metadata,
+    sa.Column('day', sa.Date, primary_key=True),
+    sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('profession', sa.String(100), primary_key=True),
+    sa.Column('level', sa.String(20), primary_key=True),
+    sa.Column('currency', sa.String(3), primary_key=True),
+    sa.Column('sample_count', sa.Integer, nullable=False),
+    sa.Column('p25', sa.Integer),
+    sa.Column('median', sa.Integer),
+    sa.Column('p75', sa.Integer),
+    sa.Column('hourly_count', sa.Integer, nullable=False, server_default='0'),
+    sa.Column('with_salary_count', sa.Integer, nullable=False, server_default='0'),
+    sa.Column('open_count', sa.Integer, nullable=False, server_default='0'),
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+sa.Index('ix_salary_daily_country_prof_day', salary_daily.c.country, salary_daily.c.profession, salary_daily.c.day)
+
+# Daily segment breakdown across level, experience, work_format, eligibility, city (top-15 + other), and source.
+market_breakdown_daily = sa.Table('market_breakdown_daily', metadata,
+    sa.Column('day', sa.Date, primary_key=True),
+    sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('profession', sa.String(100), primary_key=True),
+    sa.Column('dimension', sa.String(20), primary_key=True),
+    sa.Column('value', sa.String(60), primary_key=True),
+    sa.Column('open_vacancies', sa.Integer, nullable=False),
+    sa.Column('new_vacancies', sa.Integer, nullable=False),
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+sa.Index('ix_market_breakdown_daily_lookup',
+         market_breakdown_daily.c.country, market_breakdown_daily.c.dimension,
+         market_breakdown_daily.c.profession, market_breakdown_daily.c.day)
+
+# Daily velocity & employer breadth per country and profession ('' = all-market).
+profession_metrics_daily = sa.Table('profession_metrics_daily', metadata,
+    sa.Column('day', sa.Date, primary_key=True),
+    sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('profession', sa.String(100), primary_key=True),
+    sa.Column('open_vacancies', sa.Integer, nullable=False),
+    sa.Column('new_vacancies', sa.Integer, nullable=False),
+    sa.Column('closed_vacancies', sa.Integer, nullable=False),
+    sa.Column('median_days_open', sa.Float),
+    sa.Column('unique_companies', sa.Integer, nullable=False),
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+sa.Index('ix_profession_metrics_daily_lookup',
+         profession_metrics_daily.c.country, profession_metrics_daily.c.profession, profession_metrics_daily.c.day)
+
+# Weekly top-50 hiring companies per country (week_start = Monday of the ISO week).
+company_weekly = sa.Table('company_weekly', metadata,
+    sa.Column('week_start', sa.Date, primary_key=True),
+    sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('company', sa.String(200), primary_key=True),
+    sa.Column('open_vacancies', sa.Integer, nullable=False),
+    sa.Column('with_salary_count', sa.Integer, nullable=False),
+    sa.Column('top_professions_json', sa.JSON, nullable=False),
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+sa.Index('ix_company_weekly_country_week', company_weekly.c.country, company_weekly.c.week_start)
+
 # `country` values of the rows that count the postings of both markets once, by place: one row a day for each, with no
 # profession or skill. A remote posting is open to both markets, so the markets' own rows cannot be added up.
 PLACE_CODES = {'kazakhstan': '@K', 'russia': '@R', 'remote': '@-'}
@@ -612,6 +669,96 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
         if isinstance(row['day'], datetime):
             row['day'] = row['day'].date()
     return totals, skills, snapshot
+
+
+def _normalize_date(value: Any) -> date:
+    return value.date() if isinstance(value, datetime) else value
+
+
+def list_analytics_postings(country: str, conn: sa.Connection | None = None) -> list[dict]:
+    """Stored postings open to `country` with every column needed for daily/weekly analytics snapshots."""
+    query = sa.select(
+        vacancies.c.source, vacancies.c.source_id, vacancies.c.profession, vacancies.c.company, vacancies.c.title,
+        vacancies.c.location_country, vacancies.c.location_city, vacancies.c.work_format,
+        vacancies.c.is_remote, vacancies.c.worldwide, vacancies.c.eligible_countries,
+        vacancies.c.seniority, vacancies.c.experience,
+        vacancies.c.salary_min, vacancies.c.salary_max, vacancies.c.salary_currency, vacancies.c.salary_period,
+        vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at,
+    ).where(_open_to(country))
+    if conn is not None:
+        return [dict(row._mapping) for row in conn.execute(query)]
+    with get_engine().connect() as own:
+        return [dict(row._mapping) for row in own.execute(query)]
+
+
+def list_salary_daily(
+    country: str,
+    profession: str,
+    level: str,
+    since: date,
+    currency: str | None = None,
+) -> list[dict]:
+    """Daily salary snapshot rows from `since` for one `(country, profession, level)` segment."""
+    query = sa.select(salary_daily).where(
+        salary_daily.c.country == country,
+        salary_daily.c.profession == profession,
+        salary_daily.c.level == level,
+        salary_daily.c.day >= since,
+    ).order_by(salary_daily.c.day.asc(), salary_daily.c.currency.asc())
+    if currency:
+        query = query.where(salary_daily.c.currency.in_(('', currency.upper())))
+    with get_engine().connect() as conn:
+        rows = [dict(row._mapping) for row in conn.execute(query)]
+    for row in rows:
+        row['day'] = _normalize_date(row['day'])
+    return rows
+
+
+def list_market_breakdown_daily(
+    country: str,
+    dimension: str,
+    profession: str,
+    since: date,
+) -> list[dict]:
+    """Daily market breakdown rows from `since` for one `(country, dimension, profession)` slice."""
+    query = sa.select(market_breakdown_daily).where(
+        market_breakdown_daily.c.country == country,
+        market_breakdown_daily.c.dimension == dimension,
+        market_breakdown_daily.c.profession == profession,
+        market_breakdown_daily.c.day >= since,
+    ).order_by(market_breakdown_daily.c.day.asc(), market_breakdown_daily.c.value.asc())
+    with get_engine().connect() as conn:
+        rows = [dict(row._mapping) for row in conn.execute(query)]
+    for row in rows:
+        row['day'] = _normalize_date(row['day'])
+    return rows
+
+
+def list_profession_metrics_daily(country: str, profession: str, since: date) -> list[dict]:
+    """Daily velocity and employer-breadth rows from `since` for one `(country, profession)` slice."""
+    query = sa.select(profession_metrics_daily).where(
+        profession_metrics_daily.c.country == country,
+        profession_metrics_daily.c.profession == profession,
+        profession_metrics_daily.c.day >= since,
+    ).order_by(profession_metrics_daily.c.day.asc())
+    with get_engine().connect() as conn:
+        rows = [dict(row._mapping) for row in conn.execute(query)]
+    for row in rows:
+        row['day'] = _normalize_date(row['day'])
+    return rows
+
+
+def list_company_weekly(country: str, since_week: date) -> list[dict]:
+    """Weekly top-hiring-company snapshot rows from `since_week` for `country`."""
+    query = sa.select(company_weekly).where(
+        company_weekly.c.country == country,
+        company_weekly.c.week_start >= since_week,
+    ).order_by(company_weekly.c.week_start.asc(), company_weekly.c.open_vacancies.desc(), company_weekly.c.company.asc())
+    with get_engine().connect() as conn:
+        rows = [dict(row._mapping) for row in conn.execute(query)]
+    for row in rows:
+        row['week_start'] = _normalize_date(row['week_start'])
+    return rows
 
 @contextmanager
 def get_connection():
