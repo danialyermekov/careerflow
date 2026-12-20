@@ -75,6 +75,7 @@ def fresh_analytics(monkeypatch):
     )
     monkeypatch.setattr(vacancy_routes, 'market_analytics', service)
     monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_analytics.RUSSIA_SINCE', date(2026, 1, 1))
     return service
 
 
@@ -217,17 +218,17 @@ def test_record_analytics_writes_all_four_tables_and_preserves_past_days(isolate
     assert reconstructed_flags == {yesterday: True, today: False}
 
 
-def test_analytics_endpoints_return_snapshots_and_live_fallback(client, isolated_db, fresh_analytics):
+def test_analytics_endpoints_enforce_requested_days_threshold_and_return_snapshots(client, isolated_db, fresh_analytics):
     today = database.now().date()
-    d1 = today - timedelta(days=2)
-    d2 = today - timedelta(days=1)
-
-    # Populate 2 non-reconstructed days in snapshot tables directly for deterministic change assertions.
+    # Populate 7 consecutive non-reconstructed days so days=7 is sufficient, while days=30 must stay insufficient!
     with isolated_db.begin() as conn:
-        for day, med, open_c, remote_c, closed_c in (
-            (d1, 500_000, 10, 4, 2),
-            (d2, 550_000, 12, 6, 3),
-        ):
+        for offset in range(6, -1, -1):
+            day = today - timedelta(days=offset)
+            step = 6 - offset  # 0..6
+            med = 500_000 if step == 0 else (550_000 if step == 6 else 520_000)
+            open_c = 10 if step == 0 else (12 if step == 6 else 11)
+            remote_c = 4 if step == 0 else (6 if step == 6 else 5)
+            closed_c = 2
             conn.execute(sa.insert(database.salary_daily), [
                 {'day': day, 'country': 'KZ', 'profession': '', 'level': '', 'currency': '',
                  'sample_count': 6, 'p25': None, 'median': None, 'p75': None,
@@ -247,8 +248,9 @@ def test_analytics_endpoints_return_snapshots_and_live_fallback(client, isolated
                 'new_vacancies': 4, 'closed_vacancies': closed_c, 'median_days_open': 9.5,
                 'unique_companies': open_c - 2, 'reconstructed': False,
             })
-        w1 = week_monday(today) - timedelta(days=7)
-        w2 = week_monday(today)
+        # Two completed weeks (ending <= today)
+        w1 = week_monday(today) - timedelta(days=14)
+        w2 = week_monday(today) - timedelta(days=7)
         conn.execute(sa.insert(database.company_weekly), [
             {'week_start': w1, 'country': 'KZ', 'company': 'Kaspi.kz', 'open_vacancies': 20,
              'with_salary_count': 5, 'top_professions_json': ['Backend Developer'], 'reconstructed': False},
@@ -256,52 +258,87 @@ def test_analytics_endpoints_return_snapshots_and_live_fallback(client, isolated
              'with_salary_count': 7, 'top_professions_json': ['Backend Developer', 'QA Engineer'], 'reconstructed': False},
         ])
 
-    # 1. /market/salaries/history
-    sal = client.get('/market/salaries/history', params={'days': 30})
-    assert sal.status_code == 200, sal.text
-    sbody = sal.json()
-    assert sbody['insufficient_history'] is False
-    assert sbody['days_counted'] == 2
-    assert sbody['min_sample'] == 5
-    assert sbody['currencies'][0]['currency'] == 'KZT'
-    assert sbody['currencies'][0]['change'] == 50_000
-    assert sbody['currencies'][0]['change_pct'] == 10.0
+    # 1. /market/salaries/history: 7d is sufficient; 30d must be insufficient (7 < 30)!
+    sal7 = client.get('/market/salaries/history', params={'days': 7})
+    assert sal7.status_code == 200, sal7.text
+    s7 = sal7.json()
+    assert s7['insufficient_history'] is False
+    assert s7['comparable_days'] == 7
+    assert s7['required_days'] == 7
+    assert s7['currencies'][0]['change'] == 50_000
+    assert s7['currencies'][0]['change_pct'] == 10.0
 
-    # 2. /market/breakdown/history
-    brk = client.get('/market/breakdown/history', params={'dimension': 'work_format', 'days': 30})
-    assert brk.status_code == 200, brk.text
-    bbody = brk.json()
-    assert bbody['insufficient_history'] is False
-    remote = next(s for s in bbody['segments'] if s['value'] == 'remote')
-    assert remote['latest_open'] == 6
-    assert remote['change_open'] == 2
-    assert remote['change_share'] == 0.1
+    sal30 = client.get('/market/salaries/history', params={'days': 30}).json()
+    assert sal30['insufficient_history'] is True
+    assert sal30['comparable_days'] == 7
+    assert sal30['required_days'] == 30
+    assert sal30['currencies'][0]['change'] is None
+    assert sal30['currencies'][0]['change_pct'] is None
 
-    # 3. /market/metrics/history
-    met = client.get('/market/metrics/history', params={'days': 30})
-    assert met.status_code == 200, met.text
-    mbody = met.json()
-    assert mbody['summary']['latest_open'] == 12
-    assert mbody['summary']['total_new'] == 8
-    assert mbody['summary']['total_closed'] == 5
-    assert mbody['summary']['net_flow'] == 3
-    assert mbody['summary']['change_open'] == 2
-    assert mbody['summary']['latest_median_days_open'] == 9.5
+    # 2. /market/breakdown/history: 7d sufficient, 30d insufficient
+    b7 = client.get('/market/breakdown/history', params={'dimension': 'work_format', 'days': 7}).json()
+    assert b7['insufficient_history'] is False
+    remote7 = next(s for s in b7['segments'] if s['value'] == 'remote')
+    assert remote7['latest_open'] == 6
+    assert remote7['change_open'] == 2
+    assert remote7['change_share'] == 0.1
 
-    # 4. /market/companies/weekly
-    comp = client.get('/market/companies/weekly', params={'weeks': 4, 'limit': 10})
-    assert comp.status_code == 200, comp.text
-    cbody = comp.json()
-    assert cbody['weeks_counted'] == 2
-    assert cbody['insufficient_history'] is False
-    assert cbody['companies'][0]['company'] == 'Kaspi.kz'
-    assert cbody['companies'][0]['change'] == 5
+    b30 = client.get('/market/breakdown/history', params={'dimension': 'work_format', 'days': 30}).json()
+    assert b30['insufficient_history'] is True
+    remote30 = next(s for s in b30['segments'] if s['value'] == 'remote')
+    assert remote30['change_open'] is None
+    assert remote30['change_share'] is None
+
+    # 3. /market/metrics/history: 7d sufficient, 30d insufficient
+    m7 = client.get('/market/metrics/history', params={'days': 7}).json()
+    assert m7['insufficient_history'] is False
+    assert m7['summary']['latest_open'] == 12
+    assert m7['summary']['change_open'] == 2
+    assert m7['summary']['latest_median_days_open'] == 9.5
+
+    m30 = client.get('/market/metrics/history', params={'days': 30}).json()
+    assert m30['insufficient_history'] is True
+    assert m30['summary']['change_open'] is None
+    assert m30['summary']['change_companies'] is None
+
+    # 4. /market/companies/weekly: 2 completed weeks satisfy weeks=2, not weeks=4
+    c2 = client.get('/market/companies/weekly', params={'weeks': 2, 'limit': 10}).json()
+    assert c2['weeks_counted'] == 2
+    assert c2['insufficient_history'] is False
+    assert c2['companies'][0]['change'] == 5
+
+    c4 = client.get('/market/companies/weekly', params={'weeks': 4, 'limit': 10}).json()
+    assert c4['weeks_counted'] == 2
+    assert c4['required_weeks'] == 4
+    assert c4['insufficient_history'] is True
+    assert c4['companies'][0]['change'] is None
 
     # Validation checks
     assert client.get('/market/breakdown/history', params={'dimension': 'invalid'}).status_code == 422
     assert client.get('/market/salaries/history', params={'currency': 'TOOLONG'}).status_code == 422
     assert client.get('/market/salaries/history', params={'days': 2}).status_code == 422
     assert client.get('/market/companies/weekly', params={'weeks': 100}).status_code == 422
+
+
+def test_russia_expansion_date_resets_comparable_window():
+    from application.market_analytics import RUSSIA_SINCE, build_metrics_history
+
+    # 6 days before RUSSIA_SINCE + 2 days from RUSSIA_SINCE onward -> only 2 comparable days, NOT 8!
+    rows = []
+    for offset in range(-6, 2):
+        day = RUSSIA_SINCE + timedelta(days=offset)
+        open_c = 100 if offset < 0 else 250  # Russia expansion jump on RUSSIA_SINCE
+        rows.append({
+            'day': day, 'country': 'KZ', 'profession': '', 'open_vacancies': open_c,
+            'new_vacancies': 10, 'closed_vacancies': 5, 'median_days_open': 9.0,
+            'unique_companies': 50, 'reconstructed': False,
+        })
+    res = build_metrics_history(rows, country='KZ', profession=None, days=7)
+    assert res['compared_from'] == RUSSIA_SINCE.isoformat()
+    assert res['comparable_days'] == 2
+    assert res['required_days'] == 7
+    assert res['insufficient_history'] is True
+    assert res['summary']['change_open'] is None
 
 
 def test_analytics_endpoints_fallback_to_vacancies_when_snapshots_empty(client, isolated_db, fresh_analytics):

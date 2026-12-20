@@ -29,9 +29,21 @@ from ingestion.analytics import (
 )
 from ingestion.history import open_on
 
+# First daily collection including Russia (hh.ru + freehire RU); Russian remote postings open to KZ
+# also enter Kazakhstan's market on this date, so trends must not measure growth across this jump.
+RUSSIA_SINCE = date(2026, 12, 20)
 
-def _history_meta(series_days: list[dict], sources_since: dict[str, date] | None = None) -> dict:
-    """Compute honest history metadata (`updated`, `counted_since`, `compared_from`, `days_counted`, `comparable_days`)."""
+
+def _history_meta(
+    series_days: list[dict],
+    *,
+    days: int,
+    sources_since: dict[str, date] | None = None,
+) -> dict:
+    """Compute honest history metadata (`updated`, `counted_since`, `compared_from`, `days_counted`, `comparable_days`).
+
+    A trend over `days` requires at least `days` non-reconstructed comparable days since `compared_from`.
+    """
     if not series_days:
         return {
             'updated': None,
@@ -39,12 +51,14 @@ def _history_meta(series_days: list[dict], sources_since: dict[str, date] | None
             'compared_from': None,
             'days_counted': 0,
             'comparable_days': 0,
+            'required_days': days,
             'insufficient_history': True,
             'min_sample': MIN_SAMPLE,
         }
     last = series_days[-1]['day']
     counted = [pt['day'] for pt in series_days if not pt['reconstructed']]
-    base = comparable_day(series_days, sources_since or {})
+    merged_breaks = {**(sources_since or {}), 'russia_expansion': RUSSIA_SINCE}
+    base = comparable_day(series_days, merged_breaks)
     comparable_count = sum(1 for pt in series_days if not pt['reconstructed'] and pt['day'] >= base)
     return {
         'updated': last.isoformat(),
@@ -52,7 +66,8 @@ def _history_meta(series_days: list[dict], sources_since: dict[str, date] | None
         'compared_from': base.isoformat(),
         'days_counted': len(counted),
         'comparable_days': comparable_count,
-        'insufficient_history': comparable_count < 2,
+        'required_days': days,
+        'insufficient_history': comparable_count < days,
         'min_sample': MIN_SAMPLE,
         '_base_day': base,
         '_last_day': last,
@@ -88,7 +103,7 @@ def build_salary_history(
         {'day': day, 'reconstructed': bool(by_day_summary[day].get('reconstructed'))}
         for day in ordered_days
     ]
-    meta = _history_meta(series_meta_input, sources_since)
+    meta = _history_meta(series_meta_input, days=days, sources_since=sources_since)
     base_day = meta.pop('_base_day', None)
     meta.pop('_last_day', None)
 
@@ -198,7 +213,7 @@ def build_breakdown_history(
 
     ordered_days = sorted(day_totals)
     series_meta_input = [{'day': day, 'reconstructed': day_reconstructed[day]} for day in ordered_days]
-    meta = _history_meta(series_meta_input, sources_since)
+    meta = _history_meta(series_meta_input, days=days, sources_since=sources_since)
     base_day = meta.pop('_base_day', None)
     last_day = meta.pop('_last_day', None)
 
@@ -260,7 +275,7 @@ def build_metrics_history(
     """Build `/market/metrics/history` payload from `profession_metrics_daily` rows."""
     ordered = sorted(rows, key=lambda row: row['day'])
     series_meta_input = [{'day': row['day'], 'reconstructed': bool(row.get('reconstructed'))} for row in ordered]
-    meta = _history_meta(series_meta_input, sources_since)
+    meta = _history_meta(series_meta_input, days=days, sources_since=sources_since)
     base_day = meta.pop('_base_day', None)
     meta.pop('_last_day', None)
 
@@ -329,6 +344,7 @@ def build_companies_weekly(
     country: str,
     weeks: int,
     limit: int,
+    today: date | None = None,
 ) -> dict:
     """Build `/market/companies/weekly` payload from `company_weekly` rows."""
     by_week: dict[date, list[dict]] = defaultdict(list)
@@ -338,13 +354,15 @@ def build_companies_weekly(
         by_week[ws].append(row)
         week_reconstructed[ws] = week_reconstructed.get(ws, False) or bool(row.get('reconstructed'))
 
-    ordered_weeks = sorted(by_week)[-weeks:]
-    if not ordered_weeks:
+    all_weeks = sorted(by_week)
+    required_weeks = max(2, weeks)
+    if not all_weeks:
         return {
             'country': country,
             'weeks': weeks,
             'updated_week': None,
             'weeks_counted': 0,
+            'required_weeks': required_weeks,
             'insufficient_history': True,
             'min_sample': MIN_SAMPLE,
             'week_starts': [],
@@ -352,7 +370,16 @@ def build_companies_weekly(
             'companies': [],
         }
 
-    counted_weeks = [w for w in ordered_weeks if not week_reconstructed[w]]
+    cutoff_week = week_monday(RUSSIA_SINCE)
+    completed_weeks = [
+        w for w in all_weeks
+        if not week_reconstructed[w]
+        and w >= cutoff_week
+        and (today is None or w + timedelta(days=6) <= today)
+    ]
+    ordered_weeks = completed_weeks[-weeks:] if len(completed_weeks) >= required_weeks else all_weeks[-weeks:]
+    counted_weeks = [w for w in completed_weeks if w in ordered_weeks]
+    insufficient = len(counted_weeks) < required_weeks
     latest_week = ordered_weeks[-1]
     prev_week = ordered_weeks[-2] if len(ordered_weeks) >= 2 else None
 
@@ -372,7 +399,7 @@ def build_companies_weekly(
         wmap = by_company[name]
         latest_open = int(row['open_vacancies'])
         prev_open = int(wmap[prev_week]['open_vacancies']) if prev_week and prev_week in wmap else None
-        change = (latest_open - prev_open) if (prev_open is not None and len(counted_weeks) >= 2) else None
+        change = (latest_open - prev_open) if (not insufficient and prev_open is not None) else None
         companies.append({
             'company': name,
             'latest_open': latest_open,
@@ -388,7 +415,8 @@ def build_companies_weekly(
         'weeks': weeks,
         'updated_week': latest_week.isoformat(),
         'weeks_counted': len(counted_weeks),
-        'insufficient_history': len(counted_weeks) < 2,
+        'required_weeks': required_weeks,
+        'insufficient_history': insufficient,
         'min_sample': MIN_SAMPLE,
         'week_starts': [w.isoformat() for w in ordered_weeks],
         'reconstructed': [week_reconstructed[w] for w in ordered_weeks],
@@ -599,7 +627,7 @@ class MarketAnalytics:
         version = self._version()
         today = self._today()
         current_week = week_monday(today)
-        since_week = current_week - timedelta(days=7 * (weeks - 1))
+        since_week = current_week - timedelta(days=7 * weeks)
         rows = self._safe_load(lambda: self._load_company_weekly(since_week))
         if not rows and self._load_postings is not None:
             postings = self._load_postings()
@@ -615,6 +643,6 @@ class MarketAnalytics:
                     )
                     w += timedelta(days=7)
             rows = rebuilt
-        result = build_companies_weekly(rows, country=self._country, weeks=weeks, limit=limit)
+        result = build_companies_weekly(rows, country=self._country, weeks=weeks, limit=limit, today=today)
         self._store(key, result, version)
         return result
