@@ -9,9 +9,10 @@ import sqlalchemy as sa
 from api.routes import usage as usage_routes
 from api.routes import vacancies as vacancy_routes
 from application import usage
+from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
-from application.mcp_service import TOOL_NAMES
+from application.mcp_service import PROFESSIONS, TOOL_NAMES
 from core import security
 from infrastructure import database
 
@@ -64,8 +65,8 @@ def mcp_market_data(isolated_db, monkeypatch):
             'company': f'Kaspi {i}',
             'url': f'https://hh.kz/vacancy/{100 + i}',
             'profession': 'Data Analyst',
-            'skills': ['sql', 'python', 'airflow'] if i >= 4 else ['sql', 'python'],
-            'nice_skills': [],
+            'skills': ['sql', 'python', 'airflow', 'docker', 'git', 'postgresql', 'tableau', 'dbt'] if i >= 4 else ['sql', 'python'],
+            'nice_skills': ['kubernetes'] if i >= 4 else [],
             'location_country': 'KZ',
             'location_city': 'almaty' if i % 2 == 0 else 'astana',
             'work_format': 'office' if i % 2 == 0 else 'remote',
@@ -127,8 +128,19 @@ def mcp_market_data(isolated_db, monkeypatch):
         'KZ',
         now=lambda: now,
     )
+    analytics = MarketAnalytics(
+        'KZ',
+        today=lambda: today,
+        load_salary_daily=lambda prof, lvl, since, cur: database.list_salary_daily('KZ', prof, lvl, since, cur),
+        load_breakdown_daily=lambda dim, prof, since: database.list_market_breakdown_daily('KZ', dim, prof, since),
+        load_metrics_daily=lambda prof, since: database.list_profession_metrics_daily('KZ', prof, since),
+        load_company_weekly=lambda since_week: database.list_company_weekly('KZ', since_week),
+        load_postings=lambda: database.list_analytics_postings('KZ'),
+    )
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
     monkeypatch.setattr(vacancy_routes, 'market_vacancies', postings)
+    monkeypatch.setattr(vacancy_routes, 'market_analytics', analytics)
+    monkeypatch.setattr('application.market_analytics.RUSSIA_SINCE', date(2026, 1, 1))
     security.buckets.clear()
     return now
 
@@ -163,14 +175,18 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
     # ping
     assert _rpc(client, 'ping', req_id=2).json()['result'] == {}
 
-    # tools/list exposes all 12 read-only tools with readOnlyHint=True
+    # tools/list exposes all 20 read-only tools with readOnlyHint=True and profession enums
     tools_res = _rpc(client, 'tools/list', req_id=3).json()['result']['tools']
     assert {t['name'] for t in tools_res} == TOOL_NAMES
-    assert len(tools_res) == 12
+    assert len(tools_res) == 20
+    by_name = {t['name']: t for t in tools_res}
     for t in tools_res:
         assert t['annotations']['readOnlyHint'] is True
         assert t['annotations']['destructiveHint'] is False
         assert t['inputSchema']['type'] == 'object'
+    assert by_name['salary_stats']['inputSchema']['properties']['profession']['enum'] == list(PROFESSIONS)
+    assert 'KZT for KZ' in by_name['search_vacancies']['inputSchema']['properties']['min_salary']['description']
+    assert '2026-12-20' in by_name['profession_trend']['description']
 
     # Error handling: invalid JSON, unknown method, unknown tool, JSON-RPC batch
     bad_json = client.post('/mcp', content=b'{not-json', headers={'Content-Type': 'application/json'})
@@ -218,9 +234,49 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
 
     match = call('match_skills_to_vacancies', {'skills': ['python', 'sql'], 'profession': 'da', 'missing_max': 1})
     assert match['counts']['missing_0'] == 4
-    assert match['counts']['missing_1'] == 2
-    assert match['ready_count'] == 6
+    assert match['ready_count'] == 4
     assert 'SECRET HH DESCRIPTION' not in json.dumps(match)
+
+    # list_roles returns all 20 tracked roles with aliases and counts
+    roles = call('list_roles', {'country': 'KZ'})
+    assert len(roles['roles']) == 20
+    da_role = next(r for r in roles['roles'] if r['profession'] == 'Data Analyst')
+    assert 'da' in da_role['aliases'] and da_role['open'] == 26
+
+    # extract_skills normalizes CV free-text to canonical skills (e.g. "Power BI" -> "powerbi")
+    ext = call('extract_skills', {'text': '3 years with Python, PyTorch, PostgreSQL, Docker, Kubernetes (k8s), Power BI'})
+    assert {'python', 'pytorch', 'postgresql', 'docker', 'kubernetes', 'powerbi'} <= set(ext['skills'])
+    assert ext['count'] >= 6
+
+    # get_vacancy returns ALL uncapped required + nice skills & experience without leaking raw description
+    vac_id = vac['items'][0]['id']
+    assert vac_id.startswith('hh:')
+    detail = call('get_vacancy', {'id': 'hh:hh-5', 'country': 'KZ'})
+    assert len(detail['required_skills']) == 8  # uncapped (search_vacancies shows top 6)
+    assert detail['nice_skills'] == ['kubernetes']
+    assert detail['experience'] == '1-3'
+    assert 'SECRET HH DESCRIPTION' not in json.dumps(detail)
+    assert 'description' not in detail
+    detail_by_url = call('get_vacancy', {'id': 'https://hh.kz/vacancy/105', 'country': 'KZ'})
+    assert detail_by_url['id'] == 'hh:hh-5'
+
+    # top_companies & company filter in search_vacancies + match_skills_to_vacancies
+    comps = call('top_companies', {'profession': 'da', 'country': 'KZ', 'limit': 10})
+    assert len(comps['companies']) >= 1
+    kaspi_only = call('search_vacancies', {'company': 'Kaspi 2', 'country': 'KZ'})
+    assert kaspi_only['total'] == 1 and kaspi_only['items'][0]['company'] == 'Kaspi 2'
+    kaspi_match = call('match_skills_to_vacancies', {'skills': ['python', 'sql'], 'company': 'Kaspi 1', 'country': 'KZ'})
+    assert kaspi_match['total_open'] == 1
+
+    # 4 snapshot analytics tools on /mcp
+    st_sal = call('salary_trend', {'profession': 'da', 'days': 30})
+    assert st_sal['min_sample'] == 5 and st_sal['insufficient_history'] is True
+    brk = call('market_breakdown_trend', {'dimension': 'work_format', 'days': 30})
+    assert brk['dimension'] == 'work_format'
+    vel = call('hiring_velocity', {'profession': 'da', 'days': 30})
+    assert vel['summary']['latest_open'] == 6
+    cw = call('top_companies_weekly', {'weeks': 4, 'limit': 5})
+    assert cw['min_sample'] == 5
 
     brief = call('role_brief', {'profession': 'da'})
     assert brief['open'] == 6 and brief['junior_open'] >= 1
@@ -228,14 +284,16 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
     cities = call('get_cities_breakdown', {'profession': 'da'})
     assert {loc['slug'] for loc in cities['locations']} == {'almaty', 'astana'}
 
-    # Trends enforce comparable_days >= requested days!
+    # Trends enforce comparable_days >= requested days and normalize skills in skill_trend!
     tr7 = call('profession_trend', {'profession': 'da', 'days': 7})
     assert tr7['insufficient_history'] is False and tr7['change_abs'] == 6
     tr30 = call('profession_trend', {'profession': 'da', 'days': 30})
     assert tr30['insufficient_history'] is True and tr30['change_pct'] is None
 
-    st7 = call('skill_trend', {'skills': ['python'], 'profession': 'da', 'days': 7})
+    st7 = call('skill_trend', {'skills': ['Python', 'SQL'], 'profession': 'da', 'days': 7})
     assert st7['insufficient_history'] is False
+    assert {s['skill'] for s in st7['skills']} == {'python', 'sql'}
+    assert st7['not_found'] == []
     st30 = call('skill_trend', {'skills': ['python'], 'profession': 'da', 'days': 30})
     assert st30['insufficient_history'] is True and st30['skills'][0]['change_pp'] is None
 
@@ -244,8 +302,8 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
     rs30 = call('rising_skills', {'profession': 'da', 'days': 30})
     assert rs30['insufficient_history'] is True and rs30['rising'] == []
 
-    wi = call('what_if_skills', {'skills': ['python', 'sql'], 'add_skills': ['airflow'], 'profession': 'da', 'missing_max': 0})
-    assert wi['before']['exact'] == 4 and wi['after']['exact'] == 6 and wi['delta']['exact'] == 2
+    wi = call('what_if_skills', {'skills': ['python'], 'add_skills': ['sql'], 'profession': 'da', 'missing_max': 0})
+    assert wi['before']['exact'] == 0 and wi['after']['exact'] == 4 and wi['delta']['exact'] == 4
 
     # Unknown profession returns isError=True cleanly (never 500)
     err = _rpc(client, 'tools/call', {'name': 'salary_stats', 'arguments': {'profession': 'astronaut'}}).json()['result']
