@@ -7,11 +7,14 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from api import auth
+from api.routes import usage as usage_routes
 from api.schemas.responses import StatusResponse
 from application import ai_trial
 from application import seo_summary
 from application.profession_pages import PROFESSIONS_BY_SLUG
+from application.usage import daily_ip_visitor
 from core.settings import get_settings
+from domain.postings import market_day
 from infrastructure import database
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
@@ -41,6 +44,16 @@ async def indexing_and_canonical_host(request: Request, call_next):
             target += '?' + request.url.query
         return RedirectResponse(target, status_code=308)
     response = await call_next(request)
+    if request.url.path.startswith('/market/') and response.status_code == 200:
+        ua = (request.headers.get('user-agent') or '').strip()
+        if ua.lower().startswith('careerflow-cli/'):
+            version_token = ua.split()[0][:100]
+            host = (request.url.hostname or '').lower()
+            if host not in {'localhost', '127.0.0.1'}:
+                forwarded = request.headers.get('x-forwarded-for')
+                ip = forwarded.split(',', 1)[0].strip() if forwarded else (request.client.host if request.client else '')
+                visitor = daily_ip_visitor('cli', ip, market_day(database.now()))
+                usage_routes.tracker.track(visitor, 'cli_market', 'market', version_token)
     path = request.url.path.strip('/')
     public = path in PUBLIC_PAGES and request.method in {'GET', 'HEAD'}
     asset = path.startswith(('static/', 'branding/', 'og/')) or path in PUBLIC_ASSETS

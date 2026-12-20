@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', 'course_opened', 'course_broken', 'market_filtered', 'task_solved', 'telegram_follow',
                  'application_added'}
 # Recorded by the server when the step succeeds.
-SERVER_EVENTS = {'recommendation', 'demo_opened', 'assistant_message'}
-PAGES = {'landing', 'form', 'results', 'market', 'juniors', 'professions', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'applications', 'other'}
+SERVER_EVENTS = {'recommendation', 'demo_opened', 'assistant_message', 'mcp_tool', 'cli_market'}
+PAGES = {'landing', 'form', 'results', 'market', 'juniors', 'professions', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'applications', 'mcp', 'other'}
 DETAIL = re.compile(r'^[A-Za-z0-9 ._:/+#-]{1,100}$')  # profession names, tab names, filter values
 FUNNEL = ('page_view', 'form_started', 'recommendation', 'plan_opened', 'vacancy_opened', 'course_opened',
           'assistant_message')
@@ -51,6 +51,13 @@ def visitor_id(user: dict | None, guest_token: str | None, browser: str | None =
     else:
         return None
     return sha256(source.encode()).hexdigest()[:16]
+
+
+def daily_ip_visitor(namespace: str, client_ip: str | None, day) -> str | None:
+    """Daily-salted truncated hash of an IP for counting unique daily MCP/CLI clients without storing any IP."""
+    if not client_ip:
+        return None
+    return sha256(f'{namespace}:{day}:{client_ip}'.encode()).hexdigest()[:16]
 
 
 def clean(name: str, page: str | None, detail: str | None) -> dict | None:

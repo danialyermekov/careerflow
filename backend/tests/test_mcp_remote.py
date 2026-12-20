@@ -1,0 +1,291 @@
+"""Tests for hosted Streamable HTTP remote MCP (`POST/GET/DELETE/OPTIONS /mcp`), rate limits, and usage metrics."""
+from concurrent.futures import Future
+from datetime import date, datetime, timedelta, timezone
+import json
+
+import pytest
+import sqlalchemy as sa
+
+from api.routes import usage as usage_routes
+from api.routes import vacancies as vacancy_routes
+from application import usage
+from application.market_history import MarketHistory
+from application.market_vacancies import MarketVacancies
+from application.mcp_service import TOOL_NAMES
+from core import security
+from infrastructure import database
+
+
+class _InlineExecutor:
+    def submit(self, fn, *args):
+        fut = Future()
+        fut.set_result(fn(*args))
+        return fut
+
+
+def _rpc(client, method: str, params: dict | None = None, req_id: int | None = 1, headers: dict | None = None):
+    body: dict = {'jsonrpc': '2.0', 'method': method}
+    if req_id is not None:
+        body['id'] = req_id
+    if params is not None:
+        body['params'] = params
+    return client.post('/mcp', json=body, headers=headers)
+
+
+@pytest.fixture
+def mcp_market_data(isolated_db, monkeypatch):
+    today = date(2026, 12, 26)
+    now = datetime(today.year, today.month, today.day, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(database, 'now', lambda: now)
+    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.mcp_service.RUSSIA_SINCE', date(2026, 1, 1))
+
+    # 7 non-reconstructed days in vacancy_daily so days=7 is sufficient, while days=30 is insufficient.
+    daily_rows = []
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        step = 6 - offset
+        open_da = 20 + step
+        daily_rows.extend([
+            {'day': day, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
+             'open_vacancies': open_da, 'new_vacancies': 3, 'reconstructed': False},
+            {'day': day, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': 'sql',
+             'open_vacancies': 14 + (1 if step >= 3 else 0), 'new_vacancies': 2, 'reconstructed': False},
+            {'day': day, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': 'python',
+             'open_vacancies': 10 + step, 'new_vacancies': 2, 'reconstructed': False},
+            {'day': day, 'country': 'KZ', 'profession': 'Data Scientist', 'skill': '',
+             'open_vacancies': 15, 'new_vacancies': 2, 'reconstructed': False},
+        ])
+    vac_rows = [
+        {
+            'source': 'hh',
+            'source_id': f'hh-{i}',
+            'title': f'Data Analyst {i}',
+            'company': f'Kaspi {i}',
+            'url': f'https://hh.kz/vacancy/{100 + i}',
+            'profession': 'Data Analyst',
+            'skills': ['sql', 'python', 'airflow'] if i >= 4 else ['sql', 'python'],
+            'nice_skills': [],
+            'location_country': 'KZ',
+            'location_city': 'almaty' if i % 2 == 0 else 'astana',
+            'work_format': 'office' if i % 2 == 0 else 'remote',
+            'is_remote': i % 2 == 1,
+            'worldwide': False,
+            'eligible_countries': ['KZ'],
+            'seniority': 'entry-level' if i == 0 else 'mid-level',
+            'experience': 'none' if i == 0 else '1-3',
+            'salary_min': 600_000 + i * 50_000,
+            'salary_max': 800_000 + i * 50_000,
+            'salary_currency': 'KZT',
+            'salary_period': 'month',
+            'description': 'SECRET HH DESCRIPTION MUST NEVER LEAK TO MCP',
+            'published_at': now - timedelta(days=1),
+            'first_seen_at': now - timedelta(days=1),
+            'last_seen_at': now,
+        }
+        for i in range(6)
+    ]
+    vac_rows.append({
+        'source': 'freehire',
+        'source_id': 'fh-ds-1',
+        'title': 'Senior Data Scientist',
+        'company': 'GlobalAI',
+        'url': 'https://freehire.me/jobs/ds-1',
+        'profession': 'Data Scientist',
+        'skills': ['python', 'sql', 'pytorch'],
+        'nice_skills': [],
+        'location_country': None,
+        'location_city': None,
+        'work_format': 'remote',
+        'is_remote': True,
+        'worldwide': True,
+        'eligible_countries': [],
+        'seniority': 'senior',
+        'experience': '3-6',
+        'salary_min': 4000,
+        'salary_max': 5000,
+        'salary_currency': 'USD',
+        'salary_period': 'month',
+        'description': 'REMOTE DESCRIPTION MUST NOT LEAK',
+        'published_at': now - timedelta(hours=12),
+        'first_seen_at': now - timedelta(hours=12),
+        'last_seen_at': now,
+    })
+
+    with isolated_db.begin() as conn:
+        conn.execute(sa.insert(database.vacancy_daily), daily_rows)
+        conn.execute(sa.insert(database.vacancies), vac_rows)
+
+    history = MarketHistory(
+        lambda profession, since: database.list_market('KZ', profession, since),
+        lambda: today,
+        load_postings=lambda since: database.list_market_postings('KZ', since),
+        country='KZ',
+    )
+    postings = MarketVacancies(
+        lambda profession: database.list_recent_vacancies(profession, 'KZ', now - timedelta(days=30)),
+        'KZ',
+        now=lambda: now,
+    )
+    monkeypatch.setattr(vacancy_routes, 'market_history', history)
+    monkeypatch.setattr(vacancy_routes, 'market_vacancies', postings)
+    security.buckets.clear()
+    return now
+
+
+def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
+    security.buckets.clear()
+    # OPTIONS CORS preflight
+    opt = client.options('/mcp')
+    assert opt.status_code == 204
+    assert opt.headers['access-control-allow-origin'] == '*'
+    assert 'MCP-Protocol-Version' in opt.headers['access-control-allow-headers']
+
+    # GET returns 405 (stateless server) and DELETE returns 204
+    get_res = client.get('/mcp')
+    assert get_res.status_code == 405
+    assert 'POST' in get_res.headers['allow']
+    assert client.delete('/mcp').status_code == 204
+
+    # initialize + protocol version negotiation
+    init = _rpc(client, 'initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': 'chatgpt'}})
+    assert init.status_code == 200
+    body = init.json()
+    assert body['result']['protocolVersion'] == '2025-06-18'
+    assert body['result']['serverInfo']['name'] == 'careerflow'
+    assert 'tools' in body['result']['capabilities']
+
+    # notifications/initialized -> 202 Accepted with empty body
+    notif = _rpc(client, 'notifications/initialized', req_id=None)
+    assert notif.status_code == 202
+    assert notif.content == b''
+
+    # ping
+    assert _rpc(client, 'ping', req_id=2).json()['result'] == {}
+
+    # tools/list exposes all 12 read-only tools with readOnlyHint=True
+    tools_res = _rpc(client, 'tools/list', req_id=3).json()['result']['tools']
+    assert {t['name'] for t in tools_res} == TOOL_NAMES
+    assert len(tools_res) == 12
+    for t in tools_res:
+        assert t['annotations']['readOnlyHint'] is True
+        assert t['annotations']['destructiveHint'] is False
+        assert t['inputSchema']['type'] == 'object'
+
+    # Error handling: invalid JSON, unknown method, unknown tool, JSON-RPC batch
+    bad_json = client.post('/mcp', content=b'{not-json', headers={'Content-Type': 'application/json'})
+    assert bad_json.status_code == 400
+    assert bad_json.json()['error']['code'] == -32700
+
+    assert _rpc(client, 'unknown/method', req_id=4).json()['error']['code'] == -32601
+    assert _rpc(client, 'tools/call', {'name': 'nope', 'arguments': {}}, req_id=5).json()['error']['code'] == -32602
+
+    batch = client.post('/mcp', json=[
+        {'jsonrpc': '2.0', 'id': 10, 'method': 'ping'},
+        {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+    ])
+    assert batch.status_code == 200
+    assert len(batch.json()) == 1 and batch.json()[0]['id'] == 10
+
+
+def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data):
+    def call(name: str, arguments: dict):
+        res = _rpc(client, 'tools/call', {'name': name, 'arguments': arguments})
+        assert res.status_code == 200
+        result = res.json()['result']
+        assert result['isError'] is False, result
+        parsed = json.loads(result['content'][0]['text'])
+        assert parsed == result['structuredContent']
+        return parsed
+
+    ov = call('market_overview', {'country': 'KZ'})
+    assert ov['open'] == 7 and ov['in_country'] == 6 and ov['remote'] == 1
+
+    vac = call('search_vacancies', {'profession': 'da', 'country': 'KZ', 'limit': 10})
+    assert vac['total'] == 6 and vac['shown'] == 6
+    assert 'SECRET HH DESCRIPTION' not in json.dumps(vac)
+    assert all('description' not in it for it in vac['items'])
+
+    sk = call('top_skills', {'profession': 'da'})
+    assert sk['skills'][0]['skill'] in {'sql', 'python'}
+
+    sal = call('salary_stats', {'profession': 'da'})
+    assert sal['min_sample_per_currency'] == 5
+    assert sal['groups'][0]['currency'] == 'KZT' and sal['groups'][0]['count'] == 6
+
+    cmp = call('compare_professions', {'professions': ['da', 'ds']})
+    assert [p['profession'] for p in cmp['professions']] == ['Data Analyst', 'Data Scientist']
+
+    match = call('match_skills_to_vacancies', {'skills': ['python', 'sql'], 'profession': 'da', 'missing_max': 1})
+    assert match['counts']['missing_0'] == 4
+    assert match['counts']['missing_1'] == 2
+    assert match['ready_count'] == 6
+    assert 'SECRET HH DESCRIPTION' not in json.dumps(match)
+
+    brief = call('role_brief', {'profession': 'da'})
+    assert brief['open'] == 6 and brief['junior_open'] >= 1
+
+    cities = call('get_cities_breakdown', {'profession': 'da'})
+    assert {loc['slug'] for loc in cities['locations']} == {'almaty', 'astana'}
+
+    # Trends enforce comparable_days >= requested days!
+    tr7 = call('profession_trend', {'profession': 'da', 'days': 7})
+    assert tr7['insufficient_history'] is False and tr7['change_abs'] == 6
+    tr30 = call('profession_trend', {'profession': 'da', 'days': 30})
+    assert tr30['insufficient_history'] is True and tr30['change_pct'] is None
+
+    st7 = call('skill_trend', {'skills': ['python'], 'profession': 'da', 'days': 7})
+    assert st7['insufficient_history'] is False
+    st30 = call('skill_trend', {'skills': ['python'], 'profession': 'da', 'days': 30})
+    assert st30['insufficient_history'] is True and st30['skills'][0]['change_pp'] is None
+
+    rs7 = call('rising_skills', {'profession': 'da', 'days': 7})
+    assert rs7['insufficient_history'] is False
+    rs30 = call('rising_skills', {'profession': 'da', 'days': 30})
+    assert rs30['insufficient_history'] is True and rs30['rising'] == []
+
+    wi = call('what_if_skills', {'skills': ['python', 'sql'], 'add_skills': ['airflow'], 'profession': 'da', 'missing_max': 0})
+    assert wi['before']['exact'] == 4 and wi['after']['exact'] == 6 and wi['delta']['exact'] == 2
+
+    # Unknown profession returns isError=True cleanly (never 500)
+    err = _rpc(client, 'tools/call', {'name': 'salary_stats', 'arguments': {'profession': 'astronaut'}}).json()['result']
+    assert err['isError'] is True
+    assert 'Valid professions' in err['structuredContent']['error']
+
+
+def test_mcp_rate_limit_and_anonymized_metrics(client, isolated_db, mcp_market_data, monkeypatch):
+    tracker = usage.Tracker(database.insert_usage_events, database.now, executor=_InlineExecutor())  # type: ignore[arg-type]
+    monkeypatch.setattr(usage_routes, 'tracker', tracker)
+
+    # Non-local request records mcp_tool event with daily hashed IP (never raw IP)
+    res = _rpc(
+        client,
+        'tools/call',
+        {'name': 'market_overview', 'arguments': {'country': 'KZ'}},
+        headers={'X-Forwarded-For': '203.0.113.42'},
+    )
+    assert res.status_code == 200
+
+    # CLI User-Agent on /market/* records cli_market version metric
+    cli_res = client.get(
+        '/market/professions',
+        headers={'User-Agent': 'careerflow-cli/0.5.2 (Windows)', 'X-Forwarded-For': '198.51.100.7'},
+    )
+    assert cli_res.status_code == 200
+
+    rows = database.list_usage_events(database.now() - timedelta(minutes=5))
+    events = {(r['name'], r['page'], r['detail']) for r in rows}
+    assert ('mcp_tool', 'mcp', 'market_overview') in events
+    assert ('cli_market', 'market', 'careerflow-cli/0.5.2') in events
+    for r in rows:
+        assert '203.0.113.42' not in str(r)
+        assert '198.51.100.7' not in str(r)
+
+    # Rate limit on POST /mcp
+    security.buckets.clear()
+    monkeypatch.setattr(security, 'MCP_LIMIT', 2)
+    assert _rpc(client, 'ping', req_id=1).status_code == 200
+    assert _rpc(client, 'ping', req_id=2).status_code == 200
+    blocked = _rpc(client, 'ping', req_id=3)
+    assert blocked.status_code == 429 and blocked.headers['retry-after'] == '60'
+    security.buckets.clear()
