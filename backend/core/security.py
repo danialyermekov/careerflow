@@ -9,6 +9,7 @@ lock = Lock()
 # Read-only market data (site, CLI, bot) shares one bucket per address. A CLI `compare` of every profession sends
 # about 40 requests at once, so a person stays far below this; a script polling in a loop does not.
 MARKET_READ_LIMIT = 240
+MCP_LIMIT = 120
 MAX_BUCKETS = 10000
 SWEEP_INTERVAL = 5.0
 _last_sweep = 0.0
@@ -63,7 +64,12 @@ class PublicRequestLimits:
         if scope["method"] not in {"POST", "PUT", "DELETE"}:
             return await self.app(scope, receive, send)
         # Telegram delivers every chat's updates from a few addresses; the webhook checks its own secret.
-        limit = 5 if path == "/feedback" else 600 if path == "/telegram/webhook" else 30
+        limit = (
+            5 if path == "/feedback"
+            else 600 if path == "/telegram/webhook"
+            else MCP_LIMIT if path == "/mcp"
+            else 30
+        )
         if not _allowed((client, path.split('/')[1]), limit):
             return await _too_many()(scope, receive, send)
         maximum = 8 * 1024 * 1024 if path in {"/parse-resume", "/voice/transcribe"} else 1024 * 1024
