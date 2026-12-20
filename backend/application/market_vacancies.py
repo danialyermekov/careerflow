@@ -214,18 +214,27 @@ class MarketVacancies:
         fresh_days: int | None = None,
         exclude: str | None = None,
         min_salary: int | None = None,
+        company: str | None = None,
     ) -> list[dict]:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
         query = (q or '').strip().lower()
         if query:
             rows = [row for row in rows
                     if query in (row.get('title') or '').lower() or query in (row.get('company') or '').lower()]
+        company_q = (company or '').strip().lower()
+        if company_q:
+            target_key = company_group_key(company_q)
+            rows = [
+                row for row in rows
+                if company_q in (row.get('company') or '').lower()
+                or (target_key and company_group_key(row.get('company')) == target_key)
+            ]
         if has_salary:
             rows = [row for row in rows if _states_salary(row)]
         if source:
             rows = [row for row in rows if row.get('source') == source]
         if city:
-            target_city = normalize_city(city) or city.strip().lower()
+            target_city = normalize_city(city, self.country) or city.strip().lower()
             rows = [row for row in rows if (row.get('location_city') or '').lower() == target_city]
         if work_format:
             rows = [row for row in rows if effective_work_format(row) == work_format]
@@ -314,12 +323,13 @@ class MarketVacancies:
         min_salary: int | None = None,
         sort: str = 'newest',
         new_since: datetime | None = None,
+        company: str | None = None,
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary,
+            exclude=exclude, min_salary=min_salary, company=company,
         )
         if sort == 'salary':
             rows = sorted(rows, key=_salary_sort_key)
@@ -328,7 +338,7 @@ class MarketVacancies:
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary,
+            exclude=exclude, min_salary=min_salary, company=company,
         )
         new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
@@ -362,12 +372,13 @@ class MarketVacancies:
         sort: str | None = None,
         missing_max: int | None = None,
         new_since: datetime | None = None,
+        company: str | None = None,
     ) -> dict:
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary,
+            exclude=exclude, min_salary=min_salary, company=company,
         )
         known = canonical_skills(skills)
         # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.

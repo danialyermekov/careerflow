@@ -14,14 +14,17 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
+from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, salary_summary
+from application.vacancy_matches import canonical_skills
 from domain.postings import (
     MARKETS as MARKET_CODES,
     VACANCY_LEVELS,
     WORK_FORMATS,
     effective_work_format,
+    eligibility,
     eligibility_values,
     is_junior,
     is_lead,
@@ -29,23 +32,37 @@ from domain.postings import (
     is_senior,
     normalize_city,
 )
-from ingestion.classify import PROFESSION_RULES
+from ingestion.analytics import BREAKDOWN_DIMENSIONS
+from ingestion.classify import PROFESSION_RULES, extract_skills as classify_extract_skills
 
 SUPPORTED_PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
 DEFAULT_PROTOCOL = '2025-03-26'
-SERVER_INFO = {'name': 'careerflow', 'version': '0.5.2'}
-SERVER_INSTRUCTIONS = (
-    'Daily-updated IT job-market data for Kazakhstan (KZ, default) and Russia (RU) from careerflow.live. '
-    'Read-only market tools: vacancies (no descriptions), skill fit, salaries (min_sample=5), cities, and trends '
-    '(trends over days=N require at least N comparable days). Pass country="RU" for Russian cities or RUB.'
-)
-
+SERVER_INFO = {'name': 'careerflow', 'version': '0.5.3'}
 PROFESSIONS: tuple[str, ...] = tuple(name for name, _ in PROFESSION_RULES)
 VACANCY_SOURCES: tuple[str, ...] = ('hh', 'freehire', 'himalayas', 'remoteok')
 PLACE_VALUES: tuple[str, ...] = ('country', 'remote')
 ALL_ELIGIBILITY: tuple[str, ...] = ('kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed')
 RISING_MIN_PP = 0.01
 RUSSIA_SINCE = date(2026, 12, 20)
+MAX_EXTRACT_TEXT_LEN = 20_000
+
+SERVER_INSTRUCTIONS = (
+    'Daily-updated IT job-market data for Kazakhstan (KZ, default) and Russia (RU) from careerflow.live. '
+    'Pass country="RU" for Russian cities or RUB. '
+    'Tracked professions (accepts canonical names or aliases; call list_roles for live counts): '
+    'Data Analyst (da), Data Scientist (ds), Data Engineer (de), Business Analyst (ba), '
+    'Machine Learning Engineer (ml), QA Engineer (qa), Product Manager (pm), Project Manager (proj), '
+    'UI/UX Designer (ux), Mobile Developer (mobile), Frontend Developer (fe), Full-stack Developer (fs), '
+    'Backend Developer (be), 1C Developer (1c), DevOps / Cloud Engineer (devops/cloud), '
+    'Cybersecurity Engineer (sec), System Administrator (sysadmin), IT Support / Helpdesk (support), '
+    'Solutions Architect (architect), Software Engineer (se). '
+    'Skills are normalized server-side (case-insensitive + common synonyms like PyTorch/k8s/Postgres/Power BI); '
+    'for a CV or bio, call extract_skills first, then match_skills_to_vacancies -> what_if_skills. '
+    'min_salary defaults to KZT for KZ and RUB for RU when no currency symbol/code is provided. '
+    'Comparable trend history starts 2026-12-20 (after RU expansion); trend tools return insufficient_history=true '
+    'until at least `days` consecutive comparable days exist (never extrapolate; use smaller days or report current open). '
+    'Raw vacancy descriptions are never returned (hh.kz/hh.ru terms); use get_vacancy(id) for full extracted skills and url.'
+)
 
 _ALIASES: dict[str, str] = {
     'da': 'Data Analyst',
@@ -255,12 +272,15 @@ def _format_salary(item: dict) -> str | None:
 
 def _compact_vacancy(item: dict, country: str) -> dict[str, Any]:
     """Compact vacancy row with zero description text (complies with hh.kz/hh.ru terms)."""
-    out: dict[str, Any] = {
+    out: dict[str, Any] = {}
+    if item.get('source') and item.get('source_id'):
+        out['id'] = f"{item['source']}:{item['source_id']}"
+    out.update({
         'title': item.get('title') or '',
         'profession': item.get('profession') or '',
         'source': _source_display(item.get('source'), item.get('url'), country),
         'url': item.get('url') or '',
-    }
+    })
     company = (item.get('company') or '').strip()
     if company:
         out['company'] = company
@@ -345,13 +365,46 @@ _LEVEL_PROP = _prop_enum(VACANCY_LEVELS, 'Seniority level.')
 _FORMAT_PROP = _prop_enum(WORK_FORMATS, 'Work format: office, hybrid, or remote.')
 _ELIGIBILITY_PROP = _prop_enum(ALL_ELIGIBILITY, 'Eligibility: kz/kz_listed (KZ), ru/ru_listed (RU), or worldwide.')
 _SOURCE_PROP = _prop_enum(VACANCY_SOURCES, 'Job board source.')
+_PROFESSION_PROP = _prop_enum(PROFESSIONS, 'Tracked IT profession (also accepts short aliases like da, ds, de, ml, be).')
+_DIMENSION_PROP = _prop_enum(BREAKDOWN_DIMENSIONS, 'Market breakdown dimension.')
+_MIN_SALARY_PROP = {
+    'type': 'string',
+    'description': (
+        'Minimum monthly salary. Defaults to KZT for KZ and RUB for RU when no currency is specified; '
+        'also accepts KZT/RUB/USD/EUR symbols or codes (e.g. "500k", "200k RUB", "$3k", "2500 EUR").'
+    ),
+}
+_SKILLS_ARRAY_PROP = {
+    'type': 'array',
+    'items': {'type': 'string'},
+    'description': (
+        'Skills list (normalized server-side: case-insensitive + common synonyms like PyTorch/k8s/Postgres/Power BI). '
+        'For a CV or bio, call extract_skills first.'
+    ),
+}
 
 MCP_TOOLS: list[dict[str, Any]] = [
+    _tool_def(
+        'list_roles',
+        'List all 20 tracked IT professions with canonical names, short aliases, and current open vacancy counts.',
+        {'country': _COUNTRY_PROP},
+    ),
+    _tool_def(
+        'extract_skills',
+        'Extract and normalize canonical CareerFlow IT skills from a pasted CV, bio, or skills text (stateless, never stored). Feed output into match_skills_to_vacancies or what_if_skills.',
+        {
+            'text': {
+                'type': 'string',
+                'description': 'Candidate CV, bio, or free-text skills description (up to 20,000 chars).',
+            },
+        },
+        required=['text'],
+    ),
     _tool_def(
         'market_overview',
         'Daily IT market snapshot: open counts, in-country/remote, 7d new, sources, top roles/skills.',
         {
-            'profession': {'type': 'string', 'description': 'Optional role name or alias (e.g. ds, de, ml, be).'},
+            'profession': _PROFESSION_PROP,
             'place': _PLACE_PROP,
             'level': _LEVEL_PROP,
             'country': _COUNTRY_PROP,
@@ -359,16 +412,17 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'search_vacancies',
-        'Search daily-updated IT vacancies (no descriptions). Filters: profession, city, work_format, eligibility, level, query, salary_only, min_salary, exclude, since, place, source, limit (1-50).',
+        'Search daily-updated IT vacancies (no descriptions; returns id for get_vacancy). Filters: profession, company, city, work_format, eligibility, level, query, salary_only, min_salary, exclude, since, place, source, limit (1-50).',
         {
-            'profession': {'type': 'string', 'description': 'Single or comma-separated role names/aliases.'},
+            'profession': {'type': 'string', 'description': 'Single or comma-separated role names/aliases (see list_roles).'},
+            'company': {'type': 'string', 'description': 'Filter by employer name (normalized, e.g. Kaspi, Halyk, Kolesa, Yandex).'},
             'city': {'type': 'string', 'description': 'City slug or name (e.g. almaty, astana, moscow).'},
             'work_format': _FORMAT_PROP,
             'eligibility': _ELIGIBILITY_PROP,
             'level': _LEVEL_PROP,
-            'query': {'type': 'string', 'description': 'Keyword search in title/company/skills.'},
+            'query': {'type': 'string', 'description': 'Keyword search in title or company.'},
             'salary_only': {'type': 'boolean', 'description': 'Only postings with stated salary.'},
-            'min_salary': {'type': 'string', 'description': 'Minimum monthly salary (e.g. 500k, 200k₽, $3k).'},
+            'min_salary': _MIN_SALARY_PROP,
             'exclude': {'type': 'string', 'description': 'Comma-separated keywords/companies to exclude.'},
             'since': {'type': 'string', 'description': 'Freshness window: 24h, 3d, 7d, or 2w.'},
             'place': _PLACE_PROP,
@@ -378,10 +432,34 @@ MCP_TOOLS: list[dict[str, Any]] = [
         },
     ),
     _tool_def(
+        'get_vacancy',
+        'Full structured details for one open vacancy by id (from search_vacancies, e.g. "hh:12345") or url: all extracted required_skills, nice_skills, experience, salary, format, city, and direct url (raw posting text is omitted per hh.kz/hh.ru terms).',
+        {
+            'id': {'type': 'string', 'description': 'Vacancy id (e.g. "hh:12345") or exact vacancy url.'},
+            'country': _COUNTRY_PROP,
+        },
+        required=['id'],
+    ),
+    _tool_def(
+        'top_companies',
+        'Rank top currently hiring companies by open vacancies with salary count, top 3 skills, and sources. Filterable by role, city, format, level, source.',
+        {
+            'profession': _PROFESSION_PROP,
+            'place': _PLACE_PROP,
+            'level': _LEVEL_PROP,
+            'city': {'type': 'string', 'description': 'City slug or name.'},
+            'work_format': _FORMAT_PROP,
+            'eligibility': _ELIGIBILITY_PROP,
+            'source': _SOURCE_PROP,
+            'country': _COUNTRY_PROP,
+            'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'description': 'Max companies (default 20).'},
+        },
+    ),
+    _tool_def(
         'top_skills',
         'Top IT skills by share (%) and open count (updated daily). Optional role, place, level, limit.',
         {
-            'profession': {'type': 'string', 'description': 'Optional role name or alias.'},
+            'profession': _PROFESSION_PROP,
             'place': _PLACE_PROP,
             'level': _LEVEL_PROP,
             'country': _COUNTRY_PROP,
@@ -392,7 +470,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
         'salary_stats',
         'Monthly salary p25/median/p75/n by currency (excludes hourly; min_sample=5). Pass role + optional filters.',
         {
-            'profession': {'type': 'string', 'description': 'Role name or alias (e.g. da, ds, ml, be).'},
+            'profession': _PROFESSION_PROP,
             'place': _PLACE_PROP,
             'level': _LEVEL_PROP,
             'country': _COUNTRY_PROP,
@@ -403,7 +481,12 @@ MCP_TOOLS: list[dict[str, Any]] = [
         'compare_professions',
         'Compare 2-6 IT roles: open, in-country/remote, 7d new, juniors, salaries, sources, top 5 skills.',
         {
-            'professions': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 2, 'maxItems': 6},
+            'professions': {
+                'type': 'array',
+                'items': _PROFESSION_PROP,
+                'minItems': 2,
+                'maxItems': 6,
+            },
             'place': _PLACE_PROP,
             'level': _LEVEL_PROP,
             'country': _COUNTRY_PROP,
@@ -412,17 +495,18 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'match_skills_to_vacancies',
-        'Match candidate skills to daily-updated vacancies: counts (all, missing_0, missing_1, missing_2_3), ready_count, matched_count, top_missing_skills, top matches.',
+        'Match candidate skills to daily-updated vacancies: counts (all, missing_0, missing_1, missing_2_3), ready_count, matched_count, top_missing_skills, top matches (returns id for get_vacancy). Skills are normalized server-side.',
         {
-            'skills': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Candidate skills list.'},
-            'profession': {'type': 'string', 'description': 'Optional single or comma-separated roles/aliases.'},
+            'skills': _SKILLS_ARRAY_PROP,
+            'profession': {'type': 'string', 'description': 'Optional single or comma-separated roles/aliases (see list_roles).'},
+            'company': {'type': 'string', 'description': 'Filter by employer name (e.g. Kaspi, Halyk, Kolesa).'},
             'place': _PLACE_PROP,
             'city': {'type': 'string'},
             'work_format': _FORMAT_PROP,
             'eligibility': _ELIGIBILITY_PROP,
             'level': _LEVEL_PROP,
             'since': {'type': 'string'},
-            'min_salary': {'type': 'string'},
+            'min_salary': _MIN_SALARY_PROP,
             'exclude': {'type': 'string'},
             'country': _COUNTRY_PROP,
             'missing_max': {'type': 'integer', 'minimum': 0, 'maximum': 3, 'description': 'Max missing skills (default 1).'},
@@ -434,7 +518,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
         'role_brief',
         'Single-turn role dossier: open, 7d new, salaries (with n), top 10 skills, sources, top cities.',
         {
-            'profession': {'type': 'string', 'description': 'Role name or alias.'},
+            'profession': _PROFESSION_PROP,
             'country': _COUNTRY_PROP,
             'place': _PLACE_PROP,
             'level': _LEVEL_PROP,
@@ -443,9 +527,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'get_cities_breakdown',
-        'City & remote split: server city counts plus sampled formats, salaries (min_sample=5), top skills.',
+        'City & remote split: open counts per city plus work formats, salaries (min_sample=5), top skills.',
         {
-            'profession': {'type': 'string'},
+            'profession': _PROFESSION_PROP,
             'country': _COUNTRY_PROP,
             'level': _LEVEL_PROP,
             'source': _SOURCE_PROP,
@@ -454,9 +538,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'profession_trend',
-        'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Requires comparable_days >= days.',
+        'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Comparable history starts 2026-12-20; returns delta only when comparable_days >= days, else insufficient_history=true (do not extrapolate).',
         {
-            'profession': {'type': 'string'},
+            'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90, 'description': 'Window in days (default 30).'},
             'country': _COUNTRY_PROP,
             'place': _PLACE_PROP,
@@ -466,10 +550,10 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'skill_trend',
-        'Daily demand share & pp change for skills (days=7..90, optional role). Requires comparable_days >= days.',
+        'Daily demand share & pp change for skills (days=7..90, optional role). Skills are normalized server-side. Comparable history starts 2026-12-20; returns change_pp only when comparable_days >= days, else insufficient_history=true.',
         {
-            'skills': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Skill names to track.'},
-            'profession': {'type': 'string'},
+            'skills': _SKILLS_ARRAY_PROP,
+            'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90},
             'country': _COUNTRY_PROP,
         },
@@ -477,9 +561,9 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'rising_skills',
-        'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5, comparable_days >= days).',
+        'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5). Comparable history starts 2026-12-20; returns lists only when comparable_days >= days, else insufficient_history=true.',
         {
-            'profession': {'type': 'string'},
+            'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90},
             'country': _COUNTRY_PROP,
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 15},
@@ -487,11 +571,15 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'what_if_skills',
-        'Simulate adding add_skills to skills: before/after ready counts & newly unlocked vacancies.',
+        'Simulate adding add_skills to skills: before/after ready counts & newly unlocked vacancies. Skills are normalized server-side.',
         {
-            'skills': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Current candidate skills.'},
-            'add_skills': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Skills to simulate adding.'},
-            'profession': {'type': 'string'},
+            'skills': _SKILLS_ARRAY_PROP,
+            'add_skills': {
+                'type': 'array',
+                'items': {'type': 'string'},
+                'description': 'Skills to simulate adding (normalized server-side).',
+            },
+            'profession': {'type': 'string', 'description': 'Optional single or comma-separated roles/aliases.'},
             'place': _PLACE_PROP,
             'city': {'type': 'string'},
             'work_format': _FORMAT_PROP,
@@ -502,6 +590,46 @@ MCP_TOOLS: list[dict[str, Any]] = [
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20},
         },
         required=['skills', 'add_skills'],
+    ),
+    _tool_def(
+        'salary_trend',
+        'Daily monthly-salary quantiles (p25/median/p75, min_sample=5) & salary-transparency share over 7-365d. Comparable history starts 2026-12-20; returns change only when comparable_days >= days.',
+        {
+            'profession': _PROFESSION_PROP,
+            'level': _LEVEL_PROP,
+            'currency': {'type': 'string', 'description': 'Optional 3-letter ISO currency code (KZT, RUB, USD, EUR).'},
+            'days': {'type': 'integer', 'minimum': 7, 'maximum': 365, 'description': 'Window in days (default 30).'},
+            'country': _COUNTRY_PROP,
+        },
+    ),
+    _tool_def(
+        'market_breakdown_trend',
+        'Daily market share trend by level, experience, work_format, eligibility, city, or source (7-365d). Comparable history starts 2026-12-20; returns deltas only when comparable_days >= days.',
+        {
+            'dimension': _DIMENSION_PROP,
+            'profession': _PROFESSION_PROP,
+            'days': {'type': 'integer', 'minimum': 7, 'maximum': 365},
+            'country': _COUNTRY_PROP,
+        },
+        required=['dimension'],
+    ),
+    _tool_def(
+        'hiring_velocity',
+        'Daily open, new, closed vacancies, net flow, median days open (min_sample=5), and unique hiring companies (7-365d). Comparable history starts 2026-12-20; returns change only when comparable_days >= days.',
+        {
+            'profession': _PROFESSION_PROP,
+            'days': {'type': 'integer', 'minimum': 7, 'maximum': 365},
+            'country': _COUNTRY_PROP,
+        },
+    ),
+    _tool_def(
+        'top_companies_weekly',
+        'Weekly top hiring companies (1-52w): open count, WoW change (requires completed weeks >= max(2, weeks) since 2026-12-20), salary count, top roles.',
+        {
+            'weeks': {'type': 'integer', 'minimum': 1, 'maximum': 52},
+            'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50},
+            'country': _COUNTRY_PROP,
+        },
     ),
 ]
 
@@ -515,15 +643,146 @@ def execute_tool(
     get_history: Callable[[str], MarketHistory],
     get_postings: Callable[[str], MarketVacancies],
     get_juniors: Callable[[str, str | None], dict],
+    get_analytics: Callable[[str], MarketAnalytics] | None = None,
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> dict[str, Any]:
     """Execute one read-only MCP market tool against in-process cached services."""
     if name not in TOOL_NAMES:
         raise KeyError(f'Unknown tool: {name}')
 
+    if name == 'extract_skills':
+        raw_text = args.get('text')
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise ValueError('`text` must be a non-empty string (CV, bio, or skills text).')
+        snippet = raw_text[:MAX_EXTRACT_TEXT_LEN]
+        found = list(classify_extract_skills(snippet))
+        # Also catch bare comma-separated short tokens via canonical_skills
+        if ',' in snippet or ';' in snippet:
+            extra = sorted(canonical_skills(_parse_skills_arg(snippet)))
+            for sk in extra:
+                if sk not in found:
+                    found.append(sk)
+        return {
+            'skills': found,
+            'count': len(found),
+            'truncated': len(raw_text) > MAX_EXTRACT_TEXT_LEN,
+            'note': 'Canonical CareerFlow skill names; pass directly into match_skills_to_vacancies or what_if_skills.',
+        }
+
     country = _resolve_country(args.get('country'))
     history = get_history(country)
     postings = get_postings(country)
+
+    if name == 'list_roles':
+        data = history.get(None, 30)
+        open_by_prof = {str(p['profession']): int(p['open']) for p in (data.get('professions') or [])}
+        aliases_by_prof: dict[str, list[str]] = {p: [] for p in PROFESSIONS}
+        for alias, canon in _ALIASES.items():
+            if canon in aliases_by_prof and alias.isascii():
+                aliases_by_prof[canon].append(alias)
+        updated = data.get('updated')
+        return {
+            'country': country,
+            'updated': updated.isoformat() if isinstance(updated, date) else updated,
+            'roles': [
+                {
+                    'profession': prof,
+                    'aliases': aliases_by_prof[prof],
+                    'open': open_by_prof.get(prof, 0),
+                }
+                for prof in PROFESSIONS
+            ],
+        }
+
+    if name == 'get_vacancy':
+        raw_id = str(args.get('id') or '').strip()
+        if not raw_id:
+            raise ValueError('`id` is required (pass id from search_vacancies, e.g. "hh:12345", or vacancy url).')
+        rows = postings.open_postings(None)
+        matched_row: dict | None = None
+        if ':' in raw_id and not raw_id.startswith(('http://', 'https://')):
+            src, sid = raw_id.split(':', 1)
+            src_low = src.strip().lower()
+            sid_clean = sid.strip()
+            for r in rows:
+                if (r.get('source') or '').lower() == src_low and str(r.get('source_id') or '') == sid_clean:
+                    matched_row = r
+                    break
+        if matched_row is None:
+            for r in rows:
+                if str(r.get('url') or '').strip() == raw_id or str(r.get('source_id') or '') == raw_id:
+                    matched_row = r
+                    break
+        if matched_row is None:
+            raise ValueError(f'Open vacancy "{raw_id}" not found in {country} market.')
+        req_skills = list(dict.fromkeys(matched_row.get('skills') or ()))
+        nice_skills = [s for s in dict.fromkeys(matched_row.get('nice_skills') or ()) if s not in req_skills]
+        pub = matched_row.get('published_at') or matched_row.get('first_seen_at')
+        out: dict[str, Any] = {
+            'id': f"{matched_row['source']}:{matched_row['source_id']}",
+            'country': country,
+            'title': matched_row.get('title') or '',
+            'profession': matched_row.get('profession') or '',
+            'source': _source_display(matched_row.get('source'), matched_row.get('url'), country),
+            'url': matched_row.get('url') or '',
+            'required_skills': req_skills,
+            'nice_skills': nice_skills,
+            'description_policy': 'Full posting text is omitted by MCP (hh.kz/hh.ru terms); open url for full text.',
+        }
+        company_name = (matched_row.get('company') or '').strip()
+        if company_name:
+            out['company'] = company_name
+        lvl = _normalize_level(matched_row)
+        if lvl:
+            out['level'] = lvl
+        if matched_row.get('experience'):
+            out['experience'] = matched_row['experience']
+        if matched_row.get('location_city'):
+            out['city'] = matched_row['location_city']
+        wf = effective_work_format(matched_row)
+        if wf:
+            out['work_format'] = wf
+        elig_val = eligibility(matched_row, country)
+        if elig_val:
+            out['eligibility'] = elig_val
+        sal = _format_salary(matched_row)
+        if sal:
+            out['salary'] = sal
+        if pub:
+            out['published'] = pub.isoformat()[:10] if isinstance(pub, datetime) else str(pub)[:10]
+        return out
+
+    if name == 'top_companies':
+        prof = _resolve_profession(args.get('profession'))
+        place = _resolve_place(args.get('place'))
+        level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
+        work_format = _resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
+        elig = _resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
+        source = _resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
+        city = normalize_city(args.get('city'), country) or (str(args['city']).strip().lower() if args.get('city') else None)
+        limit = max(1, min(50, int(args.get('limit') or 20)))
+        items = postings.companies(
+            profession=prof, place=place, level=level, city=city,
+            work_format=work_format, source=source, eligibility_filter=elig, limit=limit,
+        )
+        return {
+            'country': country,
+            'profession': prof,
+            'city': city,
+            'work_format': work_format,
+            'level': level,
+            'updated': postings.updated(prof),
+            'companies': [
+                {
+                    'company': row['company'],
+                    'open': int(row['open']),
+                    'with_salary': int(row['with_salary']),
+                    'top_skills': list(row['top_skills']),
+                    'sources': [_source_display(s, None, country) for s in row['sources']],
+                }
+                for row in items
+            ],
+        }
 
     if name == 'market_overview':
         prof = _resolve_profession(args.get('profession'))
@@ -569,6 +828,7 @@ def execute_tool(
         has_sal = bool(args.get('salary_only')) or (min_sal is not None)
         limit = max(1, min(50, int(args.get('limit') or 20)))
         q = str(args['query']).strip()[:100] if args.get('query') else None
+        company = str(args['company']).strip()[:100] if args.get('company') else None
         exclude = str(args['exclude']).strip()[:200] if args.get('exclude') else None
 
         targets: list[str | None] = list(profs) if profs else [None]
@@ -583,6 +843,7 @@ def execute_tool(
                 q=q, has_salary=has_sal, source=source, city=city,
                 work_format=work_format, published_after=pub_after,
                 eligibility_filter=elig, exclude=exclude, min_salary=min_sal,
+                company=company,
             )
             total += int(res.get('total') or 0)
             updated = updated or res.get('updated')
@@ -707,6 +968,7 @@ def execute_tool(
         pub_after = _parse_since(args.get('since'), now_fn())
         min_sal = _parse_min_salary(args.get('min_salary'), country)
         has_sal = min_sal is not None
+        company = str(args['company']).strip()[:100] if args.get('company') else None
         exclude = str(args['exclude']).strip()[:200] if args.get('exclude') else None
         raw_mm = args.get('missing_max', 1)
         missing_max = None if raw_mm is None else max(0, min(3, int(raw_mm)))
@@ -727,7 +989,7 @@ def execute_tool(
                 has_salary=has_sal, city=city, work_format=work_format,
                 published_after=pub_after, eligibility_filter=elig,
                 exclude=exclude, min_salary=min_sal, sort='fit',
-                missing_max=missing_max,
+                missing_max=missing_max, company=company,
             )
             c = res.get('counts') or {}
             counts['all'] += int(c.get('all') or 0)
@@ -923,8 +1185,15 @@ def execute_tool(
             raise ValueError('Provide at least one skill (e.g. ["python", "sql"]).')
         prof = _resolve_profession(args.get('profession'))
         days = max(7, min(90, int(args.get('days') or 30)))
+        normalized_filter: list[str] = []
+        for raw_skill in skills[:20]:
+            canon_set = canonical_skills([raw_skill])
+            candidates = sorted(canon_set) if canon_set else [raw_skill.lower()]
+            for c in candidates:
+                if c not in normalized_filter:
+                    normalized_filter.append(c)
         sh = history.skills_history(
-            prof, days=days, skills_filter=tuple(s.lower() for s in skills[:20]), limit=min(20, len(skills)),
+            prof, days=days, skills_filter=tuple(normalized_filter[:20]), limit=min(20, len(normalized_filter)),
         )
         dates = [d.isoformat() if isinstance(d, date) else str(d) for d in (sh.get('dates') or [])]
         totals = [int(v) for v in (sh.get('totals') or [])]
@@ -966,7 +1235,10 @@ def execute_tool(
             'insufficient_history': insufficient,
             'min_sample': MIN_SAMPLE,
             'skills': items,
-            'not_found': [s for s in skills if s.lower() not in returned_low],
+            'not_found': [
+                s for s in skills
+                if not ((canonical_skills([s]) or {s.lower()}) & returned_low)
+            ],
         }
 
     if name == 'rising_skills':
@@ -1020,6 +1292,36 @@ def execute_tool(
             'rising': rising,
             'falling': falling,
         }
+
+    if name in {'salary_trend', 'market_breakdown_trend', 'hiring_velocity', 'top_companies_weekly'}:
+        if get_analytics is None:
+            raise RuntimeError('Analytics service is not configured.')
+        analytics = get_analytics(country)
+        if name == 'salary_trend':
+            prof = _resolve_profession(args.get('profession'))
+            level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
+            raw_cur = args.get('currency')
+            cur: str | None = None
+            if raw_cur is not None and str(raw_cur).strip():
+                cur = str(raw_cur).strip().upper()
+                if len(cur) != 3 or not cur.isalpha():
+                    raise ValueError(f'Invalid currency "{raw_cur}". Pass a 3-letter ISO code like KZT, RUB, USD, EUR.')
+            days = max(7, min(365, int(args.get('days') or 30)))
+            return analytics.salaries_history(profession=prof, level=level, currency=cur, days=days)
+        if name == 'market_breakdown_trend':
+            dim = _resolve_choice(args.get('dimension'), BREAKDOWN_DIMENSIONS, 'dimension')
+            if not dim:
+                raise ValueError(f'`dimension` is required. Allowed: {", ".join(BREAKDOWN_DIMENSIONS)}.')
+            prof = _resolve_profession(args.get('profession'))
+            days = max(7, min(365, int(args.get('days') or 30)))
+            return analytics.breakdown_history(dimension=dim, profession=prof, days=days)
+        if name == 'hiring_velocity':
+            prof = _resolve_profession(args.get('profession'))
+            days = max(7, min(365, int(args.get('days') or 30)))
+            return analytics.metrics_history(profession=prof, days=days)
+        weeks = max(1, min(52, int(args.get('weeks') or 8)))
+        limit = max(1, min(50, int(args.get('limit') or 15)))
+        return analytics.companies_weekly(weeks=weeks, limit=limit)
 
     # what_if_skills
     base_skills = _parse_skills_arg(args.get('skills'))
@@ -1106,6 +1408,7 @@ def handle_jsonrpc_message(
     get_history: Callable[[str], MarketHistory],
     get_postings: Callable[[str], MarketVacancies],
     get_juniors: Callable[[str, str | None], dict],
+    get_analytics: Callable[[str], MarketAnalytics] | None = None,
     on_tool_call: Callable[[str], None] | None = None,
     now_fn: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> dict[str, Any] | None:
@@ -1159,6 +1462,7 @@ def handle_jsonrpc_message(
                 get_history=get_history,
                 get_postings=get_postings,
                 get_juniors=get_juniors,
+                get_analytics=get_analytics,
                 now_fn=now_fn,
             )
             return _rpc_result(req_id, {
