@@ -18,7 +18,7 @@ export default function AssistantActions({ actions, onRun, profLabel = name => n
     const vacancy = [action.title, action.company].filter(Boolean).join(' · ')
     const filters = Object.entries(action.filters || {}).map(([key, value]) => text.filterValues[key]?.[value]).filter(Boolean).join(', ')
     const reason = action.reason && t.applications.reasons[action.reason]
-    const change = [action.status && t.applications.statuses[action.status], reason && `(${reason.toLowerCase()})`].filter(Boolean).join(' ')
+    const change = [action.status && t.applications.statuses[action.status], reason && `(${reason.toLowerCase()})`, action.note && `«${action.note}»`].filter(Boolean).join(' ')
     return label ? label(name, (action.skills || []).map(formatSkill).join(', '), { vacancy, filters, change }) : action.action
   }
   const run = async (action, index) => {

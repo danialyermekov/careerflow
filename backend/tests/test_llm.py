@@ -105,7 +105,7 @@ def test_gemini_sdk_chat_stream_and_transcription_are_preserved(sdk_clients):
     assert request["contents"][-1].parts[0].text == "Context:\nContext\n\nQuestion: Question"
     chunks = list(service.chat_stream("Context", history, "Question", deep=True, provider="gemini", api_key=KEY))
     assert [json.loads(c)["type"] for c in chunks] == ["thought", "text"]
-    assert sdk.models.generate_content_stream.call_args.kwargs["model"] == "gemini-2.5-pro"
+    assert sdk.models.generate_content_stream.call_args.kwargs["model"] == "gemini-3.8-flash"
     assert service.transcribe_audio(b"audio", "audio/wav", "ru", provider="gemini", api_key=KEY) == "Gemini answer"
     assert sdk.models.generate_content.call_args.kwargs["contents"][0].parts[1].inline_data.data == b"audio"
     assert factory.call_args.kwargs["api_key"] == KEY

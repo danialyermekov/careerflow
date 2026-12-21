@@ -120,7 +120,7 @@ class GeminiProvider:
             thinking_config=types.ThinkingConfig(include_thoughts=True) if deep else None,
         )
         with self._client(api_key) as client:
-            rounds = llm_agent.GeminiRounds(client, "gemini-2.5-pro" if deep else "gemini-3.5-flash-lite",
+            rounds = llm_agent.GeminiRounds(client, "gemini-3.8-flash" if deep else "gemini-3.5-flash-lite",
                                             self._contents(history, message), config, tools)
             yield from llm_agent.run(rounds, tools, max_steps=None)  # the user's own key: no step cap
 

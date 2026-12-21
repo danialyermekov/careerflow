@@ -27,6 +27,7 @@ from core.logging import log_failure
 MAX_JOBS = 5
 MAX_COURSES = 3
 MAX_FIELD = 120
+MAX_NOTE = 300
 MAX_ACTION_SKILLS = 8
 MAX_APPLICATIONS_SHOWN = 20
 ACTIONS = ('open_profession', 'open_roadmap', 'compare_professions', 'mark_skills_done', 'prioritize_skills',
@@ -45,9 +46,12 @@ Actions: when the user asks you to change something on the page, call propose_ac
 profession, the roadmap or the comparison; mark roadmap skills as done; move skills to the top of the roadmap
 (prioritize_skills, e.g. "I'll start with Tableau"); filter courses by price, language or certificate; add
 skills the user says they have learned to their profile (add_skills: the button adds them and runs a new
-analysis). For a signed-in user also: add a vacancy from find_vacancies to their application tracker
-(track_application, with its source and source_id), or change the status or rejection reason of one of their
-applications (update_application, with its id from my_applications). Only when they are in the tool list.
+analysis). For a signed-in user also: add vacancies from find_vacancies to their application tracker
+(track_application, with its source and source_id; when the user asks to add multiple vacancies, call
+propose_action once per vacancy, not just the first one), or change the status, rejection reason, or note of one
+of their applications (update_application, with its id from my_applications; if the user gives a custom rejection
+reason that is not skills/experience/english, set reason to "other" and put their wording in note instead of asking
+again). Only when they are in the tool list.
 propose_action does not run the action: a button appears under your answer and the user decides.
 So never write that you opened, showed, marked, added or changed something; say that the button under your answer does it.
 Only propose_action creates that button: never write button text or brackets yourself, and never promise
@@ -87,8 +91,8 @@ def declarations(professions: list[str], tracker: bool = False) -> list[dict[str
                    'add_skills: open the profile form with these skills added, for a new analysis.')
     if tracker:
         action_help += (' track_application: add a vacancy to the user\'s application tracker (source and source_id '
-                        'from find_vacancies). update_application: change an application\'s status and, for a '
-                        'rejection, its reason (application_id from my_applications).')
+                        'from find_vacancies; call once per vacancy when adding several). update_application: change '
+                        'an application\'s status, rejection reason, and/or note (application_id from my_applications).')
     parameters: dict[str, Any] = {
         'action': {'type': 'string', 'enum': actions},
         'profession': profession,
@@ -105,6 +109,7 @@ def declarations(professions: list[str], tracker: bool = False) -> list[dict[str
             'status': {'type': 'string', 'enum': list(job_applications.STATUSES), 'description': 'For update_application.'},
             'reason': {'type': 'string', 'enum': list(job_applications.REASONS),
                        'description': 'For update_application, when the status is rejected.'},
+            'note': {'type': 'string', 'description': 'Optional short note for update_application (e.g. a custom rejection reason or comment).'},
         }
     tracker_tools = [
         {'name': 'my_applications',
@@ -307,20 +312,23 @@ class AssistantTools:
             return {'error': 'no such application; take its id from my_applications'}
         status = str(fields.get('status') or '').strip().lower() or None
         reason = str(fields.get('reason') or '').strip().lower() or None
+        note = ' '.join(str(fields.get('note') or '').split())[:MAX_NOTE] or None
         if status and status not in job_applications.STATUSES:
             return {'error': 'unknown status', 'statuses': list(job_applications.STATUSES)}
         if reason and reason not in job_applications.REASONS:
             return {'error': 'unknown reason', 'reasons': list(job_applications.REASONS)}
         if reason and (status or item['status']) != 'rejected':
             return {'error': 'a reason is only for a rejection'}
-        if not status and not reason:
-            return {'error': 'update_application needs a status or a reason'}
+        if not status and not reason and not note:
+            return {'error': 'update_application needs a status, reason, or note'}
         proposal = {'action': action, 'application_id': item['id'], 'title': _clip(item.get('title')),
                     'company': _clip(item.get('company')) or None}
         if status:
             proposal['status'] = status
         if reason:
             proposal['reason'] = reason
+        if note:
+            proposal['note'] = note
         return proposal
 
     def _record(self, proposal: dict) -> dict:
@@ -335,7 +343,7 @@ class AssistantTools:
 _PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profession', 'city'}, 'skill_demand': {'skill'},
                'find_courses': {'skill'}, 'my_applications': set(),
                'propose_action': {'action', 'profession', 'skills', 'price', 'language', 'certificate', 'source',
-                                  'source_id', 'application_id', 'status', 'reason'}}
+                                  'source_id', 'application_id', 'status', 'reason', 'note'}}
 
 
 def _recent_vacancies(profession: str) -> list[dict]:

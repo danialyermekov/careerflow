@@ -161,11 +161,14 @@ def test_tracker_actions_are_checked_against_the_users_data():
     assert run(assistant, 'propose_action', action='update_application', application_id='a2')['error']
     assert run(assistant, 'propose_action', action='track_application', source='himalayas', source_id='v2')['status'].startswith('not done yet')
     assert run(assistant, 'propose_action', action='update_application', application_id='a2', status='rejected',
-               reason='experience')['status'].startswith('not done yet')
+               reason='experience', note='asked for 3 years')['status'].startswith('not done yet')
+    assert run(assistant, 'propose_action', action='update_application', application_id='a1', note='follow up next week')['status'].startswith('not done yet')
     assert assistant.take_actions() == [
         {'action': 'track_application', 'source': 'himalayas', 'source_id': 'v2', 'title': 'Junior Analyst', 'company': 'Acme'},
         {'action': 'update_application', 'application_id': 'a2', 'title': 'BI Analyst', 'company': 'Halyk',
-         'status': 'rejected', 'reason': 'experience'}]
+         'status': 'rejected', 'reason': 'experience', 'note': 'asked for 3 years'},
+        {'action': 'update_application', 'application_id': 'a1', 'title': 'Data Analyst', 'company': 'Kaspi',
+         'note': 'follow up next week'}]
 
 
 def test_plan_actions_are_validated():
