@@ -286,6 +286,8 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
 
     cmp_cities = call('compare_cities', {'cities': ['Алматы', 'Астана'], 'profession': 'da'})
     assert [c['city'] for c in cmp_cities['cities']] == ['almaty', 'astana']
+    assert [c['country'] for c in cmp_cities['cities']] == ['KZ', 'KZ']
+    assert cmp_cities['country'] == 'KZ'
     assert cmp_cities['cities'][0]['open'] == 3 and cmp_cities['cities'][1]['open'] == 3
     assert cmp_cities['min_sample_per_currency'] == 5
 
@@ -352,3 +354,63 @@ def test_mcp_rate_limit_and_anonymized_metrics(client, isolated_db, mcp_market_d
     blocked = _rpc(client, 'ping', req_id=3)
     assert blocked.status_code == 429 and blocked.headers['retry-after'] == '60'
     security.buckets.clear()
+
+
+def test_mcp_compare_cities_cross_country(client, isolated_db, mcp_market_data, monkeypatch):
+    """compare_cities supports comparing KZ and RU cities in one call (auto-detect and :kz/:ru suffixes)."""
+    now = mcp_market_data
+    ru_rows = [
+        {
+            'source': 'hh',
+            'source_id': f'hh-ru-{i}',
+            'title': f'Data Analyst RU {i}',
+            'company': f'Yandex {i}',
+            'url': f'https://hh.ru/vacancy/{500 + i}',
+            'profession': 'Data Analyst',
+            'skills': ['sql', 'python', 'clickhouse'],
+            'nice_skills': [],
+            'location_country': 'RU',
+            'location_city': 'moscow',
+            'work_format': 'hybrid',
+            'is_remote': False,
+            'worldwide': False,
+            'eligible_countries': ['RU'],
+            'seniority': 'mid-level',
+            'experience': '1-3',
+            'salary_min': 200_000,
+            'salary_max': 250_000,
+            'salary_currency': 'RUB',
+            'salary_period': 'month',
+            'description': 'RU SECRET',
+            'published_at': now - timedelta(days=1),
+            'first_seen_at': now - timedelta(days=1),
+            'last_seen_at': now,
+        }
+        for i in range(2)
+    ]
+    with isolated_db.begin() as conn:
+        conn.execute(sa.insert(database.vacancies), ru_rows)
+
+    orig_postings = vacancy_routes._postings
+    ru_postings = MarketVacancies(
+        lambda profession: database.list_recent_vacancies(profession, 'RU', now - timedelta(days=30)),
+        'RU',
+        now=lambda: now,
+    )
+    monkeypatch.setattr(vacancy_routes, '_postings', lambda c='KZ': ru_postings if c == 'RU' else orig_postings(c))
+
+    res = _rpc(client, 'tools/call', {'name': 'compare_cities', 'arguments': {'cities': ['Алматы', 'Москва'], 'profession': 'da'}})
+    assert res.status_code == 200
+    payload = res.json()['result']['structuredContent']
+    assert payload['country'] == 'KZ+RU'
+    assert payload['total_open'] == 8  # 6 KZ + 2 RU
+    alm, msk = payload['cities']
+    assert alm['city'] == 'almaty' and alm['country'] == 'KZ' and alm['open'] == 3 and alm['share_pct'] == 50.0
+    assert msk['city'] == 'moscow' and msk['country'] == 'RU' and msk['open'] == 2 and msk['share_pct'] == 100.0
+    assert 'hh.ru' in msk['sources']
+
+    # Explicit :ru suffix overrides country="KZ"
+    res2 = _rpc(client, 'tools/call', {'name': 'compare_cities', 'arguments': {'cities': ['almaty', 'moscow:ru'], 'country': 'KZ', 'profession': 'da'}})
+    payload2 = res2.json()['result']['structuredContent']
+    assert payload2['country'] == 'KZ+RU'
+    assert payload2['cities'][1]['country'] == 'RU' and payload2['cities'][1]['open'] == 2
