@@ -1318,7 +1318,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       return trackApplication({ source: action.source, source_id: action.source_id })
         .then(() => { track('application_added', 'assistant', action.source); return true })
     } else if (action.action === 'update_application' && user && action.application_id) {
-      const changes = Object.fromEntries(['status', 'reason'].filter(key => action[key]).map(key => [key, action[key]]))
+      const changes = Object.fromEntries(['status', 'reason', 'note'].filter(key => action[key]).map(key => [key, action[key]]))
       return changeApplication(action.application_id, changes).then(() => true)
     } else {
       return false
