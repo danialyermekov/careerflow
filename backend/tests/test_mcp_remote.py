@@ -175,10 +175,10 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
     # ping
     assert _rpc(client, 'ping', req_id=2).json()['result'] == {}
 
-    # tools/list exposes all 20 read-only tools with readOnlyHint=True and profession enums
+    # tools/list exposes all 21 read-only tools with readOnlyHint=True and profession enums
     tools_res = _rpc(client, 'tools/list', req_id=3).json()['result']['tools']
     assert {t['name'] for t in tools_res} == TOOL_NAMES
-    assert len(tools_res) == 20
+    assert len(tools_res) == 21
     by_name = {t['name']: t for t in tools_res}
     for t in tools_res:
         assert t['annotations']['readOnlyHint'] is True
@@ -283,6 +283,11 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
 
     cities = call('get_cities_breakdown', {'profession': 'da'})
     assert {loc['slug'] for loc in cities['locations']} == {'almaty', 'astana'}
+
+    cmp_cities = call('compare_cities', {'cities': ['Алматы', 'Астана'], 'profession': 'da'})
+    assert [c['city'] for c in cmp_cities['cities']] == ['almaty', 'astana']
+    assert cmp_cities['cities'][0]['open'] == 3 and cmp_cities['cities'][1]['open'] == 3
+    assert cmp_cities['min_sample_per_currency'] == 5
 
     # Trends enforce comparable_days >= requested days and normalize skills in skill_trend!
     tr7 = call('profession_trend', {'profession': 'da', 'days': 7})
