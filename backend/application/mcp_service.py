@@ -538,19 +538,19 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'compare_cities',
-        'Compare 2-6 cities side by side: open vacancies, market share, office/hybrid/remote split, monthly salaries (min_sample=5), top 5 skills, top roles, and sources.',
+        'Compare 2-6 cities side by side across KZ and/or RU: open vacancies, market share (within each city\'s country), office/hybrid/remote split, monthly salaries (min_sample=5), top 5 skills, top roles, and sources. Auto-detects country for known KZ/RU cities when `country` is omitted, or accepts explicit "city:kz" / "city:ru" suffixes.',
         {
             'cities': {
                 'type': 'array',
                 'items': {'type': 'string'},
                 'minItems': 2,
                 'maxItems': 6,
-                'description': '2-6 city names or slugs (EN/RU/KK, e.g. ["almaty", "astana"] or ["moscow", "spb", "kazan"]).',
+                'description': '2-6 city names or slugs (EN/RU/KK), optionally with :kz/:ru suffix (e.g. ["almaty", "astana", "moscow"] or ["almaty:kz", "moscow:ru"]).',
             },
             'profession': _PROFESSION_PROP,
             'level': _LEVEL_PROP,
             'source': _SOURCE_PROP,
-            'country': _COUNTRY_PROP,
+            'country': _prop_enum(MARKET_CODES, 'Optional default market (KZ or RU) when comparing within one market; omit to auto-detect known KZ/RU cities.'),
         },
         required=['cities'],
     ),
@@ -1140,35 +1140,69 @@ def execute_tool(
     if name == 'compare_cities':
         raw_cities = args.get('cities')
         raw_list = [raw_cities] if isinstance(raw_cities, str) else list(raw_cities or [])
-        target_cities: list[str] = []
+        explicit_country = _resolve_country(args['country']) if args.get('country') else None
+        city_targets: list[tuple[str, str]] = []
         for chunk in raw_list:
             for token in str(chunk).replace(';', ',').split(','):
                 cleaned = token.strip()
                 if not cleaned:
                     continue
-                slug = normalize_city(cleaned, country) or cleaned.lower()
-                if slug not in target_cities:
-                    target_cities.append(slug)
-        if len(target_cities) < 2 or len(target_cities) > 6:
-            raise ValueError('Pass between 2 and 6 distinct cities to compare (e.g. ["almaty", "astana"]).')
+                city_part = cleaned
+                target_country: str | None = None
+                if ':' in cleaned:
+                    head_part, suffix = cleaned.rsplit(':', 1)
+                    if suffix.strip().upper() in MARKET_CODES:
+                        city_part = head_part.strip()
+                        target_country = suffix.strip().upper()
+                if not city_part:
+                    continue
+                if target_country is not None:
+                    slug = normalize_city(city_part, target_country) or city_part.lower()
+                elif explicit_country is not None:
+                    target_country = explicit_country
+                    slug = normalize_city(city_part, target_country) or city_part.lower()
+                else:
+                    kz_slug = normalize_city(city_part, 'KZ')
+                    ru_slug = normalize_city(city_part, 'RU')
+                    if kz_slug:
+                        slug, target_country = kz_slug, 'KZ'
+                    elif ru_slug:
+                        slug, target_country = ru_slug, 'RU'
+                    else:
+                        slug, target_country = city_part.lower(), 'KZ'
+                pair = (slug, target_country)
+                if pair not in city_targets:
+                    city_targets.append(pair)
+        if len(city_targets) < 2 or len(city_targets) > 6:
+            raise ValueError('Pass between 2 and 6 distinct cities to compare (e.g. ["almaty", "astana"] or ["almaty", "moscow"]).')
         prof = _resolve_profession(args.get('profession'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         source = _resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
-        rows = postings.open_postings(prof)
-        if level:
-            rows = segment(rows, country, prof, None, level)
-        if source:
-            rows = [r for r in rows if (r.get('source') or '').lower() == source]
-        total_open = len(rows)
-        by_city: dict[str, list[dict]] = {slug: [] for slug in target_cities}
-        for r in rows:
-            c_slug = str(r.get('location_city') or '').strip().lower()
-            if c_slug in by_city:
-                by_city[c_slug].append(r)
+
+        distinct_countries = list(dict.fromkeys(c for _, c in city_targets))
+        country_totals: dict[str, int] = {}
+        by_city: dict[tuple[str, str], list[dict]] = {pair: [] for pair in city_targets}
+        updated: str | None = None
+        for c_code in distinct_countries:
+            c_postings = get_postings(c_code)
+            c_rows = c_postings.open_postings(prof)
+            if level:
+                c_rows = segment(c_rows, c_code, prof, None, level)
+            if source:
+                c_rows = [r for r in c_rows if (r.get('source') or '').lower() == source]
+            country_totals[c_code] = len(c_rows)
+            c_upd = c_postings.updated(prof)
+            if c_upd and (updated is None or str(c_upd) > str(updated)):
+                updated = str(c_upd)
+            for r in c_rows:
+                c_slug = str(r.get('location_city') or '').strip().lower()
+                if (c_slug, c_code) in by_city:
+                    by_city[(c_slug, c_code)].append(r)
 
         compared_cities = []
-        for slug in target_cities:
-            c_rows = by_city[slug]
+        for slug, c_code in city_targets:
+            c_rows = by_city[(slug, c_code)]
+            c_total = country_totals[c_code]
             fmts = Counter(effective_work_format(r) or 'unspecified' for r in c_rows)
             sk = Counter(s for r in c_rows for s in set(r.get('skills') or ()))
             profs_c = Counter(str(r['profession']) for r in c_rows if r.get('profession'))
@@ -1177,23 +1211,24 @@ def execute_tool(
             hourly = sum(1 for r in c_rows if str(r.get('salary_period') or '').lower() in {'hour', 'hourly'})
             compared_cities.append({
                 'city': slug,
+                'country': c_code,
                 'open': len(c_rows),
-                'share_pct': round((len(c_rows) / total_open) * 100, 1) if total_open else 0.0,
+                'share_pct': round((len(c_rows) / c_total) * 100, 1) if c_total else 0.0,
                 'formats': {k: fmts.get(k, 0) for k in WORK_FORMATS},
                 'with_salary': int(sal['with_salary']),
                 'hourly': hourly,
                 'salaries': sal['groups'],
-                'sources': _translate_sources(dict(srcs), country),
+                'sources': _translate_sources(dict(srcs), c_code),
                 'top_skills': [s for s, _ in sk.most_common(5)],
                 'top_professions': [p for p, _ in profs_c.most_common(3)],
             })
         return {
-            'country': country,
+            'country': distinct_countries[0] if len(distinct_countries) == 1 else '+'.join(distinct_countries),
             'profession': prof,
             'level': level,
             'source': source,
-            'updated': postings.updated(prof),
-            'total_open': total_open,
+            'updated': updated,
+            'total_open': sum(country_totals[c] for c in distinct_countries),
             'min_sample_per_currency': MIN_SAMPLE,
             'top_cities_note': 'Employer city; may include remote jobs based abroad that accept this country.',
             'cities': compared_cities,
