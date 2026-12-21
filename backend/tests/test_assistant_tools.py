@@ -188,3 +188,20 @@ def test_vacancies_carry_their_id_for_the_tracker():
     assistant = AssistantTools(RESULT, build_profiles(ROWS), None, 'en', list_vacancies=lambda profession: rows)
     job = run(assistant, 'find_vacancies', profession='Data Analyst')['closest'][0]
     assert (job['source'], job['source_id']) == ('himalayas', 'v9')
+
+
+def test_find_vacancies_filters_by_city_and_returns_location():
+    rows = [
+        {**JOBS[0], 'title': 'Astana Analyst', 'source': 'freehire', 'source_id': '1', 'location_city': 'astana', 'work_format': 'office'},
+        {**JOBS[0], 'title': 'Almaty Analyst', 'source': 'freehire', 'source_id': '2', 'location_city': 'almaty', 'work_format': 'hybrid'},
+    ]
+    assistant = AssistantTools(RESULT, build_profiles(ROWS), None, 'ru', list_vacancies=lambda profession: rows)
+    astana = run(assistant, 'find_vacancies', profession='Data Analyst', city='Астана')
+    assert astana['city'] == 'astana'
+    assert astana['open_vacancies'] == 1
+    assert len(astana['closest']) == 1
+    assert astana['closest'][0]['title'] == 'Astana Analyst'
+    assert astana['closest'][0]['city'] == 'astana'
+    assert astana['closest'][0]['work_format'] == 'office'
+    empty = run(assistant, 'find_vacancies', profession='Data Analyst', city='Shymkent')
+    assert empty['city'] == 'shymkent' and empty['open_vacancies'] == 0 and empty['closest'] == []
