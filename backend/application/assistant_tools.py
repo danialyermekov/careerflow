@@ -21,7 +21,7 @@ from application import job_applications
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_skills
 from application.market_profiles import ProfessionProfile, fit
 from application.vacancy_matches import canonical_skills, match_vacancies
-from domain.postings import shareable
+from domain.postings import effective_work_format, normalize_city, shareable
 from core.logging import log_failure
 
 MAX_JOBS = 5
@@ -54,7 +54,10 @@ Only propose_action creates that button: never write button text or brackets you
 a button without calling it. Never propose an action the user did not ask for or agree to.
 
 Facts about the user's skills and the market come from the context or from tools, never from memory.
-Courses are on topic. When find_courses returns none, say CareerFlow's catalog has no course for that skill yet
+Vacancies, courses, and application tracking are on topic. Use find_vacancies (with optional city, e.g. "astana",
+"almaty") to find openings, and if the user asks to track or update an application while track_application or
+update_application is not in your tool list, tell them to sign in to their CareerFlow account to use the tracker.
+When find_courses returns none, say CareerFlow's catalog has no course for that skill yet
 and point to where it is usually learned for free: the tool's official documentation or training site (for
 example Microsoft Learn for Power BI, Tableau's free training videos for Tableau), named without a made-up link.
 my_applications shows the user's own application tracker: use it for questions about their applications,
@@ -117,8 +120,13 @@ def declarations(professions: list[str], tracker: bool = False) -> list[dict[str
          'parameters': {'type': 'object', 'properties': {'profession': profession}, 'required': ['profession']}},
         {'name': 'find_vacancies',
          'description': "Current vacancies of a profession open to candidates in Kazakhstan that are closest to the user's "
-                        'skills, with the required skills the user is missing.',
-         'parameters': {'type': 'object', 'properties': {'profession': profession}, 'required': ['profession']}},
+                        'skills, with the required skills the user is missing. Optionally filter by city.',
+         'parameters': {'type': 'object',
+                        'properties': {
+                            'profession': profession,
+                            'city': {'type': 'string', 'description': 'Optional city in Kazakhstan, e.g. "astana", "almaty".'},
+                        },
+                        'required': ['profession']}},
         {'name': 'skill_demand',
          'description': 'Which professions require a skill and in what share of their current vacancies.',
          'parameters': {'type': 'object', 'properties': {'skill': skill}, 'required': ['skill']}},
@@ -198,16 +206,30 @@ class AssistantTools:
                 'required_skills': [{'skill': skill, 'share_of_vacancies': share, 'user_has': skill in self.known}
                                     for skill, share in profile.shares.items()]}
 
-    def find_vacancies(self, profession: str = '') -> dict:
+    def find_vacancies(self, profession: str = '', city: str = '') -> dict:
         if profession not in self.professions:
             return {'error': 'unknown profession', 'professions': self.professions}
-        data = match_vacancies(self._list_vacancies(profession), self.known)
+        rows = self._list_vacancies(profession)
+        target_city = (normalize_city(city, COUNTRY) or str(city).strip().lower()) if str(city or '').strip() else None
+        if target_city:
+            rows = [
+                row for row in rows
+                if (normalize_city(row.get('location_city'), COUNTRY) or str(row.get('location_city') or '').strip().lower()) == target_city
+            ]
+        data = match_vacancies(rows, self.known)
         jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
-        return {'profession': profession, 'open_vacancies': data['total'],
-                'closest': [{'title': _clip(job.get('title')), 'company': _clip(job.get('company')), 'url': job.get('url'),
-                             'source': job.get('source'), 'source_id': job.get('source_id'),
-                             'seniority': job.get('seniority'), 'missing_skills': job['missing_skills'],
-                             'nice_to_have': job.get('nice_skills') or []} for job in jobs]}
+        response: dict[str, Any] = {
+            'profession': profession,
+            'open_vacancies': data['total'],
+            'closest': [{'title': _clip(job.get('title')), 'company': _clip(job.get('company')), 'url': job.get('url'),
+                         'source': job.get('source'), 'source_id': job.get('source_id'),
+                         'city': job.get('location_city'), 'work_format': effective_work_format(job),
+                         'seniority': job.get('seniority'), 'missing_skills': job['missing_skills'],
+                         'nice_to_have': job.get('nice_skills') or []} for job in jobs],
+        }
+        if target_city:
+            response['city'] = target_city
+        return response
 
     def skill_demand(self, skill: str = '') -> dict:
         name = _skill(skill)
@@ -310,7 +332,7 @@ class AssistantTools:
                 'note': 'Do not write that it is done; tell the user to press the button below.'}
 
 
-_PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profession'}, 'skill_demand': {'skill'},
+_PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profession', 'city'}, 'skill_demand': {'skill'},
                'find_courses': {'skill'}, 'my_applications': set(),
                'propose_action': {'action', 'profession', 'skills', 'price', 'language', 'certificate', 'source',
                                   'source_id', 'application_id', 'status', 'reason'}}
