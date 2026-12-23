@@ -147,10 +147,21 @@ def _source_id(slug: str) -> str:
 # "Warsaw, Poland" comes back for Kazakhstan because freehire expands APAC, CIS or EMEA into dozens of countries.
 # The posting's own location text and its wording are what say who may apply (sample of 408 postings, December
 # 2026: about a third named only other places), so they decide; an empty or generic location keeps freehire's word.
-OUR_PLACES = re.compile(r'kazakh|казах|қазақ|\bkz\b|central asia|центральн\w* ази|\bcis\b|\bснг\b|'
-                        + '|'.join(re.escape(alias) for alias in CITY_ALIASES), re.I)
-RU_PLACES = re.compile(r'russia|росси|\bрф\b|\bru\b|\bcis\b|\bснг\b|' + '|'.join(re.escape(alias) for alias in RU_CITY_ALIASES), re.I)
-PLACES = {'KZ': OUR_PLACES, 'RU': RU_PLACES}  # where each searched country's candidates are
+# City names count only as whole words ("Oral" is in "Doral", "Ufa" in "Manufacturing"), and two of them are also plain
+# English words, which mean the city in a location but not in a description ("oral communication", "a perm role").
+PLAIN_WORDS = {'oral', 'perm'}
+
+
+def _places(words: str, aliases: dict[str, str], in_text: bool = False) -> re.Pattern[str]:
+    cities = (re.escape(alias) for alias in aliases if not (in_text and alias in PLAIN_WORDS))
+    return re.compile(rf'{words}|\b(?:{"|".join(cities)})\b', re.I)
+
+
+_KZ_WORDS = r'kazakh|казах|қазақ|\bkz\b|central asia|центральн\w* ази|\bcis\b|\bснг\b'
+_RU_WORDS = r'\brussia|росси|\bрф\b|\bru\b|\bcis\b|\bснг\b'
+# Where each searched country's candidates are: in a location, and in a description's text.
+PLACES = {'KZ': _places(_KZ_WORDS, CITY_ALIASES), 'RU': _places(_RU_WORDS, RU_CITY_ALIASES)}
+PLACES_IN_TEXT = {'KZ': _places(_KZ_WORDS, CITY_ALIASES, True), 'RU': _places(_RU_WORDS, RU_CITY_ALIASES, True)}
 EVERYWHERE = re.compile(r'\b(?:anywhere|worldwide|global(?:ly)?)\b|по всему миру|из любой страны', re.I)
 # Words that say nothing about who may apply, and regions wide enough to include Kazakhstan.
 GENERIC_LOCATION = re.compile(r'(?:\(?\s*(?:fully\s+|100%\s+)?remote(?:\s+job)?\s*\)?|home\s?office|wfh|удал[её]нн?о|'
@@ -181,11 +192,11 @@ def open_to_searched(job: dict, description: str, country: str = 'KZ') -> str:
     everywhere = any(EVERYWHERE.fullmatch(place) for place in places)
     specific = [place for place in places if place and not GENERIC_LOCATION.fullmatch(place)
                 and not EVERYWHERE.fullmatch(place)]
-    ours = PLACES.get(country, OUR_PLACES)
+    ours, ours_in_text = PLACES.get(country, PLACES['KZ']), PLACES_IN_TEXT.get(country, PLACES_IN_TEXT['KZ'])
     if specific and not any(ours.search(place) for place in specific):
         return 'no'
     restriction = ELSEWHERE_ONLY.search(description)
-    if restriction and not ours.search(description[max(0, restriction.start() - 200):restriction.end() + 200]):
+    if restriction and not ours_in_text.search(description[max(0, restriction.start() - 200):restriction.end() + 200]):
         return 'no'
     return 'anywhere' if everywhere and not specific else 'listed'
 

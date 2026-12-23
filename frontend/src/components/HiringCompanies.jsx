@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useMarketCompanies } from '../utils/useMarketData'
+import { ErrorState } from './DataState'
 import { formatCount } from './MarketChart'
+import { SkeletonLines } from './Skeleton'
 import { skillLabel } from './VacancyMatches'
 import styles from '../pages/MarketPage.module.css'
 
@@ -16,6 +18,14 @@ export default function HiringCompanies({ profession = null, place = '', level =
   const companies = useMarketCompanies(profession, { place, level, ...(country !== 'KZ' ? { country } : {}) }, 30)
   const items = companies.status === 'done' ? companies.data.items : []
 
+  if (companies.status !== 'done') return (
+    <section className={styles.card} aria-labelledby="market-companies">
+      <h2 id="market-companies">{text.companiesTitle}</h2>
+      {companies.status === 'error'
+        ? <ErrorState message={text.companiesError} retryLabel={t.product.retry} onRetry={companies.retry} />
+        : <SkeletonLines lines={PHONE_ROWS} label={t.shell.loading} />}
+    </section>
+  )
   if (!items.length) return null
 
   return (

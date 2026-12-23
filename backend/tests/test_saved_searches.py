@@ -195,3 +195,45 @@ def test_telegram_saved_search_alerts_send_count_and_link_only_without_hh_titles
     # Strict hh rule: never includes individual hh vacancy titles or descriptions.
     assert 'Fresh Almaty Analyst' not in text
     assert 'Old Almaty Analyst' not in text
+
+
+def test_saved_search_with_a_date_is_counted(client, isolated_searches):
+    main.app.dependency_overrides[require_user] = lambda: USER_A
+    try:
+        since = (NOW - timedelta(hours=2)).isoformat()
+        created = client.post('/account/searches', json={'name': 'Since', 'filters': {'published_after': since}})
+        assert created.status_code == 201 and created.json()['open'] == 2
+        listed = client.get('/account/searches')
+        assert listed.status_code == 200 and listed.json()['items'][0]['open'] == 2
+    finally:
+        main.app.dependency_overrides.pop(require_user, None)
+
+
+def test_one_broken_search_does_not_stop_the_alerts_after_it():
+    class Telegram:
+        def call(self, method, payload):
+            return type('Response', (), {'status_code': 200})()
+
+    def search(sid):
+        return {'id': sid, 'user_id': USER_A['id'], 'name': sid, 'filters': {'broken': sid == 'bad'}, 'notify_telegram': True,
+                'last_seen_at': NOW - timedelta(days=1), 'last_notified_at': None, 'created_at': NOW - timedelta(days=2)}
+
+    def count_new(filters, since):
+        if filters['broken']:
+            raise AttributeError('stored filters of an older version')
+        return 1
+
+    notified = []
+    counts = send_saved_search_alerts(
+        Telegram(), [{'user_id': USER_A['id'], 'chat_id': 1, 'lang': 'ru'}], lambda user_ids: [search('bad'), search('good')],
+        count_new, lambda sid, at: notified.append(sid), lambda chat_id: None, NOW, 'https://careerflow.live',
+        sleep=lambda _: None)
+    assert counts == {'sent': 1, 'unlinked': 0, 'failed': 1} and notified == ['good']
+
+
+def test_a_russian_search_links_to_the_russian_market():
+    from application.telegram_bot import saved_search_url
+    search = {'filters': {'country': 'RU', 'profession': 'Data Analyst', 'city': 'moscow'}}
+    assert saved_search_url(search, 'ru', 'https://careerflow.live') == (
+        'https://careerflow.live/ru/market?country=ru&profession=Data+Analyst&city=moscow')
+    assert 'country' not in saved_search_url({'filters': {'profession': 'Data Analyst'}}, 'ru', 'https://careerflow.live')

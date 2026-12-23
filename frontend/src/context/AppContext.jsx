@@ -1,9 +1,8 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import { translations } from '../i18n'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { getTranslations, initialLanguage as firstLanguage, LANGS, loadTranslations } from '../locales/load'
 import { getLLMSettings, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 
 const AppContext = createContext()
-const LANGS = ['ru', 'en', 'kk']
 
 const safeGet = (key, fallback) => {
   try { return localStorage.getItem(key) || fallback }
@@ -24,14 +23,8 @@ export function AppProvider({ children, initialLanguage }) {
     }
   }, [])
   const [theme, setTheme] = useState(() => safeGet('theme', 'dark') === 'light' ? 'light' : 'dark')
-  const [lang,  setLang]  = useState(() => {
-    if (initialLanguage) return initialLanguage
-    // /ru/... and /kk/... are those languages' public pages: the address wins over the saved choice.
-    const fromAddress = typeof window !== 'undefined' && window.location.pathname.match(/^\/(ru|kk)(?=\/|$)/)?.[1]
-    if (fromAddress) return fromAddress
-    const stored = safeGet('lang', 'en')
-    return translations[stored] ? stored : 'en'
-  })
+  const [lang,  setLang]  = useState(() => initialLanguage || firstLanguage())
+  const wanted = useRef(lang)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -45,15 +38,16 @@ export function AppProvider({ children, initialLanguage }) {
   }, [lang])
 
   const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark')
-  const toggleLang  = () => setLang(l => {
-    const idx = LANGS.indexOf(l)
-    return LANGS[(idx + 1) % LANGS.length] || 'ru'
-  })
-  const setLanguage = nextLang => {
-    if (translations[nextLang]) setLang(nextLang)
+  // The page keeps its language until the other one has loaded.
+  const setLanguage = next => {
+    if (!LANGS.includes(next)) return
+    wanted.current = next
+    if (getTranslations(next)) { setLang(next); return }
+    loadTranslations(next).then(() => { if (wanted.current === next) setLang(next) }).catch(() => {})
   }
+  const toggleLang = () => setLanguage(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])
 
-  const t = translations[lang] || translations.ru
+  const t = getTranslations(lang)
 
   return (
     <AppContext.Provider value={{ theme, toggleTheme, lang, toggleLang, setLanguage, t, llmProvider }}>

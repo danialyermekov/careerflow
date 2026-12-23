@@ -135,7 +135,7 @@ def test_atomic_recommendation_write_rolls_back(client, identities, monkeypatch)
     a, _ = identities
     original = database.save_recommendation_session
     def fail(**kwargs):
-        kwargs['roadmaps_by_profession'] = {'Machine Learning Engineer': {'full': {'libraries': [None]}, 'gap': {}}}  # skill is NOT NULL
+        kwargs['context'] = None  # NOT NULL
         original(**kwargs)
     monkeypatch.setattr(database, 'save_recommendation_session', fail)
     assert client.post('/recommend', json=TEST_PROFILE, headers=a).status_code == 503
@@ -161,3 +161,37 @@ def test_deletion_requires_config_and_handles_failure(client, identities, monkey
     with database.get_connection() as conn:
         assert conn.scalar(sa.select(sa.func.count()).select_from(database.sessions)) == 0
         assert conn.scalar(sa.select(sa.func.count()).select_from(database.users)) == 0
+
+
+def test_a_full_guest_store_drops_the_oldest_result_and_keeps_calculating(client, monkeypatch):
+    monkeypatch.setattr(guest_sessions, 'MAX_SESSIONS', 2)
+    guest_sessions.sessions.clear()
+    created = [client.post('/recommend', json=TEST_PROFILE) for _ in range(3)]
+    assert [response.status_code for response in created] == [200, 200, 200]
+    oldest, *kept = [response.json()['session_id'] for response in created]
+    assert client.get(f'/recommendation/{oldest}/state').status_code == 404
+    assert all(client.get(f'/recommendation/{session}/state').status_code == 200 for session in kept)
+
+
+def test_guest_result_moves_to_the_account_after_signing_in(client, identities):
+    a, b = identities
+    session = client.post('/recommend', json=TEST_PROFILE).json()['session_id']
+    progress = {'doneSkills': ['libraries::pytorch'], 'categoryOrder': ['libraries'], 'skillOrders': {}, 'weeklyHours': 5}
+    assert client.put(f'/recommendation/{session}/progress', json=progress).status_code == 200
+    assert client.put(f'/recommendation/{session}/course-filters', json={'filters': {'price': 'free'}}).status_code == 200
+
+    assert client.post(f'/recommendation/{session}/claim').status_code == 401
+    # Another browser cannot take it over by knowing the id.
+    assert client.post(f'/recommendation/{session}/claim', headers={**b, 'X-Guest-Token': 'b' * 64}).status_code == 404
+
+    claimed = client.post(f'/recommendation/{session}/claim', headers=a)
+    assert claimed.status_code == 200 and claimed.json()['results']['persistent'] is True
+    state = client.get(f'/recommendation/{session}/state', headers=a).json()
+    assert state == claimed.json()
+    assert state['progress']['doneSkills'] == ['libraries::pytorch'] and state['progress']['weeklyHours'] == 5
+    assert state['filters'] == {'price': 'free'}
+    [item] = client.get('/recommendation/history', headers=a).json()['items']
+    assert item['id'] == session and item['skillsCount'] == len(TEST_PROFILE['skills'])
+    # The guest copy is gone.
+    assert client.get(f'/recommendation/{session}/state').status_code == 404
+    assert client.post(f'/recommendation/{session}/claim', headers=a).status_code == 404

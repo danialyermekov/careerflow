@@ -278,7 +278,8 @@ function SqlTask({ task, number, topicSummary, schema, solved, draft, onDraft, o
     try {
       result = await runQuery(schema, query)
     } catch (error) {
-      setState({ status: 'error', message: error?.message === 'engine' ? text.engineError : text.error(error?.message || '') })
+      setState({ status: 'error', message: error?.query ? text.error(error.message)
+        : error?.message === 'timeout' ? text.timeout(Math.round(DEFAULT_TIMEOUT_MS / 1000)) : text.engineError })
       return
     }
     const verdict = checkResult(task.expected, result, task.ordered)
@@ -288,7 +289,7 @@ function SqlTask({ task, number, topicSummary, schema, solved, draft, onDraft, o
   const id = `task-${task.id}`
   const { verdict, result } = state
   const message = state.status === 'wrong' && (verdict === 'columns' ? text.verdict.columns(result.columns.length, task.expected.columns)
-    : verdict === 'rows' ? text.verdict.rows(result.rows.length, task.expected.rows.length) : text.verdict[verdict])
+    : verdict === 'rows' ? text.verdict.rows(result.total ?? result.rows.length, task.expected.rows.length) : text.verdict[verdict])
   return <div className={styles.task} data-solved={solved || undefined}>
     <div className={styles.taskHead}>
       <h4 id={`${id}-title`}>{text.task(number)}</h4>

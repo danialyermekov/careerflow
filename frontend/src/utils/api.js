@@ -96,10 +96,7 @@ export async function parseResume(file) {
     },
     body: await file.arrayBuffer(),
   })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(text || `API error: ${res.status}`)
-  }
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
@@ -130,6 +127,16 @@ export async function deleteRecommendationSession(sessionId) {
 
 export async function getRecommendationState(sessionId) {
   const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId) })
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  return res.json()
+}
+
+// Moves a result calculated as a guest, with its progress and filters, into the account signed in since.
+export async function claimGuestResult(sessionId) {
+  const res = await fetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/claim`, {
+    method: 'POST',
+    headers: { ...getGuestHeaders(), ...await getAuthHeaders() },
+  })
   if (!res.ok) throw new Error(`API error: ${res.status}`)
   return res.json()
 }
@@ -286,8 +293,8 @@ export async function getMarketJuniors(experience = '', country = 'KZ') {
   return res.json()
 }
 
-export async function getMarketSalaries(profession) {
-  const res = await fetch(`${BASE}/market/salaries?${new URLSearchParams({ profession })}`)
+export async function getMarketSalaries(profession, country = 'KZ') {
+  const res = await fetch(`${BASE}/market/salaries?${new URLSearchParams({ profession, ...(country !== 'KZ' ? { country } : {}) })}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }

@@ -35,3 +35,11 @@ test('stays hidden while the bot is not configured or cannot be reached', async 
   await render(<TelegramFollow profession="QA Engineer" />)
   expect(container.innerHTML).toBe('')
 })
+
+
+test('a profession of the Russian market is followed there', async () => {
+  api.getTelegramBot.mockResolvedValue({ username: 'careerflow_bot' })
+  await render(<TelegramFollow profession="Data Analyst" country="RU" />)
+  expect(container.querySelector('a').getAttribute('href')).toBe('https://t.me/careerflow_bot?start=ru-data-analyst')
+  expect(container.textContent).toContain(translations.ru.shell.telegram.russiaText)
+})

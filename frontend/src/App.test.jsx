@@ -2,10 +2,16 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import App from './App'
+import { preloadAllPages } from './pages'
 import { DEMO_PROFILE, isDemoSession } from './utils/demoProfile'
 import * as api from './utils/api'
 
 jest.mock('./utils/api')
+let mockUser = null
+jest.mock('./context/AuthContext', () => {
+  const actual = jest.requireActual('./context/AuthContext')
+  return { ...actual, useAuth: () => mockUser ? { ...actual.useAuth(), user: mockUser } : actual.useAuth() }
+})
 jest.mock('framer-motion', () => {
   const React = require('react')
   return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main>, div: ({ children }) => <div>{children}</div> }, useReducedMotion: () => false }
@@ -29,6 +35,7 @@ const addSkill = async value => {
   await act(async () => Simulate.keyDown(skillInput(), { key: 'Enter' }))
 }
 
+beforeAll(() => preloadAllPages())
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   window.history.replaceState({}, '', '/')
@@ -262,7 +269,7 @@ test.each(['ru', 'kk'])('profile in %s submits only skills and the interface lan
   expect(api.getRecommendation.mock.calls[0][0]).toEqual({ skills: ['Python'], lang })
 })
 
-test('resume service failure keeps the existing text fallback and reports unrecognized files', async () => {
+test('resume service failure keeps the text fallback and reports files it could not read', async () => {
   window.history.replaceState({}, '', '/#profile')
   api.parseResume.mockRejectedValue(new Error('Parser unavailable'))
   await act(async () => root.render(<App />))
@@ -278,7 +285,7 @@ test('resume service failure keeps the existing text fallback and reports unreco
     Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['nothing recognized'], 'unknown.txt', { type: 'text/plain' })] } })
     await new Promise(resolve => setTimeout(resolve, 50))
   })
-  expect(container.textContent).toContain('For browser-only parsing, text-based PDF/TXT files work best.')
+  expect(container.textContent).toContain('The resume could not be read right now.')
   expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
@@ -406,7 +413,7 @@ test.each(['en', 'ru', 'kk'])('public updates distinguish verified availability 
   const entries = [...container.querySelectorAll('.releaseTimeline > li')]
   expect(entries).toHaveLength(6)
   expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-16', '2026-12-16', '2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
-  const text = require('./productI18n').productTranslations[lang]
+  const text = require('./i18n').translations[lang].product
   expect(entries[0].textContent).toContain(text.progressRelease)
   expect([...entries[0].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.progressChanges)
   expect(entries[1].textContent).toContain(text.practiceRelease)
@@ -429,7 +436,7 @@ test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and explorat
   window.history.replaceState({}, '', '/roadmap')
   await act(async () => root.render(<App />))
   const groups = [...container.querySelectorAll('.roadmapGroup')]
-  const text = require('./productI18n').productTranslations[lang]
+  const text = require('./i18n').translations[lang].product
   expect(groups.map(group => group.querySelector('h2').firstChild.textContent.trim())).toEqual([text.roadmapPlanned, text.completed, text.exploring])
   expect(groups[0].querySelector('#telegram-digest h3').textContent).toBe(text.roadmapItems['telegram-digest'])
   expect(groups[1].querySelector('#return-visit h3').textContent).toBe(text.roadmapItems['return-visit'])
@@ -458,7 +465,7 @@ test.each(['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'ch
 test.each(['about', 'feedback', 'changelog', 'roadmap'])('clean /%s route works on direct load and popstate', async page => {
   window.history.replaceState({}, '', `/${page}`)
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe(require('./productI18n').productTranslations.en[page])
+  expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.en.product[page])
   expect(document.title).toBe(require('./data/seo.json').pages[`/${page}`].title)
   window.history.pushState({}, '', '/about')
   await act(async () => window.dispatchEvent(new PopStateEvent('popstate')))
@@ -512,10 +519,40 @@ test('a guest result the server forgot is calculated again from the profile and 
   expect(restored.progress).toMatchObject(progress)
 })
 
+describe('a result calculated before signing in', () => {
+  const profile = { skills: ['Python', 'SQL'], lang: 'en' }
+  const progress = { doneSkills: ['analyst_tools::powerbi'], selectedProfession: 'Data Analyst' }
+  beforeEach(() => {
+    mockUser = { id: 'user-1' }
+    sessionStorage.setItem('careerflow-guest-profile:guest-result', JSON.stringify({ profile, demo: false, progress }))
+    window.history.replaceState({}, '', '/#results/guest-result')
+    api.getRecommendationState.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 }))
+  })
+  afterEach(() => { mockUser = null })
+
+  test('moves to the account', async () => {
+    api.claimGuestResult.mockResolvedValue({ results: { ...result, session_id: 'guest-result', persistent: true }, progress, filters: {} })
+    await act(async () => root.render(<App />))
+    expect(api.claimGuestResult).toHaveBeenCalledWith('guest-result')
+    expect(api.getRecommendation).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('#results/guest-result')
+    expect(container.textContent).not.toContain('This result could not be restored')
+    expect(sessionStorage.getItem('careerflow-guest-profile:guest-result')).toBeNull()
+  })
+
+  test('is calculated again when the server no longer has it', async () => {
+    api.claimGuestResult.mockRejectedValue(new Error('API error: 404'))
+    await act(async () => root.render(<App />))
+    expect(api.getRecommendation).toHaveBeenCalledWith(profile, { demo: false })
+    expect(api.saveRoadmapProgress).toHaveBeenCalledWith(result.session_id, progress)
+    expect(window.location.hash).toBe(`#results/${result.session_id}`)
+  })
+})
+
 test('unknown path renders 404 NotFound page and recovers cleanly to home', async () => {
   window.history.replaceState({}, '', '/nonexistent-path')
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe(require('./betaI18n').betaTranslations.en.notFoundTitle)
+  expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.en.beta.notFoundTitle)
   expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow')
   await act(async () => container.querySelector('a.v3PrimaryBtn').click())
   expect(window.location.pathname).toBe('/')

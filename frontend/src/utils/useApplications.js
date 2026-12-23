@@ -17,36 +17,30 @@ export function loadApplications(userId, { force = false } = {}) {
     .catch(() => state.user === userId && emit({ ...state, status: 'error' }))
 }
 
-// The summary is computed by the server; the list itself is already up to date after each change.
-const refreshSummary = () => {
-  const user = state.user
-  return user && Promise.resolve().then(getApplications).then(data => state.user === user && emit({ ...state, summary: data.summary })).catch(() => {})
-}
+// The server sends the new summary with the answer to each change; without it the previous one stays.
+const applyChange = (items, summary) => emit({ ...state, items, summary: summary || state.summary })
 
 export async function trackApplication(entry) {
-  const item = await addApplication(entry)
-  emit({ ...state, items: [item, ...state.items.filter(existing => existing.id !== item.id)] })
-  refreshSummary()
+  const { summary, ...item } = await addApplication(entry)
+  applyChange([item, ...state.items.filter(existing => existing.id !== item.id)], summary)
   return item
 }
 
 export async function changeApplication(id, changes) {
-  const item = await updateApplication(id, changes)
-  emit({ ...state, items: state.items.map(existing => existing.id === id ? item : existing) })
-  refreshSummary()
+  const { summary, ...item } = await updateApplication(id, changes)
+  applyChange(state.items.map(existing => existing.id === id ? item : existing), summary)
   return item
 }
 
 export async function removeApplication(id) {
-  await deleteApplication(id)
-  emit({ ...state, items: state.items.filter(existing => existing.id !== id) })
-  refreshSummary()
+  const { summary } = await deleteApplication(id)
+  applyChange(state.items.filter(existing => existing.id !== id), summary)
 }
 
 export function resetApplications() { emit(EMPTY) }
 
 export function useApplications(userId) {
-  const snapshot = useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener) }, () => state)
+  const snapshot = useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener) }, () => state, () => EMPTY)
   useEffect(() => { loadApplications(userId) }, [userId])
   return snapshot.user === (userId || null) ? snapshot : { ...EMPTY, status: userId ? 'loading' : 'idle' }
 }

@@ -65,7 +65,8 @@ jobs:
           HH_CONTACT_EMAIL: ${{ secrets.HH_CONTACT_EMAIL }}
       # Ranking quality on the vacancies just stored (scripts/evaluate_ranking.py); the report is a run artifact.
       - name: Evaluate profession ranking
-        if: ${{ !inputs.dry_run }}
+        # Also after a source failed: the others are stored by then, and the run is red only to make the failure seen.
+        if: ${{ !cancelled() && !inputs.dry_run }}
         continue-on-error: true
         run: |
           uv run --locked --no-dev python scripts/evaluate_ranking.py --db --out ranking-evaluation.md

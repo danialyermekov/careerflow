@@ -11,8 +11,8 @@ from datetime import date, datetime, timedelta, timezone
 
 from application.junior_market import junior_market
 from application.profession_pages import PROFESSIONS_BY_SLUG, salary_summary
-from application.telegram_bot import skill_label
 from domain.postings import distinct_postings, is_fresh
+from domain.skill_labels import skill_label
 
 COUNTRY = 'KZ'
 OPEN_WINDOW = timedelta(days=30)

@@ -2,7 +2,8 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import * as auth from '../context/AuthContext'
-import CliLogin, { CLI_RETURN_KEY, CliDevicesSection } from './CliLogin'
+import CliLogin, { CliDevicesSection } from './CliLogin'
+import { CLI_RETURN_KEY } from '../utils/authReturn'
 
 jest.mock('../utils/supabase', () => ({
   getAuthHeaders: jest.fn().mockResolvedValue({ Authorization: 'Bearer test-jwt' }),

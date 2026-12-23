@@ -131,10 +131,11 @@ def optional_user(request: Request):
         request.state.auth_method = "cli"
         request.state.cli_token_id = verified["token_id"]
         user = {"id": verified["id"], "display_name": verified["display_name"]}
+        deleting = verified["deletion_pending"]
     else:
         user = verify_access_token(token)
-        database.ensure_user(user)
-    if database.is_deleting(user["id"]) and request.url.path != "/account":
+        deleting = database.ensure_user(user)
+    if deleting and request.url.path != "/account":
         raise HTTPException(403, "Account deletion is pending. Retry deletion from your account page.")
     return user
 
@@ -142,6 +143,14 @@ def optional_user(request: Request):
 def require_user(user=Depends(optional_user)):
     if user is None:
         raise HTTPException(401, "Sign in to access your account.")
+    return user
+
+
+def require_web_user(request: Request, user=Depends(require_user)):
+    """A person signed in on the site. A CLI token lives for months in a file, so it must not delete the account or
+    manage the devices connected to it."""
+    if getattr(request.state, "auth_method", None) == "cli":
+        raise HTTPException(403, "Do this on the website: a CLI token is not enough.")
     return user
 
 

@@ -41,6 +41,8 @@ import {
   transcribeVoice,
   filterCourses as fetchFilteredCourses
 } from '../utils/api';
+import { rememberReturn } from '../utils/authReturn'
+import { printDocument } from '../utils/printDocument'
 /* ─── Constants ─────────────────────────────────────────────── */
 const CATEGORY_ICONS = {
   programming: '</>',
@@ -759,6 +761,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const { user } = useAuth()
   const [stateLoaded, setStateLoaded] = useState(false)
   const [persistenceError, setPersistenceError] = useState(false)
+  // What the server has, as JSON: opening a result must not write it back.
+  const savedProgress = useRef(null)
+  const savedFilters = useRef(null)
   const voiceSupported = LLM_PROVIDERS.find(p => p.id === llmProvider)?.voice
   const voiceAvailable = voiceSupported && !!navigator.mediaDevices?.getUserMedia && !!(window.AudioContext || window.webkitAudioContext)
     && (window.isSecureContext !== false || ['localhost', '127.0.0.1'].includes(window.location.hostname))
@@ -905,6 +910,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [initialResults])
 
   const top_profession = results.top_profession
+  // Skills the server does not know take no part in the ranking; with none known it is only about demand.
+  const unknownSkills = results.unrecognized_skills || []
+  const profileSkills = results._formData?.skills
+  const noSkills = Array.isArray(profileSkills) && unknownSkills.length >= profileSkills.length
+  const profileNotice = unknownSkills.length ? t.review[noSkills ? 'unrecognizedAll' : 'unrecognized'](unknownSkills.join(', '))
+    : noSkills ? t.review.incompleteProfile : ''
+  const initialChat = noSkills ? t.results.initialChatDemand : t.results.initialChat
   const resultStorageKey = `career-result:${results.session_id || top_profession || 'local'}`
   const profLabel = name => t.professions?.[name] || name
   const catLabel = cat => t.categories?.[cat] || cat.replace(/_/g, ' ')
@@ -1061,6 +1073,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
           if (state.filters && Object.keys(state.filters).length) {
             setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
           }
+          // Nothing to send until something differs from what was loaded; progress kept by this tab is not on the server yet.
+          savedProgress.current = progress === serverProgress ? { profession: progress.selectedProfession } : 'unsaved'
+          savedFilters.current = null
           setStateLoaded(true)
         })
         .catch(() => { if (!cancelled) setPersistenceError(true) })
@@ -1084,16 +1099,28 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (!user || results._isDemo || isDemoSession(results.session_id)) {
       rememberGuestProgress(results.session_id, payload)
     }
+    const body = JSON.stringify(payload)
+    const loaded = savedProgress.current
+    // The profession saved earlier may be gone from the result: the one shown instead is a change to save.
+    if (typeof loaded === 'object') {
+      savedProgress.current = !loaded?.profession || loaded.profession === activeProfName ? body : 'unsaved'
+    }
+    if (savedProgress.current === body) return
     const timer = setTimeout(() => {
-      saveRoadmapProgress(results.session_id, payload).catch(() => setPersistenceError(true))
+      savedProgress.current = body
+      saveRoadmapProgress(results.session_id, payload).catch(() => { savedProgress.current = 'unsaved'; setPersistenceError(true) })
     }, 350)
     return () => clearTimeout(timer)
   }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded, priority, weeklyHours, remindWeekly])
 
   useEffect(() => {
     if (!results.session_id || !stateLoaded) return
+    const body = JSON.stringify(courseFilters)
+    if (savedFilters.current === null) savedFilters.current = body
+    if (savedFilters.current === body) return
     const timer = setTimeout(() => {
-      saveCourseFilterPreferences(results.session_id, courseFilters).catch(() => setPersistenceError(true))
+      savedFilters.current = body
+      saveCourseFilterPreferences(results.session_id, courseFilters).catch(() => { savedFilters.current = 'unsaved'; setPersistenceError(true) })
     }, 350)
     return () => clearTimeout(timer)
   }, [courseFilters, results.session_id, stateLoaded])
@@ -1132,8 +1159,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
     voiceRecorderRef.current?.stop().catch(() => {})
     voiceRecorderRef.current = null
     setChatLoading(false); setListening(false); setVoiceNotice(''); setInput('')
-    const staticMsg = t.results.initialChat
-      ? t.results.initialChat(profLabel(top_profession))
+    const staticMsg = initialChat
+      ? initialChat(profLabel(top_profession))
       : `Your top match is ${profLabel(top_profession)}.`
     setMessages([{ role: 'assistant', content: staticMsg, streaming: false }])
   // Conversation belongs to the recommendation session, not the drawer's visibility.
@@ -1485,22 +1512,26 @@ export default function Results({ results: initialResults, formData, onBack, onR
     }
   }
 
-  const openHistoryItem = item => {
-    setResults(item.results)
-    onHistorySelect?.({ ...item.results, _isDemo: item.results._isDemo || isDemoSession(item.results.session_id) })
+  // The history list has only what its cards show; the full result is loaded when one is opened.
+  const openHistoryItem = async item => {
+    const sessionId = item.results.session_id
+    let state
+    try {
+      state = await getRecommendationState(sessionId)
+    } catch {
+      setPersistenceError(true)
+      return
+    }
+    const opened = { ...state.results, _isDemo: isDemoSession(sessionId) }
+    setResults(opened)
+    onHistorySelect?.(opened)
     setSelectedProf(item.selectedProfession || item.top_profession)
     setDoneSkills(new Set(item.progress?.done || []))
     setCategoryOrder(item.progress?.categoryOrder || [])
     setSkillOrders(item.progress?.skillOrders || {})
     setTab('best')
     setSavedCurrent(true)
-    if (item.results?.session_id) {
-      getRecommendationState(item.results.session_id)
-        .then(state => {
-          if (state.filters) setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
-        })
-        .catch(() => {})
-    }
+    if (state.filters) setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
   }
 
   const clearHistory = () => {
@@ -1778,10 +1809,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     </div>
   </body></html>`
 
-  const win = window.open('', '_blank', 'width=800,height=900')
-  win.document.write(html)
-  win.document.close()
-  win.onload = async () => { await win.document.fonts.ready; win.focus(); win.print() }
+  printDocument(html)
   setPdfLoading(false)
 }
 
@@ -1842,29 +1870,34 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
+  // A result from the same day says nothing about progress; compare with one at least a day old.
+  const previousItem = useMemo(() => (user && history.find(item => item.results?.session_id
+    && item.results.session_id !== results.session_id
+    && Date.now() - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id])
+  const previousId = previousItem?.results.session_id
+  const [previousResult, setPreviousResult] = useState(null)
+  useEffect(() => {
+    if (!previousId) { setPreviousResult(null); return undefined }
+    let active = true
+    getRecommendationState(previousId).then(state => { if (active) setPreviousResult(state.results) }).catch(() => {})
+    return () => { active = false }
+  }, [previousId])
+
   const previousVisit = useMemo(() => {
-    if (!user || !activeProfName || !Array.isArray(history) || !history.length) return null
-    const previous = history.find(item => {
-      const itemSessionId = item.results?.session_id || item.id
-      if (!itemSessionId || itemSessionId === results.session_id) return false
-      // A result from the same day says nothing about progress; compare with one at least a day old.
-      const age = Date.now() - new Date(item.createdAt).getTime()
-      if (!(age >= 24 * 60 * 60 * 1000)) return false
-      return Boolean(item.results?.roadmaps_by_profession?.[activeProfName] || item.results?.demand_scores?.[activeProfName])
-    })
-    if (!previous) return null
-    const prevCoverage = getProfessionSkillCoverage(previous.results, activeProfName)
+    const before = previousResult?.session_id === previousId ? previousResult : null
+    if (!before || !(before.roadmaps_by_profession?.[activeProfName] || before.demand_scores?.[activeProfName])) return null
+    const prevCoverage = getProfessionSkillCoverage(before, activeProfName)
     const nowCoverage = activeProf?.skillCoverage
     return {
-      date: previous.createdAt,
+      date: previousItem.createdAt,
       knownBefore: prevCoverage?.known.length ?? null,
       totalBefore: prevCoverage?.total ?? null,
       knownNow: nowCoverage?.known.length ?? null,
       totalNow: nowCoverage?.total ?? null,
-      vacanciesBefore: previous.results?.demand_scores?.[activeProfName]?.vacancies ?? null,
+      vacanciesBefore: before.demand_scores?.[activeProfName]?.vacancies ?? null,
       vacanciesNow: market?.data?.snapshot?.open ?? matches?.data?.total ?? activeProf?.vacancy_count ?? null,
     }
-  }, [user, activeProfName, history, results.session_id, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
+  }, [previousItem, previousResult, previousId, activeProfName, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
 
   const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
@@ -1940,11 +1973,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
         {hasNotice ? <div className={styles.sessionNotice}>
             {isDemo && <span className={styles.demoBadge}>{t.review.demoLabel}</span>}
             {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
-              <a className={styles.guestSignIn} href="#login" onClick={() => {
-                if (!['#login', '#account'].includes(window.location.hash)) {
-                  sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-                }
-              }}>{t.beta.signInToSave}</a></p>
+              <a className={styles.guestSignIn} href="#login" onClick={() => rememberReturn()}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
             {persistenceError && <p role="alert">{t.beta.saveError}</p>}
           </div> : <span hidden />}
@@ -1956,12 +1985,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
-              isTop={activeProf.name === top_profession} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
+              isTop={activeProf.name === top_profession} byDemand={noSkills} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
               matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
-              incompleteProfile={Array.isArray(profile.skills) && profile.skills.length === 0 ? <p className={styles.profileNotice}>{t.review.incompleteProfile} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.review.addSkills}</button></p> : null}
+              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
               vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} />}
             />
@@ -1969,7 +1998,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
           {/* ─ ALL PROFESSIONS ─ */}
           {tab === 'all' && (
-            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={top_profession} formatSkill={cap}
+            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={noSkills ? null : top_profession} formatSkill={cap}
               marketTrackCount={Object.keys(results.demand_scores || {}).length}
               profLabel={profLabel} t={t} sortOptions={SORT_OPTIONS} sortBy={sortBy} onSort={setSortBy}
               onSelect={setSelectedProf} onOpenDetails={() => { detailFocusRequested.current = true; setTab('best') }}
@@ -2045,7 +2074,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
                   <ThoughtToggle thoughts={m.thoughts} label={t.results.thoughts} />
                 )}
                 <div className={`${styles.msgBubble} ${m.streaming ? styles.msgStreaming : ''}`}>
-                  <span role={m.error ? 'alert' : undefined}>{i === 0 ? t.results.initialChat(profLabel(top_profession)) : m.content}</span>
+                  <span role={m.error ? 'alert' : undefined}>{i === 0 ? initialChat(profLabel(top_profession)) : m.content}</span>
                   {m.streaming && (!m.content || m.tool) && (
                     <span className={styles.thinkingStatus}>
                       {(m.tool && t.experience.actions.tools[m.tool]) || t.results.analyzing}
@@ -2060,7 +2089,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
                     title={t.results.copy}
                     aria-label={t.results.copy}
                     onClick={() => {
-                      copyText(i === 0 ? t.results.initialChat(profLabel(top_profession)) : m.content)
+                      copyText(i === 0 ? initialChat(profLabel(top_profession)) : m.content)
                       setCopiedMsg(`msg-${i}`)
                       setTimeout(() => setCopiedMsg(null), 2000)
                     }}

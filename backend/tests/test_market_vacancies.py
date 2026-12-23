@@ -137,6 +137,12 @@ def test_match_postings_by_skills_buckets_and_filters(client, monkeypatch):
 
     assert client.post('/market/vacancies/match', json={'skills': ['Python'], 'bucket': 'bad'}).status_code == 422
 
+    # What a new skill opens: only the postings that did not fit without it, whatever the CLI calls the skill.
+    what_if = {'skills': ['Python', 'SQL', 'Apache Airflow'], 'unlocked_by': ['Apache Airflow'], 'missing_max': 0}
+    assert [item['title'] for item in client.post('/market/vacancies/match', json=what_if).json()['items']] == ['One Away DE']
+    known = {**what_if, 'skills': ['Python', 'SQL', 'airflow', 'Apache Airflow']}
+    assert client.post('/market/vacancies/match', json=known).json()['items'] == []
+
 
 
 def test_city_work_format_all_levels_and_published_after_filters(client, monkeypatch):
@@ -351,3 +357,18 @@ def test_market_companies_aggregates_normalizes_and_filters(client, monkeypatch)
 
     assert client.get('/market/companies', params={'limit': 51}).status_code == 422
     assert client.get('/market/companies', params={'limit': 0}).status_code == 422
+
+
+def test_professions_are_read_in_any_case_and_unknown_ones_refused(client, monkeypatch):
+    from api.routes import vacancies
+    asked = []
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: asked.append(profession) or [])
+    for name in ('data analyst', 'Data Analyst', 'data-analyst', 'da'):
+        assert client.get('/market/vacancies', params={'profession': name}).status_code == 200
+    assert asked and set(asked) == {'Data Analyst'}
+    for path in ('/market/history', '/market/vacancies', '/market/salaries', '/market/companies', '/market/skills/history'):
+        response = client.get(path, params={'profession': 'data analist'})
+        assert response.status_code == 404 and 'Data Analyst' in response.json()['detail'], path
+    body = {'profession': 'data analist', 'skills': ['sql']}
+    assert client.post('/market/vacancies/match', json=body).status_code == 404
+    assert client.post('/vacancies/matches', json=body).status_code == 404

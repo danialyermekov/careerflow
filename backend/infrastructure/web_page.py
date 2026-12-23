@@ -1,8 +1,8 @@
 """Reading a public web page that a user linked, without letting the link reach the server's own network.
 
-Every hop of a redirect must resolve only to public addresses, on the standard ports. The address is resolved again
-when connecting, so a host that changes its DNS answer in between could still slip through; the endpoint that uses
-this needs a signed-in user and reads at most one page per request."""
+Every hop of a redirect must resolve only to public addresses, on the standard ports, and the connection goes to the
+address that was checked, so a host that changes its DNS answer in between gains nothing. The endpoint that uses this
+needs a signed-in user and reads at most one page per request."""
 import ipaddress
 import socket
 from collections.abc import Callable
@@ -21,27 +21,42 @@ class PageError(Exception):
     """The page could not be read: not public, not HTML, not found or too slow."""
 
 
-def public_url(url: str, resolve: Callable = socket.getaddrinfo) -> bool:
-    parts = urlsplit(url)
+def public_address(url: str, resolve: Callable = socket.getaddrinfo) -> str | None:
+    """The address to read `url` from, when it is a web page and every address of its host is public."""
     try:
+        parts = urlsplit(url)
         port = parts.port
     except ValueError:
-        return False
+        return None
     if parts.scheme not in ('http', 'https') or not parts.hostname or parts.username or parts.password:
-        return False
+        return None
     if port not in (None, 80, 443):
-        return False
+        return None
     try:
         infos = resolve(parts.hostname, port or (443 if parts.scheme == 'https' else 80), type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
-        return False
+        return None
+    addresses = []
     for info in infos:
         address = ipaddress.ip_address(str(info[4][0]).split('%')[0])
         if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
             address = address.ipv4_mapped
         if not address.is_global:
-            return False
-    return bool(infos)
+            return None
+        addresses.append(address)
+    # IPv4 first: the host may have no IPv6 route.
+    return str(min(addresses, key=lambda address: address.version)) if addresses else None
+
+
+def public_url(url: str, resolve: Callable = socket.getaddrinfo) -> bool:
+    return public_address(url, resolve) is not None
+
+
+def _pinned(url: str, address: str) -> dict:
+    """Request arguments that connect to `address` while the site still sees, and proves, its own name."""
+    parsed = httpx.URL(url)
+    return {'url': parsed.copy_with(host=address), 'headers': {'Host': parsed.netloc.decode('ascii')},
+            'extensions': {'sni_hostname': parsed.raw_host.decode('ascii')}}
 
 
 def fetch(url: str, client: httpx.Client | None = None, resolve: Callable = socket.getaddrinfo) -> tuple[str, str]:
@@ -50,9 +65,10 @@ def fetch(url: str, client: httpx.Client | None = None, resolve: Callable = sock
     client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False, headers=HEADERS, trust_env=False)
     try:
         for _ in range(MAX_REDIRECTS + 1):
-            if not public_url(url, resolve):
+            address = public_address(url, resolve)
+            if address is None:
                 raise PageError('The address is not a public web page.')
-            with client.stream('GET', url) as response:
+            with client.stream('GET', **_pinned(url, address)) as response:
                 if response.is_redirect:
                     url = urljoin(url, response.headers.get('location', ''))
                     continue
@@ -67,7 +83,7 @@ def fetch(url: str, client: httpx.Client | None = None, resolve: Callable = sock
                         break
                 return url, bytes(body[:MAX_BYTES]).decode(response.encoding or 'utf-8', errors='replace')
         raise PageError('Too many redirects.')
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as error:
         raise PageError(type(error).__name__) from None
     finally:
         if own:

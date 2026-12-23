@@ -51,6 +51,29 @@ const components = {
 const ProfessionPage = require('../src/pages/ProfessionPage.jsx').default
 for (const route of Object.keys(seo.pages)) if (route === '/professions' || route.startsWith('/professions/')) components[route] = ProfessionPage
 const PublicPage = require('../src/pages/PublicPage.jsx').default
+// Each page's code and styles are separate files (src/pages.jsx). The page built here is shown before any script runs, so
+// it links the styles it uses; the scripts of the page and its language are asked for early, not after the common one.
+const chunkFiles = JSON.parse(fs.readFileSync(path.join(build, 'asset-manifest.json'), 'utf8')).files
+const chunkStyles = Object.values(chunkFiles).filter(file => /\/static\/css\/.+\.css$/.test(file) && file !== chunkFiles['main.css'])
+  .map(file => [file, fs.readFileSync(path.join(build, file), 'utf8').replaceAll('\\', '')])
+const pageChunks = { '/': 'hero', '/learn/python': 'learn', '/contact': 'text', '/privacy': 'text', '/terms': 'text', '/disclaimer': 'text' }
+function assets(route, lang, markup) {
+  const used = new Set([...markup.matchAll(/class="([^"]+)"/g)].flatMap(match => match[1].split(/\s+/)).filter(name => name.includes('__')))
+  const chunk = pageChunks[route] || (route.startsWith('/professions') ? 'professions' : route.slice(1))
+  const scripts = [`page-${chunk}.js`, `lang-${lang}.js`].map(name => {
+    assert(chunkFiles[name], `Missing chunk ${name} for ${route}`)
+    return chunkFiles[name]
+  })
+  // The same component's styles are in several files: the page's own file first, then the shared ones, then the rest.
+  const rank = file => file === chunkFiles[`page-${chunk}.css`] ? 0 : /page-/.test(file) ? 2 : 1
+  const styles = []
+  for (const [file, css] of [...chunkStyles].sort(([a], [b]) => rank(a) - rank(b))) {
+    const found = [...used].filter(name => css.includes('.' + name))
+    if (found.length) styles.push(file)
+    for (const name of found) used.delete(name)
+  }
+  return scripts.map(file => `<link rel="preload" as="script" href="${file}"/>`).join('') + styles.map(file => `<link rel="stylesheet" href="${file}"/>`).join('')
+}
 const templateDOM = new JSDOM(fs.readFileSync(path.join(build, 'index.html'), 'utf8'))
 templateDOM.window.document.getElementById('root').replaceChildren()
 templateDOM.window.document.querySelectorAll('#careerflow-schema, meta[name="robots"]').forEach(node => node.remove())
@@ -92,7 +115,7 @@ for (const route of Object.keys(seo.pages)) for (const lang of ALL_LANGS) {
   const markup = localizeLinks(renderToStaticMarkup(tree), lang)
   let html = head(template, metadata, route, address).replace('<div id="root"></div>', `<div id="root">${markup}</div>`)
     .replace('<html lang="en"', `<html lang="${lang}"`)
-    .replace('</head>', `<meta name="robots" content="index, follow"/>${hreflang(route)}</head>`)
+    .replace('</head>', `<meta name="robots" content="index, follow"/>${hreflang(route)}${assets(route, lang, markup)}</head>`)
   if (route === '/') html = html.replace('</head>', `<script id="careerflow-schema" type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script></head>`)
   assert(html.includes('<h1'), `Missing initial content: ${address}`)
   assert(html.includes(`href="${seo.origin + address}"`), `Missing canonical: ${address}`)

@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -29,6 +30,8 @@ def answer_callback(token: str, callback_id: str) -> None:
                    timeout=5)
     except httpx.HTTPError:
         pass
+
+
 def linked_application(chat_id: int, application_id: str, status: str | None) -> dict | None:
     """An application of the account linked to the chat, after setting `status` if one is given."""
     user_id = database.telegram_link_user(chat_id)
@@ -102,7 +105,7 @@ async def telegram_webhook(request: Request, background: BackgroundTasks,
     token = get_settings().telegram_bot_token.get_secret_value()
     if not token:
         raise HTTPException(404, 'Not found.')
-    if not hmac.compare_digest(secret, webhook_secret(token)):
+    if not hmac.compare_digest(secret.encode(), webhook_secret(token).encode()):
         raise HTTPException(403, 'Forbidden.')
     try:
         update = await request.json()
@@ -111,7 +114,8 @@ async def telegram_webhook(request: Request, background: BackgroundTasks,
     if not isinstance(update, dict):
         return Response(status_code=200)
     try:
-        reply = handle_update(update, replace(store, origin=getattr(get_settings(), 'canonical_origin', '')))
+        # The database is read off the event loop, or every other visitor would wait for it.
+        reply = await run_in_threadpool(handle_update, update, replace(store, origin=getattr(get_settings(), 'canonical_origin', '')))
     except (SQLAlchemyError, RuntimeError) as error:
         # Telegram retries a failed delivery; a short outage should not lose the subscription.
         log_failure('Telegram webhook', error)

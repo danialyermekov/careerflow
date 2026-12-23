@@ -12,6 +12,12 @@ MARKET_READ_LIMIT = 240
 MCP_LIMIT = 120
 MAX_BUCKETS = 10000
 SWEEP_INTERVAL = 5.0
+# First path segments of the routes that change something. A bucket is named after one of them, or 'other': the client
+# chooses the path, so naming buckets after any segment would let one address fill the table.
+WRITE_GROUPS = frozenset({
+    'account', 'ai', 'api', 'applications', 'chat', 'cli', 'courses', 'events', 'feedback', 'market', 'mcp', 'parse-resume',
+    'recommend', 'recommendation', 'telegram', 'vacancies', 'voice',
+})
 _last_sweep = 0.0
 
 
@@ -23,30 +29,45 @@ def _sweep(current: float) -> None:
     _last_sweep = current
 
 
-def _allowed(key, limit: int) -> bool:
+def _allowed(key, limit: int, cost: int = 1) -> bool:
     current = monotonic()
     with lock:
         if current - _last_sweep >= SWEEP_INTERVAL or current < _last_sweep:
             _sweep(current)
-        times = buckets.get(key)
+        # Re-inserted on every use, so the first key is the least recently used one. A full table drops it: turning
+        # new addresses away instead would let whoever fills the table lock every other visitor out.
+        times = buckets.pop(key, None)
         if times is None:
-            if len(buckets) >= MAX_BUCKETS:
-                _sweep(current)
-                if len(buckets) >= MAX_BUCKETS:
-                    return False
             times = deque()
-            buckets[key] = times
+            while len(buckets) >= MAX_BUCKETS:
+                del buckets[next(iter(buckets))]
+        buckets[key] = times
         cutoff = current - 60
         while times and times[0] < cutoff:
             times.popleft()
-        if len(times) >= limit:
+        if len(times) + cost > limit:
             return False
-        times.append(current)
+        times.extend([current] * cost)
         return True
+
+
+def charge_mcp_batch(client: str, calls: int) -> bool:
+    """A JSON-RPC batch counts as so many requests; the request itself is already counted. False: over the limit."""
+    return calls <= 1 or _allowed((client, "mcp"), MCP_LIMIT, calls - 1)
 
 
 def _too_many():
     return JSONResponse({"detail": "Too many requests. Try again shortly."}, 429, headers={"Retry-After": "60"})
+
+
+def client_address(scope) -> str:
+    """The visitor's address. Cloudflare, in front of Render, sets CF-Connecting-IP. X-Forwarded-For, which uvicorn
+    reads into scope['client'], only gets addresses appended, so its first one is whatever the client sent."""
+    for name, value in scope.get("headers", ()):
+        if name == b"cf-connecting-ip" and value.strip():
+            return value.decode("latin-1").strip()[:64]
+    return (scope.get("client") or ("unknown",))[0]
+
 
 class PublicRequestLimits:
     def __init__(self, app):
@@ -56,12 +77,14 @@ class PublicRequestLimits:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"]
-        client = scope.get("client", ("unknown",))[0]
+        client = client_address(scope)
+        # Everything after this middleware reads request.client.
+        scope["client"] = (client, (scope.get("client") or ("", 0))[1])
         if scope["method"] in {"GET", "HEAD"} and path.startswith("/market/"):
             if not _allowed((client, "market-read"), MARKET_READ_LIMIT):
                 return await _too_many()(scope, receive, send)
             return await self.app(scope, receive, send)
-        if scope["method"] not in {"POST", "PUT", "DELETE"}:
+        if scope["method"] not in {"POST", "PUT", "PATCH", "DELETE"}:
             return await self.app(scope, receive, send)
         # Telegram delivers every chat's updates from a few addresses; the webhook checks its own secret.
         limit = (
@@ -70,7 +93,8 @@ class PublicRequestLimits:
             else MCP_LIMIT if path == "/mcp"
             else 30
         )
-        if not _allowed((client, path.split('/')[1]), limit):
+        segment = path.split('/')[1]
+        if not _allowed((client, segment if segment in WRITE_GROUPS else 'other'), limit):
             return await _too_many()(scope, receive, send)
         maximum = 8 * 1024 * 1024 if path in {"/parse-resume", "/voice/transcribe"} else 1024 * 1024
         body = bytearray()

@@ -37,6 +37,25 @@ def test_market_read_limit_leaves_room_for_a_full_cli_compare():
     assert security.MARKET_READ_LIMIT >= 4 * (1 + 2 * len(PROFESSION_RULES))
 
 
+def test_an_address_cannot_make_new_buckets_with_made_up_paths(client):
+    security.buckets.clear()
+    for number in range(30):
+        client.post(f'/made-up-{number}/x')
+    client.patch('/account/searches/x', json={})
+    assert {group for _, group in security.buckets} == {'other', 'account'}
+    security.buckets.clear()
+
+
+def test_forwarded_for_does_not_choose_the_visitor_address(client, monkeypatch):
+    # Render and Cloudflare append to X-Forwarded-For; only CF-Connecting-IP is written by Cloudflare itself.
+    use_rows(monkeypatch)
+    security.buckets.clear()
+    headers = {'CF-Connecting-IP': '203.0.113.9', 'X-Forwarded-For': '1.2.3.4, 203.0.113.9'}
+    assert client.get('/market/professions', headers=headers).status_code == 200
+    assert {address for address, _ in security.buckets} == {'203.0.113.9'}
+    security.buckets.clear()
+
+
 def test_rate_limiter_sweeps_periodically_and_preserves_bucket_cap(monkeypatch):
     now = [100.0]
     monkeypatch.setattr(security, 'monotonic', lambda: now[0])
@@ -49,18 +68,11 @@ def test_rate_limiter_sweeps_periodically_and_preserves_bucket_cap(monkeypatch):
     assert security._allowed(('ip-1', 'market-read'), 10) is True
     assert security._allowed(('ip-2', 'market-read'), 10) is True
     assert security._allowed(('ip-3', 'market-read'), 10) is True
-    # 4th distinct key is rejected while active buckets are at cap
-    assert security._allowed(('ip-4', 'market-read'), 10) is False
-    assert len(security.buckets) == 3
-
-    # Existing key still works within its own limit
+    # Existing key still works within its own limit and becomes the most recently used one
     assert security._allowed(('ip-1', 'market-read'), 10) is True
-
-    # After window expires, hitting cap forces a sweep even before SWEEP_INTERVAL elapses
-    now[0] = 162.0
-    security._last_sweep = 161.0
+    # 4th distinct key at cap replaces the least recently used one: a full table never locks new visitors out
     assert security._allowed(('ip-4', 'market-read'), 10) is True
-    assert list(security.buckets.keys()) == [('ip-4', 'market-read')]
+    assert [ip for ip, _ in security.buckets] == ['ip-3', 'ip-1', 'ip-4']
 
     # Normal periodic sweep removes stale keys once SWEEP_INTERVAL passes
     now[0] = 225.0

@@ -66,7 +66,7 @@ def test_tracking_a_collected_vacancy_copies_it_and_records_each_status(client, 
     assert client.patch(f"/applications/{item['id']}", json={'status': 'rejected'}, headers=b).status_code == 404
     assert client.delete(f"/applications/{item['id']}", headers=b).status_code == 404
     assert client.patch('/applications/not-a-uuid', json={'status': 'offer'}, headers=a).status_code == 404
-    assert client.delete(f"/applications/{item['id']}", headers=a).json() == {'deleted': True}
+    assert client.delete(f"/applications/{item['id']}", headers=a).json()['deleted'] is True
     assert client.get('/applications', headers=a).json()['items'] == []
     with database.get_connection() as conn:
         assert conn.scalar(sa.select(sa.func.count()).select_from(database.job_application_events)) == 0
@@ -144,3 +144,16 @@ def test_tracking_from_results_falls_back_to_server_hh_when_stored_description_m
     created = client.post('/applications', json={'source': 'hh', 'source_id': '203'}, headers=a)
     assert created.status_code == 201
     assert created.json()['description'] == 'SQL & Power BI'
+
+
+def test_a_change_answers_with_the_new_summary(client, identities):
+    a, _ = identities
+    added = client.post('/applications', headers=a, json={'title': 'Data Analyst SQL', 'skills': ['sql'], 'description': 'long text'}).json()
+    assert added['summary']['total'] == 1 and added['title'] == 'Data Analyst SQL'
+    path = f"/applications/{added['id']}"
+    client.patch(path, headers=a, json={'status': 'interview'})
+    rejected = client.patch(path, headers=a, json={'status': 'rejected'}).json()
+    listed = client.get('/applications', headers=a).json()
+    assert rejected['summary'] == listed['summary'] and listed['summary']['reached']['interview'] == 1
+    assert 'summary' not in listed['items'][0]
+    assert client.delete(path, headers=a).json()['summary']['total'] == 0

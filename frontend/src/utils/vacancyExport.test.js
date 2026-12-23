@@ -83,3 +83,10 @@ test('exportFilename follows careerflow-vacancies-YYYY-MM-DD.{csv,md}', () => {
   expect(exportFilename('csv', date)).toBe('careerflow-vacancies-2026-12-18.csv')
   expect(exportFilename('md', date)).toBe('careerflow-vacancies-2026-12-18.md')
 })
+
+
+test('a title that starts like a formula is written as text, a number stays a number', () => {
+  expect(escapeCsvCell('=HYPERLINK("https://evil.example")')).toBe('"\'=HYPERLINK(""https://evil.example"")"')
+  for (const start of ['+', '-', '@', '\t']) expect(escapeCsvCell(`${start}cmd`)).toBe(`'${start}cmd`)
+  expect(escapeCsvCell(-5)).toBe('-5')
+})

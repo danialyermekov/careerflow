@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -12,11 +13,13 @@ from api.routes import vacancies as vacancy_routes
 from application.mcp_service import handle_jsonrpc_message
 from application.usage import daily_ip_visitor
 from core.logging import log_failure
+from core.security import charge_mcp_batch
 from domain.postings import market_day
 from infrastructure import database
 
 router = APIRouter(tags=['mcp'])
 
+MAX_BATCH = 20
 MCP_CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'POST, GET, DELETE, OPTIONS',
@@ -26,11 +29,6 @@ MCP_CORS_HEADERS = {
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get('x-forwarded-for')
-    if forwarded:
-        first = forwarded.split(',', 1)[0].strip()
-        if first:
-            return first
     return request.client.host if request.client else 'unknown'
 
 
@@ -102,19 +100,24 @@ async def mcp_post(request: Request) -> Response:
                 'error': {'code': -32603, 'message': 'Market data is temporarily unavailable.'},
             }
 
+    # Tools read the database and rank thousands of postings: on the event loop they would stop the whole site.
     if isinstance(payload, list):
-        if not payload:
+        if not payload or len(payload) > MAX_BATCH:
+            message = f'Send at most {MAX_BATCH} calls in a batch.' if payload else 'Empty batch.'
             return JSONResponse(
-                {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Empty batch.'}},
+                {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': message}},
                 status_code=400,
                 headers=MCP_CORS_HEADERS,
             )
-        responses = [res for msg in payload if (res := _dispatch_one(msg)) is not None]
+        if not charge_mcp_batch(ip, len(payload)):
+            return JSONResponse({'detail': 'Too many requests. Try again shortly.'}, 429,
+                                headers={**MCP_CORS_HEADERS, 'Retry-After': '60'})
+        responses = await run_in_threadpool(lambda: [res for msg in payload if (res := _dispatch_one(msg)) is not None])
         if not responses:
             return Response(status_code=202, headers=MCP_CORS_HEADERS)
         return JSONResponse(responses, status_code=200, headers=MCP_CORS_HEADERS)
 
-    result = _dispatch_one(payload)
+    result = await run_in_threadpool(_dispatch_one, payload)
     if result is None:
         return Response(status_code=202, headers=MCP_CORS_HEADERS)
     return JSONResponse(result, status_code=200, headers=MCP_CORS_HEADERS)

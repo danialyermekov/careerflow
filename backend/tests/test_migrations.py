@@ -153,5 +153,3 @@ def test_market_analytics_snapshots_migration_is_additive_and_locked_down():
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert sql.count('ENABLE ROW LEVEL SECURITY') == 4
     assert 'DROP' not in sql
-
-

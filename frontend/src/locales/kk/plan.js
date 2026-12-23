@@ -1,0 +1,51 @@
+// Texts for the learning plan: one path of steps ordered by vacancies opened per hour of study.
+import { plural } from '../plural'
+
+const vacancyWords = ['бос орын', 'бос орын']
+const count = n => `${n} ${plural('kk', n, vacancyWords)}`
+
+export default {
+  title: profession => `Жоспар: ${profession}`,
+  method: 'Жетпейтін дағдылар бір сағат оқуға ең көп бос орын ашатын ретпен берілген. Сағаттар шамамен.',
+  now: 'Келесі қадам',
+  stepOf: (n, total) => `${total} қадамның ${n}-і`,
+  practiceSolved: (n, total) => `Осы браузерде ${total} тапсырманың ${n}-і шешілді`,
+  practiceContinue: 'Жалғастыру',
+  practicePassed: 'Практика тапсырмаларының көбін шештіңіз.',
+  practiceMark: 'Қадамды меңгерілді деп белгілеу',
+  gain: n => `өтініш беруге болатын +${count(n)}`,
+  share: n => `бос орындардың ${n}%-ында сұралады`,
+  hours: (n, estimated) => estimated ? `≈ ${n} сағ` : `≈ ${n} сағ, курс ұзақтығы`,
+  summary: (before, after, total) => `Қазір ${total} бос орынның ${before}-іне өтініш беруге болады, бүкіл жоспардан кейін — ${after}-іне.`,
+  readyNote: 'Шолудағыдай саналады: бір дағдыдан артық жетпейтін бос орындар.',
+  totalHours: hours => `Барлығы ≈ ${hours} сағ оқу.`,
+  learned: 'Меңгерілді',
+  completedTitle: 'Меңгерілді',
+  allDone: 'Барлық қадам белгіленді. Енді сізге сай келетін бос орындарды қараңыз.',
+  impact: (before, after) => after > before
+    ? `Белгіленген дағдылармен: ${before} орнына ${count(after)} өтініш беруге болады.`
+    : `Белгіленген дағдылармен ${count(after)} өтініш беруге болады.`,
+  impactRank: (before, after) => before !== after ? ` Мамандық 20-ның ішінде ${before}-орыннан ${after}-орынға көтерілді.` : '',
+  impactLoading: 'Бос орындарды санап жатырмыз…',
+  seeVacancies: 'Осы бос орындарды ашу',
+  loading: 'Қадамдарды ретке келтіріп жатырмыз…',
+  unordered: 'Рет қазір есептелмеді, сондықтан қадамдар дағды топтары бойынша берілген.',
+  moreTools: 'Курс сүзгілері және дағды байланыстары',
+  viewSteps: 'Жоспар қадамдары',
+  viewDependencies: 'Дағды байланыстары',
+  hideExtraCourses: 'Қосымша курстарды жасыру',
+  openPlan: 'Жоспарды ашу',
+  stepsLeft: n => `${n} қадам қалды`,
+  courseHours: n => `${n} сағ`,
+  paceLabel: 'Аптасына сағат',
+  paceNone: 'Қарқынсыз',
+  paceOption: n => `${n} сағ`,
+  dueBy: date => `${date} дейін`,
+  finishBy: date => `Осы қарқынмен жоспар шамамен ${date} аяқталады.`,
+  remind: 'Келесі қадамды дүйсенбі сайын Telegram-да еске салу',
+  remindNote: 'Telegram өтініштер бетінде қосылады.',
+  remindLink: 'Telegram қосу',
+  projectLabel: 'Соңғы қадам · портфолио жобасы',
+  projectNote: 'Осы жоспардың дағдыларымен шағын жоба: оны сұхбатта көрсетіп, талқылауға болады.',
+  projectSkills: 'Дағдылар',
+}

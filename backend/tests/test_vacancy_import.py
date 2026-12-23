@@ -115,3 +115,27 @@ def test_a_collected_posting_found_by_its_link_is_tracked_as_that_posting(client
     assert (found['source'], found['source_id'], found['company']) == ('hh', '777', 'Kaspi.kz')
     item = client.post('/applications', headers=a, json={'source': 'hh', 'source_id': '777'}).json()
     assert item['source_id'] == '777' and item['description'] is None
+
+
+def test_a_malformed_link_is_not_a_page():
+    def resolve(host, port, type=0):
+        raise socket.gaierror('unknown name')
+    for url in ('http://[::1', 'http://[bad]/', 'https://exa mple/', 'http://\ud800/'):
+        assert not web_page.public_url(url, resolve), url
+        with pytest.raises(PageError):
+            web_page.fetch(url, httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))), resolve)
+
+
+def test_the_connection_goes_to_the_checked_address():
+    answers = iter(['93.184.216.34', '127.0.0.1'])  # a name that turns private right after the check
+    seen = []
+
+    def resolve(host, port, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (next(answers), port))]
+
+    def handler(request):
+        seen.append((request.url.host, request.headers['host'], request.extensions.get('sni_hostname')))
+        return httpx.Response(200, headers={'content-type': 'text/html'}, content=b'<title>x</title>')
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert web_page.fetch('https://jobs.example/job?id=1', client, resolve)[0] == 'https://jobs.example/job?id=1'
+    assert seen == [('93.184.216.34', 'jobs.example', 'jobs.example')]

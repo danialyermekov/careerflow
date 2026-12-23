@@ -37,8 +37,8 @@ export function useMarket(profession, days = 30, { place = '', level = '', count
 }
 
 // Salaries stated in a profession's open postings. Pass profession null to skip loading.
-export function useMarketSalaries(profession) {
-  return useLoad(() => getMarketSalaries(profession), profession == null ? null : profession,
+export function useMarketSalaries(profession, country = 'KZ') {
+  return useLoad(() => (country === 'KZ' ? getMarketSalaries(profession) : getMarketSalaries(profession, country)), profession == null ? null : `${profession}\u0001${country}`,
     data => !!data && Array.isArray(data.groups))
 }
 
@@ -49,8 +49,8 @@ export function useJuniorMarket(experience = '', country = 'KZ') {
 }
 
 // Per-profession summary for /professions (open count, median salary, junior share, top 3 skills).
-export function useMarketProfessions() {
-  return useLoad(() => getMarketProfessions(), 'market-professions',
+export function useMarketProfessions(country = 'KZ') {
+  return useLoad(() => (country === 'KZ' ? getMarketProfessions() : getMarketProfessions(country)), `market-professions\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 

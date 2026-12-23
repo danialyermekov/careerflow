@@ -9,7 +9,7 @@ import MarketVacancyList from '../components/MarketVacancyList'
 import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
-import { professionPath } from '../data/professionPages'
+import { professionFromLink, professionPath } from '../data/professionPages'
 import { MARKET_COUNTRIES, initialCountry, marketText } from '../data/marketText'
 import styles from './MarketPage.module.css'
 
@@ -39,7 +39,7 @@ export default function MarketPage() {
   const [country, setCountry] = useState(initialCountry)
   const text = marketText(t.shell.marketPage, country)
   const [days, setDays] = useState(30)
-  const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('profession') || '')
+  const [profession, setProfessionState] = useState(() => typeof window === 'undefined' ? '' : professionFromLink(new URLSearchParams(window.location.search).get('profession')))
   const [place, setPlace] = useState(() => initialFilter('place', PLACES))
   const [level, setLevel] = useState(() => initialFilter('level', LEVELS))
   const [companySearch, setCompanySearch] = useState(null)
@@ -142,10 +142,7 @@ export default function MarketPage() {
           <table className={styles.table} data-collapsed={!opened.has('professions') || undefined} data-desktop-collapsed={!opened.has('professions') && data.professions.length > DESKTOP_ROWS ? 'true' : undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
-              {/* Profession pages show Kazakhstan's market: in Russia's a profession filters this page instead. */}
-              <th scope="row">{country === 'KZ'
-                ? <a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a>
-                : <button type="button" className={styles.rowLink} onClick={() => setProfession(row.profession)}>{name(row.profession)}</button>}</th>
+              <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`}>{name(row.profession)}</a></th>
               <td>{count(row.open)}</td>
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>
@@ -169,14 +166,15 @@ export default function MarketPage() {
           changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
         />
       </div>
-      <HiringCompanies profession={profession || null} place={place} level={level} country={country} onSelectCompany={selectCompany} />
-      <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
-      {profession && country === 'KZ' && <TelegramFollow profession={profession} />}
-      <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
-        <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
-        <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
-      </section>
     </>}
+    {/* These load by themselves: the daily numbers above do not hold them up or take them away. */}
+    <HiringCompanies profession={profession || null} place={place} level={level} country={country} onSelectCompany={selectCompany} />
+    <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
+    {profession && <TelegramFollow profession={profession} country={country} />}
+    <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
+      <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
+      <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
+    </section>
     <p className={styles.muted}>{text.sourcesNote} <a href="/about#methodology">{text.methodLink}</a></p>
   </main>
 }

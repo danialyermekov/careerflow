@@ -100,6 +100,8 @@ class RecommendationResponse(BaseModel):
     full_roadmap: SkillGroups
     roadmaps_by_profession: dict[str, RoadmapSummary]
     context: str
+    # Skills of the profile nothing can match; results saved before this field have none.
+    unrecognized_skills: list[str] = Field(default_factory=list)
     form_data: StudentProfile = Field(alias='_formData')
     persistent: bool = False
 
@@ -240,6 +242,14 @@ class RecommendationStateResponse(BaseModel):
     filters: dict[str, JsonValue]
 
 
+class HistoryResult(BaseModel):
+    """The part of a result a list shows; GET /recommendation/{id}/state has the whole of it."""
+    session_id: str
+    top_profession: str
+    final_scores: dict[str, float]
+    form_data: StudentProfile = Field(alias='_formData')
+
+
 class HistoryItem(BaseModel):
     id: str
     createdAt: str
@@ -247,7 +257,7 @@ class HistoryItem(BaseModel):
     top_profession: str
     selectedProfession: str
     skillsCount: int | None = None
-    results: RecommendationResponse
+    results: HistoryResult
     progress: dict[str, JsonValue]
 
 

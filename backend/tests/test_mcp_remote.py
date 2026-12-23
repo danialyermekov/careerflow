@@ -414,3 +414,66 @@ def test_mcp_compare_cities_cross_country(client, isolated_db, mcp_market_data, 
     payload2 = res2.json()['result']['structuredContent']
     assert payload2['country'] == 'KZ+RU'
     assert payload2['cities'][1]['country'] == 'RU' and payload2['cities'][1]['open'] == 2
+
+
+def test_every_alias_and_every_profession_named_in_the_instructions_exists():
+    from application import mcp_service
+
+    assert set(mcp_service.PROFESSION_ALIASES.values()) <= set(mcp_service.PROFESSIONS)
+    named = mcp_service.SERVER_INSTRUCTIONS.split('live counts): ', 1)[1].split('. Skills', 1)[0]
+    for part in named.split('), '):
+        name, _, aliases = part.rstrip(')').partition(' (')
+        assert name in mcp_service.PROFESSIONS, name
+        assert {mcp_service.resolve_profession(alias) for alias in aliases.split('/')} == {name}
+
+
+def test_a_huge_since_means_everything_and_the_level_is_named(client, mcp_market_data):
+    security.buckets.clear()
+    def call(name, **arguments):
+        return _rpc(client, 'tools/call', {'name': name, 'arguments': arguments}).json()['result']['structuredContent']
+    everything = call('search_vacancies', profession='da')
+    assert call('search_vacancies', profession='da', since='99999999999d')['total'] == everything['total'] == 6
+    # The fixture's first posting asks for no experience, the others for 1-3 years.
+    assert {item['level'] for item in everything['items']} == {'junior', 'middle'}
+    assert call('search_vacancies', profession='da', level='junior')['items'][0]['level'] == 'junior'
+
+
+def test_unlocked_vacancies_did_not_fit_before(client, mcp_market_data, monkeypatch):
+    def call(name, **arguments):
+        return _rpc(client, 'tools/call', {'name': name, 'arguments': arguments}).json()['result']['structuredContent']
+    security.buckets.clear()
+    result = _rpc(client, 'tools/call', {'name': 'what_if_skills', 'arguments': {
+        'skills': ['sql', 'python', 'airflow', 'docker', 'git', 'postgresql'], 'profession': 'da', 'add_skills': ['tableau'], 'missing_max': 1,
+    }}).json()['result']['structuredContent']
+    assert result['delta']['matched'] == len(result['unlocked_vacancies']) == 2
+    for item in result['unlocked_vacancies']:
+        assert item['fit']['missing'] == ['dbt']
+    nothing = _rpc(client, 'tools/call', {'name': 'what_if_skills', 'arguments': {
+        'skills': ['sql', 'python'], 'add_skills': ['figma', 'asdkjhasd'], 'missing_max': 3}}).json()['result']['structuredContent']
+    assert nothing['before'] == nothing['after'] and nothing['unlocked_vacancies'] == []
+    assert nothing['unrecognized_skills'] == ['asdkjhasd']
+    assert call('match_skills_to_vacancies', skills=['sql', 'asdkjhasd'])['unrecognized_skills'] == ['asdkjhasd']
+    assert 'unrecognized_skills' not in call('match_skills_to_vacancies', skills=['sql'])
+
+
+def test_mcp_batches_are_small_counted_by_call_and_off_the_event_loop(client, mcp_market_data, monkeypatch):
+    import threading
+
+    from api.routes import mcp
+    from core import security
+    ping = {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}
+    refused = client.post('/mcp', json=[ping] * 21)
+    assert refused.status_code == 400 and 'at most 20' in refused.json()['error']['message']
+
+    threads = set()
+    real = mcp.handle_jsonrpc_message
+
+    def handle(*args, **kwargs):
+        threads.add(threading.current_thread().name)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(mcp, 'handle_jsonrpc_message', handle)
+    security.buckets.clear()
+    for _ in range(6):
+        assert len(client.post('/mcp', json=[ping] * 20).json()) == 20
+    assert client.post('/mcp', json=ping).status_code == 429  # 120 calls were made in 6 requests
+    assert threads and all('AnyIO worker' in name for name in threads)

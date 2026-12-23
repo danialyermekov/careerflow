@@ -1,33 +1,22 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Component, Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AppProvider, useApp } from './context/AppContext'
 import Navbar from './components/Navbar'
 import AppShell from './components/AppShell'
 import { PageSkeleton, ResultsSkeleton } from './components/Skeleton'
-import Hero from './pages/Hero'
-import Form from './pages/Form'
-import { getRecommendation, getRecommendationState, saveRoadmapProgress } from './utils/api'
+import { ErrorState } from './components/DataState'
+import { PAGES, preloadPage } from './pages'
+import { claimGuestResult, getRecommendation, getRecommendationState, saveRoadmapProgress } from './utils/api'
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
 import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import PublicPage from './pages/PublicPage'
-import MarketPage from './pages/MarketPage'
-import JuniorsPage from './pages/JuniorsPage'
-import LearnPage from './pages/LearnPage'
-import ProfessionPage from './pages/ProfessionPage'
 import { PROFESSION_PAGES } from './data/professionPages'
 import { pageName, track } from './utils/usage'
-import Account, { Login } from './pages/Account'
-import CliLogin, { CLI_RETURN_KEY } from './pages/CliLogin'
-import Applications from './pages/Applications'
+import { CLI_RETURN_KEY } from './utils/authReturn'
 import Footer from './components/Footer'
-import About from './pages/About'
-import Changelog from './pages/Changelog'
-import ProductRoadmap from './pages/ProductRoadmap'
-import FeedbackPage from './pages/FeedbackPage'
 import { updatePageMetadata } from './utils/seo'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
@@ -42,7 +31,31 @@ const resolvePathPage = pathname => {
 }
 // Where the user is, ignoring the language prefix: switching language (/ -> /ru) is not leaving the page.
 const currentRoute = () => splitLangPath(window.location.pathname).route + window.location.search + window.location.hash
-const Results = lazy(() => import('./pages/Results'))
+// The page the address asks for, before the app has started (index.js loads it first).
+export const firstPage = () => {
+  const hash = window.location.hash.slice(1)
+  if (hash.startsWith('results/')) return 'results'
+  if (hash === 'profile') return 'form'
+  return [...publicPages, 'login', 'account', 'applications'].includes(hash) ? hash : resolvePathPage(window.location.pathname)
+}
+// Loaded while the visitor reads this page: what the main button leads to.
+const NEXT_PAGE = { hero: 'form', form: 'results' }
+const { hero: Hero, form: Form, results: Results, market: MarketPage, juniors: JuniorsPage, professions: ProfessionPage, learn: LearnPage,
+  login: Login, account: Account, applications: Applications, cli: CliLogin, about: About, changelog: Changelog,
+  roadmap: ProductRoadmap, feedback: FeedbackPage, contact: PublicPage } = PAGES
+
+// A page that could not be loaded (no connection) must not take the navigation away with it.
+class PageBoundary extends Component {
+  state = { failed: false, page: this.props.page }
+  static getDerivedStateFromError() { return { failed: true } }
+  static getDerivedStateFromProps({ page }, state) { return page === state.page ? null : { failed: false, page } }
+  render() {
+    const { text, children } = this.props
+    return this.state.failed
+      ? <main className="betaPage"><ErrorState message={text.beta.pageError} retryLabel={text.product.retry} onRetry={() => window.location.reload()} /></main>
+      : children
+  }
+}
 
 function AppInner() {
   const { t, lang } = useApp()
@@ -60,6 +73,7 @@ function AppInner() {
   const [profileDraft, setProfileDraft] = useState(null)
   const [advisorRequested, setAdvisorRequested] = useState(false)
   const pendingRequest = useRef(null)
+  const claims = useRef({})
   // Changing language updates request errors without restarting routing.
   const requestText = useRef(t)
   requestText.current = t
@@ -93,21 +107,33 @@ function AppInner() {
       pendingRequest.current = request
       setLoading(true)
       try {
-        const state = await getRecommendationState(sessionId)
+        const demoSession = isDemoSession(sessionId)
+        const state = await getRecommendationState(sessionId).catch(async error => {
+          // Calculated in this tab before signing in: the account takes the result over from the guest store.
+          // The session refresh can run this route twice, so both runs wait for one claim.
+          if (!claims.current[sessionId]) {
+            if (!user || demoSession || !readGuestProfile(sessionId)) throw error
+            claims.current[sessionId] = claimGuestResult(sessionId)
+          }
+          const claimed = await claims.current[sessionId]
+          forgetGuestProfile(sessionId)
+          return claimed
+        })
         if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
           rememberLastResult(sessionId)
-          setResults({ ...state.results, _isDemo: isDemoSession(sessionId) })
+          setResults({ ...state.results, _isDemo: demoSession })
           setPage('results')
         }
       } catch {
         // The server forgot this guest result (it restarted): calculate it again from the profile kept in this tab.
-        const saved = !user && readGuestProfile(sessionId)
+        // Signed in since then, the new result is saved to the account.
+        const saved = readGuestProfile(sessionId)
         if (saved && !cancelled && pendingRequest.current === request && window.location.hash === hash) {
           try {
             const data = await getRecommendation(saved.profile, { demo: saved.demo })
             if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
               forgetGuestProfile(sessionId)
-              rememberGuestProfile(data.session_id, saved.profile, saved.demo, saved.progress)
+              if (!user || saved.demo) rememberGuestProfile(data.session_id, saved.profile, saved.demo, saved.progress)
               if (saved.demo) rememberDemoSession(data.session_id)
               if (saved.progress && typeof saved.progress === 'object') {
                 await saveRoadmapProgress(data.session_id, saved.progress).catch(() => {})
@@ -152,6 +178,7 @@ function AppInner() {
   }, [page, results, t, lang, profileDraft])
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
+  useEffect(() => { if (NEXT_PAGE[page]) preloadPage(NEXT_PAGE[page]).catch(() => {}) }, [page])
 
   const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
   useEffect(() => { track('page_view', pageName(page)) }, [page])
@@ -218,7 +245,7 @@ function AppInner() {
       {!isResultsTarget && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
       {showResultsSkeleton && resultsFallback}
       {showPageSkeleton && <main className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}
-      {!showResultsSkeleton && !showPageSkeleton && <>
+      {!showResultsSkeleton && !showPageSkeleton && <PageBoundary page={page} text={t}><Suspense fallback={isResultsTarget ? resultsFallback : <main className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}>
       {['contact', 'privacy', 'terms', 'disclaimer'].includes(page) && <PublicPage page={page} />}
       {page === 'about' && <About onExploreAdvisor={exploreAdvisor} />}
       {page === 'feedback' && <FeedbackPage />}
@@ -300,13 +327,11 @@ function AppInner() {
             exit="exit"
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
           >
-            <Suspense fallback={resultsFallback}>
-              <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
-            </Suspense>
+            <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
           </motion.div>
         )}
       </AnimatePresence>
-      </>}
+      </Suspense></PageBoundary>}
       {!isResultsTarget && <Footer />}
     </div>
   )

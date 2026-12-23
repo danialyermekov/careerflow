@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@supabase/supabase-js": "^2.117.3",
+    "@supabase/auth-js": "^2.117.3",
     "framer-motion": "^10.16.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -17,7 +17,7 @@
     "prestart": "node scripts/copy-sqljs.cjs",
     "start": "react-scripts start",
     "prebuild": "node scripts/check-auth-config.cjs && node scripts/copy-sqljs.cjs",
-    "build": "react-scripts build && node scripts/check-auth-config.cjs --built && node scripts/prerender.cjs && node scripts/check-seo.cjs",
+    "build": "node scripts/build.cjs && node scripts/check-auth-config.cjs --built && node scripts/prerender.cjs && node scripts/check-seo.cjs && node scripts/check-size.cjs && node scripts/compress.cjs",
     "test": "react-scripts test --watchAll=false"
   },
   "browserslist": {

@@ -10,7 +10,7 @@ import { skillLabel } from '../components/VacancyMatches'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
 import { MARKET_COUNTRIES, initialCountry, marketText as textFor } from '../data/marketText'
-import { money } from './ProfessionPage'
+import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
 
@@ -107,7 +107,7 @@ export default function JuniorsPage() {
           {data.professions.length ? <Rows rows={data.professions} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share}</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.profession}>
-              <th scope="row">{country === 'KZ' ? <a className={styles.rowLink} href={professionPath(row.profession)}>{name(row.profession)}</a> : name(row.profession)}</th>
+              <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'RU' ? '?country=ru' : ''}`}>{name(row.profession)}</a></th>
               <td>{count(row.junior)}</td>
               <ShareCell share={row.share} scale={data.professions[0].share} />
             </tr>)}</tbody>
@@ -143,7 +143,7 @@ export default function JuniorsPage() {
         </table>}</Rows>
       </section>}
       <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
-      {country === 'KZ' && <TelegramFollow juniors />}
+      <TelegramFollow juniors country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
         <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>

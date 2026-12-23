@@ -4,7 +4,7 @@ import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { submitFeedback } from '../utils/api'
 import Feedback from './Feedback'
-import { productTranslations } from '../productI18n'
+import { translations } from '../i18n'
 jest.mock('../utils/api')
 let container, root
 beforeEach(() => {
@@ -18,14 +18,14 @@ test.each(['en', 'ru', 'kk'])('feedback validates and submits with confirmation 
   await act(async () => root.render(<AppProvider><Feedback sessionId="owned-session" /></AppProvider>))
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(submitFeedback).not.toHaveBeenCalled()
-  expect(container.textContent).toContain(productTranslations[lang].submitError)
+  expect(container.textContent).toContain(translations[lang].product.submitError)
   expect(container.querySelector('input[type="checkbox"]').checked).toBe(false)
   await act(async () => Simulate.change(container.querySelectorAll('select')[1], { target: { value: '5' } }))
   submitFeedback.mockResolvedValue({ submitted: true })
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(submitFeedback).toHaveBeenCalledWith({ type: 'review', rating: 5, title: null, message: '', reproduction_steps: '', public_consent: false, session_id: 'owned-session', website: '' })
-  expect(container.textContent).toContain(productTranslations[lang].thanks)
-  expect(container.textContent).not.toContain(productTranslations[lang].pendingNote)
+  expect(container.textContent).toContain(translations[lang].product.thanks)
+  expect(container.textContent).not.toContain(translations[lang].product.pendingNote)
 })
 test('failed submissions display a retryable message', async () => {
   await act(async () => root.render(<AppProvider><Feedback /></AppProvider>))
@@ -33,7 +33,7 @@ test('failed submissions display a retryable message', async () => {
   await act(async () => Simulate.change(container.querySelectorAll('select')[1], { target: { value: '3' } }))
   submitFeedback.mockRejectedValue(new Error('private-detail'))
   await act(async () => Simulate.submit(container.querySelector('form')))
-  expect(container.textContent).toContain(productTranslations.en.submitError)
+  expect(container.textContent).toContain(translations.en.product.submitError)
   expect(container.textContent).not.toContain('private-detail')
 })
 
@@ -46,7 +46,7 @@ test('feature consent is explicit and success never claims immediate publication
   submitFeedback.mockResolvedValue({ submitted: true })
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(submitFeedback.mock.calls[0][0]).toMatchObject({ type: 'feature', title: 'New course sources', public_consent: true, rating: null })
-  expect(container.textContent).toContain(productTranslations.en.pendingNote)
+  expect(container.textContent).toContain(translations.en.product.pendingNote)
   expect(container.querySelector('input[type="checkbox"]').checked).toBe(false)
 })
 
@@ -54,5 +54,5 @@ test('editorial feedback omits duplicate h2 heading when embedded inside summary
   await act(async () => root.render(<AppProvider><Feedback editorial /></AppProvider>))
   expect(container.querySelector('h2')).toBeNull()
   await act(async () => root.render(<AppProvider><Feedback /></AppProvider>))
-  expect(container.querySelector('h2').textContent).toBe(productTranslations.en.shareFeedback)
+  expect(container.querySelector('h2').textContent).toBe(translations.en.product.shareFeedback)
 })

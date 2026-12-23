@@ -3,6 +3,7 @@ import { countryParam, marketText, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
+import { rememberReturn } from '../utils/authReturn'
 import { useApplications } from '../utils/useApplications'
 import { CANONICAL_SKILLS } from '../data/skills'
 import {
@@ -633,7 +634,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       ) : (
         <div className={styles.saveSearchFeedback}>
           <span>{ss.signInPrompt}</span>
-          <a href="/#login" className={styles.skillBarBtn}>{ss.signInAction}</a>
+          <a href="/#login" className={styles.skillBarBtn} onClick={() => rememberReturn()}>{ss.signInAction}</a>
         </div>
       )}
     </div>}

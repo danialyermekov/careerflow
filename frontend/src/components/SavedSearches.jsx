@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { deleteSavedSearch, getSavedSearches, updateSavedSearch } from '../utils/api'
+import { marketText } from '../data/marketText'
 import { cityName } from '../data/cities'
 import { professionPath } from '../data/professionPages'
 import { localizedPath } from '../data/seoLocalized'
@@ -12,10 +13,12 @@ const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalay
 
 export function savedSearchHref(search, lang) {
   const filters = search?.filters || {}
-  const useProfessionRoute = Boolean(filters.profession && !filters.place && !filters.level)
+  const russia = filters.country === 'RU'
+  const useProfessionRoute = Boolean(filters.profession && !filters.place && !filters.level && !russia)
   const baseRoute = useProfessionRoute ? professionPath(filters.profession) : '/market'
   const path = localizedPath(baseRoute, lang)
   const query = new URLSearchParams()
+  if (russia) query.set('country', 'ru')
   if (!useProfessionRoute && filters.profession) query.set('profession', filters.profession)
   for (const key of ['place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort']) {
     if (filters[key]) query.set(key, String(filters[key]))
@@ -30,9 +33,10 @@ export function savedSearchHref(search, lang) {
 }
 
 export function formatSearchFilters(filters, { t, lang }) {
-  const mp = t.shell.marketPage
+  const mp = marketText(t.shell.marketPage, filters?.country)
   const ef = mp.extraFilters
   const parts = []
+  if (filters?.country === 'RU') parts.push(mp.countries.RU)
   if (filters?.profession) parts.push(t.professions[filters.profession] || filters.profession)
   if (filters?.place && mp.places[filters.place]) parts.push(mp.places[filters.place])
   if (filters?.level && mp.levels[filters.level]) parts.push(mp.levels[filters.level])

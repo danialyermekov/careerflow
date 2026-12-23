@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from application import market_profiles
 from application.learning_path import learning_path
 from application.runtime import Runtime
-from application.vacancy_matches import canonical_skills, match_vacancies
+from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
 from domain.ranking import (
     DEMAND_MARKET_SHARE_COEF, DEMAND_TREND_COEF, LIVE_MARKET_COEF, LIVE_SKILL_COEF, SKILL_MATCHER_COEF,
     get_top_profession,
@@ -113,7 +113,7 @@ class RecommendationService:
             'scoring_weights': weights,
             'roadmap_with_courses': roadmap,
             'full_roadmap': full, 'roadmaps_by_profession': summaries, 'context': context,
-            '_formData': profile,
+            'unrecognized_skills': unrecognized_skills(skills), '_formData': profile,
         }
         timings = {
             'warmup': warmup_ms,

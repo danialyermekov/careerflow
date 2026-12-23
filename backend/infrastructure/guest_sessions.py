@@ -23,8 +23,10 @@ def _prune():
 def save(session_id, owner, result):
     with lock:
         _prune()
-        if len(sessions) >= MAX_SESSIONS:
-            raise ServiceError(503, "Guest capacity reached. Please try again later.")
+        # Oldest first (every session lives equally long). Its page calculates the result again from the profile it
+        # keeps, while refusing here would close the calculation to every new guest.
+        while len(sessions) >= MAX_SESSIONS:
+            del sessions[next(iter(sessions))]
         sessions[session_id] = {"owner": owner, "expires": monotonic() + TTL, "state": {"results": deepcopy(result), "progress": {}, "filters": {}}}
 
 def state(session_id, owner, *, progress=None, filters=None):
@@ -38,3 +40,9 @@ def state(session_id, owner, *, progress=None, filters=None):
         if filters is not None:
             value["state"]["filters"] = filters
         return deepcopy(value["state"])
+
+def forget(session_id, owner):
+    with lock:
+        value = sessions.get(session_id)
+        if value and value["owner"] == owner:
+            del sessions[session_id]

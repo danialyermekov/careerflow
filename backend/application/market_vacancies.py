@@ -283,6 +283,9 @@ class MarketVacancies:
 
     def count_saved_search(self, filters: dict, since: datetime | None = None) -> tuple[int, int]:
         """Return (open_count, new_count) for a saved search using the cached open postings."""
+        published_after = filters.get('published_after')
+        if isinstance(published_after, str):  # filters are stored as JSON, which has no datetime
+            published_after = datetime.fromisoformat(published_after)
         rows = self._filtered(
             filters.get('profession'),
             filters.get('place'),
@@ -292,7 +295,7 @@ class MarketVacancies:
             source=filters.get('source'),
             city=filters.get('city'),
             work_format=filters.get('work_format'),
-            published_after=filters.get('published_after'),
+            published_after=published_after,
             eligibility_filter=filters.get('eligibility'),
             fresh_days=filters.get('fresh_days'),
             exclude=filters.get('exclude'),
@@ -345,6 +348,7 @@ class MarketVacancies:
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
+             'experience': row.get('experience'),
              'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
              'published_at': _iso(row.get('published_at') or row['first_seen_at']),
@@ -373,7 +377,10 @@ class MarketVacancies:
         missing_max: int | None = None,
         new_since: datetime | None = None,
         company: str | None = None,
+        unlocked_by: set[str] | None = None,
     ) -> dict:
+        """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
+        `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
@@ -427,6 +434,10 @@ class MarketVacancies:
 
         if missing_max is not None:
             selected = [entry for entry in selected if entry[3] and entry[2] <= missing_max]
+        total, facts = len(selected), _facts(entry[0] for entry in selected)
+        if unlocked_by is not None and missing_max is not None:
+            selected = [entry for entry in selected
+                        if entry[2] + len(unlocked_by.intersection(entry[0].get('skills') or ())) > missing_max]
 
         effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
         if effective_sort == 'fit':
@@ -460,6 +471,7 @@ class MarketVacancies:
                 **{field: row.get(field) for field in PUBLIC_FIELDS},
                 'work_format': effective_work_format(row),
                 'eligibility': eligibility(row, self.country),
+                'experience': row.get('experience'),
                 'profession': row['profession'],
                 'skills': job_skills[:SKILLS_SHOWN],
                 'matched_skills': matched,
@@ -471,8 +483,8 @@ class MarketVacancies:
             })
         return {
             'updated': self.updated(profession),
-            'total': len(selected),
-            **_facts(entry[0] for entry in selected),
+            'total': total,
+            **facts,
             'offset': offset,
             'counts': counts,
             'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill],

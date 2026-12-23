@@ -257,7 +257,7 @@ def poll_device_flow(device_code: str) -> dict[str, Any]:
     }
 
 
-def verify_cli_token(token: str) -> dict[str, str] | None:
+def verify_cli_token(token: str) -> dict | None:
     """Validate a `cf_cli_...` bearer token and return the owning user dict, or None if invalid/revoked/expired."""
     if not token.startswith(TOKEN_PREFIX) or not (16 <= len(token) <= 200):
         return None
@@ -272,6 +272,7 @@ def verify_cli_token(token: str) -> dict[str, str] | None:
                 cli_tokens.c.revoked_at,
                 cli_tokens.c.last_used_at,
                 database.users.c.display_name,
+                database.users.c.deletion_pending,
             )
             .select_from(cli_tokens.join(database.users, cli_tokens.c.user_id == database.users.c.id))
             .where(cli_tokens.c.token_hash == digest)
@@ -288,6 +289,7 @@ def verify_cli_token(token: str) -> dict[str, str] | None:
     return {
         'id': row['user_id'],
         'display_name': row['display_name'],
+        'deletion_pending': bool(row['deletion_pending']),
         'token_id': row['id'],
     }
 

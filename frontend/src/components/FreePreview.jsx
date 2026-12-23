@@ -5,6 +5,7 @@ import { getTrialStatus, sendTrialMessage } from '../utils/api'
 import AdvisorComposer from './AdvisorComposer'
 import AssistantActions from './AssistantActions'
 import { SkeletonLines } from './Skeleton'
+import { rememberReturn } from '../utils/authReturn'
 
 export default function FreePreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
   const { user, loading } = useAuth()
@@ -14,9 +15,7 @@ export default function FreePreview({ sessionId, careerContext, onByok, onAction
     <section className="freePreview" aria-label={t.experience.free}>
       <p>{t.experience.signInRequired}</p>
       <div className="betaActions">
-        <a href="/#login" className="v3PrimaryBtn" onClick={() => {
-          sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
-        }}>{t.beta.login}</a>
+        <a href="/#login" className="v3PrimaryBtn" onClick={() => rememberReturn()}>{t.beta.login}</a>
         {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}
       </div>
     </section>

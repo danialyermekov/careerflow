@@ -33,12 +33,18 @@ sessions = sa.Table('recommendation_sessions', metadata,
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_sessions_user_updated', sessions.c.user_id, sessions.c.updated_at)
 
+MAX_RECOMMENDATIONS = 50  # kept per user
+
+
 def _session_table(name, *columns, unique):
     return sa.Table(name, metadata,
         sa.Column('id', sa.Integer, primary_key=True),
         sa.Column('session_id', uuid_type, sa.ForeignKey(sessions.c.id, ondelete='CASCADE'), nullable=False),
         *columns, sa.UniqueConstraint('session_id', *unique))
 
+# The four tables below are no longer written: all of it is in
+# `result_json` and `progress_json`, and one result took about 200 rows. They stay
+# declared because the first migration creates every table declared here, and old results keep their rows.
 scores = _session_table('specialization_scores', sa.Column('profession', sa.String(100), nullable=False),
     *[sa.Column(name, sa.Float) for name in ('final_score', 'skill_score', 'classification_score', 'trend_score', 'market_share', 'predicted_vacancies')], unique=['profession'])
 gaps = _session_table('skill_gaps', sa.Column('profession', sa.String(100), nullable=False),
@@ -141,6 +147,10 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
 sa.Index('ix_vacancies_last_seen', vacancies.c.last_seen_at.desc())
+# For find_vacancy, by the whole link or its beginning. Longer links do not fit an index entry (2704 bytes).
+INDEXED_URL = 600
+sa.Index('ix_vacancies_url', vacancies.c.url, postgresql_ops={'url': 'text_pattern_ops'},
+         postgresql_where=sa.func.length(vacancies.c.url) <= INDEXED_URL)
 
 # Market history: vacancies open on each day and first seen that day, per profession and required skill.
 # Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
@@ -765,10 +775,15 @@ def get_connection():
     with get_engine().begin() as conn:
         yield conn
 
-def ensure_user(identity: dict):
+def ensure_user(identity: dict) -> bool:
+    """Create the user's row or update their name, when needed. Returns whether the account is being deleted."""
     with get_connection() as conn:
+        row = conn.execute(sa.select(users.c.display_name, users.c.deletion_pending).where(users.c.id == identity['id'])).first()
+        if row is not None and row.display_name == identity['display_name']:
+            return bool(row.deletion_pending)
         stmt = insert(users).values(id=identity['id'], display_name=identity['display_name'], created_at=now(), updated_at=now())
         conn.execute(stmt.on_conflict_do_update(index_elements=[users.c.id], set_={'display_name': identity['display_name'], 'updated_at': now()}))
+        return bool(row is not None and row.deletion_pending)
 
 def is_deleting(user_id):
     with get_connection() as conn:
@@ -782,84 +797,31 @@ def _owned(conn, session_id, user_id, lock=False):
     query = sa.select(sessions).where(sessions.c.id == session_id, sessions.c.user_id == user_id)
     return conn.execute(query.with_for_update() if lock else query).mappings().first()
 
-def save_recommendation_session(*, session_id, user_id, profile, result_payload, context, roadmaps_by_profession, roadmap_with_courses):
-    top_profession = result_payload['top_profession']
-    demand_by_prof = result_payload.get('demand_scores', {})
-    skills_by_prof = result_payload.get('skill_scores', {})
-    score_rows = [
-        {
-            'session_id': session_id,
-            'profession': profession,
-            'final_score': score,
-            'skill_score': skills_by_prof.get(profession),
-            'classification_score': None,
-            'trend_score': demand.get('trend_score'),
-            'market_share': demand.get('market_share'),
-            'predicted_vacancies': demand.get('vacancies', demand.get('predicted_vacancies')),
-        }
-        for profession, score in result_payload.get('final_scores', {}).items()
-        for demand in (demand_by_prof.get(profession, {}),)
-    ]
-    gap_rows = []
-    for profession, summary in roadmaps_by_profession.items():
-        missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
-        for category, skills in summary.get('full', {}).items():
-            for skill in dict.fromkeys(skills):
-                gap_rows.append({
-                    'session_id': session_id,
-                    'profession': profession,
-                    'category': category,
-                    'skill': skill,
-                    'is_missing': (category, skill) in missing,
-                })
-    roadmap_rows = []
-    course_rows = []
-    for category_position, (category, skills) in enumerate(roadmap_with_courses.items()):
-        for position, (skill, data) in enumerate(skills.items()):
-            courses = data.get('courses', [])
-            roadmap_rows.append({
-                'session_id': session_id,
-                'profession': top_profession,
-                'category': category,
-                'skill': skill,
-                'category_position': category_position,
-                'position': position,
-                'is_done': False,
-                'courses_json': courses,
-            })
-            seen = set()
-            for course in courses:
-                key = (course.get('title', ''), course.get('platform') or '')
-                if key in seen:
-                    continue
-                seen.add(key)
-                course_rows.append({
-                    'session_id': session_id,
-                    'category': category,
-                    'skill': skill,
-                    'course_title': key[0],
-                    'platform': key[1],
-                    'course_url': course.get('course_url'),
-                    'is_started': False,
-                    'is_completed': False,
-                })
+def save_recommendation_session(*, session_id, user_id, profile, result_payload, context):
+    """One row: the whole result is in `result_json`. The oldest results of a user over MAX_RECOMMENDATIONS go."""
     stamp = now()
     with get_connection() as conn:
         conn.execute(sessions.insert().values(
-            id=session_id, user_id=user_id, top_profession=top_profession,
+            id=session_id, user_id=user_id, top_profession=result_payload['top_profession'],
             alternative_profession=result_payload.get('alternative_profession'), profile_json=profile,
             result_json=result_payload, context=context, progress_json={}, created_at=stamp, updated_at=stamp))
-        for table, rows in ((scores, score_rows), (gaps, gap_rows), (roadmap, roadmap_rows), (course_progress, course_rows)):
-            if rows:
-                conn.execute(table.insert(), rows)
+        latest = (sa.select(sessions.c.id).where(sessions.c.user_id == user_id)
+                  .order_by(sessions.c.updated_at.desc()).limit(MAX_RECOMMENDATIONS))
+        conn.execute(sessions.delete().where(sessions.c.user_id == user_id, sessions.c.id.not_in(latest.scalar_subquery())))
 
 def list_recommendation_history(user_id, limit=12):
+    """What a list of results shows. Whole results, 20-30 KB each, are read one at a time (get_recommendation_state)."""
+    columns = [getattr(sessions.c, name) for name in ('id', 'top_profession', 'profile_json', 'progress_json', 'created_at', 'updated_at')]
+    query = (sa.select(*columns, sessions.c.result_json['final_scores'].label('final_scores'))
+             .where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit))
     with get_connection() as conn:
-        rows = conn.execute(sa.select(sessions).where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit)).mappings().all()
+        rows = conn.execute(query).mappings().all()
     return [{'id': row['id'], 'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat(),
         'top_profession': row['top_profession'], 'selectedProfession': row['progress_json'].get('selectedProfession') or row['top_profession'],
         'skillsCount': len((row['profile_json'] or {}).get('skills') or []),
-        'results': row['result_json'], 'progress': {'done': row['progress_json'].get('doneSkills', []),
+        'results': {'session_id': row['id'], 'top_profession': row['top_profession'], 'final_scores': row['final_scores'] or {},
+                    '_formData': row['profile_json'] or {}},
+        'progress': {'done': row['progress_json'].get('doneSkills', []),
         'categoryOrder': row['progress_json'].get('categoryOrder', []), 'skillOrders': row['progress_json'].get('skillOrders', {})}} for row in rows]
 
 def latest_profile(user_id) -> dict | None:
@@ -901,16 +863,6 @@ def update_recommendation_progress(*, session_id, user_id, done_skills, category
         reminded = previous.get(PLAN_REMINDED_KEY)
         stored = {**progress, PLAN_REMINDED_KEY: reminded} if reminded else progress
         conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=stored, updated_at=now()))
-        conn.execute(roadmap.update().where(roadmap.c.session_id == session_id).values(is_done=False))
-        for key in done_skills:
-            if '::' in key:
-                category, skill = key.split('::', 1)
-                conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category, roadmap.c.skill == skill).values(is_done=True))
-        for position, category in enumerate(category_order):
-            conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category).values(category_position=position))
-        for category, skills in skill_orders.items():
-            for position, skill in enumerate(skills):
-                conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category, roadmap.c.skill == skill).values(position=position))
     return {'saved': True, 'progress': progress}
 
 def save_course_filter_preferences(*, session_id, user_id, filters):
@@ -1060,7 +1012,8 @@ def get_vacancy(source: str, source_id: str) -> dict | None:
 def find_vacancy(url: str, hh_id: str | None = None) -> dict | None:
     """A collected posting by its link, with or without the query string, or by its hh id."""
     base = url.split('#')[0].split('?')[0]
-    match = sa.or_(vacancies.c.url == url, vacancies.c.url == base, vacancies.c.url.startswith(base + '?', autoescape=True))
+    match = sa.and_(sa.func.length(vacancies.c.url) <= INDEXED_URL,
+                    sa.or_(vacancies.c.url == url, vacancies.c.url == base, vacancies.c.url.startswith(base + '?', autoescape=True)))
     if hh_id:
         match = sa.or_(match, sa.and_(vacancies.c.source == 'hh', vacancies.c.source_id == hh_id))
     with get_connection() as conn:
@@ -1099,6 +1052,20 @@ def list_job_applications(user_id: str) -> list[dict]:
     for event in events:
         by_application.setdefault(event['application_id'], []).append(dict(event))
     return [_application_out(row, by_application.get(row['id'], [])) for row in rows]
+
+
+def list_application_outcomes(user_id: str) -> list[dict]:
+    """What the tracker's summary counts, without titles, links and descriptions."""
+    with get_connection() as conn:
+        rows = conn.execute(sa.select(job_applications.c.id, job_applications.c.status, job_applications.c.reason, job_applications.c.skills)
+                            .where(job_applications.c.user_id == user_id)).mappings().all()
+        events = conn.execute(sa.select(job_application_events.c.application_id, job_application_events.c.status)
+                              .join(job_applications, job_applications.c.id == job_application_events.c.application_id)
+                              .where(job_applications.c.user_id == user_id)).all()
+    history: dict[str, list[dict]] = {}
+    for application_id, status in events:
+        history.setdefault(application_id, []).append({'status': status})
+    return [{**row, 'history': history.get(row['id'], [])} for row in rows]
 
 
 def create_job_application(user_id: str, values: dict) -> tuple[dict | None, bool]:
@@ -1206,6 +1173,21 @@ def delete_telegram_link(user_id: str | None = None, chat_id: int | None = None)
 PLAN_REMINDED_KEY = 'planRemindedAt'
 
 
+def _plan_steps(result: dict, profession: str, progress: dict) -> list[dict]:
+    """The roadmap of `profession` in the order the user gave it, with what they marked as done."""
+    plan = (result.get('roadmaps_by_profession') or {}).get(profession, {}).get('roadmap_with_courses')
+    if plan is None:
+        plan = result.get('roadmap_with_courses') if profession == result.get('top_profession') else None
+    done = set(progress.get('doneSkills') or [])
+
+    def ordered(names, chosen) -> list[str]:
+        names, places = list(names), {name: place for place, name in enumerate(chosen or [])}
+        return sorted(names, key=lambda name: places.get(name, names.index(name)))
+    return [{'category': category, 'skill': skill, 'is_done': f'{category}::{skill}' in done}
+            for category in ordered(plan or {}, progress.get('categoryOrder'))
+            for skill in ordered(plan[category], (progress.get('skillOrders') or {}).get(category))]
+
+
 def list_weekly_plans(user_ids: list[str]) -> list[dict]:
     """For each of `user_ids`, the latest saved analysis whose plan asks for a weekly Telegram reminder: the profession
     picked in it, the profile's skills, the plan's steps for that profession and the progress saved with it."""
@@ -1213,21 +1195,20 @@ def list_weekly_plans(user_ids: list[str]) -> list[dict]:
         return []
     plans = {}
     with get_connection() as conn:
-        rows = conn.execute(sa.select(sessions).where(sessions.c.user_id.in_(user_ids))
-                            .order_by(sessions.c.updated_at.desc())).mappings()
+        rows = conn.execute(sa.select(sessions.c.id, sessions.c.user_id, sessions.c.top_profession, sessions.c.profile_json,
+                                      sessions.c.progress_json).where(sessions.c.user_id.in_(user_ids))
+                            .order_by(sessions.c.updated_at.desc())).mappings().all()
         for row in rows:
             progress = row['progress_json'] or {}
             user_id = str(row['user_id'])
             if user_id in plans or not progress.get('remindWeekly'):
                 continue
             profession = progress.get('selectedProfession') or row['top_profession']
-            items = conn.execute(sa.select(roadmap.c.category, roadmap.c.skill, roadmap.c.is_done)
-                                 .where(roadmap.c.session_id == row['id'], roadmap.c.profession == profession)
-                                 .order_by(roadmap.c.category_position, roadmap.c.position)).mappings()
+            result = conn.scalar(sa.select(sessions.c.result_json).where(sessions.c.id == row['id'])) or {}
             plans[user_id] = {
                 'user_id': user_id, 'session_id': str(row['id']), 'profession': profession,
                 'skills': list((row['profile_json'] or {}).get('skills') or []),
-                'steps': [dict(item) for item in items], 'priority': list(progress.get('priority') or []),
+                'steps': _plan_steps(result, profession, progress), 'priority': list(progress.get('priority') or []),
                 'weekly_hours': progress.get('weeklyHours'), 'reminded_at': progress.get(PLAN_REMINDED_KEY),
             }
     return list(plans.values())

@@ -4,7 +4,7 @@ import { AppProvider } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import SavedSearches, { savedSearchHref } from './SavedSearches'
+import SavedSearches, { formatSearchFilters, savedSearchHref } from './SavedSearches'
 import MarketVacancyList from './MarketVacancyList'
 
 jest.mock('../utils/api')
@@ -142,4 +142,12 @@ test('Opening a saved search URL restores filters, marks new items, toggles only
   await act(async () => onlyNewCheckbox.click())
   expect(container.textContent).toContain('Fresh Analyst')
   expect(container.textContent).not.toContain('Older Analyst')
+})
+
+
+test('a search of the Russian market opens the Russian market and says so', () => {
+  const filters = { country: 'RU', profession: 'Data Analyst', city: 'moscow' }
+  const href = savedSearchHref({ id: 's-2', filters }, 'ru')
+  expect(href).toMatch(/^\/ru\/market\?country=ru&profession=Data\+Analyst/)
+  expect(formatSearchFilters(filters, { t: translations.ru, lang: 'ru' })).toContain(translations.ru.shell.marketPage.countries.RU)
 })

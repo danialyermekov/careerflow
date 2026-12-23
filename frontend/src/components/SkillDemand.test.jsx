@@ -2,7 +2,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
-import { plural } from '../shellI18n'
+import { plural } from '../locales/plural'
 import SkillDemand from './SkillDemand'
 import MarketChart from './MarketChart'
 

@@ -2,6 +2,7 @@ from time import perf_counter
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import optional_user, require_user
@@ -30,8 +31,12 @@ async def parse_resume(request: Request):
     if not content:
         raise HTTPException(400, 'Empty resume file.')
     try:
-        from infrastructure.resume_parser import extract_text_from_upload, parse_resume_text
-        return {'filename': filename, **parse_resume_text(extract_text_from_upload(filename, content))}
+        from infrastructure.resume_parser import UnreadableResume, extract_text_from_upload, parse_resume_text
+        # Reading a PDF takes up to seconds of processor time: off the event loop, so the site keeps answering.
+        parsed = await run_in_threadpool(lambda: parse_resume_text(extract_text_from_upload(filename, content)))
+        return {'filename': filename, **parsed}
+    except UnreadableResume:
+        raise HTTPException(400, 'Could not read this file. Upload a PDF, DOCX or TXT resume.') from None
     except RuntimeError:
         raise HTTPException(503, 'Resume parsing is unavailable.') from None
     except Exception as error:
@@ -60,8 +65,6 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
             database.save_recommendation_session(
                 session_id=result['session_id'], user_id=user['id'], profile=profile_data,
                 result_payload=result, context=result['context'],
-                roadmaps_by_profession=result['roadmaps_by_profession'],
-                roadmap_with_courses=result['roadmap_with_courses'],
             )
         timings['save'] = (perf_counter() - t_save) * 1000.0
         timings['total'] = (perf_counter() - t_total) * 1000.0
@@ -149,6 +152,29 @@ def recommendation_state(session_id: str, request: Request, user=Depends(optiona
     if state is None:
         raise HTTPException(404, 'Recommendation session not found.')
     return state
+
+
+@router.post('/recommendation/{session_id}/claim', response_model=RecommendationStateResponse, response_model_exclude_unset=True)
+def claim_guest_recommendation(session_id: str, request: Request, user=Depends(require_user)):
+    """Move a result calculated before signing in, with its progress and filters, from the guest store to the account."""
+    guest = guest_sessions.guest_owner(request)
+    state = guest_sessions.state(session_id, guest)
+    result, progress, filters = {**state['results'], 'persistent': True}, state['progress'], state['filters']
+    database.save_recommendation_session(
+        session_id=session_id, user_id=user['id'], profile=result['_formData'], result_payload=result,
+        context=result['context'],
+    )
+    if progress:
+        saved = RoadmapProgressRequest.model_validate(progress)
+        progress = database.update_recommendation_progress(
+            session_id=session_id, user_id=user['id'], done_skills=saved.doneSkills, category_order=saved.categoryOrder,
+            skill_orders=saved.skillOrders, selected_profession=saved.selectedProfession,
+            plan={key: getattr(saved, key) for key in database.PLAN_DEFAULTS},
+        )['progress']
+    if filters:
+        database.save_course_filter_preferences(session_id=session_id, user_id=user['id'], filters=filters)
+    guest_sessions.forget(session_id, guest)
+    return {'results': result, 'progress': progress, 'filters': filters}
 
 
 @router.put('/recommendation/{session_id}/progress', response_model=ProgressResponse, response_model_exclude_unset=True)

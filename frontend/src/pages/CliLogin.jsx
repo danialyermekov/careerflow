@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { getAuthHeaders } from '../utils/supabase'
+import { CLI_RETURN_KEY } from '../utils/authReturn'
 import { formatDate } from '../utils/scoring'
 import styles from './CliLogin.module.css'
-
-export const CLI_RETURN_KEY = 'careerflow-cli-return'
 
 const COPY = {
   en: {

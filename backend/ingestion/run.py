@@ -7,7 +7,8 @@
 Countries are markets: Kazakhstan's comes from every source; Russia's from hh.ru and freehire only. A Russian
 remote posting that is open to Kazakhstan counts in both, so Kazakhstan's market grows with Russia collected.
 
-A failing source is reported and skipped, so one broken API does not stop the others. hh needs HH_ACCESS_TOKEN
+A failing source is reported and skipped, so one broken API does not stop the others: everything read is stored, and
+the run then exits with 1 so that GitHub mails about it. hh needs HH_ACCESS_TOKEN
 and HH_CONTACT_EMAIL (see ingestion/sources/hh.py); without them it is skipped and freehire's copies of hh
 postings are kept instead.
 """
@@ -28,6 +29,7 @@ from ingestion.store import merge_duplicates, partial_column, purge, purge_unsee
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
 SUPPORTED = ('KZ', 'RU')
 KZ_ONLY = {'himalayas', 'remoteok'}  # remote boards read for Kazakhstan's candidates only
+UNREADABLE_SHARE = 0.05  # more postings than this that cannot be read mean the source changed its format
 HH_NEW_LIMIT = 6000  # postings read in full per run; the rest wait for the next runs (see hh.fetch)
 USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
@@ -59,15 +61,23 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
         try:
             for raw in fetch():
                 counter['fetched'] += 1
-                item = parse(raw)
+                try:
+                    item = parse(raw)
+                except (ValueError, KeyError, TypeError, AttributeError):  # one odd posting costs only itself
+                    counter['unreadable'] += 1
+                    continue
                 if item and not is_it_role(item.profession, item.title, item.skills + item.nice_skills):
                     counter['not IT'] += 1
                     continue
                 if item:
                     counter[item.profession] += 1
                     jobs.append(item)
-        except httpx.HTTPError as error:
-            failures.append(f'{module.NAME}: {error}')
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
+            # A stub page instead of JSON, or an answer of another shape, is that source's failure and nobody else's.
+            failures.append(f'{module.NAME}: {type(error).__name__}: {error}')
+    for source, counter in stats.items():
+        if counter['unreadable'] > UNREADABLE_SHARE * counter['fetched']:
+            failures.append(f"{source}: {counter['unreadable']} of {counter['fetched']} postings could not be read")
     return merge_duplicates(jobs), stats, failures
 
 
@@ -107,9 +117,11 @@ def main(argv: list[str] | None = None) -> int:
         unmatched: Counter = Counter()
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched, countries,
                                         args.hh_new_limit or None, deferred, partial)
-    hh_complete = hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
+    # Closed postings are deleted only after a full read of hh; one that could not be read would look closed.
+    hh_complete = (hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
+                   and not stats.get(hh.NAME, Counter())['unreadable'])
     for source, counter in stats.items():
-        kept = sum(value for key, value in counter.items() if key not in ('fetched', 'not IT'))
+        kept = sum(value for key, value in counter.items() if key not in ('fetched', 'not IT', 'unreadable'))
         print(f"{source}: fetched {counter['fetched']}, kept {kept}: "
               + ', '.join(f'{name} {count}' for name, count in sorted(counter.items()) if name != 'fetched'))
     print(f'{len(jobs)} unique vacancies; by market: ' + ', '.join(
@@ -185,8 +197,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f'usage events purge skipped ({type(error).__name__})', file=sys.stderr)
     for failure in failures:
         print(f'FAILED {failure}', file=sys.stderr)
-    # Fail the run only when nothing at all could be collected.
-    return 1 if failures and not jobs else 0
+    # Everything collected is already stored; the exit code only makes the failure seen.
+    return 1 if failures else 0
 
 
 if __name__ == '__main__':

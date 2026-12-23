@@ -1,5 +1,6 @@
 import json
 import time
+from mimetypes import guess_type
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -30,6 +31,8 @@ PUBLIC_ASSETS = {
     'robots.txt', 'sitemap.xml', 'favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png',
     'favicon-48x48.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'careerflow-og.png', 'manifest.json',
 }
+# sqljs/, sql/ and python/ hold the browser practice engines and their Web Workers.
+ASSET_PREFIXES = ('static/', 'branding/', 'sqljs/', 'sql/', 'python/')
 OG_SLUGS = frozenset({'juniors', *PROFESSIONS_BY_SLUG})
 health_router = APIRouter()
 frontend_router = APIRouter()
@@ -50,13 +53,12 @@ async def indexing_and_canonical_host(request: Request, call_next):
             version_token = ua.split()[0][:100]
             host = (request.url.hostname or '').lower()
             if host not in {'localhost', '127.0.0.1'}:
-                forwarded = request.headers.get('x-forwarded-for')
-                ip = forwarded.split(',', 1)[0].strip() if forwarded else (request.client.host if request.client else '')
+                ip = request.client.host if request.client else ''
                 visitor = daily_ip_visitor('cli', ip, market_day(database.now()))
                 usage_routes.tracker.track(visitor, 'cli_market', 'market', version_token)
     path = request.url.path.strip('/')
     public = path in PUBLIC_PAGES and request.method in {'GET', 'HEAD'}
-    asset = path.startswith(('static/', 'branding/', 'og/')) or path in PUBLIC_ASSETS
+    asset = path.startswith((*ASSET_PREFIXES, 'og/')) or path in PUBLIC_ASSETS
     if (not public and not asset) or response.status_code >= 400 or {'code', 'error'} & request.query_params.keys():
         response.headers['X-Robots-Tag'] = 'noindex, follow'
         response.headers['Cache-Control'] = 'no-store'
@@ -112,6 +114,23 @@ def _get_frontend_asset(full_path: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def _file(request: Request, path: Path, headers: dict, media_type: str | None = None) -> Response:
+    """The file, or 304 when the browser has it. The build puts a .br and a .gz next to the large ones
+    (frontend/scripts/compress.cjs), so nothing is compressed while a visitor waits."""
+    media_type = media_type or guess_type(path.name)[0]
+    accepted = {part.split(';')[0].strip() for part in request.headers.get('accept-encoding', '').split(',')}
+    for encoding, suffix in (('br', '.br'), ('gzip', '.gz')):
+        compressed = path.with_name(path.name + suffix)
+        if compressed.is_file():
+            if encoding in accepted:  # GZipMiddleware adds Vary
+                path, headers = compressed, {**headers, 'Content-Encoding': encoding}
+                break
+    response = FileResponse(path, media_type=media_type, headers=headers, stat_result=path.stat())
+    if request.headers.get('if-none-match', '').removeprefix('W/') == response.headers['etag']:
+        return Response(status_code=304, headers={**headers, 'ETag': response.headers['etag']})
+    return response
+
+
 def _public_frontend(page: str, request: Request):
     callback = {'code', 'error'} & request.query_params.keys()
     index_path = FRONTEND_BUILD_DIR / ('app-shell.html' if callback else f'{page}/index.html'.lstrip('/'))
@@ -120,7 +139,7 @@ def _public_frontend(page: str, request: Request):
     headers = {'Cache-Control': 'no-cache, max-age=0, must-revalidate'}
     figures = None if callback else _market_figures(page)
     if figures is None:
-        return FileResponse(index_path, headers=headers)
+        return _file(request, index_path, headers)
     block, dataset = figures
     document = index_path.read_text(encoding='utf-8')
     # After the page heading, inside the prerendered page; React replaces the whole root when it starts.
@@ -182,14 +201,13 @@ def serve_frontend_routes(full_path: str, request: Request):
     if page in NOINDEX_SPA_PAGES:
         return FileResponse(FRONTEND_BUILD_DIR / 'app-shell.html',
                             headers={'X-Robots-Tag': 'noindex, follow', 'Cache-Control': 'no-store'})
-    # sqljs/ and python/ hold the browser practice engines and Web Worker.
-    allowed = full_path.startswith(('static/', 'branding/', 'sqljs/', 'python/')) or full_path in PUBLIC_ASSETS
+    allowed = full_path.startswith(ASSET_PREFIXES) or full_path in PUBLIC_ASSETS
     asset_path = _get_frontend_asset(full_path) if allowed else None
     if asset_path:
         cache = 'public, max-age=31536000, immutable' if full_path.startswith('static/') else 'public, max-age=3600'
         media_type = ('application/xml' if full_path == 'sitemap.xml' else 'text/plain' if full_path == 'robots.txt'
                       else 'application/wasm' if full_path.endswith('.wasm') else None)
-        return FileResponse(asset_path, media_type=media_type, headers={'Cache-Control': cache})
+        return _file(request, asset_path, {'Cache-Control': cache}, media_type)
     accept = request.headers.get('accept', '').lower()
     if (
         'text/html' in accept

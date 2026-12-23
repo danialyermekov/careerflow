@@ -81,6 +81,8 @@ class MarketVacancyMatchRequest(MarketVacancyFilters):
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     bucket: Literal['all', 'exact', 'one', 'almost', 'matched'] = 'all'
     missing_max: Optional[int] = Field(default=None, ge=0, le=3)
+    # Skills of `skills` being tried out: with missing_max, only the postings that do not fit without them.
+    unlocked_by: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     new_since: Optional[datetime] = None
     offset: int = Field(default=0, ge=0, le=10000)
     limit: int = Field(default=20, ge=1, le=50)
@@ -149,11 +151,15 @@ class TrialRequest(BaseModel):
         return self
 
 
+RoadmapSkills = Annotated[list[Annotated[str, Field(max_length=320)]], Field(max_length=500)]  # "category::skill"
+RoadmapCategory = Annotated[str, Field(max_length=100)]
+
+
 class RoadmapProgressRequest(BaseModel):
-    doneSkills: list[str] = Field(default_factory=list)
-    categoryOrder: list[str] = Field(default_factory=list)
-    skillOrders: dict[str, list[str]] = Field(default_factory=dict)
-    selectedProfession: Optional[str] = None
+    doneSkills: RoadmapSkills = Field(default_factory=list)
+    categoryOrder: list[RoadmapCategory] = Field(default_factory=list, max_length=50)
+    skillOrders: dict[RoadmapCategory, RoadmapSkills] = Field(default_factory=dict, max_length=50)
+    selectedProfession: Optional[str] = Field(default=None, max_length=100)
     # Skills the learner (or the assistant) asked to learn first, ahead of the plan's own order.
     priority: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=50)
     # Hours a week the learner plans to study; the plan turns it into dates.

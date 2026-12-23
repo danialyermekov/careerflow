@@ -26,6 +26,8 @@ export const PROFESSION_NAMES = [
 
 // 'UI/UX Designer' -> 'ui-ux-designer'; the same rule as application/profession_pages.py.
 export const professionSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+// The profession a link names in any case, or as a page's slug; '' for one that is not followed.
+export const professionFromLink = value => PROFESSION_NAMES.find(name => professionSlug(name) === professionSlug(value || '')) || ''
 export const professionPath = name => `/professions/${professionSlug(name)}`
 export const PROFESSION_PAGES = PROFESSION_NAMES.map(name => `professions/${professionSlug(name)}`)
 export const professionFromPage = page => PROFESSION_NAMES.find(name => `professions/${professionSlug(name)}` === page) || null

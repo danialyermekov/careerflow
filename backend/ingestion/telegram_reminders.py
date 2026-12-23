@@ -15,6 +15,7 @@ import httpx
 from application import plan_reminders
 from application.application_reminders import due
 from application.telegram_bot import plan_reminder_message, reminder_message, saved_search_message
+from core.logging import log_failure
 from ingestion.telegram_digest import PAUSE, Telegram
 
 
@@ -107,7 +108,12 @@ def send_saved_search_alerts(
         since = max(last_seen, last_notified) if (last_seen and last_notified) else (last_notified or last_seen)
         if since is None:
             continue
-        new_count = count_new(search.get('filters') or {}, since)
+        try:
+            new_count = count_new(search.get('filters') or {}, since)
+        except Exception as error:  # one unreadable search must not stop the messages of everyone after it
+            log_failure('Saved search alert', error)
+            counts['failed'] += 1
+            continue
         if new_count <= 0:
             continue
         try:

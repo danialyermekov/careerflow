@@ -15,7 +15,7 @@ def test_recommendation_wire_contract(client):
         'top_profession', 'session_id', 'alternative_profession', 'final_scores',
         'skill_scores', 'demand_scores', 'scoring_weights',
         'roadmap_with_courses', 'full_roadmap',
-        'roadmaps_by_profession', 'context', '_formData', 'persistent',
+        'roadmaps_by_profession', 'context', '_formData', 'persistent', 'unrecognized_skills',
     }
     assert result['_formData'] == TEST_PROFILE
     assert result['top_profession'] == 'Machine Learning Engineer'

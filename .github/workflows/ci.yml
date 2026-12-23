@@ -54,6 +54,51 @@ jobs:
         env:
           REACT_APP_SUPABASE_URL: https://build-fixture.supabase.co
           REACT_APP_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_fixture
+  e2e:
+    # The built site, the API on a real Postgres and the released CLI together: see e2e/conftest.py.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: e2e
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          REACT_APP_SUPABASE_URL: https://build-fixture.supabase.co
+          REACT_APP_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_fixture
+      - name: Turn on TLS in Postgres (the server refuses a connection without it)
+        run: |
+          openssl req -new -x509 -days 2 -nodes -subj /CN=localhost -out server.crt -keyout server.key
+          docker cp server.crt "$POSTGRES:/var/lib/postgresql/data/"
+          docker cp server.key "$POSTGRES:/var/lib/postgresql/data/"
+          docker exec "$POSTGRES" sh -c 'cd /var/lib/postgresql/data && chown postgres server.crt server.key && chmod 600 server.key'
+          docker exec "$POSTGRES" psql -U postgres -c 'ALTER SYSTEM SET ssl = on' -c 'SELECT pg_reload_conf()'
+        env:
+          POSTGRES: ${{ job.services.postgres.id }}
+      - run: uv sync --project backend --locked --extra dev --extra digest
+      - run: uv run --project backend --no-sync playwright install --with-deps chromium
+      - run: uv run --project backend --no-sync pytest e2e
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
   docker:
     runs-on: ubuntu-latest
     steps:

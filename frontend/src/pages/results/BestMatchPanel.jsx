@@ -137,7 +137,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
   </section>
 }
 
-export default function BestMatchPanel({ profession, rank, total, isTop, name, t, scoring, vacancies, matches, market,
+export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
   missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
   progressImpact, hasMarkedSkills = false, previousVisit = null }) {
   const { lang } = useApp()
@@ -171,7 +171,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, name, t
 
   return <div className={styles.bestPanel}>
     <header className={styles.head}>
-      <p className={styles.bestRank}>{isTop ? text.bestEyebrow(total) : text.selectedEyebrow(rank, total)}</p>
+      <p className={styles.bestRank}>{isTop ? (byDemand ? text.demandEyebrow : text.bestEyebrow)(total) : text.selectedEyebrow(rank, total)}</p>
       <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
       <p className={styles.lede}>{coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
       {/* Which skills are present or missing is shown once, in the skill demand table below. */}

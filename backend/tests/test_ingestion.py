@@ -409,6 +409,10 @@ REMOTE_JOB = {**FREEHIRE_JOB, 'source': 'jobgether', 'work_mode': 'remote', 'cou
     ('Remote', 'Candidates must be located in the United States.', 'no'),
     ('', 'US-only role, paid in USD.', 'no'),
     ('', 'You must be based in Kazakhstan, Georgia or Armenia.', 'listed'),
+    ('Doral, FL', '', 'no'),  # "Oral" is a city of Kazakhstan, "Doral" is not
+    ('Oral, Kazakhstan', '', 'listed'),
+    ('Oral', '', 'listed'),
+    ('', 'US-only role. Oral communication in English.', 'no'),
 ])
 def test_freehire_reads_who_may_apply_from_the_posting(location, description, expected):
     assert freehire.open_to_searched({'location': location}, description) == expected
@@ -423,3 +427,38 @@ def test_freehire_office_job_elsewhere_is_not_counted_for_kazakhstan():
     assert item is not None and item.eligible_countries == () and item.location_country is None
     local = freehire.parse({**FREEHIRE_JOB, 'source': 'linkedin', 'location': 'Астана'})
     assert local is not None and local.location_country == 'KZ' and local.eligible_countries == ('KZ',)
+
+
+@pytest.mark.parametrize('location,description,expected', [
+    ('Permanent, London', '', 'no'), ('Manufacturing, Ohio', '', 'no'), ('Perm', '', 'listed'), ('Moscow', '', 'listed'),
+    ('', 'Perm role. US-only, paid in USD.', 'no'),
+])
+def test_freehire_reads_russian_cities_as_whole_words(location, description, expected):
+    assert freehire.open_to_searched({'location': location}, description, 'RU') == expected
+
+
+def test_a_source_that_answers_with_a_page_instead_of_json_fails_alone(monkeypatch):
+    import httpx
+
+    def stub(request):
+        return httpx.Response(200, text='<html>maintenance</html>')
+    with httpx.Client(transport=httpx.MockTransport(stub)) as client:
+        jobs, _, failures = run.collect(client, {'himalayas', 'remoteok', 'freehire'})
+    assert jobs == [] and sorted(failure.split(':')[0] for failure in failures) == ['freehire', 'himalayas', 'remoteok']
+
+
+def test_a_posting_that_cannot_be_read_costs_only_itself(monkeypatch):
+    good = {'position': 'Data Scientist', 'location': ''}
+    raw = [{**good, 'id': str(n), 'url': f'https://remoteok.com/{n}'} for n in range(30)]
+    monkeypatch.setattr(remoteok, 'fetch', lambda client: iter([*raw, ['not', 'a', 'dict']]))
+    jobs, stats, failures = run.collect(FailingClient(), {'remoteok'})
+    assert stats['remoteok']['unreadable'] == 1 and jobs and failures == []
+    monkeypatch.setattr(remoteok, 'fetch', lambda client: iter([raw[0], ['not', 'a', 'dict']]))
+    assert run.collect(FailingClient(), {'remoteok'})[2] == ['remoteok: 1 of 2 postings could not be read']
+
+
+def test_a_run_with_a_failed_source_keeps_the_rest_and_ends_red(monkeypatch):
+    monkeypatch.setattr(run, 'collect', lambda *args, **kwargs: ([], {}, ['remoteok: ReadTimeout: slow']))
+    assert run.main(['--dry-run', '--sources', 'remoteok']) == 1
+    monkeypatch.setattr(run, 'collect', lambda *args, **kwargs: ([], {}, []))
+    assert run.main(['--dry-run', '--sources', 'remoteok']) == 0

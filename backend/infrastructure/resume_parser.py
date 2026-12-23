@@ -1,70 +1,20 @@
 from __future__ import annotations
 
+import html
+import io
 import re
-from dataclasses import dataclass
+import zipfile
+import zlib
+
+from domain.skill_labels import skill_label
+from domain.skill_synonyms import synonym_skills
+from ingestion.classify import SKILL_PATTERNS, extract_skills
 
 
-@dataclass(frozen=True)
-class SkillRule:
-    label: str
-    patterns: tuple[str, ...]
-
-
-SKILL_RULES: tuple[SkillRule, ...] = (
-    SkillRule("Python", (r"\bpython\b",)),
-    SkillRule("JavaScript", (r"\bjavascript\b", r"\bjs\b")),
-    SkillRule("TypeScript", (r"\btypescript\b", r"\bts\b")),
-    SkillRule("Java", (r"\bjava\b",)),
-    SkillRule("C++", (r"\bc\+\+\b", r"\bcpp\b")),
-    SkillRule("C#", (r"\bc#\b", r"\bcsharp\b")),
-    SkillRule("Go", (r"\bgolang\b", r"\bgo\s+(developer|engineer|language|programming)\b")),
-    SkillRule("R", (r"\br\s+(programming|language)\b", r"\brstudio\b", r"\btidyverse\b", r"\bggplot2\b", r"\bdplyr\b")),
-    SkillRule("SQL", (r"\bsql\b",)),
-    SkillRule("PostgreSQL", (r"\bpostgresql\b", r"\bpostgres\b")),
-    SkillRule("MySQL", (r"\bmysql\b",)),
-    SkillRule("MongoDB", (r"\bmongodb\b", r"\bmongo\b")),
-    SkillRule("Redis", (r"\bredis\b",)),
-    SkillRule("Machine Learning", (r"\bmachine\s+learning\b", r"\bml\b")),
-    SkillRule("Deep Learning", (r"\bdeep\s+learning\b",)),
-    SkillRule("Data Analysis", (r"\bdata\s+analysis\b", r"\banalytics\b")),
-    SkillRule("Pandas", (r"\bpandas\b",)),
-    SkillRule("NumPy", (r"\bnumpy\b",)),
-    SkillRule("scikit-learn", (r"\bscikit[-\s]?learn\b", r"\bsklearn\b")),
-    SkillRule("TensorFlow", (r"\btensorflow\b",)),
-    SkillRule("PyTorch", (r"\bpytorch\b",)),
-    SkillRule("Keras", (r"\bkeras\b",)),
-    SkillRule("React", (r"\breact(?:\.js|js)?\b",)),
-    SkillRule("Vue", (r"\bvue(?:\.js|js)?\b",)),
-    SkillRule("Angular", (r"\bangular\b",)),
-    SkillRule("Node.js", (r"\bnode(?:\.js|js)?\b",)),
-    SkillRule("FastAPI", (r"\bfastapi\b",)),
-    SkillRule("Django", (r"\bdjango\b",)),
-    SkillRule("Flask", (r"\bflask\b",)),
-    SkillRule("Docker", (r"\bdocker\b",)),
-    SkillRule("Kubernetes", (r"\bkubernetes\b", r"\bk8s\b")),
-    SkillRule("Terraform", (r"\bterraform\b",)),
-    SkillRule("AWS", (r"\baws\b", r"\bamazon\s+web\s+services\b")),
-    SkillRule("Azure", (r"\bazure\b",)),
-    SkillRule("GCP", (r"\bgcp\b", r"\bgoogle\s+cloud\b")),
-    SkillRule("Cloud Computing", (r"\bcloud\s+computing\b", r"\bcloud\s+infrastructure\b")),
-    SkillRule("DevOps", (r"\bdevops\b", r"\bci/cd\b", r"\bci\s*cd\b")),
-    SkillRule("Git", (r"\bgit\b", r"\bgithub\b", r"\bgitlab\b")),
-    SkillRule("Linux", (r"\blinux\b",)),
-    SkillRule("Bash", (r"\bbash\b", r"\bshell\s+scripting\b")),
-    SkillRule("Networking", (r"\bnetworking\b", r"\btcp/ip\b")),
-    SkillRule("Cybersecurity", (r"\bcybersecurity\b", r"\binformation\s+security\b")),
-    SkillRule("Tableau", (r"\btableau\b",)),
-    SkillRule("Power BI", (r"\bpower\s*bi\b",)),
-    SkillRule("Excel", (r"\bexcel\b",)),
-    SkillRule("Airflow", (r"\bairflow\b",)),
-    SkillRule("Spark", (r"\bspark\b", r"\bpyspark\b")),
-    SkillRule("Kafka", (r"\bkafka\b",)),
-    SkillRule("Hadoop", (r"\bhadoop\b",)),
-    SkillRule("REST", (r"\brest(?:ful)?\b",)),
-    SkillRule("GraphQL", (r"\bgraphql\b",)),
-    SkillRule("Agile", (r"\bagile\b",)),
-    SkillRule("Scrum", (r"\bscrum\b",)),
-)
+MAX_DOCX_XML = 20 * 1024 * 1024
+_OLE_MAGIC = b'\xd0\xcf\x11\xe0'  # the container of the old binary .doc
+_DOCX_BREAK = re.compile(r'</w:p>|<w:(?:br|tab|cr)\b[^>]*>')
+_XML_TAG = re.compile(r'<[^>]+>')
 
 ROLE_RULES: tuple[tuple[str, str], ...] = (
     ("Data Scientist", r"\bdata\s+scientist\b"),
@@ -80,23 +30,46 @@ ROLE_RULES: tuple[tuple[str, str], ...] = (
 )
 
 
+class UnreadableResume(ValueError):
+    """The file itself cannot be read: damaged, encrypted or of a format the parser does not know."""
+
+
+def _docx_text(content: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive, archive.open('word/document.xml') as document:
+            xml = document.read(MAX_DOCX_XML + 1)  # a small archive can unpack to gigabytes
+    except (zipfile.BadZipFile, KeyError, RuntimeError, NotImplementedError, OSError, EOFError, zlib.error) as error:
+        raise UnreadableResume('not a Word document') from error
+    if len(xml) > MAX_DOCX_XML:
+        raise UnreadableResume('the document is too large')
+    return html.unescape(_XML_TAG.sub('', _DOCX_BREAK.sub('\n', xml.decode('utf-8', errors='ignore'))))
+
+
+def _pdf_text(content: bytes) -> str:
+    try:
+        import fitz
+    except ImportError as exc:
+        raise RuntimeError("PDF parsing requires pymupdf. Install backend dependencies with `pip install .` or run Docker build.") from exc
+
+    try:
+        with fitz.open(stream=content, filetype="pdf") as doc:
+            return "\n".join(page.get_text("text") for page in doc)
+    except (RuntimeError, ValueError) as error:  # pymupdf reports a damaged file as a RuntimeError
+        raise UnreadableResume('damaged or encrypted PDF') from error
+
+
 def extract_text_from_upload(filename: str, content: bytes) -> str:
     lower_name = filename.lower()
-    is_pdf = lower_name.endswith(".pdf") or content[:4] == b"%PDF"
+    if lower_name.endswith(".pdf") or content[:4] == b"%PDF":
+        return _pdf_text(content)
+    if lower_name.endswith(".docx") or content[:4] == b"PK\x03\x04":
+        return _docx_text(content)
+    if content[:4] == _OLE_MAGIC:
+        raise UnreadableResume('old .doc format')
 
-    if is_pdf:
-        try:
-            import fitz
-        except ImportError as exc:
-            raise RuntimeError("PDF parsing requires pymupdf. Install backend dependencies with `pip install .` or run Docker build.") from exc
-
-        text_parts: list[str] = []
-        with fitz.open(stream=content, filetype="pdf") as doc:
-            for page in doc:
-                text_parts.append(page.get_text("text"))
-        return "\n".join(text_parts)
-
-    for encoding in ("utf-8", "utf-16", "cp1251", "latin-1"):
+    # Without its byte order mark UTF-16 "decodes" almost any cp1251 file into nonsense.
+    encodings = ("utf-16",) if content[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp1251")
+    for encoding in encodings:
         try:
             return content.decode(encoding)
         except UnicodeDecodeError:
@@ -104,23 +77,25 @@ def extract_text_from_upload(filename: str, content: bytes) -> str:
     return content.decode("utf-8", errors="ignore")
 
 
+def resume_skills(text: str) -> list[str]:
+    """Skills the site knows, named as people write them. The vacancy classifier finds them, so a resume and a vacancy
+    that say the same thing get the same skill."""
+    found = set(extract_skills(text))
+    found.update(synonym_skills(text))
+    return [skill_label(skill) for skill in SKILL_PATTERNS if skill in found]
+
+
 def parse_resume_text(text: str) -> dict:
     normalized = re.sub(r"\s+", " ", text or "").strip()
-    lowered = normalized.lower()
-
-    skills: list[str] = []
-    for rule in SKILL_RULES:
-        if any(re.search(pattern, lowered, flags=re.IGNORECASE) for pattern in rule.patterns):
-            skills.append(rule.label)
 
     detected_role = ""
     for role, pattern in ROLE_RULES:
-        if re.search(pattern, lowered, flags=re.IGNORECASE):
+        if re.search(pattern, normalized, flags=re.IGNORECASE):
             detected_role = role
             break
 
     return {
-        "skills": skills,
+        "skills": resume_skills(normalized),
         "role": detected_role,
         "text_preview": normalized[:1200],
     }

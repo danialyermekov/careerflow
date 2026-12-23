@@ -38,7 +38,7 @@ export const productUpdates = [{
 }]
 
 // Shown in this order; a group without items is hidden. Every key needs roadmapItems and roadmapDetails
-// in productI18n.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
+// in locales/*/product.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
   inProgress: [],
   planned: ['more-sources', 'telegram-digest', 'application-tracker'],

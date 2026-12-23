@@ -102,9 +102,13 @@ test('checks a query, explains a wrong answer and remembers a solved task', asyn
   expect(container.textContent).toContain(text.verdict.rows(2, 1))
   expect(container.querySelectorAll('table tbody tr')).toHaveLength(2)
 
-  practice.runQuery.mockRejectedValueOnce(new Error('no such column: nam'))
+  practice.runQuery.mockRejectedValueOnce(Object.assign(new Error('no such column: nam'), { query: true }))
   await act(async () => button(text.run).click())
   expect(container.textContent).toContain(text.error('no such column: nam'))
+
+  practice.runQuery.mockRejectedValueOnce(new Error('timeout'))
+  await act(async () => button(text.run).click())
+  expect(container.textContent).toContain(text.timeout(3))
 
   practice.runQuery.mockResolvedValueOnce({ columns: ['name'], rows: [['Aigerim']] })
   await act(async () => editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })))

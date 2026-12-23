@@ -13,7 +13,7 @@ from threading import Lock
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from application.data_version import DataVersion
-from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, comparable_day
+from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, comparable_day, enough_history
 from application.profession_pages import MIN_SAMPLE
 from domain.postings import market_day
 from ingestion.analytics import (
@@ -42,7 +42,8 @@ def _history_meta(
 ) -> dict:
     """Compute honest history metadata (`updated`, `counted_since`, `compared_from`, `days_counted`, `comparable_days`).
 
-    A trend over `days` requires at least `days` non-reconstructed comparable days since `compared_from`.
+    A trend over `days` needs almost that many non-reconstructed comparable days since `compared_from`
+    (`enough_history`).
     """
     if not series_days:
         return {
@@ -67,7 +68,7 @@ def _history_meta(
         'days_counted': len(counted),
         'comparable_days': comparable_count,
         'required_days': days,
-        'insufficient_history': comparable_count < days,
+        'insufficient_history': not enough_history(comparable_count, days),
         'min_sample': MIN_SAMPLE,
         '_base_day': base,
         '_last_day': last,

@@ -530,3 +530,33 @@ test("the country switch shows Russia's market: its requests, wording, cities, e
   expect([...citySelect.options].map(option => option.textContent)).toContain('Москва (1)')
   expect(api.getMarketCompanies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU' }))
 })
+
+
+test('a link names the profession in any case', async () => {
+  window.history.replaceState({}, '', '/market?profession=data%20analyst')
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 100), day('2026-12-16', 103)]))
+  await render(<MarketPage />)
+  expect(api.getMarket).toHaveBeenCalledWith('Data Analyst', expect.anything(), expect.anything())
+  window.history.replaceState({}, '', '/')
+})
+
+test('vacancies and companies stay on the page when the daily numbers fail', async () => {
+  api.getMarket.mockRejectedValue(new Error('down'))
+  api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: ['sql'] }] })
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, items: [{ id: 'a', title: 'Data Analyst at Kaspi', company: 'Kaspi', url: 'https://example.com/a', skills: ['sql'] }] })
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  expect(container.textContent).toContain(text.error)
+  expect(container.querySelector('[aria-labelledby="market-companies"]').textContent).toContain('Kaspi')
+  expect(container.textContent).toContain('Data Analyst at Kaspi')
+})
+
+test('companies that fail to load say so and can be asked for again', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketCompanies.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: [] }] })
+  await render(<MarketPage />)
+  const card = () => container.querySelector('[aria-labelledby="market-companies"]')
+  expect(card().textContent).toContain(translations.en.shell.marketPage.companiesError)
+  await act(async () => card().querySelector('button').click())
+  expect(card().textContent).toContain('Kaspi')
+})

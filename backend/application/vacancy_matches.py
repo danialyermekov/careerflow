@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from datetime import datetime
 
 from domain.postings import eligibility
+from domain.skill_synonyms import synonym_skills
 from domain.skills_taxonomy import normalize_skill
 from ingestion.classify import SKILL_PATTERNS, extract_skills
 
@@ -46,8 +47,13 @@ def canonical_skills(user_skills: Iterable[str]) -> set[str]:
                 canonical.add(candidate)
                 break
         else:
-            canonical.update(extract_skills(raw))
+            canonical.update(extract_skills(raw) or synonym_skills(raw))
     return canonical
+
+
+def unrecognized_skills(user_skills: Iterable[str]) -> list[str]:
+    """The skills of the list that CareerFlow does not know, as typed: nothing matches or counts them."""
+    return [raw.strip() for raw in dict.fromkeys(user_skills) if raw.strip() and not canonical_skills([raw])]
 
 
 def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: str = 'KZ') -> dict:
