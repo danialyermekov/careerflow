@@ -377,6 +377,8 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
   const labels = t.results.courseFilters
   const languageLabels = t.results.courseLanguages || {}
   const activeCount = activeCourseFilterCount(filters)
+  // Five lists take a whole phone screen before the first step, so there they wait behind their title.
+  const [open, setOpen] = useState(() => !window.matchMedia?.('(max-width: 640px)').matches)
   const setFilter = (key, value) => onChange({ ...filters, [key]: value })
   const languageOptions = ['en', 'ru', 'kk', 'other', ...(options.languages || [])]
     .filter((value, index, arr) => arr.indexOf(value) === index)
@@ -387,15 +389,15 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
     .filter((value, index, arr) => arr.findIndex(item => normalizeFilterValue(item) === normalizeFilterValue(value)) === index)
 
   return (
-    <section className={styles.courseFilterPanel} aria-label={labels.title} aria-busy={loading}>
-      <div className={styles.compareHeader}>
+    <details className={styles.courseFilterPanel} aria-busy={loading} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary className={styles.compareHeader}>
         <span>{labels.title}</span>
         <small role="status">
           {loading
             ? t.review.loadingCourses
             : labels.active(activeCount)}
         </small>
-      </div>
+      </summary>
       <div className={styles.courseFilterGrid}>
         <label>
           <span>{labels.certificate}</span>
@@ -452,7 +454,7 @@ function CourseFilters({ filters, options, onChange, onReset, loading, t }) {
           <button type="button" className={styles.resetFilters} onClick={onReset}>{labels.reset}</button>
         </div>
       )}
-    </section>
+    </details>
   )
 }
 

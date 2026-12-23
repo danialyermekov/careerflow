@@ -1,0 +1,11 @@
+.share { display: inline-flex; align-items: center; gap: 10px; }
+.bar { width: 96px; height: 8px; border-radius: var(--radius-xs); background: var(--bg-elevated); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: var(--radius-xs); background: var(--data-bar); }
+.bar i[data-own] { background: var(--data-positive); }
+.value { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.scale { margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+@media (max-width: 640px) {
+  .share { gap: 8px; }
+  .bar { width: 48px; }
+  .scale { display: block; margin-left: 0; }
+}

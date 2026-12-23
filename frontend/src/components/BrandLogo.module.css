@@ -1,11 +1,17 @@
 .brand {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   max-width: 100%;
   color: var(--text);
   font-family: var(--font-display);
   font-size: var(--text-h2);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--leading-tight);
   letter-spacing: -.025em;
   white-space: nowrap;
 }
+
+
+/* The CF monogram of the icons, painted in the colour of the text so that it works on both themes. */
+.mark { flex-shrink: 0; width: 26px; height: 20px; background: currentColor; -webkit-mask: url('../assets/mark.png') center / contain no-repeat; mask: url('../assets/mark.png') center / contain no-repeat; }

@@ -46,6 +46,7 @@ test.each(['ru', 'kk'])('a public page in %s points to its own address and names
   expect(document.title).toBe(expected.title)
   expect(document.querySelector('meta[name="description"]').content).toBe(expected.description)
   expect(document.querySelector('link[rel="canonical"]').href).toBe(`${seo.origin}/${lang}/about`)
+  expect(document.querySelector('meta[property="og:image"]').content).toBe(seo.image)
   expect([...document.querySelectorAll('link[hreflang]')].map(link => [link.hreflang, link.href])).toEqual([
     ['en', seo.origin + '/about'], ['ru', seo.origin + '/ru/about'], ['kk', seo.origin + '/kk/about'], ['x-default', seo.origin + '/about'],
   ])
@@ -57,4 +58,12 @@ test('My applications and editing skills get their own tab title', () => {
   expect(document.title).toBe(`${translations.ru.applications.title} — CareerFlow`)
   updatePageMetadata('form', translations.en, 'en', translations.en.shell.editSkills)
   expect(document.title).toBe(`${translations.en.shell.editSkills} — CareerFlow`)
+})
+
+
+test.each(['ru', 'kk'])('the link preview of a public page is drawn in %s, in the running app and in the built HTML alike', lang => {
+  updatePageMetadata('juniors', translations[lang], lang)
+  expect(document.querySelector('meta[property="og:image"]').content).toBe(`${seo.origin}/og/${lang}-juniors.png`)
+  expect(pageMetadata('/', lang, translations[lang]).image).toBe(`${seo.origin}/og/${lang}-home.png`)
+  expect(pageMetadata('/juniors', 'en', translations.en).image).toBe(`${seo.origin}/og/juniors.png`)
 })

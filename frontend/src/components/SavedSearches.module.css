@@ -9,7 +9,6 @@
 .head h2 { margin: 0; }
 .counter {
   color: var(--text-3);
-  font-family: var(--font-mono);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -50,9 +49,7 @@
 }
 .openTag {
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
 }
 .newBadge {
   padding: 2px 7px;
@@ -60,10 +57,8 @@
   border-radius: var(--radius-sm);
   background: var(--success-surface);
   color: var(--data-positive-ink);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .summary {
   margin: 0;
@@ -89,7 +84,7 @@
 .tgCheck input {
   width: 15px;
   height: 15px;
-  accent-color: var(--data-positive);
+  accent-color: var(--text);
   cursor: pointer;
 }
 .tgCheckDisabled {

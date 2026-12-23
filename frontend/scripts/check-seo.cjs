@@ -60,7 +60,8 @@ for (const metadata of written) {
   assert.equal(document.documentElement.dataset.theme, 'dark')
   assert.equal(document.querySelector('meta[name="theme-color"]').content, '#0A0A0B')
   assert.equal(document.querySelector('meta[name="robots"]').content, 'index, follow')
-  const expectedImage = metadata.image || seo.image
+  const card = seo.pages[route].image
+  const expectedImage = !card ? seo.image : lang === 'en' ? card : card.replace('/og/', `/og/${lang}-`)
   for (const [attribute, name, expected] of [
     ['property', 'og:title', metadata.title], ['property', 'og:description', metadata.description], ['property', 'og:url', seo.origin + address],
     ['property', 'og:image', expectedImage], ['property', 'og:site_name', 'CareerFlow'], ['property', 'og:type', 'website'],

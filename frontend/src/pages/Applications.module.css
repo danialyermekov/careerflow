@@ -6,8 +6,8 @@
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
 .stats div { display: flex; flex-direction: column; justify-content: space-between; padding: 14px 18px; }
 .stats div + div { border-left: 1px solid var(--border); }
-.stats dt { color: var(--text-3); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.stats dd { margin: 4px 0 0; font-family: var(--font-mono); font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.stats dt { color: var(--text-3); font-size: var(--text-caption); font-weight: 600; }
+.stats dd { margin: 4px 0 0; font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
 .stats div:last-child dd { color: var(--data-positive-ink); }
 
 .card { padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
@@ -30,7 +30,7 @@
 .title { color: var(--text); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-ui); overflow-wrap: anywhere; }
 a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .meta, .history { margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
-.history { color: var(--text-3); font-family: var(--font-mono); font-size: var(--text-micro); }
+.history { color: var(--text-3); font-size: var(--text-micro); }
 .rowToggleBar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rowToggleBtn {
   min-height: 26px;
@@ -51,7 +51,7 @@ a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .noteBox textarea { display: block; width: 100%; max-width: 560px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); resize: vertical; }
 .noteBox textarea:focus { border-color: var(--border-focus); outline: none; }
 .controls { display: grid; gap: 10px; flex-shrink: 0; width: 200px; }
-.controls label, .form label, .importForm label { display: grid; gap: 5px; color: var(--text-3); font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.controls label, .form label, .importForm label { display: grid; gap: 5px; color: var(--text-3); font-size: var(--text-caption); font-weight: 600; }
 .controls select, .form input, .importForm input { min-height: var(--control-md); width: 100%; padding: 6px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; letter-spacing: 0; text-transform: none; line-height: var(--leading-ui); transition: border-color var(--transition); }
 .controls select:focus, .form input:focus, .importForm input:focus { border-color: var(--border-focus); outline: none; }
 .secondary, .remove, .primary { min-height: var(--control-sm); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: inherit; font-size: var(--text-caption); font-weight: 500; cursor: pointer; transition: background var(--transition), border-color var(--transition), color var(--transition); }
@@ -65,14 +65,14 @@ a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .skills { margin: 0 0 12px; padding: 0; list-style: none; display: grid; max-width: 440px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .skills li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 12px; border-top: 1px solid var(--border-subtle); font-size: var(--text-ui); }
 .skills li:first-child { border-top: 0; }
-.skills li .muted { font-family: var(--font-mono); color: var(--warning); font-weight: 600; }
+.skills li .muted { color: var(--text-3); }
 
 .form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
 .importForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 14px; }
 .importForm .secondary { min-height: var(--control-md); font-size: var(--text-ui); }
 .found { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
-.tags li { padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-micro); line-height: var(--leading-ui); }
+.tags li { padding: 2px 7px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-2); font-size: var(--text-micro); line-height: var(--leading-ui); }
 .description { max-width: var(--measure); max-height: 320px; overflow: auto; margin: 8px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-body); white-space: pre-line; }
 
 @media (max-width: 760px) {

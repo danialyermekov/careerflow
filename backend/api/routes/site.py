@@ -33,7 +33,7 @@ PUBLIC_ASSETS = {
 }
 # sqljs/, sql/ and python/ hold the browser practice engines and their Web Workers.
 ASSET_PREFIXES = ('static/', 'branding/', 'sqljs/', 'sql/', 'python/')
-OG_SLUGS = frozenset({'juniors', *PROFESSIONS_BY_SLUG})
+OG_PAGES = frozenset({'home', 'juniors', *PROFESSIONS_BY_SLUG})
 health_router = APIRouter()
 frontend_router = APIRouter()
 
@@ -179,9 +179,13 @@ def serve_frontend(request: Request):
 
 @frontend_router.api_route('/og/{slug}.png', methods=['GET', 'HEAD'], include_in_schema=False)
 def serve_og_image(slug: str, request: Request):
-    if slug not in OG_SLUGS:
+    # 'ru-juniors' is the Russian card of /juniors (ingestion.og_cards); until it is drawn the English one is shown.
+    page = slug.removeprefix('ru-').removeprefix('kk-')
+    if page not in OG_PAGES or slug not in {page, f'ru-{page}', f'kk-{page}'}:
         raise HTTPException(404, 'Preview image not found.')
     png = database.get_og_image(slug)
+    if png is None and slug != page:
+        png = database.get_og_image(page)
     if png is not None:
         return Response(content=b'' if request.method == 'HEAD' else png, media_type='image/png',
                         headers={'Cache-Control': 'public, max-age=3600', 'Content-Length': str(len(png))})

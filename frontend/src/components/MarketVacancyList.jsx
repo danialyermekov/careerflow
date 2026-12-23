@@ -829,6 +829,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     </div>
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
+    {!user && !!visibleItems.length && <p className={styles.signIn}><a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
     {!!visibleItems.length && <ul className={styles.jobs}>{visibleItems.map(job => {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
@@ -843,18 +844,14 @@ export default function MarketVacancyList({ profession, place, level, country = 
               onClick={() => track('vacancy_opened', 'market', job.source)}>{job.title}</a>
             {job.is_new && <span className={styles.jobNewBadge}>{ss.newBadge}</span>}
           </div>
-          {(job.company || (!profession && job.profession) || dateText) && <div className={styles.jobCompanyRow}>
-            <span className={styles.jobCompanyMeta}>
-              {job.company && <span className={styles.jobCompany}>{job.company}</span>}
-              {!profession && job.profession && <span className={styles.jobProfession}>{name(job.profession)}</span>}
-            </span>
-            {dateText && <span className={styles.jobDate}>{dateText}</span>}
-          </div>}
+          {(job.company || (!profession && job.profession)) && <p className={styles.jobCompanyRow}>
+            {job.company && <span className={styles.jobCompany}>{job.company}</span>}
+            {!profession && job.profession && <span className={styles.jobProfession}>{name(job.profession)}</span>}
+          </p>}
           <div className={styles.jobTags}>
             {/* "Remote · any country" already says remote: a bare "Remote" chip beside it would repeat it. */}
             {!(eligibilityTag && locationTag === text.places.remote) && <span className={styles.jobTag}>{locationTag}</span>}
-            {eligibilityTag && <span className={styles.jobTagMuted}>{eligibilityTag}</span>}
-            {salary && <span className={styles.jobSalaryTag}>{salary}</span>}
+            {eligibilityTag && <span className={styles.jobTag}>{eligibilityTag}</span>}
           </div>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>
             {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skillLabel).join(', ')}</p>}
@@ -868,7 +865,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
           </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skillLabel).join(', ')}</p>)}
         </div>
         <div className={styles.jobSide}>
-          <span className={styles.jobSource}>{sourceSite(job, SOURCE_NAMES)}</span>
+          {salary && <span className={styles.jobSalary}>{salary}</span>}
+          <span className={styles.jobMeta}>{[dateText, sourceSite(job, SOURCE_NAMES)].filter(Boolean).join(' · ')}</span>
           <ApplyButton job={job} place={profession ? 'professions' : 'market'} />
         </div>
       </li>

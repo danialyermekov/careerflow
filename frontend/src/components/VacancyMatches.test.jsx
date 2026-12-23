@@ -37,7 +37,7 @@ test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable
   expect(container.textContent).toContain('Airflow')
   expect(container.textContent).toContain(text.worldwide)
   expect(container.textContent).toContain(text.kzListed)
-  const links = [...container.querySelectorAll('a')]
+  const links = [...container.querySelectorAll('a[target]')]
   expect(links.map(link => link.textContent)).toEqual(['etl', 'platform', 'streaming'])
   expect(links.every(link => link.rel === 'noopener noreferrer' && link.target === '_blank')).toBe(true)
   expect(container.textContent).toContain('Himalayas')

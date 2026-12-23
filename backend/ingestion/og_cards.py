@@ -1,4 +1,5 @@
-"""1200x630 Open Graph preview PNGs for /juniors and every /professions/<slug> page.
+"""1200x630 Open Graph preview PNGs for the home page, /juniors and every /professions/<slug> page, in the three
+languages of the site: 'juniors' is the English card, 'ru-juniors' and 'kk-juniors' are its translations.
 
 Built from the same visual tokens as ingestion/digest_card.py (and frontend/src/index.css) and photographed by
 headless Chromium (Playwright, installed with the `digest` extra). Stored in Postgres (`careerflow.og_images`) by
@@ -6,11 +7,15 @@ the weekly telegram-digest workflow and served from GET /og/<slug>.png, falling 
 card has not been generated yet.
 """
 import argparse
+import base64
 import html
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from application.junior_market import junior_market
 from application.profession_pages import PROFESSIONS_BY_SLUG, salary_summary
+from application.telegram_bot import local_name
 from domain.postings import distinct_postings, is_fresh
 from domain.skill_labels import skill_label
 
@@ -18,7 +23,46 @@ COUNTRY = 'KZ'
 OPEN_WINDOW = timedelta(days=30)
 WIDTH, HEIGHT = 1200, 630
 SKILLS_SHOWN = 6
-MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+PROFESSIONS_SHOWN = 6
+HOME_SLUG = 'home'
+CURRENCY_SIGNS = {'KZT': '₸', 'RUB': '₽', 'USD': '$', 'EUR': '€'}
+MARK = Path(__file__).parents[2] / 'frontend/public/icon-192.png'
+
+TEXT = {
+    'en': {
+        'kicker': 'CareerFlow · Kazakhstan IT job market', 'updated': 'Updated {day}', 'daily': 'Updated daily',
+        'no_salary': 'Too few open postings state a salary to show a fair median.',
+        'salary': 'Stated salary', 'median': 'a month, median · middle half {p25}–{p75}', 'sample': 'From {count} postings in {currency}',
+        'places': '{country} in Kazakhstan · {remote} remote', 'open': 'Open vacancies', 'open_junior': 'Open for juniors',
+        'skills': 'Top skills asked for', 'no_skills': 'No skill breakdown yet.', 'professions': 'Where most vacancies are',
+        'home': 'Which IT profession fits your stack', 'home_note': 'Your skills against the vacancies open to candidates in Kazakhstan',
+        'juniors': 'IT vacancies for juniors', 'juniors_note': 'Entry-level tech jobs open to candidates in Kazakhstan',
+        'profession_note': 'Open vacancies and stated salaries for candidates in Kazakhstan',
+        'months': ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'),
+    },
+    'ru': {
+        'kicker': 'CareerFlow · рынок IT в Казахстане', 'updated': 'Обновлено {day}', 'daily': 'Обновляется каждый день',
+        'no_salary': 'Зарплату указывают слишком мало вакансий, чтобы показать честную медиану.',
+        'salary': 'Зарплата в вакансиях', 'median': 'в месяц, медиана · средняя половина {p25}–{p75}', 'sample': 'По {count} вакансиям в {currency}',
+        'places': '{country} в Казахстане · {remote} удалённо', 'open': 'Открытые вакансии', 'open_junior': 'Открыто для джуниоров',
+        'skills': 'Какие навыки требуют', 'no_skills': 'Разбивки по навыкам пока нет.', 'professions': 'Где больше всего вакансий',
+        'home': 'Какая IT-профессия ближе к вашему стеку', 'home_note': 'Ваши навыки против вакансий, доступных из Казахстана',
+        'juniors': 'IT-вакансии для джуниоров', 'juniors_note': 'Начальный уровень, доступно кандидатам из Казахстана',
+        'profession_note': 'Открытые вакансии и зарплаты для кандидатов из Казахстана',
+        'months': ('янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'),
+    },
+    'kk': {
+        'kicker': 'CareerFlow · Қазақстандағы IT нарығы', 'updated': '{day} жаңартылды', 'daily': 'Күн сайын жаңартылады',
+        'no_salary': 'Әділ медиананы көрсету үшін жалақыны көрсеткен бос орындар тым аз.',
+        'salary': 'Бос орындардағы жалақы', 'median': 'айына, медиана · ортаңғы жартысы {p25}–{p75}', 'sample': '{currency} валютасындағы {count} бос орын бойынша',
+        'places': '{country} Қазақстанда · {remote} қашықтан', 'open': 'Ашық бос орындар', 'open_junior': 'Джуниорларға ашық',
+        'skills': 'Қандай дағдылар талап етіледі', 'no_skills': 'Дағдылар бойынша дерек әзірге жоқ.', 'professions': 'Бос орын ең көп мамандықтар',
+        'home': 'Қай IT мамандығы сіздің стекке жақын', 'home_note': 'Дағдыларыңыз бен Қазақстаннан қолжетімді бос орындар',
+        'juniors': 'Джуниорларға арналған IT бос орындар', 'juniors_note': 'Бастапқы деңгей, Қазақстандағы кандидаттарға ашық',
+        'profession_note': 'Қазақстандағы кандидаттарға ашық бос орындар мен жалақылар',
+        'months': ('қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел'),
+    },
+}
 
 STYLE = '''
 :root { --bg:#FAFAFA; --panel:#FFFFFF; --panel-strong:#F4F4F5; --border:#E4E4E7; --text:#09090B; --text-soft:#52525B;
@@ -28,15 +72,16 @@ html, body { margin:0; padding:0; width:%(width)dpx; height:%(height)dpx; overfl
 body { padding:48px 56px 40px; font-family:Inter, "Segoe UI", Arial, sans-serif; color:var(--text);
   display:flex; flex-direction:column; justify-content:space-between; -webkit-font-smoothing:antialiased; }
 .metric, .share { font-variant-numeric:tabular-nums; }
-.kicker { font-size:16px; font-weight:500; color:var(--text-3); letter-spacing:.01em; display:flex; align-items:center; gap:10px; }
-.dot { width:10px; height:10px; border-radius:999px; background:var(--data-positive); display:inline-block; }
-h1 { margin:12px 0 6px; font-size:46px; font-weight:650; letter-spacing:-.025em; line-height:1.1; }
+.kicker { font-size:18px; font-weight:500; color:var(--text-3); display:flex; align-items:center; gap:12px; }
+.mark { width:32px; height:32px; border-radius:7px; }
+h1 { margin:12px 0 6px; font-size:44px; font-weight:650; letter-spacing:-.025em; line-height:1.1; }
 .subtitle { font-size:19px; color:var(--text-soft); margin:0; }
 .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:stretch; }
 .grid-juniors { display:grid; grid-template-columns:1fr 1.15fr; gap:24px; align-items:stretch; }
-.stack { display:flex; flex-direction:column; gap:20px; }
+.stack { display:flex; flex-direction:column; gap:16px; }
 .card { border:1px solid var(--border); border-radius:14px; background:var(--panel); padding:26px 30px;
   display:flex; flex-direction:column; justify-content:center; }
+.grid-juniors .stack .card { padding:18px 26px; }
 .card-top { justify-content:flex-start; }
 .label { font-size:15px; font-weight:550; color:var(--text-3); text-transform:none; margin-bottom:10px; }
 .metric { font-size:56px; font-weight:650; letter-spacing:-.03em; line-height:1.05; }
@@ -49,6 +94,7 @@ h1 { margin:12px 0 6px; font-size:46px; font-weight:650; letter-spacing:-.025em;
 .skills li:first-child { border-top:0; padding-top:4px; }
 .skills b { font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .track { height:9px; border-radius:5px; background:var(--panel-strong); overflow:hidden; }
+.skills-wide li { grid-template-columns:270px 1fr 56px; }
 .track i { display:block; height:100%%; border-radius:5px; background:var(--text-3); }
 .share { text-align:right; font-weight:600; color:var(--text); }
 .footer { display:flex; justify-content:space-between; align-items:center; font-size:16px; color:var(--text-3);
@@ -61,7 +107,7 @@ def _count(value: float) -> str:
     return f'{round(value):,}'.replace(',', '\u202f')
 
 
-def _day(value: date | str | None) -> str:
+def _day(value: date | str | None, lang: str = 'en') -> str:
     if isinstance(value, str):
         try:
             value = date.fromisoformat(value)
@@ -69,69 +115,87 @@ def _day(value: date | str | None) -> str:
             return ''
     if not isinstance(value, date):
         return ''
-    return f'{value.day} {MONTHS[value.month - 1]} {value.year}'
+    return f'{value.day} {TEXT[lang]["months"][value.month - 1]} {value.year}'
 
 
-def _salary_block(salary: dict | None, compact: bool = False) -> str:
+def card_slug(slug: str, lang: str) -> str:
+    return slug if lang == 'en' else f'{lang}-{slug}'
+
+
+def _mark() -> str:
+    # The mark is inlined because the card is drawn from a string and has no address to load files from.
+    return f'<img class="mark" alt="" src="data:image/png;base64,{base64.b64encode(MARK.read_bytes()).decode()}">' if MARK.is_file() else ''
+
+
+def _open_block(text: dict, label: str, metric: str, count: int, data: dict) -> str:
+    places = text['places'].format(country=_count(data.get('in_country', 0)), remote=_count(data.get('remote', 0)))
+    return (f'<section class="card"><div class="label">{label}</div><div class="{metric}">{_count(count)}</div>'
+            f'<div class="note">{places}</div></section>')
+
+
+def _salary_block(text: dict, salary: dict | None, compact: bool = False) -> str:
     esc = html.escape
     groups = (salary or {}).get('groups') or []
     if not groups:
-        return '<div class="note-muted">Too few open postings state a salary to show a fair median.</div>'
-    group = groups[0]
-    metric_cls = 'metric-md' if compact else 'metric'
-    return (f'<div class="{metric_cls}">{_count(group["median"])} {esc(group["currency"])}</div>'
-            f'<div class="note">a month, median · middle half {_count(group["p25"])}–{_count(group["p75"])}<br>'
-            f'From {_count(group["count"])} postings in {esc(group["currency"])}</div>')
+        body = f'<div class="note-muted">{text["no_salary"]}</div>'
+    else:
+        group = groups[0]
+        sign = esc(str(CURRENCY_SIGNS.get(group['currency'], group['currency'])))
+        body = (f'<div class="{"metric-md" if compact else "metric"}">{_count(group["median"])} {sign}</div>'
+                f'<div class="note">{text["median"].format(p25=_count(group["p25"]), p75=_count(group["p75"]))}<br>'
+                f'{text["sample"].format(count=_count(group["count"]), currency=sign)}</div>')
+    return f'<section class="card"><div class="label">{text["salary"]}</div>{body}</section>'
 
 
-def _document(title: str, subtitle: str, body: str, path: str, updated: date | str | None) -> str:
+def _bars(label: str, rows: list[tuple[str, float, str]], empty: str = '', wide: bool = False) -> str:
+    """A titled list of bars, each measured against the longest one."""
+    top = max((value for _, value, _ in rows), default=0) or 1
+    items = ''.join(f'<li><b>{html.escape(name)}</b><span class="track"><i style="width:{value / top * 100:.0f}%"></i></span>'
+                    f'<span class="share">{shown}</span></li>' for name, value, shown in rows)
+    body = f'<ul class="skills{" skills-wide" if wide else ""}">{items}</ul>' if items else f'<div class="note-muted">{empty}</div>'
+    return f'<section class="card card-top"><div class="label">{label}</div>{body}</section>'
+
+
+def _document(lang: str, title: str, subtitle: str, body: str, path: str, updated: date | str | None) -> str:
     esc = html.escape
-    stamp = _day(updated)
-    right = f'Updated {esc(stamp)}' if stamp else 'Updated daily'
-    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+    text = TEXT[lang]
+    stamp = _day(updated, lang)
+    right = text['updated'].format(day=esc(stamp)) if stamp else text['daily']
+    address = path if lang == 'en' else f'/{lang}{path}'
+    return (f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">'
             f'<style>{STYLE % {"width": WIDTH, "height": HEIGHT}}</style></head><body>'
-            f'<header><div class="kicker"><span class="dot"></span>CareerFlow · Kazakhstan IT job market</div>'
+            f'<header><div class="kicker">{_mark()}{text["kicker"]}</div>'
             f'<h1>{esc(title)}</h1><p class="subtitle">{esc(subtitle)}</p></header>'
             f'<main>{body}</main>'
-            f'<footer class="footer"><span class="brand">careerflow.live{esc(path)}</span><span>{right}</span></footer>'
+            f'<footer class="footer"><span class="brand">careerflow.live{esc(address)}</span><span>{right}</span></footer>'
             '</body></html>')
 
 
-def juniors_html(data: dict) -> str:
+def home_html(data: dict, lang: str = 'en') -> str:
+    """1200x630 Open Graph HTML card for the home page."""
+    text = TEXT[lang]
+    professions = [(local_name(name, lang), count, _count(count)) for name, count in data['professions'][:PROFESSIONS_SHOWN]]
+    body = (f'<div class="grid-juniors">{_open_block(text, text["open"], "metric", data["open"], data)}'
+            f'{_bars(text["professions"], professions, wide=True)}</div>')
+    return _document(lang, text['home'], text['home_note'], body, '', data.get('updated'))
+
+
+def juniors_html(data: dict, lang: str = 'en') -> str:
     """1200x630 Open Graph HTML card for /juniors."""
-    esc = html.escape
-    open_card = (f'<section class="card"><div class="label">Open for juniors</div>'
-                 f'<div class="metric-md">{_count(data.get("junior", 0))}</div>'
-                 f'<div class="note">{_count(data.get("in_country", 0))} in Kazakhstan · '
-                 f'{_count(data.get("remote", 0))} remote</div></section>')
-    salary_card = f'<section class="card"><div class="label">Stated salary</div>{_salary_block(data.get("salary"), compact=True)}</section>'
-    skills = (data.get('skills') or [])[:SKILLS_SHOWN]
-    top = max((row['share'] for row in skills), default=1) or 1
-    skill_rows = ''.join(
-        f'<li><b>{esc(skill_label(row["skill"]))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
-        f'</i></span><span class="share">{round(row["share"] * 100)}%</span></li>'
-        for row in skills
-    )
-    skills_card = (f'<section class="card card-top"><div class="label">Top skills asked for</div>'
-                   f'{f"<ul class=skills>{skill_rows}</ul>" if skill_rows else "<div class=note-muted>No skill breakdown yet.</div>"}'
-                   '</section>')
-    body = f'<div class="grid-juniors"><div class="stack">{open_card}{salary_card}</div>{skills_card}</div>'
-    return _document('IT vacancies for juniors', 'Entry-level tech jobs open to candidates in Kazakhstan',
-                     body, '/juniors', data.get('updated'))
+    text = TEXT[lang]
+    skills = [(skill_label(row['skill']), row['share'], f'{round(row["share"] * 100)}%') for row in (data.get('skills') or [])[:SKILLS_SHOWN]]
+    body = (f'<div class="grid-juniors"><div class="stack">{_open_block(text, text["open_junior"], "metric-md", data.get("junior", 0), data)}'
+            f'{_salary_block(text, data.get("salary"), compact=True)}</div>{_bars(text["skills"], skills, text["no_skills"])}</div>')
+    return _document(lang, text['juniors'], text['juniors_note'], body, '/juniors', data.get('updated'))
 
 
-def profession_html(profession: str, slug: str, data: dict) -> str:
+def profession_html(profession: str, slug: str, data: dict, lang: str = 'en') -> str:
     """1200x630 Open Graph HTML card for /professions/<slug>."""
-    open_card = (f'<section class="card"><div class="label">Open vacancies</div>'
-                 f'<div class="metric">{_count(data.get("open", 0))}</div>'
-                 f'<div class="note">{_count(data.get("in_country", 0))} in Kazakhstan · '
-                 f'{_count(data.get("remote", 0))} remote</div></section>')
-    salary_card = f'<section class="card"><div class="label">Stated salary</div>{_salary_block(data.get("salary"))}</section>'
-    body = f'<div class="grid-2">{open_card}{salary_card}</div>'
-    return _document(profession, 'Open vacancies and stated salaries for candidates in Kazakhstan',
-                     body, f'/professions/{slug}', data.get('updated'))
+    text = TEXT[lang]
+    body = f'<div class="grid-2">{_open_block(text, text["open"], "metric", data.get("open", 0), data)}{_salary_block(text, data.get("salary"))}</div>'
+    return _document(lang, local_name(profession, lang), text['profession_note'], body, f'/professions/{slug}', data.get('updated'))
 
 
 def latest_open_rows(rows: list[dict]) -> list[dict]:
@@ -143,23 +207,28 @@ def latest_open_rows(rows: list[dict]) -> list[dict]:
 
 
 def build_cards(open_rows: list[dict], country: str = COUNTRY) -> list[tuple[str, str]]:
-    """Build `(slug, html)` pairs for /juniors and every profession page."""
+    """Build `(slug, html)` pairs for the home page, /juniors and every profession page in every language."""
     rows = latest_open_rows(open_rows)
     latest = max((row['last_seen_at'] for row in rows), default=None)
     current = distinct_postings(row for row in rows if latest is not None and is_fresh(row, latest))
     updated = latest.date().isoformat() if latest else None
 
-    cards: list[tuple[str, str]] = [('juniors', juniors_html(junior_market(rows, country)))]
+    def figures(postings: list[dict]) -> dict:
+        in_country = sum(row.get('location_country') == country for row in postings)
+        return {'updated': updated, 'open': len(postings), 'in_country': in_country, 'remote': len(postings) - in_country}
+
+    home = {**figures(current), 'professions': Counter(row['profession'] for row in current if row.get('profession')).most_common()}
+    juniors = junior_market(rows, country)
+    professions = []
     for slug, profession in sorted(PROFESSIONS_BY_SLUG.items()):
-        prof_rows = [row for row in current if row.get('profession') == profession]
-        data = {
-            'updated': updated,
-            'open': len(prof_rows),
-            'in_country': sum(row.get('location_country') == country for row in prof_rows),
-            'remote': sum(row.get('location_country') != country for row in prof_rows),
-            'salary': salary_summary(prof_rows),
-        }
-        cards.append((slug, profession_html(profession, slug, data)))
+        postings = [row for row in current if row.get('profession') == profession]
+        professions.append((slug, profession, {**figures(postings), 'salary': salary_summary(postings)}))
+
+    cards: list[tuple[str, str]] = []
+    for lang in TEXT:
+        cards.append((card_slug(HOME_SLUG, lang), home_html(home, lang)))
+        cards.append((card_slug('juniors', lang), juniors_html(juniors, lang)))
+        cards += [(card_slug(slug, lang), profession_html(profession, slug, data, lang)) for slug, profession, data in professions]
     return cards
 
 

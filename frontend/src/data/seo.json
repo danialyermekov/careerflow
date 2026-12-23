@@ -4,7 +4,8 @@
   "pages": {
     "/": {
       "title": "CareerFlow | Personalized IT Career Recommendations",
-      "description": "See which IT profession fits your skills, judged by the requirements of real vacancies in Kazakhstan and remote ones open to Kazakhstan."
+      "description": "See which IT profession fits your skills, judged by the requirements of real vacancies in Kazakhstan and remote ones open to Kazakhstan.",
+      "image": "https://careerflow.live/og/home.png"
     },
     "/about": {
       "title": "About CareerFlow | How Our Career Recommendations Work",

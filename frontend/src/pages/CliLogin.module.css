@@ -12,18 +12,11 @@
   border-radius: var(--radius-sm);
   background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 1.5rem;
+  font-size: var(--text-metric);
   font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--text);
   width: fit-content;
-}
-
-.codeInputRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
 }
 
 .codeInput {
@@ -36,7 +29,6 @@
 .deviceMeta {
   margin: 0;
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--text-ui);
 }
 
@@ -82,7 +74,6 @@
 }
 
 .deviceDates {
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;

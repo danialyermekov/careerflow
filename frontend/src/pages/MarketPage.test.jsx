@@ -149,10 +149,10 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
   const text = translations[lang].shell.landing
   const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
-  expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645), format(553), format(3092)))
+  expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645)))
   expect(container.textContent).toContain(text.ctaNote)
   expect(container.textContent).toContain(text.sources)
-  expect(container.querySelectorAll('h1 span')).toHaveLength(1)
+  expect(container.querySelector('h1').textContent).toBe(translations[lang].hero.title)
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
 })
 
@@ -192,7 +192,9 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   expect(api.getMarketVacancies).toHaveBeenCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 0, limit: 20 })
   const list = container.querySelector('[aria-labelledby="market-vacancies"]')
   expect(list.textContent).toContain(text.vacanciesCount('21'))
-  const link = list.querySelector('a')
+  // Signing in is asked for once above the list, not in every row.
+  expect(list.querySelectorAll('.signIn')).toHaveLength(1)
+  const link = list.querySelector('ul.jobs a')
   expect(link.getAttribute('href')).toBe('https://example.org/Junior Analyst')
   expect(link.getAttribute('target')).toBe('_blank')
   expect(list.textContent).toContain('Co Junior Analyst')

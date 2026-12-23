@@ -163,7 +163,6 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
 
   const coverage = profession.skillCoverage
   const known = coverage?.known.length ?? 0
-  const percent = coverage?.total ? Math.round(known / coverage.total * 100) : null
   const series = market?.data?.series || []
   const counted = series.filter(point => !point.reconstructed)
   // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
@@ -182,7 +181,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
     <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
       <div className={styles.stat} data-main="true">
         <strong>{coverage ? text.coverageOf(known, coverage.total) : '—'}</strong>
-        <span>{text.keySkills}{percent != null && ` · ${percent}%`}</span>
+        <span>{text.keySkills}</span>
       </div>
       <div className={styles.stat}>
         <strong>{openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
@@ -194,11 +193,12 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       </div>}
       <div className={styles.stat} data-rank-index>
         <div className={styles.rankValueRow}>
-          <strong className={styles.index}>{formatMatchScore(profession.final_score, lang)}</strong>
+          {/* The index is a comparison with the other professions, so the place is what it says; the number is in the dialog. */}
+          <strong>{rank ?? '—'}</strong>
           <button ref={formulaBtnRef} type="button" className={styles.formulaTrigger} aria-haspopup="dialog" aria-expanded={formulaOpen}
             onClick={() => setFormulaOpen(true)}>{text.howCalculated}</button>
         </div>
-        <span>{text.rankIndex}</span>
+        <span>{text.rankPlace(total)}</span>
       </div>
       <div className={styles.chartCell}>
         <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} />
@@ -211,6 +211,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           <h3 id="formula-dialog-title">{text.howCalculated}</h3>
           <button type="button" className={styles.formulaClose} onClick={closeFormula} aria-label={t.results.close}>×</button>
         </header>
+        <p className={styles.formulaIndex}>{text.rankIndex}: <strong>{formatMatchScore(profession.final_score, lang)}</strong></p>
         <p className={styles.note}>{text.rankIndexNote}</p>
         {scoring}
       </div>

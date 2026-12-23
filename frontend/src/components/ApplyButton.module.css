@@ -22,9 +22,8 @@
   border-color: color-mix(in srgb, var(--data-positive) 40%, var(--border));
   background: var(--success-surface);
   color: var(--data-positive-ink);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
-.signIn { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); white-space: nowrap; }
-.signIn:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.signIn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--control-sm); height: var(--control-sm); margin-right: -6px; border-radius: var(--radius-sm); color: var(--text-3); }
+.signIn:hover { background: var(--bg-elevated); color: var(--text); }
 .done:hover { text-decoration: underline; text-underline-offset: 3px; }

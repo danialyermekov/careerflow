@@ -90,8 +90,8 @@ test('live demo calls the real API directly and guides all five steps without an
   expect(skillInput()).toBeNull()
   expect(isDemoSession(result.session_id)).toBe(true)
   expect(window.location.hash).toBe('#results/review-test-session')
-  expect(container.textContent).toContain('90.0 / 100')
   await act(async () => container.querySelector('.formulaTrigger').click())
+  expect(container.querySelector('.formulaIndex').textContent).toContain('90.0 / 100')
   expect(container.textContent).toContain('+85.0')
   expect(container.textContent).not.toContain('Profile match')
   expect(container.textContent).not.toContain('Historical trend')
@@ -210,7 +210,7 @@ test('an empty profile asks for a skill and a skills-only profile is submitted',
 test('profile help has three steps and links to the existing methodology, with definitions shown once', async () => {
   await act(async () => root.render(<App />))
   expect(container.querySelectorAll('#interactive-preview .previewSignals')).toHaveLength(0)
-  expect(container.querySelectorAll('#scoring-engine article')).toHaveLength(2)
+  expect(container.querySelectorAll('#methodology article[data-signal]')).toHaveLength(2)
   await act(async () => button('Create your profile').click())
   const guide = container.querySelector('.guide')
   expect(guide.querySelectorAll('li')).toHaveLength(3)
@@ -221,7 +221,7 @@ test('profile help has three steps and links to the existing methodology, with d
 
 test('editorial landing explains career exploration, four-step flow, profession tracks and scroll-only section navigation', async () => {
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack —\u00A0judged by the requirements of real vacancies')
+  expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack')
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
   expect(container.querySelectorAll('#career-tracks article')).toHaveLength(20)
@@ -347,7 +347,8 @@ test('a direct result URL reloads the saved result through the existing state en
   expect(api.getRecommendationState).toHaveBeenCalledWith('review-test-session')
   expect(container.textContent).toContain('Your recommendation')
   expect(document.title).toBe('Your recommendation — CareerFlow')
-  expect(container.textContent).toContain('90.0 / 100')
+  await act(async () => container.querySelector('.formulaTrigger').click())
+  expect(container.querySelector('.formulaIndex').textContent).toContain('90.0 / 100')
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
 

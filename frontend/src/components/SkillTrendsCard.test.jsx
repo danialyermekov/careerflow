@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import SkillTrendsCard, { skillColor } from './SkillTrendsCard'
+import SkillTrendsCard from './SkillTrendsCard'
 
 jest.mock('../utils/api')
 
@@ -69,14 +69,24 @@ test('renders sparklines with screen-reader summary and switches to multi-skill 
   expect(container.querySelectorAll('svg path').length).toBe(5)
   expect(pill('Linux').disabled).toBe(true)
 
-  // Colors stay fixed per skill independent of order.
-  expect(skillColor('python')).toBe(skillColor('Python'))
-  const pathsBefore = [...container.querySelectorAll('svg path')].map(p => p.getAttribute('stroke'))
+  // Every line has its own colour, and a skill keeps it while others come and go.
+  const slots = () => Object.fromEntries([...container.querySelectorAll('.skillPill')]
+    .filter(btn => btn.getAttribute('aria-pressed') === 'true').map(btn => [btn.textContent, btn.querySelector('.swatch').dataset.slot]))
+  const before = slots()
+  expect(new Set(Object.values(before)).size).toBe(5)
   await act(async () => pill('Python').click())
-  await act(async () => pill('Python').click())
-  const pythonPath = [...container.querySelectorAll('svg path')].find(p => p.getAttribute('stroke') === skillColor('python'))
-  expect(pythonPath).toBeTruthy()
-  expect(pathsBefore).toContain(skillColor('python'))
+  await act(async () => pill('Linux').click())
+  expect(slots()).toEqual({ SQL: before.SQL, Git: before.Git, Docker: before.Docker, AWS: before.AWS, Linux: before.Python })
+  expect([...container.querySelectorAll('svg path')].map(path => path.dataset.slot).sort()).toEqual(['0', '1', '2', '3', '4'])
+})
+
+test('a one-point move stays grey and small, a real one is coloured and named', async () => {
+  api.getMarketSkillsHistory.mockResolvedValue(SAMPLE_HISTORY)
+  await render(<SkillTrendsCard title="Skills" skills={SAMPLE_SKILLS} days={30} />, 'en')
+  const trends = Object.fromEntries([...container.querySelectorAll('tbody tr')]
+    .map(row => [row.querySelector('th').textContent, row.querySelector('polyline').dataset.trend]))
+  expect(trends).toEqual({ Python: 'up', SQL: undefined, Git: 'down', Docker: undefined, AWS: undefined, Linux: undefined })
+  expect(container.textContent).toContain('+4 pp')
 })
 
 test('tapping a sparkline opens Trend mode focused on that skill', async () => {

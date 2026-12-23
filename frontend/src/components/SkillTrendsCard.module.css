@@ -30,13 +30,16 @@
 }
 .sparkLine {
   fill: none;
-  stroke: var(--data-positive);
+  stroke: var(--text-3);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.sparkLineDown { stroke: var(--warning); }
-.sparkLineFlat { stroke: var(--text-3); }
+.sparkLine[data-trend="up"] { stroke: var(--data-positive); }
+.sparkLine[data-trend="down"] { stroke: var(--warning); }
+.sparkChange { min-width: 8.5ch; color: var(--text-3); font-size: var(--text-caption); text-align: right; font-variant-numeric: tabular-nums; }
+.sparkChange[data-trend="up"] { color: var(--data-positive-ink); }
+.sparkChange[data-trend="down"] { color: var(--warning); }
 .srOnly {
   position: absolute;
   width: 1px;
@@ -64,7 +67,6 @@
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
   cursor: pointer;
   transition: border-color var(--transition), background var(--transition), color var(--transition);
@@ -86,15 +88,27 @@
 .swatch {
   width: 8px;
   height: 8px;
+  border: 1.5px solid var(--border-hover);
   border-radius: 50%;
   flex-shrink: 0;
 }
+.swatch[data-slot] { border-color: var(--series); background: var(--series); }
+/* Five colours that stay apart for colour-blind readers too, chosen for each theme's panel. */
+[data-slot="0"] { --series: #4390EE; }
+[data-slot="1"] { --series: #893A0E; }
+[data-slot="2"] { --series: #529420; }
+[data-slot="3"] { --series: #6928B0; }
+[data-slot="4"] { --series: #E46894; }
+:global([data-theme="dark"]) [data-slot="0"] { --series: #3BC5AF; }
+:global([data-theme="dark"]) [data-slot="1"] { --series: #FD874F; }
+:global([data-theme="dark"]) [data-slot="2"] { --series: #CC70F2; }
+:global([data-theme="dark"]) [data-slot="3"] { --series: #0961BB; }
+:global([data-theme="dark"]) [data-slot="4"] { --series: #5B6C00; }
 .readoutBar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -110,7 +124,7 @@
 }
 .frame {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: stretch;
 }
@@ -118,9 +132,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 4px 0 22px;
+  padding: 2px 0 22px;
   color: var(--text-3);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -128,29 +141,30 @@
 .plotCol { min-width: 0; }
 .plot {
   position: relative;
-  height: 148px;
+  height: 220px;
 }
 .plot svg {
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
-  outline: none;
 }
+.plot svg:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: 4px; }
+.ends { position: relative; height: 220px; max-width: 150px; color: var(--text-2); font-size: var(--text-micro); line-height: 1.2; }
+.widest { visibility: hidden; white-space: nowrap; }
+.end { position: absolute; left: 0; max-width: 100%; overflow: hidden; transform: translateY(-50%); text-overflow: ellipsis; white-space: nowrap; }
 .grid {
-  stroke: var(--border-subtle);
+  stroke: var(--chart-grid);
   stroke-width: 1;
-  stroke-dasharray: 2 3;
 }
 .base {
-  stroke: var(--border);
+  stroke: var(--border-control);
   stroke-width: 1;
 }
 .noteLine {
-  stroke: var(--warning);
+  stroke: var(--border-hover);
   stroke-width: 1;
-  stroke-dasharray: 3 3;
-  opacity: 0.65;
+  stroke-dasharray: 2 4;
 }
 .cursor {
   stroke: var(--border-hover);
@@ -158,6 +172,7 @@
 }
 .seriesLine {
   fill: none;
+  stroke: var(--series);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -167,7 +182,6 @@
   justify-content: space-between;
   margin-top: 6px;
   color: var(--text-3);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
 .notes {
@@ -181,12 +195,14 @@
   line-height: var(--leading-ui);
 }
 .noteDay {
-  color: var(--warning);
-  font-family: var(--font-mono);
-  font-weight: 600;
+  color: var(--text-2);
   margin-right: 6px;
 }
 @media (max-width: 640px) {
   .sparkSvg { width: 52px; height: 18px; }
-  .plot { height: 132px; }
+  .sparkChange { display: none; }
+  .plot { height: 176px; }
+  /* The colours above the chart name the lines. */
+  .ends { display: none; }
+  .frame { grid-template-columns: auto minmax(0, 1fr); }
 }

@@ -10,6 +10,8 @@ import { skillLabel } from '../components/VacancyMatches'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
 import { MARKET_COUNTRIES, initialCountry, marketText as textFor } from '../data/marketText'
+import ShareBar, { ShareScale } from '../components/ShareBar'
+import { shareLimit } from '../utils/chartScale'
 import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -27,17 +29,11 @@ function Rows({ rows, limit, more, children }) {
   </>
 }
 
-const percent = share => `${Math.round(share * 100)}%`
 const MODES = ['', '1-3']
 
 function initialExperience() {
   if (typeof window === 'undefined') return ''
   return new URLSearchParams(window.location.search).get('experience') === '1-3' ? '1-3' : ''
-}
-
-// `scale` stretches small shares so the bars can be compared; the number shows the real share.
-function ShareCell({ share, scale = 1 }) {
-  return <td className={styles.shareCell}><span className={styles.bar} aria-hidden="true"><i style={{ width: percent(Math.min(share / scale, 1)) }} /></span>{percent(share)}</td>
 }
 
 // Entry-level view of the market: how many vacancies a junior can apply to, where entry is easier and what they ask for.
@@ -60,6 +56,8 @@ export default function JuniorsPage() {
     track('market_filtered', 'juniors', `country:${value}`)
   }
   const data = market.status === 'done' ? market.data : null
+  const professionLimit = shareLimit((data?.professions || []).map(row => row.share))
+  const skillLimit = shareLimit((data?.skills || []).map(row => row.share))
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
   const setExperience = value => {
@@ -105,11 +103,11 @@ export default function JuniorsPage() {
         <section className={styles.card} aria-labelledby="juniors-professions">
           <h2 id="juniors-professions">{text.professionsTitle}</h2>
           {data.professions.length ? <Rows rows={data.professions} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
-            <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share}</th></tr></thead>
+            <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share} <ShareScale limit={professionLimit} /></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'RU' ? '?country=ru' : ''}`}>{name(row.profession)}</a></th>
               <td>{count(row.junior)}</td>
-              <ShareCell share={row.share} scale={data.professions[0].share} />
+              <td><ShareBar share={row.share} limit={professionLimit} /></td>
             </tr>)}</tbody>
           </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
           <p className={styles.muted}>{text.professionsNote}</p>
@@ -117,10 +115,10 @@ export default function JuniorsPage() {
         <section className={styles.card} aria-labelledby="juniors-skills">
           <h2 id="juniors-skills">{text.skillsTitle}</h2>
           {data.skills.length ? <Rows rows={data.skills} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
-            <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share}</th></tr></thead>
+            <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share} <ShareScale limit={skillLimit} /></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.skill}>
               <th scope="row">{skillLabel(row.skill)}</th>
-              <ShareCell share={row.share} scale={data.skills[0].share} />
+              <td><ShareBar share={row.share} limit={skillLimit} /></td>
             </tr>)}</tbody>
           </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
         </section>

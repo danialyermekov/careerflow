@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { axisTicks } from '../utils/chartScale'
 import { KK_MONTHS_LONG, KK_MONTHS_SHORT, formatNumber } from '../utils/scoring'
 import styles from './MarketChart.module.css'
 
 const WIDTH = 360
-const HEIGHT = 104
+const HEIGHT = 200
 const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 
 export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }) => {
@@ -25,20 +26,17 @@ const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalay
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 // `notes` mark days when counts jump for a reason other than the market (a new source, new counting rules).
 // With `parts` ([{ key, label }], bottom first) the chart stacks point[key] of each part up to `open`, from zero, and a
-// legend gives every part's number for the day shown. `detail` replaces the note on how the history was counted.
-export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '' }) {
+// legend gives every part's number for the day shown. `detail` replaces the note on how the history was counted;
+// `controls` stand in the header beside the day's number.
+export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '', controls = null }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
-  if (!series?.length) return <figure className={styles.chart}><figcaption>{title}</figcaption><p className={styles.empty}>{text.chartEmpty}</p></figure>
+  if (!series?.length) return <figure className={styles.chart}><figcaption>{title}{controls}</figcaption><p className={styles.empty}>{text.chartEmpty}</p></figure>
   const values = series.map(point => point.open)
-  const max = Math.max(...values)
-  const min = parts ? 0 : Math.min(...values)
-  // Small margin so flat or gently sloping lines stay proportional, mirroring CLI charts.py.
-  const low = max > min ? Math.max(0, Math.floor(min * 0.94)) : Math.max(0, min - 5)
-  const high = parts ? Math.max(1, max) : max > min ? Math.max(low + 1, Math.ceil(max * 1.04)) : max + 5
-  const span = high - low || 1
-  const mid = Math.round((max + min) / 2)
+  const ticks = axisTicks(Math.min(...values), Math.max(...values), { zero: !!parts })
+  const low = ticks[0]
+  const span = ticks[ticks.length - 1] - low
   const x = index => series.length === 1 ? WIDTH / 2 : PAD.left + index * (WIDTH - PAD.left - PAD.right) / (series.length - 1)
   const y = value => PAD.top + (1 - (value - low) / span) * (HEIGHT - PAD.top - PAD.bottom)
   const path = points => points.map(([index, value], order) => `${order ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
@@ -78,7 +76,6 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const midDay = series.length >= 3 ? formatDay(series[Math.floor(series.length / 2)].day, lang, { day: 'numeric', month: 'short' }) : null
   const lastDay = formatDay(last.day, lang, { day: 'numeric', month: 'short' })
   const yTop = PAD.top
-  const yMid = (PAD.top + (HEIGHT - PAD.bottom)) / 2
   const yBot = HEIGHT - PAD.bottom
   const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
@@ -89,12 +86,13 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
       <figcaption>
         <span className={styles.title}>{title}</span>
         <strong className={styles.readout} aria-live="polite">{text.chartPoint(formatDay(point.day, lang, { day: 'numeric', month: 'short' }), formatCount(point.open, lang))}</strong>
+        {controls}
       </figcaption>
       <div className={styles.frame}>
         <div className={styles.yAxis} aria-hidden="true">
-          <span>{formatCount(max, lang)}</span>
-          <span>{formatCount(mid, lang)}</span>
-          <span>{formatCount(min, lang)}</span>
+          {/* The widest number holds the width of the column; the marks stand at their lines. */}
+          <span className={styles.widest}>{formatCount(ticks[ticks.length - 1], lang)}</span>
+          {ticks.map(tick => <span key={tick} className={styles.tick} style={{ top: `${y(tick) / HEIGHT * 100}%` }}>{formatCount(tick, lang)}</span>)}
         </div>
         <div className={styles.plotCol}>
           <div className={styles.plot}>
@@ -102,11 +100,11 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
               aria-label={`${title}. ${series.map(item => [text.chartPoint(formatDay(item.day, lang), item.open),
                 ...(parts || []).map(part => `${part.label} ${item[part.key]}`)].join(', ')).join('; ')}`}
               onMouseMove={pick} onMouseLeave={() => setActive(null)} onKeyDown={onKey} onBlur={() => setActive(null)}>
-              <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yTop} y2={yTop} vectorEffect="non-scaling-stroke" />
-              <line className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={yMid} y2={yMid} vectorEffect="non-scaling-stroke" />
+              {ticks.slice(1).map(tick => <line key={tick} className={styles.grid} x1={PAD.left} x2={WIDTH - PAD.right} y1={y(tick)} y2={y(tick)} vectorEffect="non-scaling-stroke" />)}
               <line className={styles.base} x1={PAD.left} x2={WIDTH - PAD.right} y1={yBot} y2={yBot} vectorEffect="non-scaling-stroke" />
               {bands.map(band => <path key={band.key} className={`${styles.band} ${styles[band.key]}`} d={band.d} vectorEffect="non-scaling-stroke" />)}
-              {!parts && counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
+              {/* A filled area reads as an amount, so it needs an axis from zero. */}
+              {!parts && low === 0 && counted.length > 1 && <path className={styles.area} d={areaPath(counted)} />}
               {!parts && rebuilt.length > 1 && <path className={styles.rebuilt} d={path(rebuilt)} vectorEffect="non-scaling-stroke" />}
               {!parts && counted.length > 1 && <path className={styles.line} d={path(counted)} vectorEffect="non-scaling-stroke" />}
               {marks.map(note => <line key={`${note.day}-${note.kind}-${note.source}`} className={styles.noteLine}

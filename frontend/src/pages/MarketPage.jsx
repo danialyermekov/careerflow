@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { track } from '../utils/usage'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
@@ -60,7 +60,12 @@ export default function MarketPage() {
   // The whole unfiltered market is already loaded for the profession list; other views load on their own.
   const selected = useMarket(profession || filtered ? profession : null, days, { place, level, ...market })
   const current = profession || filtered ? selected : overall
-  const data = current.status === 'done' ? current.data : null
+  // While another period loads, the old numbers stay: the period buttons are part of the chart.
+  const view = [country, profession, place, level].join('|')
+  const kept = useRef(null)
+  if (current.status === 'done') kept.current = { view, data: current.data }
+  const changingPeriod = current.status === 'loading' && kept.current?.view === view
+  const data = current.status === 'done' ? current.data : changingPeriod ? kept.current.data : null
   const setFilter = (name, value) => {
     const query = new URLSearchParams(window.location.search)
     if (value) query.set(name, value)
@@ -113,15 +118,11 @@ export default function MarketPage() {
       <div className={styles.filter}><span>{text.level}</span>
         <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
           onChange={value => setFilter('level', value)} /></div>
-      {!fewDays && <div className={styles.filter}><span>{text.period}</span>
-        <div className={styles.periods} role="group" aria-label={text.period}>
-          {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
-        </div></div>}
     </div>
     {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={level === 'junior-1-3' ? '/juniors?experience=1-3' : '/juniors'}>{t.shell.juniorsPage.title} →</a></p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
-    {current.status === 'loading' && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
+    {current.status === 'loading' && !changingPeriod && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
 
     {data && filtered && !data.snapshot.open && <p className={styles.card}>{text.emptyFiltered}</p>}
     {data && <>
@@ -131,8 +132,11 @@ export default function MarketPage() {
         <div data-muted={place === 'country' || undefined}><dt>{text.remote}</dt><dd>{count(data.snapshot.remote)}</dd></div>
       </dl>
       {data.updated && <p className={styles.muted}>{text.statsBase(count(data.snapshot.open), formatDay(String(data.updated).slice(0, 10), lang))}</p>}
-      <section className={styles.card}>
-        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes} />
+      <section className={styles.card} aria-busy={changingPeriod || undefined}>
+        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes}
+          controls={!fewDays && <div className={styles.periods} role="group" aria-label={text.period}>
+            {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
+          </div>} />
       </section>
       {shortHistory && <p className={styles.muted}>{text.shortHistory(formatDay(comparedFrom, lang))}</p>}
 
@@ -168,8 +172,8 @@ export default function MarketPage() {
       </div>
     </>}
     {/* These load by themselves: the daily numbers above do not hold them up or take them away. */}
-    <HiringCompanies profession={profession || null} place={place} level={level} country={country} onSelectCompany={selectCompany} />
     <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
+    <HiringCompanies profession={profession || null} place={place} level={level} country={country} onSelectCompany={selectCompany} />
     {profession && <TelegramFollow profession={profession} country={country} />}
     <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>

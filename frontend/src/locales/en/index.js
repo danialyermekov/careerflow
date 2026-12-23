@@ -114,7 +114,6 @@ export default {
       ['Career ranking', 'Combine skill fit and vacancy share to rank every profession with enough current vacancies.'],
       ['Learning roadmap', 'Inspect missing skills and find courses for your next steps.'],
     ],
-    inspectTitle: 'Recommendations you can inspect', inspectIntro: 'The ranking comes from current vacancy data and a weighted scoring rule. An LLM does not choose your career.',
     signals: [['Skill fit', 'How much of the skills a profession’s current vacancies ask for you already cover, and how many of your skills that profession uses.'], ['Demand share', 'The profession’s share of the vacancies collected in the last 30 days; the square root keeps one broad profession from outweighing skills.']],
     inspectNote: 'Results show the actual weights, normalized signals and points contributed to the match score. This score ranks directions; it is not a probability of career success.',
     dataTitle: 'Data and methodology', jobsTitle: 'Job-posting data', jobsText: 'CareerFlow collects tech vacancies open to candidates in Kazakhstan every day from hh.kz, freehire.me, Himalayas and Remote OK, and reads the required skills from each posting. Professions, their skill profiles and demand shares come from the vacancies seen in the last 30 days.',
@@ -176,7 +175,7 @@ export default {
   hero: {
     badge: "IT career direction",
     title: 'Which IT profession fits your stack',
-    titleStart: 'Which IT profession fits your stack ', titleEnd: '—\u00A0judged by the requirements of real vacancies',
+    title: 'Which IT profession fits your stack',
     subtitle: 'Compare your profile with IT professions from current vacancies, inspect the ranking signals, and explore a learning roadmap.',
     recommendationAccess: 'No account or AI key required for recommendations', guestNote: 'Guest results are temporary: they expire after two hours or a server restart.',
     methodology: 'Explore methodology',

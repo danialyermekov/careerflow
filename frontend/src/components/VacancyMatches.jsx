@@ -6,6 +6,8 @@ import { useVacancyMatches } from '../utils/useMarketData'
 import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
 import ApplyButton from './ApplyButton'
+import { useAuth } from '../context/AuthContext'
+import { rememberReturn } from '../utils/authReturn'
 import styles from './VacancyMatches.module.css'
 
 export const PAGE_SIZE = 10
@@ -56,11 +58,11 @@ export function salaryText(job, lang, t) {
   if (!job.salary_min && !job.salary_max) return null
   const format = value => {
     try {
-      return new Intl.NumberFormat(lang === 'kk' ? 'kk-KZ' : lang, { style: 'currency', currency: job.salary_currency || 'USD', maximumFractionDigits: 0 }).format(value)
+      return new Intl.NumberFormat(lang === 'kk' ? 'kk-KZ' : lang, { style: 'currency', currency: job.salary_currency || 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(value)
     } catch { return `${value} ${job.salary_currency || ''}`.trim() }
   }
   const range = job.salary_min && job.salary_max && job.salary_min !== job.salary_max
-    ? `${format(job.salary_min)}–${format(job.salary_max)}` : format(job.salary_min || job.salary_max)
+    ? `${format(job.salary_min)} – ${format(job.salary_max)}` : format(job.salary_min || job.salary_max)
   const period = { annual: t.perYear, year: t.perYear, month: t.perMonth, monthly: t.perMonth, hour: t.perHour, hourly: t.perHour }[job.salary_period] || ''
   return `${range}${period}`
 }
@@ -114,6 +116,7 @@ function pageItems(current, total) {
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
 export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
   const { lang, t } = useApp()
+  const { user } = useAuth()
   const text = t.vacancies
   const ftext = text.filters
   const pagText = t.shell.vacanciesPagination
@@ -223,7 +226,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
-      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}</p>
+      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!user && <> <a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
       <div className={styles.filters}>
         <input
           type="search"

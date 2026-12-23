@@ -49,11 +49,14 @@ const TEXT = {
   },
 }
 
-// { title, description } of a public route (from seo.json) in `lang`; `t` is that language's translations.
+// The link preview of a route in a language: '/og/juniors.png' is English, '/og/ru-juniors.png' its Russian version.
+const localizedImage = (image, lang) => image && lang !== 'en' ? image.replace('/og/', `/og/${lang}-`) : image
+
+// { title, description, image } of a public route (from seo.json) in `lang`; `t` is that language's translations.
 export function pageMetadata(route, lang, t) {
   const english = seo.pages[route]
   if (!english) return null
-  if (lang === 'en' || !TEXT[lang]) return { title: english.title, description: english.description }
+  if (lang === 'en' || !TEXT[lang]) return { title: english.title, description: english.description, image: english.image }
   const text = TEXT[lang]
   const page = route.slice(1)
   let pair
@@ -69,7 +72,7 @@ export function pageMetadata(route, lang, t) {
     // Legal and contact pages have no intro of their own; their title keeps the description unique.
     pair = [title, descriptions[page] || `${title}. ${t.product.whatText}`]
   }
-  return { title: pair[0] + BRAND, description: pair[1] }
+  return { title: pair[0] + BRAND, description: pair[1], image: localizedImage(english.image, lang) }
 }
 
 // <link rel="alternate" hreflang> targets for a public route: every language plus x-default (English).

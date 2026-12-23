@@ -44,11 +44,9 @@
   display: block;
   margin-bottom: 2px;
   font-family: var(--font-sans);
-  font-size: var(--text-micro);
+  font-size: var(--text-caption);
   font-weight: 600;
   line-height: var(--leading-ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .footLink {
@@ -89,7 +87,6 @@
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-3);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
   font-weight: 600;
   cursor: pointer;
@@ -123,7 +120,7 @@
 .crumbs { min-width: 0; flex: 1; }
 .crumbs ol { display: flex; align-items: center; gap: 8px; list-style: none; min-width: 0; font-size: var(--text-ui); color: var(--text-3); white-space: nowrap; }
 .crumbs li { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
-.crumbs li + li::before { content: '/'; margin-right: 8px; color: var(--border-hover); font-family: var(--font-mono); }
+.crumbs li + li::before { content: '/'; margin-right: 8px; color: var(--border-hover); }
 .crumbs li[aria-current="page"] { flex-shrink: 0; max-width: 100%; color: var(--text); font-weight: 600; }
 .crumbs a, .crumbs button { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; cursor: pointer; }
 .crumbs a:hover, .crumbs button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
