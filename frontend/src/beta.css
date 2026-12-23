@@ -30,6 +30,7 @@
 .productPage p { margin: 6px 0; font-size: var(--text-body); color: var(--text-2); line-height: var(--leading-body); }
 .productPage p:last-child { margin-bottom: 0; }
 .productPage a { overflow-wrap: anywhere; }
+.productPage p a { padding: 3px 0; }
 .productPage ul, .productPage ol { padding-left: 20px; margin: 8px 0; color: var(--text-2); font-size: var(--text-body); }
 .productPage li { margin: 6px 0; line-height: var(--leading-body); }
 .publicHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
@@ -70,7 +71,7 @@
 .dialogHeading h2 { margin: 0; font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); }
 .feedbackDialog .betaCard { padding: 0; border: 0; background: none; }
 .feedbackDialog .betaCard > h2 { display: none; }
-.betaCard .consentField { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: var(--text-caption); color: var(--text-2); }
+.betaCard .consentField { min-height: 24px; display: flex; align-items: flex-start; gap: 10px; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: var(--text-caption); color: var(--text-2); }
 .betaCard .consentField input { width: 16px; min-height: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; accent-color: var(--text); }
 .technologyList { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding-left: 0 !important; margin: 10px 0 0 !important; }
 .technologyList li { margin: 0 !important; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-2); font-size: var(--text-caption); }

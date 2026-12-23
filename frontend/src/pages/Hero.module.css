@@ -2,7 +2,7 @@
 .landing { padding-top: var(--bar-height); }
 .container { width: min(var(--content-width), 100%); margin: 0 auto; padding-inline: var(--gutter); }
 .note { max-width: var(--measure); color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); }
-.textLink { color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 4px; }
+.textLink { padding: 3px 0; color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 4px; }
 .textLink:hover { text-decoration-color: currentColor; }
 .marketLinks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
 

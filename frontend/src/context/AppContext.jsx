@@ -12,6 +12,13 @@ const safeSave = (key, val) => {
   try { localStorage.setItem(key, val) } catch {}
 }
 
+// The saved choice, then the system's. public/index.html decides the same way before the first paint.
+const firstTheme = () => {
+  const saved = safeGet('theme', '')
+  if (saved === 'light' || saved === 'dark') return saved
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)')?.matches ? 'light' : 'dark'
+}
+
 export function AppProvider({ children, initialLanguage }) {
   // Only public metadata enters React context; the secret stays in module memory.
   const [llmProvider, setLLMProvider] = useState(() => getLLMSettings()?.provider || null)
@@ -22,14 +29,13 @@ export function AppProvider({ children, initialLanguage }) {
       window.removeEventListener(LLM_SETTINGS_EVENT, refresh)
     }
   }, [])
-  const [theme, setTheme] = useState(() => safeGet('theme', 'dark') === 'light' ? 'light' : 'dark')
+  const [theme, setTheme] = useState(firstTheme)
   const [lang,  setLang]  = useState(() => initialLanguage || firstLanguage())
   const wanted = useRef(lang)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0A0A0B' : '#FAFAFA')
-    safeSave('theme', theme)
   }, [theme])
 
   useEffect(() => {
@@ -37,7 +43,12 @@ export function AppProvider({ children, initialLanguage }) {
     safeSave('lang', lang)
   }, [lang])
 
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark')
+  // Only a choice is saved: until there is one, every visit starts with the system's theme.
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    safeSave('theme', next)
+    setTheme(next)
+  }
   // The page keeps its language until the other one has loaded.
   const setLanguage = next => {
     if (!LANGS.includes(next)) return

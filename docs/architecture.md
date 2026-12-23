@@ -1,93 +1,53 @@
-# CareerFlow backend architecture
+# CareerFlow architecture
 
-## Layout and responsibilities
+One FastAPI process serves the API and the built React app from the same origin. Scheduled GitHub Actions jobs fill the database; the web server mostly reads it. A separate repository, [careerflow-cli](https://github.com/danialyermekov/careerflow-cli), is a client of the public API.
 
 ```text
-backend/
-  main.py                       create_app() and stable main:app entrypoint
-  api/
-    auth.py                     HTTP identity dependencies and Supabase verification
-    dependencies.py             per-app runtime and BYOK credential dependencies
-    errors.py                   existing public error envelopes
-    routes/
-      recommendations.py        recommendation, resume, courses, history and progress
-      ai.py                     preview, BYOK, SSE and binary audio endpoints
-      community.py              accounts, consented feedback, votes and public roadmap
-      site.py                   health/readiness, canonical/SEO rules, React assets
-    schemas/
-      requests.py               input validation, unchanged public field names
-      responses.py              explicit public output contracts and nested DTOs
-  application/
-    recommendations.py          model/skill/demand/ranking/roadmap orchestration
-    runtime.py                  lazy per-app resources; no models loaded at import
-    ai_trial.py                 preview context privacy and provider orchestration
-  domain/
-    ranking.py                  weights, normalization, rounding and stable ranking
-    roadmap.py                  skill gaps, category limits, framework compatibility
-    skills_taxonomy.py          canonical skill names and language inference
-    chat_policy.py              deterministic career-topic guard
-  infrastructure/
-    database.py                 SQLAlchemy Core tables and transactional persistence
-    guest_sessions.py           temporary owned state, TTL and bounded capacity
-    ai_trial_store.py           serialized preview allocations/budgets and leases
-    llm.py                      credential-scoped Claude/Gemini provider clients
-    resume_parser.py            PDF/TXT decoding and deterministic skill extraction
-    ml/
-      artifacts.py              disk loading and historical demand preparation
-      features.py               demand time-series transformations
-      demand.py                 inference and weekly score cache
-      skill_matcher.py          TF-IDF/cosine scoring and ranked user skills
-      course_finder.py           catalog preparation, filtering and course ranking
-      profile_preparation.py    offline profession-profile construction
-  core/
-    settings.py                 typed environment/.env configuration
-    config.py                   derived artifact/data paths
-    errors.py                   transport-independent public service failures
-    logging.py                  safe operational failure logging
-    security.py                 existing public body/rate limits
-  migrations/                   unchanged Alembic revision history
-  models/ and data/              existing artifacts, historical snapshots and catalog
-  tests/                        unit, API, golden-output and opt-in PostgreSQL tests
-ml/                             separate research environments and notebooks
-frontend/                       unchanged React application and API client
+ hh.kz · hh.ru · freehire · Himalayas · Remote OK            Google / GitHub sign-in
+            │ nightly                                               │
+   GitHub Actions ── ingestion/ ──► Postgres (Supabase) ◄── application/ ◄── api/ ◄── browser, CLI, MCP clients
+            │ weekly / daily              ▲                         │
+            └── Telegram digest, reminders, courses        Gemini / Claude (optional)
 ```
 
-## Dependency direction
+## Layers of the backend
 
-`main` composes HTTP routers and dependencies. HTTP endpoints validate transport DTOs and resolve identity/resources; application code orchestrates plain-data operations; infrastructure loads artifacts, accesses storage and invokes providers. Domain code depends only on the standard library and the domain taxonomy. No ORM, HTTP request, Pydantic DTO or disk-loading code lives in domain ranking/roadmap rules.
+| Folder | What lives there | May import |
+| --- | --- | --- |
+| `api/` | Routes, request and response models, identity, error envelopes | `application`, `infrastructure`, `core` |
+| `application/` | Use cases: ranking, market views, profession pages, learning plans, applications, Telegram bot, MCP tools | `domain`, `infrastructure`, `core` |
+| `domain/` | Rules without I/O: ranking weights, skill names and synonyms, cities and levels, chat topics | the standard library |
+| `infrastructure/` | Tables and queries (`database.py`), guest sessions, model providers, resume parsing, artifact loading | `core`, `domain`, the skill patterns of `ingestion/classify.py` |
+| `ingestion/` | Collectors, the rules that classify a posting, daily snapshots, courses, digest and link cards | `domain`, `infrastructure`, `application` |
+| `core/` | Settings, request limits, logging, public errors | nothing above it |
 
-Concrete dependencies are deliberate: there is one persistence implementation, so no repository interface, model registry or feature store is introduced. SQLAlchemy Core transaction semantics and private `careerflow` schema remain unchanged. Small authenticated storage operations can call persistence directly from a router; recommendation computation is isolated behind the application use case.
+`main.py` composes them. The table is a convention, no test enforces it. There is one persistence implementation, so there are no repository interfaces.
 
-## Request flows
+## Where the numbers come from
 
-1. **Recommendation:** body/rate guard → `StudentProfile` and optional Auth/guest credential → `RecommendationService.recommend(profile)` → lazy matcher/demand/catalog → domain ranking → roadmap/courses and context → owned guest storage or transactional private history → `RecommendationResponse`. `_formData`, all score dictionaries and roadmap nesting remain unchanged.
-2. **History/progress:** identity dependency → owner-scoped persistence or guest state → response DTO. Existing camelCase progress names and absent optional `persistent` markers are preserved; empty progress and arbitrary JSON preferences are opaque transport data.
-3. **BYOK:** header validation without echoing secret values → owned session context → domain topic policy → request-scoped provider client → JSON or original SSE events plus `[DONE]`. Provider errors remain sanitized `{detail: {code, message}}`.
-4. **Preview:** owned session → PostgreSQL budget/reservation → whitelisted context → Gemini → finalize or refund the reservation. Existing lifetime allowance, IP limits and concurrent leases remain intact.
-5. **Resume:** binary body → PDF/TXT extraction → deterministic rules → explicit resume response. No model or external AI request is required.
+1. **Collection** (`ingestion/run.py`, nightly). Each source maps its API to one `Vacancy` shape (`record.py`). `classify.py` takes the profession from the title by rules and skills from the text with a pattern dictionary; `eligibility.py` decides whether a posting of another market is open to the reader's country. A vacancy no source lists any more is removed 90 days later.
+2. **Snapshots** (`history.py`, `analytics.py`). Open and new counts per day, profession and skill, salaries, formats and employers go to daily and weekly tables, which outlive the postings.
+3. **Market views** (`market_history.py`, `market_vacancies.py`, `junior_market.py`, `market_analytics.py`). Built from those tables and cached in memory. `data_version.py` drops the caches when the collector writes something new, not on a timer.
+4. **Ranking** (`recommendations.py`, `domain/ranking.py`). A profession with at least 25 current vacancies is scored by skill fit (0.85) and the square root of its share of vacancies (0.15). The older route through model artifacts in `backend/models` answers only while there is no collected data. [ranking-evaluation.md](ranking-evaluation.md) says how the ranking was checked.
 
-## Configuration and startup
+## Requests worth knowing
 
-Install with `uv sync --locked --extra dev`; create `.env` from the example only if absent. `core.settings.Settings` uses typed Pydantic settings. Inherited environment values take precedence over `.env`, including interpolation, with no process-environment mutation. Public frontend-key fallback and legacy server-key aliases are retained; BYOK never uses server keys. Secrets are hidden in settings representations.
+- **Recommendation:** profile → `RecommendationService` → market profiles → ranking, missing skills, courses → a guest session in memory, or history in Postgres for a signed-in user.
+- **Assistant:** the owner's own key goes straight to the provider and is never stored. The free preview reserves its allowance in Postgres first and returns it if the provider fails. Model names are in `core/settings.py`.
+- **Pages:** `api/routes/site.py` serves HTML built in advance for each public address and language and writes the current numbers into it (`seo_summary.py`), so a page is readable before JavaScript runs.
+- **MCP:** `/mcp` answers with the tools of `application/mcp_service.py`, all read-only and without sign-in.
 
-Paths default to the source deployment's `backend/models`, `backend/data` and `frontend/build`; override `MODELS_DIR`, `DATA_DIR` and `FRONTEND_BUILD_DIR` for a wheel-only installation. Artifacts are intentionally not bundled in the Python wheel. Run `uv run --locked python -m uvicorn main:app --host 127.0.0.1 --port 8000`. Docker's existing `main:app`, locked install, copied artifacts and frontend locations remain valid. Alembic imports `infrastructure.database`; startup never creates or migrates tables.
+## Limits to keep in mind
 
-Importing the app creates routing/configuration objects but loads no ML artifacts and opens no database connection. `Runtime` serializes first loading and caches resources per app. `/health` remains independent of database/ML; `/ready` still checks storage and Auth configuration. Required database/Auth configuration is checked at the point of use, allowing guest-only local operation as before.
+- **One process.** Guest sessions, rate limits and market caches live in memory, so a second worker or replica would split them.
+- **512 MB** on the free Render plan. Heavy libraries are imported when first needed; `WARM_UP_ON_START=true` loads what the first visitor would wait for in a background thread.
+- **Database connections** come from a small pool with timeouts (`use_web_limits`), because the Supabase session pooler has few places.
+- `/health` does not touch the database; `/ready` does.
 
-## ML preservation and compromises
+## The contract with the CLI
 
-- The saved classifier, preprocessors, TF-IDF objects and catalog are unchanged. Loading is separated from inference in `artifacts.py`.
-- Production ranking kept weights **0.38 / 0.35 / 0.20 / 0.07**, sum/max normalization, zero-denominator fallback, four-decimal rounding and tie ordering. *Later change:* the profile classifier was removed; ranking now uses skill match **0.70**, demand trend **0.20** and market share **0.10**, each max-normalized.
-- The demand service reads `models/demand_scores_by_week.json`. `scripts/precompute_demand.py` builds it with `infrastructure/ml/demand_training.py`, which trains LightGBM for each 2023 week exactly as the service formerly did at startup; LightGBM is an optional `train` extra that the production image does not install. With `WARM_UP_ON_START=true` the app loads the skill matcher, demand table and course catalog in a background thread at startup.
-- Offline profession-profile construction is separated from runtime skill-gap calculation. Existing research notebooks/environments and apparent data/model duplicates are retained.
-- API output models exclude unset fields recursively, preserving existing absent fields rather than adding null/default values. DataFrames, SQL rows and internal storage fields are not exposed.
+The CLI is released separately and stays installed on people's machines. `tests/test_cli_contract.py` lists the fields it reads. Tables that both sides keep (professions and their other names, cities, currency rates) are fixed in `tests/contracts/market_rules.json`, the same file in both repositories: change it in both.
 
-## Verification and remaining debt
+## Changing the database
 
-Baseline: **138 backend tests passed / 2 skipped**, **121 frontend tests passed**. Fixed-week real-artifact golden tests cover classifier/skill/demand scores, explanations, ranking and all-profession roadmap/course results for English/Russian/Kazakh. Full HTTP recommendation payloads for all **14** labeled profiles matched the original `aa4877a` server exactly, excluding generated session IDs.
-
-Final local checks: **160 backend tests passed / 2 PostgreSQL tests skipped**, **121 frontend tests passed / 14 suites**, production frontend build/prerender/SEO checks passed for 9 public pages, Ruff passed, and Pyright reported no errors. The wheel was built and installed with locked dependencies in an isolated Python 3.13 environment; outside the source tree, import, `/health`, lazy initialization and a real artifact-backed `/recommend` passed with explicit artifact directories. CatBoost's locked dependencies already include Matplotlib, so the existing benchmark needs no additional package. Its recommendation, profiling, filtering, simulated LLM, plots and report paths passed a one-iteration smoke run writing only to the temporary directory; those timings are not a performance study.
-
-The separate live-server suite reports **15 passed / 3 failed**: clear MLE, clear Data Analyst, and borderline Data Scientist expectations disagree with the existing artifacts. Differential baseline comparison confirms these are unchanged model-quality issues; expectations and production mathematics were not modified to hide them.
-
-Remaining debt: guest state/rate limits remain process-local (one worker/replica); demand remains historical and initialization-fit-based; classifier explanation fallbacks retain their existing broad recovery semantics; some legacy numerical modules use coarse dictionary types. Pyright checks new seams and orchestration in basic mode; Ruff checks the whole backend. Live PostgreSQL concurrency/ownership checks require explicit disposable-Supabase opt-in. Docker image execution requires a running daemon; provider calls require configured credentials. No migrations or provider requests are executed against production during this refactor.
+Schema changes are Alembic revisions in `backend/migrations`; the server never creates or migrates tables. `scripts/db_report.py` prints table sizes, unused indexes and slow queries of a given database, read-only.

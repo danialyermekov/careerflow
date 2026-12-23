@@ -23,5 +23,8 @@ export function initialLanguage() {
   if (fromAddress) return fromAddress
   let stored = null
   try { stored = localStorage.getItem('lang') } catch {}
-  return LANGS.includes(stored) ? stored : 'en'
+  if (LANGS.includes(stored)) return stored
+  // The first visit: the first of the browser's languages that the site speaks.
+  const preferred = (typeof navigator !== 'undefined' && navigator.languages) || []
+  return preferred.map(tag => String(tag).toLowerCase().split('-')[0]).find(tag => LANGS.includes(tag)) || 'en'
 }

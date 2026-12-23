@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
+import { skillLabel } from '../components/VacancyMatches'
+import { Simulate } from 'react-dom/test-utils'
 import MarketPage from './MarketPage'
 import Hero from './Hero'
 
@@ -551,6 +553,44 @@ test('vacancies and companies stay on the page when the daily numbers fail', asy
   expect(container.textContent).toContain(text.error)
   expect(container.querySelector('[aria-labelledby="market-companies"]').textContent).toContain('Kaspi')
   expect(container.textContent).toContain('Data Analyst at Kaspi')
+})
+
+test('a vacancy list that fails to load says so and can be asked for again, also in the middle', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  const text = translations.en.shell.marketPage
+  const row = id => ({ id, title: `Vacancy ${id}`, company: 'Kaspi', url: `https://example.com/${id}`, skills: [] })
+  api.getMarketVacancies.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ total: 2, offset: 0, items: [row('a')] })
+    .mockRejectedValueOnce(new Error('down')).mockResolvedValue({ total: 2, offset: 1, items: [row('b')] })
+  await render(<MarketPage />)
+  const card = () => container.querySelector('[aria-labelledby="market-vacancies"]')
+  const retry = () => card().querySelector('[role="alert"] button')
+  expect(card().textContent).toContain(text.error)
+  expect(card().textContent).not.toContain(text.vacanciesCount('0'))
+  await act(async () => retry().click())
+  expect(card().textContent).toContain('Vacancy a')
+  await act(async () => [...card().querySelectorAll('button')].find(button => button.textContent === text.showMore('1')).click())
+  expect(card().textContent).toContain('Vacancy a')
+  await act(async () => retry().click())
+  expect(card().textContent).toContain('Vacancy b')
+  expect(retry()).toBe(null)
+})
+
+test('the skill field of the vacancy list is chosen with arrows and its chips are named in the reader\'s language', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  await render(<MarketPage />, 'ru')
+  const field = container.querySelector('input[role="combobox"]')
+  await act(async () => { field.focus(); Simulate.change(field, { target: { value: 'pyt' } }) })
+  const options = () => [...container.querySelectorAll('[role="option"]')]
+  expect(options().length).toBeGreaterThan(1)
+  await act(async () => { Simulate.keyDown(field, { key: 'ArrowDown' }) })
+  await act(async () => { Simulate.keyDown(field, { key: 'ArrowDown' }) })
+  const chosen = options()[1]
+  expect(chosen.getAttribute('aria-selected')).toBe('true')
+  expect(field.getAttribute('aria-activedescendant')).toBe(chosen.id)
+  const name = chosen.textContent
+  await act(async () => { Simulate.keyDown(field, { key: 'Enter' }) })
+  expect(container.querySelector(`[aria-label="Удалить навык: ${skillLabel(name)}"]`)).not.toBe(null)
+  expect(options()).toHaveLength(0)
 })
 
 test('companies that fail to load say so and can be asked for again', async () => {

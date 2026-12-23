@@ -63,7 +63,7 @@
 .materials li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 10px 14px; border-top: 1px solid var(--border-subtle); transition: background var(--transition); }
 .materials li:first-child { border-top: 0; }
 .materials li:hover { background: var(--bg-tertiary); }
-.materials a { color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: none; }
+.materials a { padding: 4px 0; color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: none; }
 .materials a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .materials span { color: var(--text-3); font-size: var(--text-micro); }
 

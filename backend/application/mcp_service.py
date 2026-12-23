@@ -1,6 +1,6 @@
 """Read-only remote MCP server over Streamable HTTP (JSON-RPC 2.0) backed directly by in-process market services.
 
-Exposes the 12 public KZ/RU market tools without login or local state so ChatGPT (Apps & Connectors),
+Exposes the public KZ/RU market tools without login or local state so ChatGPT (Apps & Connectors),
 Claude.ai (Custom Connectors), Cursor, and Claude Code (`--transport http`) connect directly to
 `https://careerflow.live/mcp` with zero loopback HTTP overhead and zero extra runtime dependencies.
 """
@@ -295,7 +295,7 @@ def _translate_sources(sources: dict[str, int], country: str) -> dict[str, int]:
     return out
 
 
-# --- Tool catalog (exact 12 public read-only tools matching careerflow-cli/mcp_readonly.py) ---
+# --- Tool catalog: the public read-only tools, the same set as careerflow-cli/mcp_readonly.py ---
 
 def _prop_enum(values: tuple[str, ...], desc: str) -> dict[str, Any]:
     return {'type': 'string', 'enum': list(values), 'description': desc}

@@ -1411,36 +1411,17 @@ export default function Results({ results: initialResults, formData, onBack, onR
       k => courseFilters[k] === COURSE_FILTER_DEFAULTS[k]
     )
     if (isDefault) {
-      console.log("[CourseFilter] filters are default, resetting filtered roadmap");
       setFilteredRoadmap(null)
       return
     }
-    if (!gapSkillsList.length) {
-      console.log("[CourseFilter] gapSkillsList is empty, skipping filter request");
-      return
-    }
+    if (!gapSkillsList.length) return
 
     let cancelled = false
     setFilterLoading(true)
 
-    const backendFilters = toBackendFilters(courseFilters);
-    console.log("[CourseFilter] sending request to backend:", {
-      skills_gaps: gapSkillsList,
-      filters: backendFilters,
-      lang: lang
-    });
-
-    fetchFilteredCourses(
-      gapSkillsList,
-      backendFilters,
-      lang
-    )
+    fetchFilteredCourses(gapSkillsList, toBackendFilters(courseFilters), lang)
       .then(data => {
-        if (cancelled) {
-          console.log("[CourseFilter] request was cancelled/superseded");
-          return
-        }
-        console.log("[CourseFilter] received data from backend:", data);
+        if (cancelled) return
         if (data?.courses_by_skills && rawRoadmap) {
           const merged = Object.fromEntries(
             Object.entries(rawRoadmap).map(([cat, catSkills]) => [
@@ -1459,7 +1440,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
               ),
             ])
           )
-          console.log("[CourseFilter] successfully merged and set filtered roadmap:", merged);
           setFilteredRoadmap(merged)
         }
       })

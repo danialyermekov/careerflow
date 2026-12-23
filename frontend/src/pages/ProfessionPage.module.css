@@ -4,7 +4,7 @@
   font-weight: 500;
   margin-bottom: -4px;
 }
-.breadcrumb a { color: var(--text-2); text-decoration: none; }
+.breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: none; }
 .breadcrumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .salaryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-5); }
@@ -72,7 +72,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
-  padding-top: 8px;
+  padding-top: 4px;
   border-top: 1px solid var(--border-subtle);
 }
 .compareCheck {
@@ -81,6 +81,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
   color: var(--text-2);
   font-size: var(--text-caption);
   cursor: pointer;
@@ -161,7 +162,7 @@
   color: var(--text);
   font-weight: 600;
 }
-.compareTable thead th a { color: var(--text); text-decoration: none; }
+.compareTable thead th a { padding: 4px 0; color: var(--text); text-decoration: none; }
 .compareTable thead th a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .compareTable tbody th {
   color: var(--text-3);
@@ -199,7 +200,7 @@
 }
 .compareCard:first-child { padding-top: 0; border-top: 0; }
 .compareCard h2 { margin: 0; font-size: var(--text-h3); }
-.compareCard h2 a { color: var(--text); text-decoration: none; }
+.compareCard h2 a { padding: 4px 0; color: var(--text); text-decoration: none; }
 .compareDl {
   display: grid;
   gap: 8px;

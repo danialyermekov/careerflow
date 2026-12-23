@@ -13,10 +13,10 @@
 .ratingOptions label:has(input:checked) { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
 .ratingOptions label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .editorial input[type="checkbox"] { accent-color: var(--primary); }
-.editorial .consent { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; color: var(--text-2); }
+.editorial .consent { flex-direction: row; min-height: 24px; align-items: flex-start; gap: 10px; font-weight: 400; color: var(--text-2); }
 .consent input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
 .editorial p { max-width: var(--measure); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; line-height: var(--leading-body); color: var(--text-3); margin: 0; overflow-wrap: anywhere; }
-.editorial a { color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.editorial a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .editorial a:hover { color: var(--text); }
 .editorial button[type="submit"] { align-self: flex-start; min-height: var(--control-md); padding: 0 16px; background: var(--primary); color: var(--primary-contrast); border: 1px solid var(--primary); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); }
 .editorial button[type="submit"]:hover:not(:disabled) { background: var(--primary-hover); }

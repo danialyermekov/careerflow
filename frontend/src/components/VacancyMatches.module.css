@@ -35,7 +35,7 @@
 .row:first-child { border-top: 0; }
 .jobMain { min-width: 0; }
 .jobTitle { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 600; line-height: var(--leading-ui); color: var(--text); overflow-wrap: anywhere; }
-.jobLink { color: var(--text); text-decoration: none; }
+.jobLink { padding: 4px 0; color: var(--text); text-decoration: none; }
 .jobLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .meta, .have, .nice { margin-top: 3px; color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }

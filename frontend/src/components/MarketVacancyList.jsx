@@ -16,6 +16,7 @@ import { track } from '../utils/usage'
 import { formatCount, formatDay } from './MarketChart'
 import { salaryText, skillLabel } from './VacancyMatches'
 import { SkeletonLines } from './Skeleton'
+import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
 import { cityName } from '../data/cities'
@@ -168,6 +169,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const [saveState, setSaveState] = useState({ status: 'idle', message: '' })
   const [exportOpen, setExportOpen] = useState(false)
   const [exportState, setExportState] = useState({ status: 'idle', error: '' })
+  const [attempt, setAttempt] = useState(0)
   const markedSeenRef = useRef('')
 
   const [profileSkills, setProfileSkills] = useState([])
@@ -175,6 +177,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const [skillsSource, setSkillsSource] = useState(() => (readMarketSkillsOverride() !== null ? 'custom' : 'auto'))
   const [skillInput, setSkillInput] = useState('')
   const [acOpen, setAcOpen] = useState(false)
+  const [acIndex, setAcIndex] = useState(-1)
   const [bucket, setBucket] = useState('all')
   const [state, setState] = useState({ status: 'loading', items: [], total: 0, counts: null, cities: [] })
   const acRef = useRef(null)
@@ -253,6 +256,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
     return SKILL_SUGGESTIONS.filter(s => s.toLowerCase().includes(term) && !existing.has(s.toLowerCase())).slice(0, 6)
   }, [skillInput, skills])
 
+  const acShown = acOpen && suggestions.length > 0
+
   const updateSkills = (next, sourceKind = 'custom') => {
     setSkills(next)
     setSkillsSource(sourceKind)
@@ -273,6 +278,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     }
     setSkillInput('')
     setAcOpen(false)
+    setAcIndex(-1)
   }
 
   const removeSkill = target => {
@@ -381,7 +387,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   }, [
     profession, place, level, q, hasSalary, source, city, workFormat,
     eligibility, freshDays, exclude, minSalary, effectiveSort, effectiveMissingMax,
-    skillsKey, activeBucket, offset, useSkillMatching,
+    skillsKey, activeBucket, offset, useSkillMatching, attempt,
   ])
 
   const appliedKeys = useMemo(() => {
@@ -417,11 +423,6 @@ export default function MarketVacancyList({ profession, place, level, country = 
       )).length
     : 0
 
-  const hasAnyFilter = Boolean(
-    q || hasSalary || source || city || workFormat || freshDays || eligibility || minSalary || exclude ||
-    effectiveSort !== 'newest' || effectiveMissingMax !== '' || (user && hideApplied) || useSkillMatching
-  )
-  if (status === 'error' && !items.length && !hasAnyFilter) return null
   // The chosen city stays an option even when the other filters leave it without vacancies.
   const cityOptions = city && !state.cities.some(item => item.city === city) ? [{ city, count: 0 }, ...state.cities] : state.cities
 
@@ -595,7 +596,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
       <div className={styles.cardHeadRight}>
-        {status !== 'loading' || items.length ? <span className={styles.muted}>
+        {status === 'done' || items.length ? <span className={styles.muted}>
           {text.vacanciesCount(formatCount(total, lang))}
           {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
         </span> : null}
@@ -657,10 +658,18 @@ export default function MarketVacancyList({ profession, place, level, country = 
             aria-label={sm.placeholder}
             placeholder={sm.placeholder}
             value={skillInput}
+            role="combobox" autoComplete="off" aria-autocomplete="list" aria-controls="market-skill-options"
+            aria-expanded={acShown} aria-activedescendant={acShown && acIndex >= 0 ? `market-skill-option-${acIndex}` : undefined}
             onFocus={() => setAcOpen(true)}
-            onChange={event => { setSkillInput(event.target.value); setAcOpen(true) }}
+            onChange={event => { setSkillInput(event.target.value); setAcOpen(true); setAcIndex(-1) }}
             onKeyDown={event => {
-              if (event.key === 'Enter' || event.key === ',') {
+              if (acShown && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+                event.preventDefault()
+                setAcIndex(index => event.key === 'ArrowDown' ? Math.min(index + 1, suggestions.length - 1) : Math.max(index - 1, -1))
+              } else if (event.key === 'Enter' && acShown && suggestions[acIndex]) {
+                event.preventDefault()
+                addSkill(suggestions[acIndex])
+              } else if (event.key === 'Enter' || event.key === ',') {
                 event.preventDefault()
                 addSkill(suggestions[0] && skillInput.trim() && suggestions[0].toLowerCase().startsWith(skillInput.trim().toLowerCase()) ? suggestions[0] : skillInput)
               } else if (event.key === 'Escape') {
@@ -668,11 +677,11 @@ export default function MarketVacancyList({ profession, place, level, country = 
               }
             }}
           />
-          {acOpen && suggestions.length > 0 && <ul className={styles.skillSuggestions} role="listbox">
-            {suggestions.map(item => <li key={item}>
-              <button type="button" onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{item}</button>
-            </li>)}
-          </ul>}
+          {acShown && <div id="market-skill-options" className={styles.skillSuggestions} role="listbox" aria-label={sm.title}>
+            {suggestions.map((item, index) => <button key={item} type="button" id={`market-skill-option-${index}`} role="option"
+              aria-selected={index === acIndex} tabIndex={-1} onMouseEnter={() => setAcIndex(index)}
+              onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{item}</button>)}
+          </div>}
         </div>
         <button type="button" className={styles.skillAddBtn} disabled={!skillInput.trim()} onClick={() => addSkill(skillInput)}>{sm.add}</button>
       </div>
@@ -681,7 +690,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         <ul className={styles.skillChips} aria-label={sm.title}>
           {skills.map(skill => <li key={skill} className={styles.skillChip}>
             <span>{skillLabel(skill)}</span>
-            <button type="button" aria-label={`Remove ${skill}`} onClick={() => removeSkill(skill)}>×</button>
+            <button type="button" aria-label={`${t.review.removeSkill}: ${skillLabel(skill)}`} onClick={() => removeSkill(skill)}>×</button>
           </li>)}
         </ul>
         {counts && <div className={styles.bucketToggle} role="group" aria-label={sm.title}>
@@ -871,9 +880,10 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </div>
       </li>
     })}</ul>}
+    {status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={() => setAttempt(count => count + 1)} />}
     {status === 'done' && (!total || (items.length > 0 && visibleItems.length === 0)) && <p className={styles.muted}>{text.emptyFiltered}</p>}
     <div className={styles.listFooter}>
-      {items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
+      {status !== 'error' && items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
         onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
       {total > 0 && <div className={styles.exportWrap}>
         <button

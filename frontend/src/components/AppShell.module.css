@@ -24,7 +24,7 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.brand a { display: inline-flex; align-items: center; color: var(--text); }
+.brand a { display: inline-flex; min-height: 32px; align-items: center; color: var(--text); }
 .menuButton { display: none; }
 .nav { padding: 10px; overflow-y: auto; }
 .siteLinks { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; padding: 12px 0 0 8px; border-top: 1px solid var(--border); }

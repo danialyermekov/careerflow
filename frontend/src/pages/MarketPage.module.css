@@ -88,7 +88,8 @@
 .table tbody tr:hover { background: var(--row-hover); }
 .table td[data-change="1"] { color: var(--data-positive-ink); font-weight: 600; }
 .table td[data-change="-1"] { color: var(--warning); font-weight: 600; }
-.rowLink { padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+/* Padding on an inline link makes it easier to tap without moving the lines. */
+.rowLink { display: inline; padding: 4px 0; border: 0; background: none; color: var(--text); font-family: inherit; font-size: inherit; line-height: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
 .rowLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Open vacancies directory */
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 4px; }
@@ -221,13 +222,13 @@
   text-align: left;
   cursor: pointer;
 }
-.skillSuggestions button:hover { background: var(--bg-tertiary); }
+.skillSuggestions button:hover, .skillSuggestions [aria-selected='true'] { background: var(--bg-tertiary); }
 .skillChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .skillChip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 5px 2px 8px;
+  padding: 0 2px 0 8px;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -238,8 +239,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -403,7 +404,7 @@
 .jobs li:first-child { border-top: 0; }
 .jobs li > div { min-width: 0; }
 .jobRowTop { display: flex; align-items: baseline; gap: 10px; }
-.jobTitle { color: var(--text); font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); overflow-wrap: anywhere; text-decoration: none; }
+.jobTitle { padding: 4px 0; margin: -4px 0; color: var(--text); font-size: var(--text-h3); font-weight: 600; line-height: var(--leading-heading); overflow-wrap: anywhere; text-decoration: none; }
 .jobTitle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .jobCompanyRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 0; color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-ui); }
 .jobCompany { color: var(--text-2); font-weight: 500; }
@@ -509,7 +510,7 @@
 .ctaButton { display: inline-flex; align-items: center; min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-contrast); font-size: var(--text-ui); font-weight: 600; white-space: nowrap; transition: background var(--transition); }
 .ctaButton:hover { background: var(--primary-hover); }
 .muted { max-width: var(--measure); color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
-.muted a, .signIn a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.muted a, .signIn a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
 .muted a:hover, .signIn a:hover { color: var(--text); text-decoration-color: currentColor; }
 .card .muted { margin-top: 10px; }
 .error { color: var(--color-error); }

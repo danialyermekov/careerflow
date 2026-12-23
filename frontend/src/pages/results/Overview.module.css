@@ -37,13 +37,13 @@
   color: var(--text-2);
 }
 .stat > span::first-letter { text-transform: uppercase; }
-.inlineLink { padding: 0; border: 0; background: none; color: var(--text-2); font-family: inherit; font-size: var(--text-caption); font-weight: 500; line-height: inherit; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.inlineLink { padding: 4px 0; border: 0; background: none; color: var(--text-2); font-family: inherit; font-size: var(--text-caption); font-weight: 500; line-height: inherit; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
 .inlineLink:hover { color: var(--text); text-decoration-color: currentColor; }
 .rankValueRow { display: flex; align-items: baseline; gap: 12px; }
 .formulaIndex { margin-top: 12px; font-size: var(--text-body); }
 .formulaIndex::first-letter { text-transform: uppercase; }
 .formulaTrigger {
-  padding: 0;
+  padding: 4px 0;
   border: 0;
   background: none;
   color: var(--text-3);

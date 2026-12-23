@@ -89,7 +89,7 @@
 .guide { margin-top: 20px; padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); color: var(--text-2); font-size: var(--text-caption); }
 .guideHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .guideHead h2 { margin: 0; font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 600; color: var(--text-3); }
-.guideHead a { color: var(--text-2); font-size: var(--text-caption); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.guideHead a { padding: 4px 0; color: var(--text-2); font-size: var(--text-caption); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
 .guideHead a:hover { color: var(--text); text-decoration-color: currentColor; }
 .guideList { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; line-height: var(--leading-body); }
 .guideList li { display: flex; align-items: flex-start; gap: 8px; }

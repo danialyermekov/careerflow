@@ -20,6 +20,14 @@ NOW = datetime(2026, 12, 21, 6, tzinfo=timezone.utc)
 HOOK = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
 
 
+@pytest.fixture(autouse=True)
+def answered(monkeypatch):
+    """Pressed buttons are answered by a request to Telegram: the tests must not send it."""
+    calls = []
+    monkeypatch.setattr(route, 'answer_callback', lambda token, callback_id: calls.append((token, callback_id)))
+    return calls
+
+
 def application(id='a1', status='applied', days=8, reminded=None, history=None):
     at = (NOW - timedelta(days=days)).isoformat()
     return {'id': id, 'title': 'Data Analyst', 'company': 'Kaspi', 'status': status, 'applied_at': at,

@@ -16,6 +16,18 @@ test.each([[null, 'dark'], ['dark', 'dark'], ['light', 'light'], ['invalid', 'da
   }
 )
 
+test.each([[null, 'light'], ['dark', 'dark']])('a light system with the saved theme %s starts %s', (stored, expected) => {
+  const dom = new JSDOM(template, {
+    url: 'https://careerflow.test/', runScripts: 'dangerously',
+    beforeParse(window) {
+      window.matchMedia = query => ({ matches: query === '(prefers-color-scheme: light)' })
+      if (stored) window.localStorage.setItem('theme', stored)
+    },
+  })
+  expect(dom.window.document.documentElement.dataset.theme).toBe(expected)
+  dom.window.close()
+})
+
 test('initial HTML stays dark when browser storage is blocked', () => {
   const dom = new JSDOM(template, {
     url: 'https://careerflow.test/', runScripts: 'dangerously',

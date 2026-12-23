@@ -7,12 +7,14 @@
     <meta name="description" content="Explore IT career paths with personalized recommendations, skill-gap analysis, and learning roadmaps based on your skills and background." />
     <meta name="theme-color" content="#0A0A0B" />
     <script>
-      // Apply a saved preference before styles paint; storage may be blocked.
-      try {
-        const theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+      // Apply the saved theme, or the system's, before styles paint; storage may be blocked.
+      (() => {
+        let theme = null;
+        try { theme = localStorage.getItem('theme'); } catch {}
+        if (theme !== 'light' && theme !== 'dark') theme = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         document.documentElement.dataset.theme = theme;
         document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0A0A0B' : '#FAFAFA';
-      } catch {}
+      })();
     </script>
     <link rel="canonical" href="https://careerflow.live/" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="16x16 32x32 48x48" />
