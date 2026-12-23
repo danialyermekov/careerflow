@@ -153,3 +153,14 @@ def test_market_analytics_snapshots_migration_is_additive_and_locked_down():
         assert f'REVOKE ALL ON TABLE careerflow.{name} FROM PUBLIC, anon, authenticated' in sql
     assert sql.count('ENABLE ROW LEVEL SECURITY') == 4
     assert 'DROP' not in sql
+
+
+def test_daily_totals_index_migration_only_adds_indexes():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0022_vacancies_url_index:0023_daily_totals_index', sql=True)
+    sql = output.getvalue()
+    assert ("CREATE INDEX ix_vacancy_daily_totals ON careerflow.vacancy_daily (country, day) "
+            "INCLUDE (profession, open_vacancies, new_vacancies, reconstructed) WHERE skill = ''") in sql
+    assert sql.count('CREATE INDEX') == 5
+    assert 'DROP' not in sql

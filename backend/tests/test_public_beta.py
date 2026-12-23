@@ -135,7 +135,7 @@ def test_atomic_recommendation_write_rolls_back(client, identities, monkeypatch)
     a, _ = identities
     original = database.save_recommendation_session
     def fail(**kwargs):
-        kwargs['context'] = None  # NOT NULL
+        kwargs['result_payload'] = {**kwargs['result_payload'], 'top_profession': None}  # NOT NULL
         original(**kwargs)
     monkeypatch.setattr(database, 'save_recommendation_session', fail)
     assert client.post('/recommend', json=TEST_PROFILE, headers=a).status_code == 503

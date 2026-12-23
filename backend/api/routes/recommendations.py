@@ -64,7 +64,7 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
         else:
             database.save_recommendation_session(
                 session_id=result['session_id'], user_id=user['id'], profile=profile_data,
-                result_payload=result, context=result['context'],
+                result_payload=result,
             )
         timings['save'] = (perf_counter() - t_save) * 1000.0
         timings['total'] = (perf_counter() - t_total) * 1000.0
@@ -162,7 +162,6 @@ def claim_guest_recommendation(session_id: str, request: Request, user=Depends(r
     result, progress, filters = {**state['results'], 'persistent': True}, state['progress'], state['filters']
     database.save_recommendation_session(
         session_id=session_id, user_id=user['id'], profile=result['_formData'], result_payload=result,
-        context=result['context'],
     )
     if progress:
         saved = RoadmapProgressRequest.model_validate(progress)

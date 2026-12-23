@@ -27,7 +27,7 @@ sessions = sa.Table('recommendation_sessions', metadata,
     sa.Column('alternative_profession', sa.String(100)),
     sa.Column('profile_json', sa.JSON, nullable=False),
     sa.Column('result_json', sa.JSON, nullable=False),
-    sa.Column('context', sa.Text, nullable=False),
+    sa.Column('context', sa.Text, nullable=False),  # empty since December 2026: `result_json` has it
     sa.Column('progress_json', sa.JSON, nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
@@ -86,6 +86,8 @@ feedback.append_constraint(sa.CheckConstraint("development_status IS NULL OR (ty
 feedback.append_constraint(sa.CheckConstraint("type != 'review' OR rating IS NOT NULL", name='ck_review_rating'))
 feedback.append_constraint(sa.CheckConstraint("type NOT IN ('feature', 'bug') OR title IS NOT NULL", name='ck_feedback_title'))
 sa.Index('ix_feedback_created', feedback.c.created_at)
+sa.Index('ix_feedback_user', feedback.c.user_id)  # these two: deleting a user or a result looks for its feedback
+sa.Index('ix_feedback_session', feedback.c.session_id)
 sa.Index('ix_feedback_public', feedback.c.type, feedback.c.moderation_status, feedback.c.created_at)
 feedback_votes = sa.Table('feedback_votes', metadata,
     sa.Column('id', uuid_type, primary_key=True),
@@ -163,6 +165,11 @@ vacancy_daily = sa.Table('vacancy_daily', metadata,
     sa.Column('new_vacancies', sa.Integer, nullable=False),
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
     sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+# The rows of whole professions and places are 1 in 25 of the table, and the only ones read across all its days. Queries
+# must spell the condition out as NO_SKILL: PostgreSQL does not match this index to a value sent apart from the query.
+NO_SKILL = vacancy_daily.c.skill == sa.literal_column("''")
+sa.Index('ix_vacancy_daily_totals', vacancy_daily.c.country, vacancy_daily.c.day,
+         postgresql_include=['profession', 'open_vacancies', 'new_vacancies', 'reconstructed'], postgresql_where=NO_SKILL)
 
 # Daily salary distributions and salary transparency per country, profession ('' = all), level ('' = all),
 # and currency ('' = segment totals row with open_count/with_salary_count/hourly_count).
@@ -292,6 +299,7 @@ telegram_link_codes = sa.Table('telegram_link_codes', metadata,
     sa.Column('code_hash', sa.String(64), primary_key=True),
     sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False))
+sa.Index('ix_telegram_link_codes_user', telegram_link_codes.c.user_id)
 
 # Pre-rendered 1200x630 Open Graph preview PNGs for /juniors and /professions/<slug>.
 og_images = sa.Table('og_images', metadata,
@@ -330,6 +338,23 @@ def list_usage_events(since: datetime) -> list[dict]:
 def purge_usage_events(before: datetime, connection: sa.Connection) -> int:
     return connection.execute(sa.delete(usage_events).where(usage_events.c.created_at < before)).rowcount or 0
 
+# Supabase's session pooler gives each connection its own server one, 15 by default. A release runs two servers for a
+# minute and the collector takes one more: 7 + 7 + 1. More does not help: with 5 connections the server's own
+# work, not the database, is the limit.
+POOL_SIZE, POOL_OVERFLOW = 5, 2
+POOL_TIMEOUT = 5  # seconds a request waits for a connection before it answers 503
+# For the site only. Its slowest query takes under a second; a stuck one must not keep a connection, or a lock on a
+# user's row, until the server restarts. The collector and the migrations have no such limits.
+WEB_LIMITS = {'statement_timeout': '15s', 'lock_timeout': '5s', 'idle_in_transaction_session_timeout': '30s'}
+_web_limits = False
+
+
+def use_web_limits() -> None:
+    """Called when the site starts, before its first connection."""
+    global _web_limits
+    _web_limits = True
+
+
 @lru_cache(maxsize=1)
 def get_engine():
     if not DATABASE_URL:
@@ -341,8 +366,17 @@ def get_engine():
     if query.get('sslmode', 'require') not in {'require', 'verify-ca', 'verify-full'}:
         raise RuntimeError('PostgreSQL SSL is required.')
     query.setdefault('sslmode', 'require')
-    return sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=5, max_overflow=5,
-        pool_pre_ping=True, pool_recycle=300, hide_parameters=True, connect_args={'connect_timeout': 10})
+    engine = sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW, pool_timeout=POOL_TIMEOUT, pool_pre_ping=True, pool_recycle=300, hide_parameters=True,
+        connect_args={'connect_timeout': 10, 'keepalives_idle': 30, 'keepalives_interval': 10, 'keepalives_count': 3})
+    if _web_limits:
+        @sa.event.listens_for(engine, 'connect')
+        def limit_connection(connection, _record):
+            with connection.cursor() as cursor:
+                for setting, value in WEB_LIMITS.items():
+                    cursor.execute(f"SET {setting} = '{value}'")
+            connection.commit()
+    return engine
 
 def _open_to(country: str):
     return sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
@@ -602,7 +636,7 @@ def list_open_by_place(since: date) -> list[dict]:
     places = {code: place for place, code in PLACE_CODES.items()}
     query = sa.select(vacancy_daily.c.day, vacancy_daily.c.country, vacancy_daily.c.open_vacancies,
                       vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country.in_(places), vacancy_daily.c.day >= since)
+        vacancy_daily.c.country.in_(places), NO_SKILL, vacancy_daily.c.day >= since)
     days: dict[date, dict] = {}
     with get_engine().connect() as conn:
         for row in conn.execute(query):
@@ -628,7 +662,7 @@ def market_data_version(country: str) -> tuple:
     """A value that changes whenever the collector writes or deletes postings of `country`, or writes its daily counts."""
     postings = sa.select(sa.func.max(vacancies.c.last_seen_at), sa.func.count()).where(_open_to(country))
     daily = sa.select(sa.func.max(vacancy_daily.c.day), sa.func.sum(vacancy_daily.c.open_vacancies)).where(
-        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), vacancy_daily.c.skill == '')
+        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), NO_SKILL)
     with get_engine().connect() as conn:
         return (*conn.execute(postings).one(), *conn.execute(daily).one())
 
@@ -650,7 +684,7 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
     counts (summed over professions) and a snapshot of the vacancies open on the latest collected day."""
     totals_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.profession, vacancy_daily.c.open_vacancies,
                              vacancy_daily.c.new_vacancies, vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country == country, vacancy_daily.c.skill == '', vacancy_daily.c.day >= since)
+        vacancy_daily.c.country == country, NO_SKILL, vacancy_daily.c.day >= since)
     skills_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.skill,
                              sa.func.sum(vacancy_daily.c.open_vacancies).label('open_vacancies')).where(
         vacancy_daily.c.country == country, vacancy_daily.c.skill != '', vacancy_daily.c.day >= since)
@@ -790,21 +824,23 @@ def is_deleting(user_id):
         return bool(conn.scalar(sa.select(users.c.deletion_pending).where(users.c.id == user_id)))
 
 def _owned(conn, session_id, user_id, lock=False):
+    """The user's result; with `lock`, only its id and progress, for a change: the whole of it is 65 KB."""
     try:
         session_id = str(UUID(session_id))
     except ValueError:
         return None
-    query = sa.select(sessions).where(sessions.c.id == session_id, sessions.c.user_id == user_id)
+    columns = (sessions.c.id, sessions.c.progress_json) if lock else (sessions,)
+    query = sa.select(*columns).where(sessions.c.id == session_id, sessions.c.user_id == user_id)
     return conn.execute(query.with_for_update() if lock else query).mappings().first()
 
-def save_recommendation_session(*, session_id, user_id, profile, result_payload, context):
+def save_recommendation_session(*, session_id, user_id, profile, result_payload):
     """One row: the whole result is in `result_json`. The oldest results of a user over MAX_RECOMMENDATIONS go."""
     stamp = now()
     with get_connection() as conn:
         conn.execute(sessions.insert().values(
             id=session_id, user_id=user_id, top_profession=result_payload['top_profession'],
             alternative_profession=result_payload.get('alternative_profession'), profile_json=profile,
-            result_json=result_payload, context=context, progress_json={}, created_at=stamp, updated_at=stamp))
+            result_json=result_payload, context='', progress_json={}, created_at=stamp, updated_at=stamp))
         latest = (sa.select(sessions.c.id).where(sessions.c.user_id == user_id)
                   .order_by(sessions.c.updated_at.desc()).limit(MAX_RECOMMENDATIONS))
         conn.execute(sessions.delete().where(sessions.c.user_id == user_id, sessions.c.id.not_in(latest.scalar_subquery())))
@@ -1196,12 +1232,13 @@ def list_weekly_plans(user_ids: list[str]) -> list[dict]:
     plans = {}
     with get_connection() as conn:
         rows = conn.execute(sa.select(sessions.c.id, sessions.c.user_id, sessions.c.top_profession, sessions.c.profile_json,
-                                      sessions.c.progress_json).where(sessions.c.user_id.in_(user_ids))
+                                      sessions.c.progress_json).where(
+                                sessions.c.user_id.in_(user_ids), sessions.c.progress_json['remindWeekly'].as_boolean())
                             .order_by(sessions.c.updated_at.desc())).mappings().all()
         for row in rows:
             progress = row['progress_json'] or {}
             user_id = str(row['user_id'])
-            if user_id in plans or not progress.get('remindWeekly'):
+            if user_id in plans:
                 continue
             profession = progress.get('selectedProfession') or row['top_profession']
             result = conn.scalar(sa.select(sessions.c.result_json).where(sessions.c.id == row['id'])) or {}

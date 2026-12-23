@@ -12,6 +12,7 @@ from application.runtime import Runtime
 from core.config import CORS_ORIGINS
 from core.settings import get_settings
 from core.security import PublicRequestLimits
+from infrastructure import database
 
 
 @asynccontextmanager
@@ -25,6 +26,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title='CareerFlow API', lifespan=lifespan, responses={
         status: {'model': ErrorResponse} for status in (400, 401, 403, 404, 413, 422, 429, 500, 503)
     })
+    database.use_web_limits()
     app.state.runtime = Runtime()
     app.state.runtime.warm_up_last = vacancies.warm_up_markets
     app.middleware('http')(site.indexing_and_canonical_host)

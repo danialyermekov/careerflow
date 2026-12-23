@@ -89,7 +89,7 @@ def test_a_result_is_one_row_and_old_results_go(isolated_db, monkeypatch):
     saved = []
     for user_id in (other, *[owner] * 5):
         saved.append(str(uuid4()))
-        database.save_recommendation_session(session_id=saved[-1], user_id=user_id, profile={'skills': ['sql']}, context='',
+        database.save_recommendation_session(session_id=saved[-1], user_id=user_id, profile={'skills': ['sql']},
                                              result_payload={'top_profession': 'Data Analyst', 'final_scores': {'Data Analyst': 1.0}})
     assert [item['id'] for item in database.list_recommendation_history(owner, limit=100)] == saved[:2:-1]
     assert [item['id'] for item in database.list_recommendation_history(other)] == saved[:1]

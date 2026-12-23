@@ -36,6 +36,7 @@ cli_device_codes = sa.Table(
     sa.CheckConstraint("status IN ('pending', 'approved', 'denied', 'consumed')", name='ck_cli_device_status'),
     extend_existing=True,
 )
+sa.Index('ix_cli_device_codes_user', cli_device_codes.c.user_id)
 
 cli_tokens = sa.Table(
     'cli_tokens',
