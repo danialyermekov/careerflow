@@ -13,10 +13,13 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import require_user
-from application.telegram_bot import LINK_PREFIX, Store, handle_update, link_code_hash, webhook_secret
+from api.routes.vacancies import MARKETS
+from application.telegram_bot import JUNIORS, LINK_PREFIX, Store, followed_market, handle_update, link_code_hash, webhook_secret
 from core.logging import log_failure
 from core.settings import get_settings
-from infrastructure import application_store, database, telegram_store
+from domain.postings import is_junior
+from infrastructure import application_store, database, market_store, telegram_store
+from ingestion.telegram_digest import DAYS, new_sources, summarise
 
 router = APIRouter()
 LINK_CODE_TTL = timedelta(minutes=15)
@@ -42,11 +45,31 @@ def linked_application(chat_id: int, application_id: str, status: str | None) ->
     return next((item for item in application_store.list_job_applications(user_id) if item['id'] == application_id), None)
 
 
+def week_now(followed: str) -> tuple[dict, list[dict]]:
+    """What the weekly digest says (ingestion.telegram_digest.followed_week), from the data the site keeps in memory."""
+    country, profession = followed_market(followed)
+    history, postings = MARKETS[country]
+    juniors = profession == JUNIORS
+    market = history.get(None if juniors else profession, DAYS, None, 'junior' if juniors else None)
+    rows = postings.open_postings(None if juniors else profession)
+    now = database.now()
+    extras, fresh = summarise([row for row in rows if is_junior(row)] if juniors else rows, now - timedelta(days=DAYS))
+    if juniors:  # every posting here is open to juniors: no separate line or list
+        extras = {'salary': extras['salary']}
+    added = new_sources(market_store.list_source_first_seen(country), market['series'], (now - timedelta(days=DAYS - 1)).date(), now.date())
+    return {**market, **extras, 'new_sources': added}, fresh
+
+
+def followed(chat_id: int) -> str | None:
+    subscription = telegram_store.get_telegram_subscription(chat_id)
+    return subscription['profession'] if subscription else None
+
+
 store = Store(save=lambda chat_id, profession, lang: telegram_store.save_telegram_subscription(chat_id, profession, lang),
               delete=lambda chat_id: telegram_store.delete_telegram_subscription(chat_id),
               link=lambda code_hash, chat_id, lang: telegram_store.redeem_telegram_link_code(code_hash, chat_id, lang) is not None,
               unlink=lambda chat_id: telegram_store.delete_telegram_link(chat_id=chat_id),
-              application=linked_application)
+              application=linked_application, followed=followed, week=week_now)
 
 
 def _bot_username() -> str | None:

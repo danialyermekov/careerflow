@@ -48,6 +48,7 @@ export default {
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
     'Professions to compare are chosen on the comparison page itself, and the page of a profession compares it with a close one in a click.',
     'A new page explains how to ask Claude, ChatGPT and Cursor about the market, and how to open it in a terminal.',
+    'The Telegram bot answers right away: write a profession, for example java, or send /now.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
     'The form and the result survive a lost connection and the Back button.',
     'SQL practice has six tasks of the kind asked at interviews: the top row of each group, a running total, change from the previous month and others.',

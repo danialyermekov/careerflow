@@ -379,3 +379,10 @@ def week_change(market: dict) -> int | None:
         return counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 else None
     start = next((point for point in series if point['day'] == base), None)
     return None if start is None or start is series[-1] else series[-1]['open'] - start['open']
+
+
+def compared_since(market: dict, key: str = 'compared_from') -> date | None:
+    """The day changes are counted from when that is later than the window's first day (a source joined or the counting
+    rules changed): the change then covers fewer days than the window and must not be called a week's."""
+    series, base = market.get('series') or [], market.get(key)
+    return base if series and base is not None and base != series[0]['day'] else None

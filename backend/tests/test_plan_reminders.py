@@ -44,7 +44,7 @@ def test_the_message_names_the_step_its_hours_and_the_pace_in_the_reader_languag
     message = plan_reminder_message(7, plan(), progress, 'ru', 'https://careerflow.live')
     assert 'Аналитик данных' in message['text'] and 'Tableau' in message['text'] and 'больше на 3' in message['text']
     assert '1 из 3' in message['text'] and 'При 5 ч в неделю' in message['text']
-    assert message['reply_markup']['inline_keyboard'][0][0]['url'] == 'https://careerflow.live/#results/s1'
+    assert message['reply_markup']['inline_keyboard'][0][0]['url'] == 'https://careerflow.live/ru#results/s1'
     assert 'в неделю' not in plan_reminder_message(7, plan(), {**progress, 'weekly_hours': None}, 'ru', '')['text']
 
 
