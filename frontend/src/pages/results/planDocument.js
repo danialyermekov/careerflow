@@ -56,7 +56,7 @@ export function planDocument({
               ? `<span class="rm-rating">★ ${formatNumber(c.rating, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>`
               : ''
             const reviews = c.reviews && Number(c.reviews) > 10
-              ? `<span class="rm-reviews">${formatNumber(c.reviews, lang)} ${t.results.reviews}</span>`
+              ? `<span class="rm-reviews">${formatNumber(c.reviews, lang)} ${t.results.reviews(Number(c.reviews))}</span>`
               : ''
             return `<div class="rm-course">
               <strong class="rm-title">${esc(c.title)}</strong>

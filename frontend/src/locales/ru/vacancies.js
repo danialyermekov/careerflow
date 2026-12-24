@@ -1,5 +1,6 @@
 // Texts for the "jobs that match your skills" block on the results page.
 export default {
+  learned: skills => `Вместе с отмеченным в плане: ${skills}.`,
   title: 'Вакансии под ваши навыки',
   summary: (total, profession, days) => `Вакансий «${profession}», доступных из Казахстана (удалённо или в офисе), открыто сейчас: ${total}.`,
   // Russia's market (data/marketText.js, vacanciesText).

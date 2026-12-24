@@ -247,7 +247,8 @@ function AppInner() {
   }
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
-  const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
+  // A result that did not open leaves the menu and the footer: there is nothing else to go on with.
+  const isResultsTarget = page === 'results' || (hashTarget.startsWith('#results/') && !['resultWaiting', 'resultUnavailable'].includes(page))
   const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget

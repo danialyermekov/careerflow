@@ -3,6 +3,7 @@ import { plural } from '../plural'
 
 const vacancyWords = ['вакансия', 'вакансии', 'вакансий']
 const count = n => `${n} ${plural('ru', n, vacancyWords)}`
+const toCount = n => `${n} ${plural('ru', n, ['вакансию', 'вакансии', 'вакансий'])}` // «откликаться на 81 вакансию»
 
 export default {
   title: profession => `План: ${profession}`,
@@ -16,7 +17,7 @@ export default {
   gain: n => `+${count(n)}, куда можно откликаться`,
   share: n => `нужен в ${n}% вакансий`,
   hours: (n, estimated) => estimated ? `≈ ${n} ч` : `≈ ${n} ч, длина курса`,
-  summary: (before, after, total) => `Сейчас можно откликаться на ${count(before)} из ${total}, после всего плана — на ${after}.`,
+  summary: (before, after, total) => `Сейчас можно откликаться на ${toCount(before)} из ${total}, после всего плана — на ${after}.`,
   readyNote: 'Считается как на обзоре: вакансии, где не хватает не больше одного навыка.',
   totalHours: hours => `Всего ≈ ${hours} ч учёбы.`,
   learned: 'Изучено',
@@ -24,7 +25,7 @@ export default {
   allDone: 'Все шаги отмечены. Посмотрите вакансии, которые теперь вам подходят.',
   impact: (before, after) => after > before
     ? `С отмеченными навыками: ${count(after)}, куда можно откликаться, вместо ${before}.`
-    : `С отмеченными навыками можно откликаться на ${count(after)}.`,
+    : `С отмеченными навыками можно откликаться на ${toCount(after)}.`,
   impactRank: (before, after) => before !== after ? ` Профессия поднялась с ${before}-го на ${after}-е место из 20.` : '',
   impactLoading: 'Считаем вакансии…',
   seeVacancies: 'Открыть эти вакансии',

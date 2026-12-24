@@ -289,8 +289,12 @@ def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monk
     assert body['docker'][0]['title'] == 'Docker бесплатно' and body['docker'][0]['checked_at'] == CHECKED
     assert body['sap'][0]['title'] == 'catalog sap'
 
-    english = client.post('/courses/filter', json={'skills_gaps': ['docker'], 'lang': 'ru', 'filters': {'languages': ['en']}})
-    assert english.json()['courses_by_skills']['docker'][0]['title'] == 'catalog docker'
+    def docker(**filters):
+        answer = client.post('/courses/filter', json={'skills_gaps': ['docker'], 'lang': 'ru', 'filters': filters})
+        return [course['title'] for course in answer.json()['courses_by_skills']['docker']]
+
+    assert docker(languages=['en']) == []  # the plan has no paid courses, and a language does not bring them in
+    assert docker(languages=['en'], price_types=['paid']) == ['catalog docker']
 
 
 def test_free_course_rows_fit_the_course_table(isolated_db):

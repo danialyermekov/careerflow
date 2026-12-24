@@ -185,7 +185,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       </div>
       <div className={styles.stat}>
         <strong>{openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
-        <span>{text.openVacancies}</span>
+        <span>{text.openVacancies(openCount ?? 0)}</span>
       </div>
       {market?.data?.counted_since && <div className={styles.stat}>
         <strong>{formatNumber(counted.reduce((sum, point) => sum + point.new, 0), lang)}</strong>
@@ -201,7 +201,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <span>{text.rankPlace(total)}</span>
       </div>
       <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} country={country} />
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} country={country} failed={market?.status === 'error' ? market.retry : null} />
       </div>
     </section>
 

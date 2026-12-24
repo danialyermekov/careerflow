@@ -130,7 +130,7 @@ export default function JuniorsPage() {
           {data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
             <p className={own.median}>{money(group.median, group.currency, lang)} <span>{t.shell.professionPage.salaryPerMonth}, {t.shell.professionPage.salaryMedian}</span></p>
             <p>{t.shell.professionPage.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-            <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open))}</p>
+            <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open), data.salary.open)}</p>
           </div>)}
         </div> : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary), data.salary.with_salary)}</p>}
       </section>
@@ -148,7 +148,7 @@ export default function JuniorsPage() {
         <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
       </section>
     </>}
-    <p className={styles.muted}>{text.method}</p>
+    <p className={styles.muted}>{text.method.replaceAll('hh.kz', sourceName('hh', country))}</p>
     <p className={styles.muted}><a href={link(`/market?level=${includeOneToThree ? 'junior-1-3' : 'junior'}${country === 'RU' ? '&country=ru' : ''}`)}>{text.marketLink}</a> · <a href={link(`/professions${country === 'RU' ? '?country=ru' : ''}`)}>{t.shell.professionPage.allProfessions}</a></p>
     <p className={styles.muted}>{marketText.sourcesNote}</p>
   </main>

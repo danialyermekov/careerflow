@@ -1,3 +1,4 @@
+import { plural } from '../plural'
 import beta from './beta'
 import product from './product'
 import experience from './experience'
@@ -78,7 +79,7 @@ export default {
     marketScope: tracks => `Share of current vacancies among ${tracks} professions`, marketPercentage: share => `${(share * 100).toFixed(1)}%`,
     dependencyShort: 'Prerequisites are advisory; all learning steps stay available.', dependencyHelp: 'How prerequisites work',
     scoreCalculation: 'Score calculation', scrollTable: 'Scroll horizontally to see all columns.', showExactValue: 'Show exact supplied value', displayPrecision: 'Contributions and indices use two decimals; small nonzero indices retain five significant digits. Raw values use six significant digits; expand a raw cell for its exact supplied value. Display rounding does not change the score.',
-    resultWaitingTitle: 'Could not load the result', resultWaitingNote: 'The server is not answering right now. Your result is not lost: check your connection and try again.',
+    resultWaitingTitle: 'Could not load the result', resultWaitingNote: 'The server is not answering right now, so the result cannot be opened yet. Check your connection and try again.',
     resultUnavailableTitle: 'This result could not be restored', resultUnavailableNote: 'CareerFlow could not load the recommendation at this link. Start a new calculation to get a result.', guestHistoryEmpty: 'No previous runs in this browser. Guest results are temporary; sign in before a new calculation to save it to your account.', courseDetails: 'Details', guestTemporary: 'Guest result · temporary', technicalDetails: 'Technical details', index: 'Relative index',
     skillGaps: 'Skills to develop', skillGapsToggle: 'Which skills you have and which are missing', knownSkills: 'Listed in your profile',
     openCareer: name => `Open ${name}`, rankNote: 'Numbers show overall rank',
@@ -278,7 +279,7 @@ export default {
     openCourse: 'Open course',
     moreCourses: n => n === 1 ? '1 more course' : `${n} more courses`,
     noDescription: 'No description available.',
-    reviews: 'reviews', freeAudit: 'Free to audit', courseChecked: date => `Link checked ${date}`, courseBroken: 'Link not working?', courseBrokenThanks: 'Thanks, we will check this link',
+    reviews: n => plural('en', n, ['review', 'reviews']), freeAudit: 'Free to audit', courseChecked: date => `Link checked ${date}`, courseBroken: 'Link not working?', courseBrokenThanks: 'Thanks, we will check this link',
     chartModes: { bars: 'Bars', radar: 'Radar', gap: 'Gap' },
     compareAll: 'Compare all professions',
     selectedProfession: 'Selected profession',

@@ -123,7 +123,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
     <section className={styles.dependencyPanel} aria-label={t.results.dependencyTree}>
       <header className={styles.dependencyHead}>
         <h3>{t.results.dependencyTree}</h3>
-        <p className={styles.methodNote}>{t.review.dependencyShort} {t.review.dependencyNote}</p>
+        <p className={styles.methodNote}>{t.review.dependencyNote}</p>
       </header>
       <div className={styles.dependencyTree}>
         {enriched.map(item => (
@@ -869,6 +869,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [activeProfName, profileSkillsKey, doneSkillsKey, tab, country])
 
   const matches = useVacancyMatches(activeProfName, profile.skills || [], country)
+  const learnedSkills = useMemo(() => {
+    const known = new Set((profile.skills || []).map(skillKey))
+    return [...new Set(Array.from(doneSkills).map(key => key.split('::')[1] || key))].filter(skill => !known.has(skillKey(skill))).sort()
+  }, [profileSkillsKey, doneSkillsKey])
   // The plan as one ordered path, for the plan and the overview's next step.
   const [learningPath, setLearningPath] = useState({ loading: false, data: null, error: false })
   useEffect(() => {
@@ -1020,7 +1024,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} country={country} />}
+              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 
