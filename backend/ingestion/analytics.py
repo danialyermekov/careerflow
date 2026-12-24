@@ -14,6 +14,7 @@ from statistics import median
 import sqlalchemy as sa
 
 from application.profession_pages import MIN_SAMPLE, _monthly, _quantile
+from domain.languages import counted_as
 from domain.postings import (
     STALE_AFTER,
     VACANCY_LEVELS,
@@ -138,13 +139,14 @@ def _salary_rows_for_slice(
 
 
 def compute_salary_daily(open_rows: list[dict], day: date, country: str, reconstructed: bool) -> list[dict]:
-    """Daily salary snapshot rows for whole market and each profession, overall and per level."""
+    """Daily salary snapshot rows for whole market, each profession and language, overall and per level."""
     if not open_rows:
         return []
     result: list[dict] = []
     by_prof: dict[str, list[dict]] = defaultdict(list)
     for row in open_rows:
-        by_prof[str(row['profession'])].append(row)
+        for name in counted_as(row):
+            by_prof[name].append(row)
 
     slices: list[tuple[str, list[dict]]] = [(ALL_MARKET, open_rows), *sorted(by_prof.items())]
     for profession, prof_rows in slices:
@@ -222,13 +224,14 @@ def _breakdown_rows_for_slice(
 
 
 def compute_breakdown_daily(open_rows: list[dict], day: date, country: str, reconstructed: bool) -> list[dict]:
-    """Daily market breakdown rows for whole market and each profession across all 6 dimensions."""
+    """Daily market breakdown rows for whole market, each profession and language across all 6 dimensions."""
     if not open_rows:
         return []
     result: list[dict] = []
     by_prof: dict[str, list[dict]] = defaultdict(list)
     for row in open_rows:
-        by_prof[str(row['profession'])].append(row)
+        for name in counted_as(row):
+            by_prof[name].append(row)
 
     result.extend(_breakdown_rows_for_slice(open_rows, day, country, ALL_MARKET, reconstructed))
     for profession, prof_rows in sorted(by_prof.items()):
@@ -301,16 +304,18 @@ def compute_profession_metrics_daily(
     is_today: bool = False,
     hh_complete: bool = False,
 ) -> list[dict]:
-    """Daily velocity and employer-breadth metrics for whole market and each profession."""
+    """Daily velocity and employer-breadth metrics for whole market, each profession and language."""
     closed_rows = _closed_rows_for_day(all_rows, day, is_today=is_today, hh_complete=hh_complete)
     if not open_rows and not closed_rows:
         return []
     open_by_prof: dict[str, list[dict]] = defaultdict(list)
     closed_by_prof: dict[str, list[dict]] = defaultdict(list)
     for row in open_rows:
-        open_by_prof[str(row['profession'])].append(row)
+        for name in counted_as(row):
+            open_by_prof[name].append(row)
     for row in closed_rows:
-        closed_by_prof[str(row['profession'])].append(row)
+        for name in counted_as(row):
+            closed_by_prof[name].append(row)
 
     out = [_metrics_row(open_rows, closed_rows, day, country, ALL_MARKET, reconstructed)]
     for profession in sorted(set(open_by_prof) | set(closed_by_prof)):

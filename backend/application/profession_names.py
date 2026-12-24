@@ -1,5 +1,6 @@
 """The professions CareerFlow counts, and the other ways people and clients write them."""
-from application.profession_pages import PROFESSIONS_BY_SLUG
+from application.profession_pages import PAGES_BY_SLUG
+from domain.languages import LANGUAGES
 from ingestion.classify import PROFESSION_RULES
 
 PROFESSIONS: tuple[str, ...] = tuple(name for name, _ in PROFESSION_RULES)
@@ -70,6 +71,22 @@ PROFESSION_ALIASES: dict[str, str] = {
     'it support / helpdesk': 'IT Support Specialist',
 }
 
+# Developers of one language (domain.languages) are asked for in the same places as professions.
+LANGUAGE_ALIASES: dict[str, str] = {
+    'java': 'Java Developer',
+    'python': 'Python Developer',
+    'django': 'Python Developer',
+    'go': 'Go Developer',
+    'golang': 'Go Developer',
+    'c#': 'C# Developer',
+    'csharp': 'C# Developer',
+    '.net': 'C# Developer',
+    'dotnet': 'C# Developer',
+    'php': 'PHP Developer',
+    'c++': 'C++ Developer',
+    'cpp': 'C++ Developer',
+}
+
 
 def resolve_profession(raw: object) -> str | None:
     """The canonical name for a name, slug or alias in any letter case; None for an empty value. Raises ValueError with
@@ -80,9 +97,11 @@ def resolve_profession(raw: object) -> str | None:
     low = text.lower()
     if low in PROFESSION_ALIASES:
         return PROFESSION_ALIASES[low]
-    if low in PROFESSIONS_BY_SLUG:
-        return PROFESSIONS_BY_SLUG[low]
-    for name in PROFESSIONS:
+    if low in LANGUAGE_ALIASES:
+        return LANGUAGE_ALIASES[low]
+    if low in PAGES_BY_SLUG:
+        return PAGES_BY_SLUG[low]
+    for name in PROFESSIONS + LANGUAGES:
         if name.lower() == low:
             return name
-    raise ValueError(f'Unknown profession "{text}". Valid professions: {", ".join(PROFESSIONS)}.')
+    raise ValueError(f'Unknown profession "{text}". Valid professions: {", ".join(PROFESSIONS + LANGUAGES)}.')

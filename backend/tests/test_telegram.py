@@ -6,7 +6,7 @@ from pydantic import SecretStr
 
 from api.routes import telegram as route
 from application.market_history import build
-from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
+from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
                                       keyboard, webhook_secret)
 from infrastructure import database, tables, telegram_store
 from ingestion import digest_card, telegram_digest
@@ -30,17 +30,19 @@ def test_every_profession_has_a_slug_and_local_names():
     assert set(PROFESSIONS_BY_SLUG.values()) == {name for name, _ in PROFESSION_RULES}
     assert PROFESSIONS_BY_SLUG['ui-ux-designer'] == 'UI/UX Designer'
     for lang, names in LOCAL_NAMES.items():
-        assert set(names) - {JUNIORS} == (set(PROFESSIONS_BY_SLUG.values()) if lang != 'en' else set())
+        assert set(names) - {JUNIORS} == (set(PAGES_BY_SLUG.values()) if lang != 'en' else set())
         assert JUNIORS in names
     rows = keyboard('ru')['inline_keyboard']
     assert [button['callback_data'] for button in rows[0]] == ['market:KZ', 'market:RU']
     assert rows[1] == [{'text': 'Вакансии для джуниоров', 'callback_data': 'follow:juniors'}]
     buttons = [button for row in rows[2:] for button in row]
-    assert len(buttons) == len(PROFESSION_RULES) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
+    assert len(buttons) == len(PAGES_BY_SLUG) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
 
 
 def test_start_with_a_profession_follows_it_and_stop_unfollows():
     chats, store = memory_store()
+    handle_update(message('/start ru-cpp-developer'), store)
+    assert chats == {42: ('RU:C++ Developer', 'ru')}
     reply = handle_update(message('/start data-analyst'), store)
     assert chats == {42: ('Data Analyst', 'ru')}
     assert reply is not None and reply['method'] == 'sendMessage' and reply['text'].startswith('Аналитик данных')

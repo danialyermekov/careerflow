@@ -14,7 +14,7 @@ from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_names import resolve_profession
-from application.profession_pages import professions_overview, salary_summary
+from application.profession_pages import languages_overview, professions_overview, salary_summary
 from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
@@ -109,7 +109,8 @@ def warm_up_markets() -> None:
         history, postings = _history(country), _postings(country)
         for build in (lambda: history.get(None, 30), lambda: history.skills_history(None, 30, limit=15),
                       lambda: postings.companies(limit=30), lambda: _junior_summary(country, None),
-                      lambda: postings.cached_view('professions', professions_overview)):
+                      lambda: postings.cached_view('professions', professions_overview),
+                      lambda: postings.cached_view('languages', languages_overview)):
             try:
                 build()
             except (SQLAlchemyError, RuntimeError) as error:
@@ -314,10 +315,12 @@ def market_companies(
 
 @router.get('/market/professions')
 def market_professions(country: str = Depends(market_country)):
-    """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills."""
+    """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills.
+    `languages` holds the same for developers of one language, counted inside their professions."""
     try:
         items = _postings(country).cached_view('professions', professions_overview)
-        return {'country': country, 'items': items}
+        languages = _postings(country).cached_view('languages', languages_overview)
+        return {'country': country, 'items': items, 'languages': languages}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market professions', error)
         raise HTTPException(503, 'Professions data is unavailable right now.') from None

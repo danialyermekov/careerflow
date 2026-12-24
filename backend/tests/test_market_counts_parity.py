@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from application.market_history import _snapshot, build, build_skills_history, counted_tables
 from application.market_vacancies import MarketVacancies
+from domain.languages import LANGUAGES
 from domain.postings import market_day
 from ingestion.history import TOTAL, daily_counts
 
@@ -18,6 +19,8 @@ def _reference_counted_tables(rows: list[dict], country: str, since: date, today
     day = since
     while day <= last_day:
         for (profession, skill), (open_, new) in daily_counts(rows, day).items():
+            if profession in LANGUAGES:  # counted under their professions already, as list_market leaves them out
+                continue
             if skill == TOTAL:
                 totals.append({'day': day, 'profession': profession, 'open_vacancies': open_,
                                'new_vacancies': new, 'reconstructed': False})

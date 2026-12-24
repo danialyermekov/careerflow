@@ -4,6 +4,7 @@ from typing import Any
 
 import sqlalchemy as sa
 
+from domain.languages import LANGUAGES, is_counted_as, professions_of
 from domain.postings import STALE_AFTER, day_start, distinct_postings, market_day
 from infrastructure import database
 from infrastructure.market_rows import MarketPostingRow, VacancyRow
@@ -55,14 +56,14 @@ _EXCLUDED_RECENT_COLUMNS = frozenset({'description', 'skills_partial'})
 
 
 def list_recent_vacancies(profession: str | None, country: str, since: datetime) -> list[Any]:
-    """Postings of a profession (every profession for None) open now (`_open_now`) that a resident of `country`
+    """Postings of a profession or language (every profession for None) open now (`_open_now`) that a resident of `country`
     can apply to.
 
     Stale postings are left out and reposts of one company and title count once (domain.postings)."""
     with database.get_engine().connect() as conn:
         conditions = _open_now(conn, country, since)
         if profession is not None:
-            conditions.append(vacancies.c.profession == profession)
+            conditions.append(vacancies.c.profession.in_(professions_of(profession)))
         columns = [column for column in vacancies.c if column.name not in _EXCLUDED_RECENT_COLUMNS]
         rows = _execute_vacancy_select(
             conn,
@@ -70,7 +71,8 @@ def list_recent_vacancies(profession: str | None, country: str, since: datetime)
             lambda cols: sa.select(*cols).where(*conditions)
             .order_by(vacancies.c.published_at.desc().nulls_last()).limit(8000 if profession else 40000),
         )
-        return distinct_postings(VacancyRow(row._mapping) for row in rows)
+        found = distinct_postings(VacancyRow(row._mapping) for row in rows)
+        return [row for row in found if is_counted_as(row, profession)] if profession in LANGUAGES else found
 
 
 def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
@@ -154,7 +156,10 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
     if profession:
         totals_query = totals_query.where(vacancy_daily.c.profession == profession)
         skills_query = skills_query.where(vacancy_daily.c.profession == profession)
-        open_vacancies.append(vacancies.c.profession == profession)
+        open_vacancies.append(vacancies.c.profession.in_(professions_of(profession)))
+    else:  # the languages' postings are counted under their professions already
+        totals_query = totals_query.where(vacancy_daily.c.profession.not_in(LANGUAGES))
+        skills_query = skills_query.where(vacancy_daily.c.profession.not_in(LANGUAGES))
     skills_query = skills_query.group_by(vacancy_daily.c.day, vacancy_daily.c.skill)
     with database.get_engine().connect() as conn:
         totals = [dict(row._mapping) for row in conn.execute(totals_query)]
@@ -164,10 +169,13 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
         if latest is not None:
             start = day_start(market_day(latest))
             rows = conn.execute(sa.select(vacancies.c.location_country, vacancies.c.source, vacancies.c.profession,
+                                          *([vacancies.c.skills] if profession in LANGUAGES else ()),
                                           vacancies.c.company, vacancies.c.title, vacancies.c.published_at,
                                           vacancies.c.first_seen_at)
                                 .where(*open_vacancies, vacancies.c.last_seen_at >= start, _fresh(latest)))
             for row in distinct_postings(dict(row._mapping) for row in rows):
+                if profession in LANGUAGES and not is_counted_as(row, profession):
+                    continue
                 snapshot['open'] += 1
                 snapshot['country' if row['location_country'] == country else 'remote'] += 1
                 snapshot['sources'][row['source']] = snapshot['sources'].get(row['source'], 0) + 1
@@ -184,7 +192,7 @@ def _normalize_date(value: Any) -> date:
 def list_analytics_postings(country: str, conn: sa.Connection | None = None) -> list[dict]:
     """Stored postings open to `country` with every column needed for daily/weekly analytics snapshots."""
     query = sa.select(
-        vacancies.c.source, vacancies.c.source_id, vacancies.c.profession, vacancies.c.company, vacancies.c.title,
+        vacancies.c.source, vacancies.c.source_id, vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
         vacancies.c.location_country, vacancies.c.location_city, vacancies.c.work_format,
         vacancies.c.is_remote, vacancies.c.worldwide, vacancies.c.eligible_countries,
         vacancies.c.seniority, vacancies.c.experience,

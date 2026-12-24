@@ -6,6 +6,7 @@ from typing import Any
 
 from application.market_analytics import RUSSIA_SINCE
 from application.profession_names import PROFESSIONS
+from domain.languages import LANGUAGES
 from domain.postings import MARKETS as MARKET_CODES, VACANCY_LEVELS, WORK_FORMATS
 from ingestion.analytics import BREAKDOWN_DIMENSIONS
 from ingestion.classify import RULES_SINCE
@@ -23,7 +24,9 @@ SERVER_INSTRUCTIONS = (
     'UI/UX Designer (ux), Mobile Developer (mobile), Frontend Developer (fe), Full-stack Developer (fs), '
     'Backend Developer (be), 1C Developer (1c), Cloud Engineer (devops/cloud), '
     'Security Engineer (sec), System Administrator (sysadmin), IT Support Specialist (support), '
-    'Solutions Architect (architect), Software Engineer (se). '
+    'Solutions Architect (architect), Software Engineer (se), Java Developer (java), Python Developer (python), '
+    'Go Developer (go), C# Developer (c#/.net), PHP Developer (php), C++ Developer (c++). '
+    'The last six are developers of one language, already counted inside Backend Developer and Software Engineer. '
     'Skills are normalized server-side (case-insensitive + common synonyms like PyTorch/k8s/Postgres/Power BI); '
     'for a CV or bio, call extract_skills first, then match_skills_to_vacancies -> what_if_skills. '
     'min_salary defaults to KZT for KZ and RUB for RU when no currency symbol/code is provided. '
@@ -63,7 +66,7 @@ _LEVEL_PROP = _prop_enum(VACANCY_LEVELS, 'Seniority level.')
 _FORMAT_PROP = _prop_enum(WORK_FORMATS, 'Work format: office, hybrid, or remote.')
 _ELIGIBILITY_PROP = _prop_enum(ALL_ELIGIBILITY, 'Eligibility: kz/kz_listed (KZ), ru/ru_listed (RU), or worldwide.')
 _SOURCE_PROP = _prop_enum(VACANCY_SOURCES, 'Job board source.')
-_PROFESSION_PROP = _prop_enum(PROFESSIONS, 'Tracked IT profession (also accepts short aliases like da, ds, de, ml, be).')
+_PROFESSION_PROP = _prop_enum(PROFESSIONS + LANGUAGES, 'Tracked IT profession, or developers of one language (also accepts short aliases like da, ds, ml, be, java, c++).')
 _DIMENSION_PROP = _prop_enum(BREAKDOWN_DIMENSIONS, 'Market breakdown dimension.')
 _MIN_SALARY_PROP = {
     'type': 'string',
@@ -84,7 +87,7 @@ _SKILLS_ARRAY_PROP = {
 MCP_TOOLS: list[dict[str, Any]] = [
     _tool_def(
         'list_roles',
-        'List all 20 tracked IT professions with canonical names, short aliases, and current open vacancy counts.',
+        'List all 20 tracked IT professions, and developers by programming language, with canonical names, short aliases, and current open vacancy counts.',
         {'country': _COUNTRY_PROP},
     ),
     _tool_def(

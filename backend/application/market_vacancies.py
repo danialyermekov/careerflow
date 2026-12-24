@@ -13,6 +13,7 @@ from typing import TypeVar
 
 from application.market_history import segment
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
+from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
 
 T = TypeVar('T')
@@ -72,6 +73,8 @@ def _matches_any_term(row: dict, terms: list[str]) -> bool:
 
 
 TOP_MISSING = 30  # skills listed in a match's `top_missing`: as many as `careerflow roi` can show
+# A profession or language, several of them, or None for the whole market.
+Names = str | tuple[str, ...] | None
 LOADING = Lock()  # one market list is read from the database at a time: Russia's holds about 20,000 postings
 
 
@@ -109,8 +112,11 @@ class MarketVacancies:
                 self._derived[key] = value
         return value
 
-    def open_postings(self, profession: str | None) -> list[dict]:
-        """Postings seen on the latest collected day, newest first; cached for CACHE_SECONDS."""
+    def open_postings(self, profession: Names) -> list[dict]:
+        """Postings seen on the latest collected day, newest first; cached for CACHE_SECONDS. For several names, the
+        postings counted under any of them, each once."""
+        if isinstance(profession, tuple):
+            return [row for row in self.open_postings(None) if is_counted_as(row, profession)]
         cached = self._cached(profession)
         if cached is not None:
             return cached
@@ -118,7 +124,7 @@ class MarketVacancies:
             cached = self._cached(profession)
             return cached if cached is not None else self._read(profession)
 
-    def updated(self, profession: str | None) -> str | None:
+    def updated(self, profession: Names) -> str | None:
         """The day the open postings were collected on; None when there are none. They all share it (see _read)."""
         rows = self.open_postings(profession)
         return market_day(rows[0]['last_seen_at']).isoformat() if rows else None
@@ -152,7 +158,7 @@ class MarketVacancies:
                 continue
             if key == profession:
                 return cached[1]
-            part = [row for row in cached[1] if row['profession'] == profession]
+            part = [row for row in cached[1] if is_counted_as(row, profession)]
             if current:
                 self._prune_cache(now)
                 self._cache[profession] = (cached[0], part)
@@ -202,7 +208,7 @@ class MarketVacancies:
 
     def _filtered(
         self,
-        profession: str | None,
+        profession: Names,
         place: str | None,
         level: str | None,
         q: str | None = None,
@@ -256,7 +262,7 @@ class MarketVacancies:
             rows = [row for row in rows if (val := monthly_upper_kzt(row)) is not None and val >= threshold]
         return rows
 
-    def cities(self, profession: str | None, place: str | None, level: str | None, **filters) -> list[dict]:
+    def cities(self, profession: Names, place: str | None, level: str | None, **filters) -> list[dict]:
         """Cities of the postings matching every filter but the city, most vacancies first: the city picker's
         options, so it never offers a city with nothing to show."""
         return _count_cities(self._filtered(profession, place, level, **filters))
@@ -310,7 +316,7 @@ class MarketVacancies:
 
     def get(
         self,
-        profession: str | None,
+        profession: Names,
         place: str | None,
         level: str | None,
         offset: int,
@@ -344,7 +350,7 @@ class MarketVacancies:
         return self.cached_view(('list', profession, place, level, limit, has_salary, source, city, work_format,
                                  eligibility_filter, sort), build)
 
-    def _list(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int, *,
+    def _list(self, profession: Names, place: str | None, level: str | None, offset: int, limit: int, *,
               has_salary: bool, city: str | None, sort: str, new_since: datetime | None, **filters) -> dict:
         rows = self._filtered(profession, place, level, has_salary=has_salary, city=city, **filters)
         if sort == 'salary':
@@ -365,7 +371,7 @@ class MarketVacancies:
     def match(
         self,
         skills: Iterable[str],
-        profession: str | None,
+        profession: Names,
         place: str | None,
         level: str | None,
         offset: int,

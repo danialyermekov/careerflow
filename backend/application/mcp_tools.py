@@ -33,9 +33,10 @@ from application.mcp_arguments import (
     unrecognized,
 )
 from application.mcp_catalog import VACANCY_SOURCES
-from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
-from application.profession_pages import MIN_SAMPLE, salary_summary
+from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
+from application.profession_pages import MIN_SAMPLE, languages_overview, salary_summary
 from application.vacancy_matches import canonical_skills
+from domain.languages import LANGUAGES
 from domain.postings import (
     effective_work_format,
     eligibility,
@@ -111,6 +112,14 @@ def extract_skills(call: ToolCall) -> dict[str, Any]:
     }
 
 
+def _targets(names: list[str]) -> list[Any]:
+    """What to ask the postings for, one by one. Languages overlap each other and their professions, so with one among
+    several names they are asked for together and a posting is found once."""
+    if len(names) > 1 and any(name in LANGUAGES for name in names):
+        return [tuple(names)]
+    return list(names) or [None]
+
+
 @tool
 def list_roles(call: ToolCall) -> dict[str, Any]:
     country, history = call.country, call.history
@@ -132,6 +141,16 @@ def list_roles(call: ToolCall) -> dict[str, Any]:
             }
             for prof in PROFESSIONS
         ],
+        'languages': [
+            {
+                'profession': item['profession'],
+                'aliases': [alias for alias, name in LANGUAGE_ALIASES.items() if name == item['profession']],
+                'open': item['open'],
+            }
+            for item in call.postings.cached_view('languages', languages_overview)
+        ],
+        'languages_note': 'Developers by language, counted inside Backend Developer and Software Engineer; a posting '
+                          'naming two languages is in both, so do not add these to the roles.',
     }
 
 
@@ -277,7 +296,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
     company = str(args['company']).strip()[:100] if args.get('company') else None
     exclude = str(args['exclude']).strip()[:200] if args.get('exclude') else None
 
-    targets: list[str | None] = list(profs) if profs else [None]
+    targets = _targets(profs)
     all_items: list[dict] = []
     total = 0
     agg_sources: Counter[str] = Counter()
@@ -432,7 +451,7 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
     missing_max = None if raw_mm is None else max(0, min(3, int(raw_mm)))
     limit = max(1, min(25, int(args.get('limit') or 20)))
 
-    targets: list[str | None] = list(profs) if profs else [None]
+    targets = _targets(profs)
     counts = {'all': 0, 'missing_0': 0, 'missing_1': 0, 'missing_2_3': 0}
     matched_total = 0
     agg_sources: Counter[str] = Counter()
@@ -904,7 +923,7 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
     missing_max = max(0, min(3, int(args.get('missing_max', 1))))
     limit = max(1, min(20, int(args.get('limit') or 10)))
 
-    targets: list[str | None] = list(profs) if profs else [None]
+    targets = _targets(profs)
     before = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
     after = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
     added = canonical_skills(effective_add) - canonical_skills(base_skills)
