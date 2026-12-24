@@ -6,7 +6,7 @@ import * as api from '../utils/api'
 import ProfessionPage from './ProfessionPage'
 import { forgetTelegramBot } from '../components/TelegramFollow'
 import { LANGUAGE_NAMES, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
-import seo from '../data/seo.json'
+import seo from '../data/seo'
 
 vi.mock('../utils/api')
 

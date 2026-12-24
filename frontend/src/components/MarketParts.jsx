@@ -1,10 +1,12 @@
-// What the pages of professions and of skills share: the market switch, stated salaries and the table of levels.
+// What the pages of professions, skills and cities share: the market switch, stated salaries, tables of levels and of shares.
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { MARKET_COUNTRIES, initialCountry, setCountryInAddress } from '../data/marketText'
 import { money } from '../utils/money'
 import { track } from '../utils/usage'
+import { shareLimit } from '../utils/chartScale'
 import { formatCount } from './MarketChart'
+import ShareBar, { ShareScale } from './ShareBar'
 import styles from '../pages/MarketPage.module.css'
 import own from '../pages/ProfessionPage.module.css'
 
@@ -67,5 +69,24 @@ export function LevelsTable({ levels, country, href }) {
       })}</tbody>
     </table></div>
     <p className={styles.muted}>{text.levelsNote}</p>
+  </section>
+}
+
+// `rows`: { name, href, open, share }; `head`: the names of the first and of the last column.
+export function ShareTable({ id, title, note, head, rows }) {
+  const { t, lang } = useApp()
+  const limit = shareLimit(rows.map(row => row.share))
+  if (!rows.length) return null
+  return <section className={styles.card} aria-labelledby={id}>
+    <h2 id={id}>{title}</h2>
+    <table className={styles.table}>
+      <thead><tr><th scope="col">{head[0]}</th><th scope="col">{t.shell.marketPage.columns.open}</th><th scope="col">{head[1]} <ShareScale limit={limit} /></th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.name}>
+        <th scope="row">{row.href ? <a className={styles.rowLink} href={row.href}>{row.name}</a> : row.name}</th>
+        <td>{formatCount(row.open, lang)}</td>
+        <td><ShareBar share={row.share} limit={limit} /></td>
+      </tr>)}</tbody>
+    </table>
+    <p className={styles.muted}>{note}</p>
   </section>
 }

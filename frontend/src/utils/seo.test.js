@@ -1,6 +1,6 @@
 import { pageMetadata } from '../data/seoLocalized'
 import { updatePageMetadata } from './seo'
-import seo from '../data/seo.json'
+import seo from '../data/seo'
 import { translations } from '../i18n'
 
 beforeEach(() => { document.head.innerHTML = '' })

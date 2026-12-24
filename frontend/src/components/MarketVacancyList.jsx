@@ -136,7 +136,7 @@ function buildLocationTag(job, lang, text, country = 'KZ') {
 }
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
-export default function MarketVacancyList({ profession, place, level, skill: pageSkill = '', country = 'KZ', externalSearch = null }) {
+export default function MarketVacancyList({ profession, place, level, skill: pageSkill = '', city: pageCity = '', country = 'KZ', externalSearch = null }) {
   const { t, lang, link } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
@@ -156,7 +156,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
   const [source, setSource] = useState(initial.source)
   const [chosenCity, setCity] = useState(initial.city)
   // Remote vacancies have no city: a city chosen before switching to remote does not apply.
-  const city = place === 'remote' ? '' : chosenCity
+  const city = pageCity || (place === 'remote' ? '' : chosenCity)
   const [workFormat, setWorkFormat] = useState(initial.workFormat)
   const [freshDays, setFreshDays] = useState(initial.freshDays)
   const [eligibility, setEligibility] = useState(eligibilities.includes(initial.eligibility) ? initial.eligibility : '')
@@ -327,7 +327,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
     }
     sync('q', q)
     sync('skill', pageSkill ? '' : chosenSkill)
-    sync('city', city)
+    sync('city', pageCity ? '' : city)
     sync('work_format', workFormat)
     query.delete('format')
     sync('source', source)
@@ -455,7 +455,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
   const activeChips = []
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
   if (chosenSkill && !pageSkill) activeChips.push({ key: 'skill', label: skillLabel(chosenSkill), remove: () => setChosenSkill('') })
-  if (city) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
+  if (city && !pageCity) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
   if (source) activeChips.push({ key: 'source', label: sourceName(source, country), remove: () => setSource('') })
   if (hasSalary) activeChips.push({ key: 'hasSalary', label: text.withSalary, remove: () => setHasSalary(false) })
@@ -479,7 +479,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
     Boolean(user && hideApplied),
   ].filter(Boolean).length
 
-  const activeControlCount = [city, workFormat, source, hasSalary].filter(Boolean).length + extraFilterCount
+  const activeControlCount = [!pageCity && city, workFormat, source, hasSalary].filter(Boolean).length + extraFilterCount
 
   const resetAllFilters = () => {
     setSearchInput('')
@@ -547,7 +547,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
     try {
       await createSavedSearch({ name: cleanName, filters })
       setSaveState({ status: 'saved', message: ss.savedMsg })
-      track('search_saved', pageSkill ? 'skills' : profession ? 'professions' : 'market')
+      track('search_saved', pageCity ? 'cities' : pageSkill ? 'skills' : profession ? 'professions' : 'market')
     } catch (err) {
       const detail = String(err?.detail || '').toLowerCase()
       const msg = err?.status === 409
@@ -607,7 +607,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
         : serializeVacanciesCsv(rows, options)
       const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/csv;charset=utf-8'
       triggerFileDownload(content, exportFilename(format), mime)
-      track('vacancies_exported', pageSkill ? 'skills' : profession ? 'professions' : 'market', format)
+      track('vacancies_exported', pageCity ? 'cities' : pageSkill ? 'skills' : profession ? 'professions' : 'market', format)
       setExportState({ status: 'idle', error: '' })
     } catch {
       setExportState({ status: 'error', error: exp.error })
@@ -751,7 +751,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
         </button>
       </div>
       <div className={styles.jobFiltersRow} data-mobile-open={mobileFiltersOpen || undefined}>
-        {(cityOptions.length > 0 || city) && place !== 'remote' && (
+        {!pageCity && (cityOptions.length > 0 || city) && place !== 'remote' && (
           <select className={styles.jobSelect} aria-label={text.cityLabel} value={city} onChange={event => setCity(event.target.value)}>
             <option value="">{text.allCities}</option>
             {cityOptions.map(item => <option key={item.city} value={item.city}>{cityName(item.city, lang)} ({formatNumber(item.count, lang)})</option>)}

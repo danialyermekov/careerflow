@@ -8,6 +8,8 @@ from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest, parse_exclude_terms
 from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
+from application import seo_summary
+from application.city_pages import MARKET_OF_CITY, cities_overview, city_overview, resolve_page_city
 from application.data_version import DataVersion
 from application.junior_market import junior_market
 from application.market_analytics import MarketAnalytics
@@ -104,6 +106,15 @@ def _postings(country: str) -> MarketVacancies:
 def open_postings(profession: str | None, country: str) -> list:
     """The profession's open postings, from the list the market pages keep in memory."""
     return _postings(country).open_postings(profession)
+
+
+def thin_pages() -> frozenset[str]:
+    """Pages with too few postings today for a search result. Empty when the postings cannot be read."""
+    try:
+        return frozenset().union(*(_postings(country).cached_view('thin_pages', lambda rows, market=country: seo_summary.thin_pages(rows, market))
+                                   for country in MARKETS))
+    except (SQLAlchemyError, RuntimeError, OSError):
+        return frozenset()
 
 
 def _junior_summary(country: str, experience: str | None) -> dict:
@@ -383,6 +394,40 @@ def market_skill_page(name: str = Depends(required_skill), country: str = Depend
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market skill', error)
         raise HTTPException(503, 'Skill data is unavailable right now.') from None
+
+
+@router.get('/market/cities')
+def market_cities(country: str = Depends(market_country)):
+    """The cities with a page of their own on the site and how many of the country's open postings are in each."""
+    try:
+        postings = _postings(country)
+        return {'country': country, 'updated': postings.updated(None),
+                **postings.cached_view('cities', lambda rows: cities_overview(rows, country))}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market cities', error)
+        raise HTTPException(503, 'City data is unavailable right now.') from None
+
+
+@router.get('/market/city')
+def market_city_page(city: str = Query(..., min_length=1, max_length=60, description='A city by its name or slug; its country follows from it.')):
+    """One city: its open postings by profession, skill, work format, level and salary, and its daily count over 30 days."""
+    slug = resolve_page_city(city)
+    if slug is None:
+        raise HTTPException(404, f'Unknown city: {city}')
+    country = MARKET_OF_CITY[slug]
+    try:
+        postings = _postings(country)
+        overview = postings.cached_view(('city', slug), lambda rows: city_overview(rows, slug))
+        history = _analytics(country).breakdown_history(dimension='city', days=30)
+        # The collector counts the largest cities one by one and the rest together: those have no chart.
+        days = next((row for row in history['segments'] if row['value'] == slug), None)
+        return {'country': country, 'updated': postings.updated(None), **overview, 'history': None if days is None else {
+            'counted_since': history['counted_since'], 'notes': history['notes'],
+            'series': [{'day': day, 'open': count, 'reconstructed': rebuilt}
+                       for day, count, rebuilt in zip(history['dates'], days['series'], history['reconstructed'], strict=True)]}}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market city', error)
+        raise HTTPException(503, 'City data is unavailable right now.') from None
 
 
 @router.get('/market/juniors')

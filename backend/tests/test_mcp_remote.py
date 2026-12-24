@@ -180,10 +180,10 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
     # ping
     assert _rpc(client, 'ping', req_id=2).json()['result'] == {}
 
-    # tools/list exposes all 21 read-only tools with readOnlyHint=True and profession enums
+    # tools/list exposes all 22 read-only tools with readOnlyHint=True and profession enums
     tools_res = _rpc(client, 'tools/list', req_id=3).json()['result']['tools']
     assert {t['name'] for t in tools_res} == TOOL_NAMES
-    assert len(tools_res) == 21
+    assert len(tools_res) == 22
     by_name = {t['name']: t for t in tools_res}
     for t in tools_res:
         assert t['annotations']['readOnlyHint'] is True
@@ -233,6 +233,16 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
     sal = call('salary_stats', {'profession': 'da'})
     assert sal['min_sample_per_currency'] == 5
     assert sal['groups'][0]['currency'] == 'KZT' and sal['groups'][0]['count'] == 6
+
+    assert [(row['level'], row['open']) for row in sal['levels']][0][0] == 'junior' and len(sal['levels']) == 5
+    assert call('salary_stats', {'profession': 'da', 'level': 'middle'})['levels'] == []
+
+    skill = call('skill_brief', {'skill': 'Python'})
+    assert skill['skill'] == 'python' and 0 < skill['open'] <= 7
+    assert skill['professions'][0]['profession'] == 'Data Analyst' and 0 < skill['professions'][0]['share_pct'] <= 100
+    assert 'python' not in {row['skill'] for row in skill['asked_with']} and len(skill['levels']) == 5
+    unknown = _rpc(client, 'tools/call', {'name': 'skill_brief', 'arguments': {'skill': 'zzz'}}).json()['result']
+    assert unknown['isError'] is True and 'Unknown skill' in unknown['content'][0]['text']
 
     cmp = call('compare_professions', {'professions': ['da', 'ds']})
     assert [p['profession'] for p in cmp['professions']] == ['Data Analyst', 'Data Scientist']

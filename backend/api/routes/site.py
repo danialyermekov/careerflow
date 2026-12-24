@@ -16,6 +16,7 @@ from api.routes import usage as usage_routes
 from api.schemas.responses import StatusResponse
 from application import ai_trial
 from application import seo_summary
+from application.city_pages import MARKET_OF_CITY
 from application.profession_pages import PAGES_BY_SLUG
 from application.skill_pages import SKILLS_BY_SLUG
 from application.usage import daily_ip_visitor
@@ -26,8 +27,8 @@ from infrastructure import content_store, database, tables
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 ENGLISH_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
-    'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors', 'skills',
-} | {f'professions/{slug}' for slug in PAGES_BY_SLUG} | {f'skills/{slug}' for slug in SKILLS_BY_SLUG}
+    'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors', 'skills', 'cities',
+} | {f'professions/{slug}' for slug in PAGES_BY_SLUG} | {f'skills/{slug}' for slug in SKILLS_BY_SLUG} | {f'cities/{slug}' for slug in MARKET_OF_CITY}
 # Every public page also exists in Russian and Kazakh under /ru and /kk (frontend/src/data/seoLocalized.js).
 PUBLIC_PAGES = ENGLISH_PAGES | {f'{lang}/{page}'.rstrip('/') for lang in ('ru', 'kk') for page in ENGLISH_PAGES}
 NOINDEX_SPA_PAGES = frozenset({'auth/callback', 'professions/compare', 'ru/professions/compare', 'kk/professions/compare'})
@@ -171,9 +172,12 @@ def _public_frontend(page: str, request: Request):
     if not index_path.exists():
         raise HTTPException(404, 'Frontend build not found. Build frontend or run it separately.')
     headers = {'Cache-Control': 'no-cache, max-age=0, must-revalidate'}
-    # The block counts Kazakhstan's market; the page of another one is served without it.
-    other_market = request.query_params.get('country', 'kz').lower() != 'kz'
+    # The block counts one market; the page of another one is served without it.
+    own_market = seo_summary.market_of(page)
+    other_market = request.query_params.get('country', own_market).upper() != own_market
     figures = None if callback or other_market else _market_figures(page)
+    if page.count('/') and _is_thin(page):
+        headers['X-Robots-Tag'] = 'noindex, follow'
     if figures is None:
         return _file(request, index_path, headers)
     block, dataset = figures
@@ -186,6 +190,27 @@ def _public_frontend(page: str, request: Request):
     return HTMLResponse(document, headers=headers)
 
 
+def _is_thin(page: str) -> bool:
+    from api.routes.vacancies import thin_pages
+    base = seo_summary.split_language(page)[1]
+    return base.startswith(('skills/', 'cities/', 'professions/')) and base in thin_pages()
+
+
+def _sitemap() -> Response | None:
+    """The built sitemap without the pages `_is_thin` keeps out of the search results; None when it can go as it is."""
+    from api.routes.vacancies import thin_pages
+    thin = thin_pages()
+    path = _get_frontend_asset('sitemap.xml')
+    if not thin or path is None:
+        return None
+
+    def keep(entry: re.Match) -> str:
+        page = entry[1].removeprefix('https://').partition('/')[2]
+        return '' if seo_summary.split_language(page)[1] in thin else entry[0]
+    text = re.sub(r'\s*<url>\s*<loc>([^<]*)</loc>.*?</url>', keep, path.read_text(encoding='utf-8'), flags=re.S)
+    return Response(text, media_type='application/xml', headers={'Cache-Control': 'public, max-age=3600'})
+
+
 FIGURES_SECONDS = 3600  # the collector runs once a day
 _figures: dict[str, tuple[float, tuple[str, dict] | None]] = {}
 
@@ -194,14 +219,15 @@ def _market_figures(page: str) -> tuple[str, dict] | None:
     """The live figures block and Dataset for a market page (application.seo_summary), cached for an hour.
     None for other pages, and when the data cannot be read: the page is then served as built."""
     base = seo_summary.split_language(page)[1]
-    if base.split('/')[0] not in {'market', 'juniors', 'professions', 'skills'}:
+    if base.split('/')[0] not in {'market', 'juniors', 'professions', 'skills', 'cities'}:
         return None
     cached = _figures.get(page)
     if cached and cached[0] > time.monotonic():
         return cached[1]
-    from api.routes.vacancies import COUNTRY, market_vacancies
+    from api.routes.vacancies import open_postings
+    country = seo_summary.market_of(page)
     try:
-        figures = seo_summary.summary(page, market_vacancies.open_postings(None), COUNTRY)
+        figures = seo_summary.summary(page, open_postings(None, country), country)
     except (SQLAlchemyError, RuntimeError, OSError):
         return None
     _figures[page] = (time.monotonic() + FIGURES_SECONDS, figures)
@@ -241,6 +267,8 @@ def serve_frontend_routes(full_path: str, request: Request):
     if page in NOINDEX_SPA_PAGES:
         return FileResponse(FRONTEND_BUILD_DIR / 'app-shell.html',
                             headers={'X-Robots-Tag': 'noindex, follow', 'Cache-Control': 'no-store'})
+    if full_path == 'sitemap.xml' and (filtered := _sitemap()) is not None:
+        return filtered
     allowed = full_path.startswith(ASSET_PREFIXES) or full_path in PUBLIC_ASSETS
     asset_path = _get_frontend_asset(full_path) if allowed else None
     if asset_path:

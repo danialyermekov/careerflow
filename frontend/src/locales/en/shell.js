@@ -70,7 +70,7 @@ const marketPage = {
   ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
   vacanciesTitle: 'Open vacancies', vacanciesCount: n => `${n} open now · newest first`, showMore: n => `Show ${n} more`, showLess: 'Show fewer',
   searchLabel: 'Search vacancies', searchPlaceholder: 'Title or company', withSalary: 'With salary', sourceLabel: 'Source', allSources: 'All sources',
-  cityLabel: 'City', allCities: 'All cities', formatLabel: 'Work format', anyFormat: 'Any format', formats: { office: 'Office', hybrid: 'Hybrid', remote: 'Remote' },
+  byCity: 'IT vacancies by city', cityLabel: 'City', allCities: 'All cities', formatLabel: 'Work format', anyFormat: 'Any format', formats: { office: 'Office', hybrid: 'Hybrid', remote: 'Remote' },
   filtersBtn: n => (n ? `Filters (${n})` : 'Filters'),
   moreFiltersBtn: n => (n ? `More filters (${n})` : 'More filters'),
   resetFilters: 'Reset all',
@@ -213,6 +213,34 @@ const professionPage = {
       commonSkills: 'Common skills (in all selected)',
     },
   },
+}
+
+const cityPage = {
+  russia: {
+    indexTitle: 'IT vacancies by city of Russia',
+    indexNote: 'The percentage is of all open vacancies located in Russia.',
+    elsewhere: 'Cities of Kazakhstan:',
+  },
+  indexTitle: 'IT vacancies by city of Kazakhstan',
+  indexIntro: 'Where IT vacancies are open now, who is wanted there and what they pay. Counted every day.',
+  indexNote: 'The percentage is of all open vacancies located in Kazakhstan.',
+  elsewhere: 'Cities of Russia:',
+  remoteNote: 'Remote work for companies elsewhere is not counted in any city:',
+  remoteLink: 'remote vacancies',
+  breadcrumb: 'Cities',
+  allCities: 'All cities',
+  title: inside => `IT vacancies ${inside}`,
+  intro: inside => `Who is wanted ${inside}, which skills are asked for, how people work and what they are paid. Counted every day from the last 30 days of postings.`,
+  none: inside => `No IT vacancy is open ${inside} right now.`,
+  open: 'open vacancies', share: 'of the country’s IT vacancies', fresh: 'new in 7 days', junior: 'open to juniors',
+  trend: inside => `Open vacancies ${inside}`,
+  professionsTitle: inside => `Who is wanted ${inside}`,
+  skillsTitle: inside => `Skills asked for ${inside}`,
+  formatsTitle: inside => `How people work ${inside}`,
+  shareColumn: 'Share',
+  shareNote: 'The share is of the city’s vacancies.',
+  salaryTitle: inside => `What vacancies ${inside} pay`,
+  countrySalary: (median, count) => `The median over the whole country is ${median} a month (${count} vacancies).`,
 }
 
 const skillPage = {
@@ -368,5 +396,5 @@ export default {
     vacancies: 'Open vacancies',
     unchanged: 'unchanged',
   },
-  landing, marketPage, professionPage, skillPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, cityPage, telegram, juniorsPage,
 }

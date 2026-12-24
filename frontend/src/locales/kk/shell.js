@@ -68,7 +68,7 @@ const marketPage = {
   ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
   vacanciesTitle: 'Ашық бос орындар', vacanciesCount: n => `Қазір ${n} ашық · алдымен жаңалары`, showMore: n => `Тағы ${n} көрсету`, showLess: 'Жасыру',
   searchLabel: 'Бос орындарды іздеу', searchPlaceholder: 'Атауы немесе компания', withSalary: 'Жалақысы көрсетілген', sourceLabel: 'Дереккөз', allSources: 'Барлық дереккөздер',
-  cityLabel: 'Қала', allCities: 'Барлық қалалар', formatLabel: 'Жұмыс форматы', anyFormat: 'Кез келген формат', formats: { office: 'Кеңсе', hybrid: 'Гибрид', remote: 'Қашықтан' },
+  byCity: 'Қалалар бойынша IT бос орындары', cityLabel: 'Қала', allCities: 'Барлық қалалар', formatLabel: 'Жұмыс форматы', anyFormat: 'Кез келген формат', formats: { office: 'Кеңсе', hybrid: 'Гибрид', remote: 'Қашықтан' },
   filtersBtn: n => (n ? `Сүзгілер (${n})` : 'Сүзгілер'),
   moreFiltersBtn: n => (n ? `Тағы сүзгілер (${n})` : 'Тағы сүзгілер'),
   resetFilters: 'Барлығын тазалау',
@@ -211,6 +211,34 @@ const professionPage = {
       commonSkills: 'Ортақ дағдылар (барлығында бар)',
     },
   },
+}
+
+const cityPage = {
+  russia: {
+    indexTitle: 'Ресей қалаларындағы IT бос орындары',
+    indexNote: 'Пайыз Ресейде орналасқан барлық ашық бос орындардан есептеледі.',
+    elsewhere: 'Қазақстан қалалары:',
+  },
+  indexTitle: 'Қазақстан қалаларындағы IT бос орындары',
+  indexIntro: 'Қазір IT бос орындары қай жерде ашық, онда кімдер керек және қанша төленеді. Күн сайын саналады.',
+  indexNote: 'Пайыз Қазақстанда орналасқан барлық ашық бос орындардан есептеледі.',
+  elsewhere: 'Ресей қалалары:',
+  remoteNote: 'Басқа жердегі компанияларға қашықтан жұмыс ешбір қалаға кірмейді:',
+  remoteLink: 'қашықтағы бос орындар',
+  breadcrumb: 'Қалалар',
+  allCities: 'Барлық қалалар',
+  title: inside => `${inside} IT бос орындары`,
+  intro: inside => `${inside} бос орындар: кімдер керек, қандай дағдылар талап етіледі, қалай жұмыс істейді және қанша төленеді. Соңғы 30 күндегі бос орындар бойынша күн сайын саналады.`,
+  none: inside => `${inside} ашық IT бос орындары қазір жоқ.`,
+  open: 'ашық бос орын', share: 'елдегі IT бос орындарының', fresh: '7 күндегі жаңасы', junior: 'джуниорларға ашық',
+  trend: inside => `${inside} ашық бос орындар`,
+  professionsTitle: inside => `${inside} сұранысқа ие мамандықтар`,
+  skillsTitle: inside => `${inside} бос орындарда талап етілетін дағдылар`,
+  formatsTitle: inside => `${inside} жұмыс форматтары`,
+  shareColumn: 'Үлесі',
+  shareNote: 'Үлес қаланың бос орындарынан есептеледі.',
+  salaryTitle: inside => `${inside} бос орындардағы жалақы`,
+  countrySalary: (median, count) => `Бүкіл ел бойынша медиана: айына ${median} (бос орын: ${count}).`,
 }
 
 const skillPage = {
@@ -366,5 +394,5 @@ export default {
     vacancies: 'Ашық бос орындар',
     unchanged: 'өзгеріссіз',
   },
-  landing, marketPage, professionPage, skillPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, cityPage, telegram, juniorsPage,
 }

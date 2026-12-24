@@ -1,5 +1,5 @@
 import { translations } from '../i18n'
-import seo from './seo.json'
+import seo from './seo'
 import { alternates, localizedPath, pageLink, pageMetadata, splitLangPath } from './seoLocalized'
 
 test('splits and builds language addresses', () => {

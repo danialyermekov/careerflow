@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 CACHE_SECONDS = 600
 MAX_CACHE_ENTRIES = 64
-MAX_VIEWS = 200  # answers kept until the postings change, a few kilobytes each
+MAX_VIEWS = 300  # answers kept until the postings change, a few kilobytes each
 SKILLS_SHOWN = 6
 CURRENCY_TO_KZT: dict[str, float] = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
 _ANNUAL_PERIODS = frozenset({'annual', 'year', 'yearly'})

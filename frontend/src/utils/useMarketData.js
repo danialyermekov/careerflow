@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getVacancyMatches } from './api'
+import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -67,10 +67,21 @@ export function useMarketSkill(skill, country = 'KZ') {
     data => !!data && Array.isArray(data.professions) && Array.isArray(data.with) && Array.isArray(data.groups))
 }
 
-// Top hiring companies for /market, /professions/<slug> and /skills/<slug>.
-export function useMarketCompanies(profession, { skill = '', place = '', level = '', country = 'KZ' } = {}, limit = 30) {
-  return useLoad(() => getMarketCompanies({ profession: profession || undefined, ...(skill ? { skill } : {}), place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
-    `companies\u0001${profession || ''}\u0001${skill}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
+// The cities with pages and how many of the country's vacancies are in each.
+export function useMarketCities(country = 'KZ') {
+  return useLoad(() => getMarketCities(country), `market-cities\u0001${country}`, data => !!data && Array.isArray(data.items))
+}
+
+// One city's page. Pass city null to skip loading.
+export function useMarketCity(city) {
+  return useLoad(() => getMarketCity(city), city == null ? null : `market-city\u0001${city}`,
+    data => !!data && Array.isArray(data.professions) && Array.isArray(data.skills) && Array.isArray(data.groups))
+}
+
+// Top hiring companies for /market, /professions/<slug>, /skills/<slug> and /cities/<slug>.
+export function useMarketCompanies(profession, { skill = '', city = '', place = '', level = '', country = 'KZ' } = {}, limit = 30) {
+  return useLoad(() => getMarketCompanies({ profession: profession || undefined, ...(skill ? { skill } : {}), ...(city ? { city } : {}), place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
+    `companies\u0001${profession || ''}\u0001${skill}\u0001${city}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 

@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const { JSDOM } = require('jsdom')
-const seo = require('../src/data/seo.json')
+const seo = { ...require('../src/data/seo.json') }
 const build = path.resolve(__dirname, '../build')
 const titles = new Set(), descriptions = new Set()
 function checkBranding(document) {
@@ -42,6 +42,8 @@ assert.deepEqual([0, 1, 2].map(index => [ico[6 + index * 16], ico[7 + index * 16
 const styles = Object.fromEntries(fs.readdirSync(path.join(build, 'static/css')).filter(name => name.endsWith('.css'))
   .map(name => [`/static/css/${name}`, fs.readFileSync(path.join(build, 'static/css', name), 'utf8')]))
 const written = JSON.parse(fs.readFileSync(path.join(build, 'seo-pages.json'), 'utf8'))
+// The pages of skills and cities are not in the file: src/data/seo.js builds them.
+seo.pages = { ...Object.fromEntries(written.map(page => [page.route, { title: page.title, description: page.description }]).reverse()), ...seo.pages }
 const langs = ['en', 'ru', 'kk']
 assert.equal(written.length, Object.keys(seo.pages).length * langs.length)
 const localized = (route, lang) => lang === 'en' ? route : route === '/' ? `/${lang}` : `/${lang}${route}`
@@ -73,8 +75,8 @@ for (const metadata of written) {
   // Every version names all three and the English page as x-default.
   assert.deepEqual([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => [link.hreflang, link.href]),
     [...langs.map(code => [code, seo.origin + localized(route, code)]), ['x-default', seo.origin + route]])
-  // Every page links every other public page in its own language, except single professions and skills: /professions and /skills link those.
-  const linked = Object.keys(seo.pages).filter(internal => ['/professions/', '/skills/'].every(kind => route + '/' === kind || !internal.startsWith(kind)))
+  // Every page links every other public page in its own language, except single professions, skills and cities: their lists link those.
+  const linked = Object.keys(seo.pages).filter(internal => ['/professions/', '/skills/', '/cities/'].every(kind => route + '/' === kind || !internal.startsWith(kind)))
   for (const internal of linked) assert(document.querySelector(`a[href="${localized(internal, lang)}"]`), `${address}: missing navigation ${localized(internal, lang)}`)
   // Only the styles this page links: it is shown before scripts bring the rest.
   const css = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => styles[link.getAttribute('href')] || '').join('\n')
