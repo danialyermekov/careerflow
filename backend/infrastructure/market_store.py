@@ -9,7 +9,7 @@ from domain.postings import STALE_AFTER, day_start, distinct_postings, market_da
 from infrastructure import database
 from infrastructure.market_rows import MarketPostingRow, VacancyRow
 from infrastructure.tables import (
-    INDEXED_URL, PLACE_CODES, company_weekly, market_breakdown_daily, profession_metrics_daily,
+    INDEXED_URL, PLACE_CODES, POSTING_ORDER, company_weekly, market_breakdown_daily, profession_metrics_daily,
     salary_daily, vacancies, vacancy_days,
 )
 
@@ -69,7 +69,7 @@ def list_recent_vacancies(profession: str | None, country: str, since: datetime)
             conn,
             columns,
             lambda cols: sa.select(*cols).where(*conditions)
-            .order_by(vacancies.c.published_at.desc().nulls_last()).limit(8000 if profession else 40000),
+            .order_by(vacancies.c.published_at.desc().nulls_last(), *POSTING_ORDER).limit(8000 if profession else 40000),
         )
         found = distinct_postings(VacancyRow(row._mapping) for row in rows)
         return [row for row in found if is_counted_as(row, profession)] if profession in LANGUAGES else found
@@ -79,7 +79,8 @@ def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
     """Profession and required skills of every posting open now (`_open_now`) that a resident of `country` can apply to."""
     with database.get_engine().connect() as conn:
         query = sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
-                          vacancies.c.published_at, vacancies.c.first_seen_at).where(*_open_now(conn, country, since))
+                          vacancies.c.published_at, vacancies.c.first_seen_at).where(
+            *_open_now(conn, country, since)).order_by(*POSTING_ORDER)
         return [{'profession': row['profession'], 'skills': row['skills']}
                 for row in distinct_postings(dict(row._mapping) for row in conn.execute(query))]
 
@@ -122,7 +123,7 @@ def list_place_postings(countries: tuple[str, ...], conn: sa.Connection | None =
     """Every stored posting open to one of `countries`, with the fields that decide the days and the place it counts in."""
     query = sa.select(vacancies.c.profession, vacancies.c.company, vacancies.c.title, vacancies.c.location_country,
                       vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
-        sa.or_(*(_open_to(country) for country in countries)))
+        sa.or_(*(_open_to(country) for country in countries))).order_by(*POSTING_ORDER)
     if conn is not None:
         return [dict(row._mapping) for row in conn.execute(query)]
     with database.get_engine().connect() as own:
@@ -147,7 +148,8 @@ def list_market_postings(country: str, since: datetime) -> list[Any]:
         vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at,
     ]
     with database.get_engine().connect() as conn:
-        rows = conn.execute(sa.select(*columns).where(vacancies.c.last_seen_at >= since, _open_to(country))).all()
+        rows = conn.execute(sa.select(*columns).where(vacancies.c.last_seen_at >= since, _open_to(country))
+                            .order_by(*POSTING_ORDER)).all()
         return [MarketPostingRow(row._mapping) for row in rows]
 
 
@@ -182,7 +184,8 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
                                           *([vacancies.c.skills] if profession in LANGUAGES else ()),
                                           vacancies.c.company, vacancies.c.title, vacancies.c.published_at,
                                           vacancies.c.first_seen_at)
-                                .where(*open_vacancies, vacancies.c.last_seen_at >= start, _fresh(latest)))
+                                .where(*open_vacancies, vacancies.c.last_seen_at >= start, _fresh(latest))
+                                .order_by(*POSTING_ORDER))
             for row in distinct_postings(dict(row._mapping) for row in rows):
                 if profession in LANGUAGES and not is_counted_as(row, profession):
                     continue
@@ -208,7 +211,7 @@ def list_analytics_postings(country: str, conn: sa.Connection | None = None) -> 
         vacancies.c.seniority, vacancies.c.experience,
         vacancies.c.salary_min, vacancies.c.salary_max, vacancies.c.salary_currency, vacancies.c.salary_period,
         vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at,
-    ).where(_open_to(country))
+    ).where(_open_to(country)).order_by(*POSTING_ORDER)
     if conn is not None:
         return [dict(row._mapping) for row in conn.execute(query)]
     with database.get_engine().connect() as own:

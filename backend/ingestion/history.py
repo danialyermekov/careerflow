@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from domain.languages import counted_as
 from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
 from infrastructure.market_store import _open_to, list_place_postings
-from infrastructure.tables import PLACE_CODES, vacancies, vacancy_days
+from infrastructure.tables import PLACE_CODES, POSTING_ORDER, vacancies, vacancy_days
 
 WRITE_LOCK = 0x6361726565  # the advisory lock of the daily tables: any number no other lock of this database uses
 TOTAL = ''  # the skill value of a profession's own row
@@ -100,7 +100,7 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime, r
         rows = [dict(row._mapping) for row in connection.execute(
             sa.select(vacancies.c.profession, vacancies.c.skills, vacancies.c.company, vacancies.c.title,
                       vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at)
-            .where(_open_to(country)))]
+            .where(_open_to(country)).order_by(*POSTING_ORDER))]
         if not rows:
             continue
         stored = {row.day for row in connection.execute(

@@ -144,3 +144,19 @@ def test_a_job_open_in_two_cities_is_one_job_and_each_city_has_it():
         assert [row['source_id'] for row in every_city(listed[0])] == ['astana', 'almaty']
     assert 'elsewhere' not in rows[2]  # counted again for another day
     assert 'elsewhere' not in distinct_postings(rows[:2])[0]
+
+
+def test_every_count_keeps_the_same_of_two_copies_published_at_one_moment(isolated_db):
+    now = database.now()
+    copies = [row(name, published=now - timedelta(days=3), first_seen_at=now, last_seen_at=now, skills=[skill])
+              for name, skill in (('second', 'python'), ('first', 'sql'))]  # stored in the other order
+    with isolated_db.begin() as connection:
+        connection.execute(sa.insert(tables.vacancies), copies)
+        history.record(connection, ['KZ'], now)
+    since = now - timedelta(days=30)
+    _, daily, _ = market_store.list_market('KZ', None, market_day(now))
+    assert [item['skill'] for item in daily] == ['sql']
+    for listed in (market_store.list_recent_vacancies(None, 'KZ', since), market_store.list_vacancy_skills('KZ', since),
+                   distinct_postings(market_store.list_market_postings('KZ', since)),
+                   distinct_postings(market_store.list_analytics_postings('KZ'))):
+        assert [list(item['skills']) for item in listed] == [['sql']]
