@@ -26,12 +26,11 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-import re
 
 from domain.postings import normalize_city
 from ingestion.eligibility import open_to_kazakhstan
 from application.vacancy_import import text_of
-from ingestion.classify import extract_skill_sections, extract_skills, profession_for_title, without_company_skills
+from ingestion.classify import extract_skill_sections, extract_skills, level_in_title, profession_for_title, without_company_skills
 from ingestion.record import Vacancy
 
 NAME = 'hh'
@@ -51,15 +50,6 @@ MIN_WINDOW = timedelta(hours=1)  # narrower windows are not split further
 REREAD_SECONDS = 150 * 60  # reading stored postings again after a change of rules; the workflow allows 300 minutes in all
 MAX_REFUSED = 5  # full postings hh refuses in a row before the run stops asking for them
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
-# The level a title states wins over the one read from required experience: hh files a "Senior Data Analyst"
-# asking for 3-6 years under the same experience as a middle one.
-TITLE_LEVELS = (
-    ('Senior', re.compile(r'(?<!\w)(?:senior|sr\.?|lead|team\s*lead|tech\s*lead|principal|staff|head|chief|'
-                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид)(?!\w)', re.IGNORECASE)),
-    ('Mid-level', re.compile(r'(?<!\w)(?:middle|mid)(?!\w)', re.IGNORECASE)),
-    ('Entry-level', re.compile(r'(?<!\w)(?:junior|jr\.?|intern(?:ship)?|trainee|младш\w*|стаж[её]р\w*|джун\w*)(?!\w)',
-                               re.IGNORECASE)),
-)
 YEARS = {'noExperience': 'none', 'between1And3': '1-3', 'between3And6': '3-6', 'moreThan6': '6+'}
 PERIODS = {'MONTH': 'month', 'HOUR': 'hour'}
 CURRENCIES = {'RUR': 'RUB'}
@@ -285,13 +275,12 @@ def _eligible(item: dict, country: str, remote: bool) -> tuple[str, ...]:
 
 
 def seniority(title: str, experience: str) -> str | None:
-    """The level a title names (the first of TITLE_LEVELS that matches), else the one hh's experience implies.
+    """The level a title names (classify.level_in_title), else the one hh's experience implies.
 
     A posting asking for no experience stays entry level: "Senior" there is a misnomer, not a requirement."""
     if experience == 'noExperience':
         return SENIORITY[experience]
-    named = next((label for label, pattern in TITLE_LEVELS if pattern.search(title)), None)
-    return named or SENIORITY.get(experience)
+    return level_in_title(title) or SENIORITY.get(experience)
 
 
 def _title(item: dict) -> str:

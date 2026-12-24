@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 import httpx
 
 from application.vacancy_import import text_of
-from ingestion.classify import extract_skill_sections, profession_for_title
+from ingestion.classify import extract_skill_sections, profession_for_title, stated_level
+from ingestion.eligibility import title_names_elsewhere
 from ingestion.record import Vacancy
 
 NAME = 'himalayas'
@@ -39,7 +40,7 @@ def parse(job: dict) -> Vacancy | None:
     title = (job.get('title') or '').strip()
     profession = profession_for_title(title)
     url = job.get('applicationLink') or job.get('guid')
-    if not profession or not url or not job.get('guid'):
+    if not profession or not url or not job.get('guid') or title_names_elsewhere(title):
         return None
     restrictions = job.get('locationRestrictions') or []
     searched = job.get('_searched_country')
@@ -61,7 +62,7 @@ def parse(job: dict) -> Vacancy | None:
         worldwide=not restrictions,
         work_format='remote',
         eligible_countries=tuple(sorted(eligible)),
-        seniority=seniority[0] if seniority else None,
+        seniority=stated_level(title, seniority[0] if seniority else None),
         salary_min=_int(job.get('minSalary')),
         salary_max=_int(job.get('maxSalary')),
         salary_currency=job.get('currency') or None,

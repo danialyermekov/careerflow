@@ -19,7 +19,8 @@ import httpx
 
 from application.vacancy_import import text_of
 from domain.postings import CITY_ALIASES, RU_CITY_ALIASES, normalize_city
-from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title
+from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title, stated_level
+from ingestion.eligibility import title_names_elsewhere
 from ingestion.record import Vacancy
 
 NAME = 'freehire'
@@ -103,7 +104,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         remote = False
     city = _extract_city(job, str(searched or 'KZ'))
     description = text_of(job.get('description')) or None
-    open_to = open_to_searched(job, description or '', str(searched)) if searched else 'no'
+    open_to = open_to_searched(job, description or '', str(searched)) if searched and not (remote and title_names_elsewhere(title)) else 'no'
     skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('company'))
     if len(skills) < 2:
         # Short postings (Telegram channels, some hh.ru ads) say little; freehire's own tags fill in.
@@ -125,7 +126,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         location_city=city,
         work_format=work_format,
         eligible_countries=(str(searched),) if open_to == 'listed' else (),
-        seniority=SENIORITY.get(str(seniority).lower()) if seniority else None,
+        seniority=stated_level(title, SENIORITY.get(str(seniority).lower())),
         salary_min=_int(enrichment.get('salary_min')),
         salary_max=_int(enrichment.get('salary_max')),
         salary_currency=(enrichment.get('salary_currency') or '').upper()[:3] or None,
@@ -149,7 +150,8 @@ def _source_id(slug: str) -> str:
 # 2026: about a third named only other places), so they decide; an empty or generic location keeps freehire's word.
 # City names count only as whole words ("Oral" is in "Doral", "Ufa" in "Manufacturing"), and two of them are also plain
 # English words, which mean the city in a location but not in a description ("oral communication", "a perm role").
-PLAIN_WORDS = {'oral', 'perm'}
+# Vladimir and Kirov are people there.
+PLAIN_WORDS = {'oral', 'perm', 'vladimir', 'владимир', 'kirov', 'киров'}
 
 
 def _places(words: str, aliases: dict[str, str], in_text: bool = False) -> re.Pattern[str]:
