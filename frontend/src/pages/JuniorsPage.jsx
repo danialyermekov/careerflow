@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { track } from '../utils/usage'
+import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from '../components/MarketChart'
 import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
@@ -38,6 +39,8 @@ function initialExperience() {
 
 // Entry-level view of the market: how many vacancies a junior can apply to, where entry is easier and what they ask for.
 export default function JuniorsPage() {
+  // Vacancies before the tables on a phone, as on the market page.
+  const [phone] = useState(isPhone)
   const { t, lang } = useApp()
   const [country, setCountryState] = useState(initialCountry)
   const base = t.shell.juniorsPage
@@ -70,6 +73,7 @@ export default function JuniorsPage() {
     setExperienceState(next)
     track('market_filtered', 'juniors', `experience:${next || 'junior'}`)
   }
+  const vacancies = <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
   return <main id="main" className={styles.page}>
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
     <div className={styles.controls}>
@@ -99,6 +103,7 @@ export default function JuniorsPage() {
         {data.experience.one_to_three > 0 && ` ${(includeOneToThree ? text.includesOneToThree : text.oneToThree)(count(data.experience.one_to_three))}`}
         {data.updated && ` ${text.updated(formatDay(data.updated, lang))}`}
       </p>
+      {phone && vacancies}
       <div className={`${styles.grid} ${styles.gridEven}`}>
         <section className={styles.card} aria-labelledby="juniors-professions">
           <h2 id="juniors-professions">{text.professionsTitle}</h2>
@@ -140,7 +145,7 @@ export default function JuniorsPage() {
           <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
         </table>}</Rows>
       </section>}
-      <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
+      {!phone && vacancies}
       <TelegramFollow juniors country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>

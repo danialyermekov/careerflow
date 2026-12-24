@@ -602,3 +602,22 @@ test('companies that fail to load say so and can be asked for again', async () =
   await act(async () => card().querySelector('button').click())
   expect(card().textContent).toContain('Kaspi')
 })
+
+test('on a phone the vacancies come before the tables, eight rows first', async () => {
+  window.matchMedia = jest.fn(query => ({ matches: query === '(max-width: 640px)', addEventListener() {}, removeEventListener() {} }))
+  try {
+    api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+    const items = Array.from({ length: 20 }, (_, index) => ({ title: `Job ${index}`, url: `https://hh.kz/${index}`, source: 'hh', source_id: `${index}`, skills: [], published_at: '2026-12-16' }))
+    api.getMarketVacancies.mockResolvedValue({ total: 20, offset: 0, items })
+    await render(<MarketPage />)
+    const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+    const tables = container.querySelector('[aria-labelledby="market-professions"]')
+    expect(list.compareDocumentPosition(tables) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(list.querySelectorAll('li')).toHaveLength(8)
+    const calls = api.getMarketVacancies.mock.calls.length
+    const more = [...list.querySelectorAll('button')].find(node => node.textContent === translations.en.shell.marketPage.showMore('12'))
+    await act(async () => more.click())
+    expect(list.querySelectorAll('li')).toHaveLength(20)
+    expect(api.getMarketVacancies.mock.calls).toHaveLength(calls)
+  } finally { delete window.matchMedia }
+})

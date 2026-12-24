@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { track } from '../utils/usage'
+import { isPhone } from '../utils/isPhone'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import { useMarket } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
@@ -35,6 +36,8 @@ function Segmented({ label, options, value, onChange, labels, className }) {
 
 // Public view of the vacancies counted every day: the whole market or one profession.
 export default function MarketPage() {
+  // One column puts the vacancies below every table, so on a phone they come before them. Decided once: moving the list would reset it.
+  const [phone] = useState(isPhone)
   const { t, lang } = useApp()
   const [country, setCountry] = useState(initialCountry)
   const text = marketText(t.shell.marketPage, country)
@@ -95,6 +98,8 @@ export default function MarketPage() {
   // With a week of history or less, 7, 14 and 30 days show the same thing.
   const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
 
+  const vacancies = <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
+
   return <main id="main" className={styles.page}>
     <header className={styles.header}>
       <h1>{text.title}</h1>
@@ -139,7 +144,9 @@ export default function MarketPage() {
           </div>} />
       </section>
       {shortHistory && <p className={styles.muted}>{text.shortHistory(formatDay(comparedFrom, lang))}</p>}
-
+    </>}
+    {phone && vacancies}
+    {data && <>
       <div className={styles.grid}>
         {!profession && <section className={styles.card} aria-labelledby="market-professions">
           <h2 id="market-professions">{text.professionsTitle}</h2>
@@ -172,7 +179,7 @@ export default function MarketPage() {
       </div>
     </>}
     {/* These load by themselves: the daily numbers above do not hold them up or take them away. */}
-    <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
+    {!phone && vacancies}
     <HiringCompanies profession={profession || null} place={place} level={level} country={country} onSelectCompany={selectCompany} />
     {profession && <TelegramFollow profession={profession} country={country} />}
     <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">

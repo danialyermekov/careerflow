@@ -9,9 +9,10 @@
   font-size: var(--text-caption);
   font-weight: 600;
 }
+.controls label { flex: 1 1 200px; max-width: 340px; }
 .controls select {
   min-height: var(--control-md);
-  min-width: 220px;
+  width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
@@ -528,8 +529,7 @@
   .desktopMore { display: none; }
   .skillBar { padding: 14px; }
   .skillBarActions { margin-left: 0; }
-  .controls select { min-width: 0; width: 100%; }
-  .controls label { flex: 1 1 100%; }
+  .controls label { flex: 1 1 100%; max-width: none; }
   .periods { flex-wrap: wrap; }
   .card { padding: 16px; }
   .jobFiltersSearchRow { flex-direction: column; align-items: stretch; gap: 10px; }

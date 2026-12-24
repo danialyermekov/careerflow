@@ -13,6 +13,7 @@ import {
   writeMarketSkillsOverride,
 } from '../utils/userSkills'
 import { track } from '../utils/usage'
+import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from './MarketChart'
 import { salaryText, skillLabel } from './VacancyMatches'
 import { SkeletonLines } from './Skeleton'
@@ -30,6 +31,8 @@ import {
 } from '../utils/vacancyExport'
 
 const PAGE = 20
+// A row takes a third of a phone screen: the rest of the loaded page waits for "show more".
+const PHONE_ROWS = 8
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 // Both markets list the same sources: Himalayas and Remote OK postings open worldwide count in Russia too.
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
@@ -343,6 +346,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
   ].join('\u0001')
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
   const offset = paging.key === filterKey ? paging.offset : 0
+  const [phone] = useState(isPhone)
+  const [unfolded, setUnfolded] = useState('')
 
   useEffect(() => {
     if (!user || !searchId || markedSeenRef.current === searchId) return
@@ -419,6 +424,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
     }
     return list
   }, [items, appliedKeys, newSince, onlyNew])
+  const shownItems = phone && unfolded !== filterKey ? visibleItems.slice(0, PHONE_ROWS) : visibleItems
+  const foldedCount = visibleItems.length - shownItems.length
   const hiddenAppliedCount = appliedKeys && appliedKeys.size > 0
     ? items.filter(job => (
         (job.source && job.source_id && appliedKeys.has(`${job.source}:${job.source_id}`)) ||
@@ -850,7 +857,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
     {!user && !!visibleItems.length && <p className={styles.signIn}><a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
-    {!!visibleItems.length && <ul className={styles.jobs}>{visibleItems.map(job => {
+    {!!visibleItems.length && <ul className={styles.jobs}>{shownItems.map(job => {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
       const missingSkills = Array.isArray(job.missing_skills) ? job.missing_skills : []
@@ -894,7 +901,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
     {status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={() => setAttempt(count => count + 1)} />}
     {status === 'done' && (!total || (items.length > 0 && visibleItems.length === 0)) && <p className={styles.muted}>{text.emptyFiltered}</p>}
     <div className={styles.listFooter}>
-      {status !== 'error' && items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
+      {foldedCount > 0 && <button type="button" className={styles.more} onClick={() => setUnfolded(filterKey)}>{text.showMore(formatCount(foldedCount, lang))}</button>}
+      {!foldedCount && status !== 'error' && items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
         onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
       {total > 0 && <div className={styles.exportWrap} onKeyDown={event => { if (event.key === 'Escape' && exportOpen) { setExportOpen(false); exportButton.current?.focus() } }}>
         <button
