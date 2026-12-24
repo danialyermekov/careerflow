@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from domain.languages import counted_as
 from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
 from infrastructure.market_store import _open_to, list_place_postings
-from infrastructure.tables import PLACE_CODES, vacancies, vacancy_daily
+from infrastructure.tables import PLACE_CODES, vacancies, vacancy_days
 
 TOTAL = ''  # the skill value of a profession's own row
 Key = tuple[str, str]  # (profession, skill)
@@ -56,7 +56,7 @@ def record_places(connection: sa.Connection, now: datetime, rebuild: bool = Fals
     the postings of a market left out were not seen today and would count as closed. Returns rows written."""
     today = market_day(now)
     stored = {row.day for row in connection.execute(
-        sa.select(vacancy_daily.c.day).where(vacancy_daily.c.country.in_(PLACE_CODES.values())).distinct())}
+        sa.select(vacancy_days.c.day).where(vacancy_days.c.country.in_(PLACE_CODES.values())).distinct())}
     written = 0
     for point in places_by_day(list_place_postings(MARKETS, connection), today):
         day = point['day']
@@ -95,7 +95,7 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime, r
         if not rows:
             continue
         stored = {row.day for row in connection.execute(
-            sa.select(vacancy_daily.c.day).where(vacancy_daily.c.country == country).distinct())}
+            sa.select(vacancy_days.c.day).where(vacancy_days.c.country == country).distinct())}
         start = min(market_day(row['first_seen_at']) for row in rows)
         days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
         for day in days:
@@ -106,12 +106,23 @@ def record(connection: sa.Connection, countries: Iterable[str], now: datetime, r
     return written
 
 
+def day_rows(country: str, day: date, counts: dict[Key, tuple[int, int]], reconstructed: bool) -> list[dict]:
+    """The stored rows of a day's `daily_counts`: one per profession, its skills inside."""
+    rows = {profession: {'country': country, 'day': day, 'profession': profession, 'open_vacancies': open_, 'new_vacancies': new,
+                         'reconstructed': reconstructed, 'skills': {}, 'new_skills': {}}
+            for (profession, skill), (open_, new) in counts.items() if skill == TOTAL}
+    for (profession, skill), (open_, new) in counts.items():
+        if skill != TOTAL:
+            rows[profession]['skills'][skill] = open_
+            if new:
+                rows[profession]['new_skills'][skill] = new
+    return list(rows.values())
+
+
 def _write(connection: sa.Connection, country: str, day: date, counts: dict[Key, tuple[int, int]], reconstructed: bool) -> int:
-    if not counts:
+    rows = day_rows(country, day, counts, reconstructed)
+    if not rows:
         return 0
-    rows = [{'day': day, 'country': country, 'profession': profession, 'skill': skill,
-             'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': reconstructed}
-            for (profession, skill), (open_, new) in counts.items()]
-    connection.execute(sa.delete(vacancy_daily).where(vacancy_daily.c.day == day, vacancy_daily.c.country == country))
-    connection.execute(insert(vacancy_daily), rows)
+    connection.execute(sa.delete(vacancy_days).where(vacancy_days.c.day == day, vacancy_days.c.country == country))
+    connection.execute(insert(vacancy_days), rows)
     return len(rows)

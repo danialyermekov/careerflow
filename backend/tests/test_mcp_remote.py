@@ -3,6 +3,7 @@ from concurrent.futures import Future
 from datetime import date, datetime, timedelta, timezone
 import json
 
+from conftest import store_daily
 import pytest
 import sqlalchemy as sa
 
@@ -45,7 +46,7 @@ def mcp_market_data(isolated_db, monkeypatch):
     monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
     monkeypatch.setattr('application.mcp_arguments.RUSSIA_SINCE', date(2026, 1, 1))
 
-    # 7 non-reconstructed days in vacancy_daily so days=7 is sufficient, while days=30 is insufficient.
+    # 7 non-reconstructed days in vacancy_days so days=7 is sufficient, while days=30 is insufficient.
     daily_rows = []
     for offset in range(6, -1, -1):
         day = today - timedelta(days=offset)
@@ -118,7 +119,7 @@ def mcp_market_data(isolated_db, monkeypatch):
     })
 
     with isolated_db.begin() as conn:
-        conn.execute(sa.insert(tables.vacancy_daily), daily_rows)
+        store_daily(conn, daily_rows)
         conn.execute(sa.insert(tables.vacancies), vac_rows)
 
     history = MarketHistory(

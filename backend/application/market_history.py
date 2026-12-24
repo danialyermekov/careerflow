@@ -1,6 +1,6 @@
 """The market page: daily history of open vacancies, per profession and per required skill.
 
-The history comes from `vacancy_daily` (written by the collector each morning). Days before the table
+The history comes from `vacancy_days` (written by the collector each morning). Days before the table
 existed are reconstructed from stored vacancies and flagged, because they undercount vacancies already
 purged. A profession's or skill's change compares the last day with the first comparable day of the window
 (`compared_from`): the first counted day, or the day a new source was first collected if that is later, since
@@ -9,7 +9,7 @@ snapshot splits today's open vacancies by place (in the country or remote) and b
 vacancies table itself. Results are cached in the process: the data changes once a day.
 
 Filtered views (only postings located in the country or only remote ones, only postings open to juniors) are
-counted from the stored postings themselves with the same daily rule as `vacancy_daily`. Postings are kept 90
+counted from the stored postings themselves with the same daily rule as `vacancy_days`. Postings are kept 90
 days after they were last seen, so a window of up to 30 days is counted exactly.
 """
 import logging
@@ -52,7 +52,7 @@ def segment(rows: list[dict], country: str, profession: str | tuple[str, ...] | 
 
 
 def counted_tables(rows: list[dict], country: str, since: date, today: date) -> tuple[list[dict], list[dict], dict]:
-    """The (totals, skills, snapshot) that `list_market` reads from `vacancy_daily`, counted from postings."""
+    """The (totals, skills, snapshot) that `list_market` reads from `vacancy_days`, counted from postings."""
     if not rows:
         return [], [], _snapshot(rows, country, today)
 
@@ -415,7 +415,7 @@ class MarketHistory:
         place: str | None = None,
         level: str | None = None,
     ) -> dict:
-        """Daily open counts and shares per skill from `vacancy_daily` (or postings when filtered by place/level)."""
+        """Daily open counts and shares per skill from `vacancy_days` (or postings when filtered by place/level)."""
         key = ('skills_history', profession, days, place, level, skills_filter, limit)
         if (cached := self._cached(key, lambda: self._build_skills(
                 key, profession, days, skills_filter, limit, place, level))) is not None:
@@ -450,7 +450,7 @@ def build_skills_history(
     limit: int = 10,
     sources_since: dict[str, date] | None = None,
 ) -> dict:
-    """Daily series per skill (counts and share of open postings) from `vacancy_daily`."""
+    """Daily series per skill (counts and share of open postings) from `vacancy_days`."""
     by_day: dict[date, dict] = {}
     for row in totals:
         entry = by_day.setdefault(row['day'], {'day': row['day'], 'open': 0, 'reconstructed': False})

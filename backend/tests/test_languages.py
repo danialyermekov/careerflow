@@ -111,7 +111,7 @@ def test_stored_days_get_no_language_rows_later(market, isolated_db):
     """hh.kz postings are deleted once closed: earlier days counted from what is left would show false growth."""
     now, _ = market
     with isolated_db.begin() as connection:
-        connection.execute(sa.delete(tables.vacancy_daily).where(tables.vacancy_daily.c.profession.in_(LANGUAGES)))
+        connection.execute(sa.delete(tables.vacancy_days).where(tables.vacancy_days.c.profession.in_(LANGUAGES)))
         history.record(connection, ['KZ'], now + timedelta(days=1))
     totals = market_store.list_market('KZ', 'Java Developer', now.date())[0]
     assert totals == []

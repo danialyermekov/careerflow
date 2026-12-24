@@ -1,6 +1,7 @@
-"""The market page: history built from vacancy_daily and the /market endpoint."""
+"""The market page: history built from vacancy_days and the /market endpoint."""
 from datetime import date, datetime, timedelta, timezone
 
+from conftest import store_daily
 import pytest
 import sqlalchemy as sa
 
@@ -97,9 +98,9 @@ def fresh_history(monkeypatch):
 
 def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
     with engine.begin() as connection:
-        connection.execute(sa.insert(tables.vacancy_daily), {
+        store_daily(connection, [{
             'day': day, 'country': country, 'profession': profession, 'skill': skill_name,
-            'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False})
+            'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False}])
 
 
 def add_vacancy(engine, source_id, last_seen, **extra):

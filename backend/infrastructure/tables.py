@@ -1,5 +1,6 @@
 """Every table of the site. Apply schema changes with Alembic."""
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData(schema='careerflow')
 uuid_type = sa.Uuid(as_uuid=False)
@@ -144,23 +145,23 @@ INDEXED_URL = 600
 sa.Index('ix_vacancies_url', vacancies.c.url, postgresql_ops={'url': 'text_pattern_ops'},
          postgresql_where=sa.func.length(vacancies.c.url) <= INDEXED_URL)
 
-# Market history: vacancies open on each day and first seen that day, per profession and required skill.
-# Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
-vacancy_daily = sa.Table('vacancy_daily', metadata,
-    sa.Column('day', sa.Date, primary_key=True),
+# Market history: vacancies open on each day and first seen that day, per profession, with the same counts per required
+# skill inside the row. A row per skill took six times the space. Written by the ingestion job after every run; survives
+# the 90-day purge of the vacancies table. Until December 2026 the history was in `vacancy_daily`, which 0024 copied here.
+counts_type = sa.JSON().with_variant(JSONB(), 'postgresql')
+vacancy_days = sa.Table('vacancy_days', metadata,
     sa.Column('country', sa.String(2), primary_key=True),
+    sa.Column('day', sa.Date, primary_key=True),
     sa.Column('profession', sa.String(100), primary_key=True),
-    sa.Column('skill', sa.String(100), primary_key=True),  # '' for the profession as a whole
     sa.Column('open_vacancies', sa.Integer, nullable=False),
     sa.Column('new_vacancies', sa.Integer, nullable=False),
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
-    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
-
-# The rows of whole professions and places are 1 in 25 of the table, and the only ones read across all its days. Queries
-# must spell the condition out as NO_SKILL: PostgreSQL does not match this index to a value sent apart from the query.
-NO_SKILL = vacancy_daily.c.skill == sa.literal_column("''")
-sa.Index('ix_vacancy_daily_totals', vacancy_daily.c.country, vacancy_daily.c.day,
-         postgresql_include=['profession', 'open_vacancies', 'new_vacancies', 'reconstructed'], postgresql_where=NO_SKILL)
+    sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column('skills', counts_type, nullable=False, server_default='{}'),  # {skill: open vacancies}
+    sa.Column('new_skills', counts_type, nullable=False, server_default='{}'))  # {skill: new vacancies}, without zeros
+# The daily totals of every day are read once a minute (market_data_version): from the index, without the skills.
+sa.Index('ix_vacancy_days_totals', vacancy_days.c.country, vacancy_days.c.day,
+         postgresql_include=['profession', 'open_vacancies', 'new_vacancies', 'reconstructed'])
 
 # Daily salary distributions and salary transparency per country, profession ('' = all), level ('' = all),
 # and currency ('' = segment totals row with open_count/with_salary_count/hourly_count).

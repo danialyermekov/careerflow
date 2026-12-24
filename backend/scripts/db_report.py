@@ -12,7 +12,7 @@ SIZES = """
 SELECT relname AS name, n_live_tup AS rows, pg_total_relation_size(relid) AS bytes, pg_indexes_size(relid) AS indexes, n_dead_tup AS dead
 FROM pg_stat_user_tables WHERE schemaname = 'careerflow' ORDER BY bytes DESC LIMIT 15"""
 # Tables with a row per day keep every day; the rest is limited by users or by retention.
-DAILY = ('vacancy_daily', 'salary_daily', 'market_breakdown_daily', 'profession_metrics_daily')
+DAILY = ('vacancy_days', 'salary_daily', 'market_breakdown_daily', 'profession_metrics_daily')
 RECENT = "SELECT count(*) / 14.0 FROM careerflow.{table} WHERE day > current_date - 14"
 UNUSED = """
 SELECT s.indexrelname AS name, pg_relation_size(s.indexrelid) AS bytes FROM pg_stat_user_indexes s

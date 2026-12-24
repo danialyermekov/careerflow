@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from conftest import store_daily
 import httpx
 from pydantic import SecretStr
 
@@ -408,7 +409,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
              'first_seen_at': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
              'last_seen_at': datetime(2026, 12, 21, 4, tzinfo=timezone.utc)},
         ])
-        conn.execute(sa.insert(tables.vacancy_daily), [
+        store_daily(conn, [
             {'day': date(2026, 12, 15), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 1, 'new_vacancies': 1, 'reconstructed': False},
             {'day': date(2026, 12, 21), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
@@ -432,7 +433,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
     monkeypatch.setattr(database, 'now', lambda: later)
     with isolated_db.begin() as conn:
         conn.execute(sa.update(tables.vacancies).values(last_seen_at=later))
-        conn.execute(sa.insert(tables.vacancy_daily), [
+        store_daily(conn, [
             {'day': date(2026, 12, 22), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
             {'day': date(2026, 12, 28), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',

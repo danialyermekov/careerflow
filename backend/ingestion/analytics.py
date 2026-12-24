@@ -1,4 +1,4 @@
-"""Daily and weekly market analytics snapshots stored alongside `vacancy_daily`.
+"""Daily and weekly market analytics snapshots stored alongside `vacancy_days`.
 
 Survives the 90-day vacancy purge and hh archive deletion by persisting:
 1. `salary_daily`: daily monthly-salary quantiles (p25/median/p75 with MIN_SAMPLE=5) and salary transparency.

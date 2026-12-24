@@ -1,7 +1,7 @@
 """Reproducible local benchmark for CareerFlow backend memory (RSS) and latency.
 
 Runs a temporary local PostgreSQL instance via `pgserver` (installed on the fly with `uv run --with`),
-seeds 24,000 synthetic vacancies plus `vacancy_daily`, then spawns a clean worker subprocess pointing
+seeds 24,000 synthetic vacancies plus `vacancy_days`, then spawns a clean worker subprocess pointing
 explicitly at that local `DATABASE_URL` so seeding memory never contaminates app RSS measurements.
 
 Usage (from backend/):
@@ -201,7 +201,7 @@ def seed_database(uri: str, total_vacancies: int = 24_000, seed: int = 42) -> No
         for i in range(0, len(rows), 2000):
             conn.execute(sa.insert(tables.vacancies), rows[i:i + 2000])
 
-    # Build realistic vacancy_daily rows for 30 days for RU and KZ
+    # Build realistic vacancy_days rows for 30 days for RU and KZ
     daily_rows: list[dict] = []
     for country in ('RU', 'KZ'):
         base_mult = 900 if country == 'RU' else 200
@@ -210,31 +210,23 @@ def seed_database(uri: str, total_vacancies: int = 24_000, seed: int = 42) -> No
             for prof in PROFESSIONS:
                 open_cnt = base_mult + (offset * 3) + (hash((country, prof)) % 80)
                 new_cnt = max(5, open_cnt // 18)
+                skills = SKILLS_BY_PROFESSION[prof][:6]
                 daily_rows.append({
                     'day': day,
                     'country': country,
                     'profession': prof,
-                    'skill': '',
                     'open_vacancies': open_cnt,
                     'new_vacancies': new_cnt,
                     'reconstructed': False,
+                    'skills': dict.fromkeys(skills, max(10, open_cnt // 2)),
+                    'new_skills': dict.fromkeys(skills, max(2, new_cnt // 2)),
                 })
-                for skill in SKILLS_BY_PROFESSION[prof][:6]:
-                    daily_rows.append({
-                        'day': day,
-                        'country': country,
-                        'profession': prof,
-                        'skill': skill,
-                        'open_vacancies': max(10, open_cnt // 2),
-                        'new_vacancies': max(2, new_cnt // 2),
-                        'reconstructed': False,
-                    })
 
     with engine.begin() as conn:
         for i in range(0, len(daily_rows), 5000):
-            conn.execute(sa.insert(tables.vacancy_daily), daily_rows[i:i + 5000])
+            conn.execute(sa.insert(tables.vacancy_days), daily_rows[i:i + 5000])
         conn.execute(sa.text('ANALYZE careerflow.vacancies'))
-        conn.execute(sa.text('ANALYZE careerflow.vacancy_daily'))
+        conn.execute(sa.text('ANALYZE careerflow.vacancy_days'))
     engine.dispose()
 
 
@@ -417,6 +409,7 @@ def run_worker(uri: str, do_profile: bool, do_explain: bool, as_json: bool) -> N
     if do_explain:
         from domain.postings import day_start, market_day
         since_day = market_day(fixed_now) - timedelta(days=29)
+        skill = sa.func.jsonb_each_text(tables.vacancy_days.c.skills).table_valued('key', 'value')
         queries = {
             'max_last_seen_ru': sa.select(sa.func.max(tables.vacancies.c.last_seen_at)).where(market_store._open_to('RU')),
             'list_market_postings_ru': sa.select(
@@ -436,23 +429,20 @@ def run_worker(uri: str, do_profile: bool, do_explain: bool, as_json: bool) -> N
             'list_source_first_seen_ru': sa.select(
                 tables.vacancies.c.source, sa.func.min(tables.vacancies.c.first_seen_at)
             ).where(market_store._open_to('RU')).group_by(tables.vacancies.c.source),
-            'vacancy_daily_totals_ru': sa.select(
-                tables.vacancy_daily.c.day, tables.vacancy_daily.c.profession,
-                tables.vacancy_daily.c.open_vacancies, tables.vacancy_daily.c.new_vacancies,
-                tables.vacancy_daily.c.reconstructed,
+            'vacancy_days_totals_ru': sa.select(
+                tables.vacancy_days.c.day, tables.vacancy_days.c.profession,
+                tables.vacancy_days.c.open_vacancies, tables.vacancy_days.c.new_vacancies,
+                tables.vacancy_days.c.reconstructed,
             ).where(
-                tables.vacancy_daily.c.country == 'RU',
-                tables.vacancy_daily.c.skill == '',
-                tables.vacancy_daily.c.day >= since_day,
+                tables.vacancy_days.c.country == 'RU',
+                tables.vacancy_days.c.day >= since_day,
             ),
-            'vacancy_daily_skills_ru': sa.select(
-                tables.vacancy_daily.c.day, tables.vacancy_daily.c.skill,
-                sa.func.sum(tables.vacancy_daily.c.open_vacancies),
-            ).where(
-                tables.vacancy_daily.c.country == 'RU',
-                tables.vacancy_daily.c.skill != '',
-                tables.vacancy_daily.c.day >= since_day,
-            ).group_by(tables.vacancy_daily.c.day, tables.vacancy_daily.c.skill),
+            'vacancy_days_skills_ru': sa.select(
+                tables.vacancy_days.c.day, skill.c.key, sa.func.sum(sa.cast(skill.c.value, sa.Integer)),
+            ).select_from(tables.vacancy_days.join(skill, sa.true())).where(
+                tables.vacancy_days.c.country == 'RU',
+                tables.vacancy_days.c.day >= since_day,
+            ).group_by(tables.vacancy_days.c.day, skill.c.key),
         }
         explains = {}
         with local_engine.connect() as conn:

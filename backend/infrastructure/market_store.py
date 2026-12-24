@@ -9,8 +9,8 @@ from domain.postings import STALE_AFTER, day_start, distinct_postings, market_da
 from infrastructure import database
 from infrastructure.market_rows import MarketPostingRow, VacancyRow
 from infrastructure.tables import (
-    INDEXED_URL, NO_SKILL, PLACE_CODES, company_weekly, market_breakdown_daily, profession_metrics_daily,
-    salary_daily, vacancies, vacancy_daily,
+    INDEXED_URL, PLACE_CODES, company_weekly, market_breakdown_daily, profession_metrics_daily,
+    salary_daily, vacancies, vacancy_days,
 )
 
 
@@ -97,9 +97,9 @@ def list_source_first_seen(country: str) -> dict[str, datetime]:
 def list_open_by_place(since: date) -> list[dict]:
     """Open postings of both markets on each day from `since`, by place (PLACE_CODES)."""
     places = {code: place for place, code in PLACE_CODES.items()}
-    query = sa.select(vacancy_daily.c.day, vacancy_daily.c.country, vacancy_daily.c.open_vacancies,
-                      vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country.in_(places), NO_SKILL, vacancy_daily.c.day >= since)
+    query = sa.select(vacancy_days.c.day, vacancy_days.c.country, vacancy_days.c.open_vacancies,
+                      vacancy_days.c.reconstructed).where(
+        vacancy_days.c.country.in_(places), vacancy_days.c.day >= since)
     days: dict[date, dict] = {}
     with database.get_engine().connect() as conn:
         for row in conn.execute(query):
@@ -124,8 +124,8 @@ def list_place_postings(countries: tuple[str, ...], conn: sa.Connection | None =
 def market_data_version(country: str) -> tuple:
     """A value that changes whenever the collector writes or deletes postings of `country`, or writes its daily counts."""
     postings = sa.select(sa.func.max(vacancies.c.last_seen_at), sa.func.count()).where(_open_to(country))
-    daily = sa.select(sa.func.max(vacancy_daily.c.day), sa.func.sum(vacancy_daily.c.open_vacancies)).where(
-        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), NO_SKILL)
+    daily = sa.select(sa.func.max(vacancy_days.c.day), sa.func.sum(vacancy_days.c.open_vacancies)).where(
+        vacancy_days.c.country.in_((country, *PLACE_CODES.values())))
     with database.get_engine().connect() as conn:
         return (*conn.execute(postings).one(), *conn.execute(daily).one())
 
@@ -146,21 +146,23 @@ def list_market_postings(country: str, since: datetime) -> list[Any]:
 def list_market(country: str, profession: str | None, since) -> tuple[list[dict], list[dict], dict]:
     """Market history from `since` (a date) for the market page: per-profession daily totals, per-skill daily open
     counts (summed over professions) and a snapshot of the vacancies open on the latest collected day."""
-    totals_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.profession, vacancy_daily.c.open_vacancies,
-                             vacancy_daily.c.new_vacancies, vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country == country, NO_SKILL, vacancy_daily.c.day >= since)
-    skills_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.skill,
-                             sa.func.sum(vacancy_daily.c.open_vacancies).label('open_vacancies')).where(
-        vacancy_daily.c.country == country, vacancy_daily.c.skill != '', vacancy_daily.c.day >= since)
+    totals_query = sa.select(vacancy_days.c.day, vacancy_days.c.profession, vacancy_days.c.open_vacancies,
+                             vacancy_days.c.new_vacancies, vacancy_days.c.reconstructed).where(
+        vacancy_days.c.country == country, vacancy_days.c.day >= since)
+    each = sa.func.jsonb_each_text if database.get_engine().dialect.name == 'postgresql' else sa.func.json_each
+    skill = each(vacancy_days.c.skills).table_valued('key', 'value')
+    skills_query = sa.select(vacancy_days.c.day, skill.c.key.label('skill'),
+                             sa.func.sum(sa.cast(skill.c.value, sa.Integer)).label('open_vacancies')).select_from(
+        vacancy_days.join(skill, sa.true())).where(vacancy_days.c.country == country, vacancy_days.c.day >= since)
     open_vacancies = [_open_to(country)]
     if profession:
-        totals_query = totals_query.where(vacancy_daily.c.profession == profession)
-        skills_query = skills_query.where(vacancy_daily.c.profession == profession)
+        totals_query = totals_query.where(vacancy_days.c.profession == profession)
+        skills_query = skills_query.where(vacancy_days.c.profession == profession)
         open_vacancies.append(vacancies.c.profession.in_(professions_of(profession)))
     else:  # the languages' postings are counted under their professions already
-        totals_query = totals_query.where(vacancy_daily.c.profession.not_in(LANGUAGES))
-        skills_query = skills_query.where(vacancy_daily.c.profession.not_in(LANGUAGES))
-    skills_query = skills_query.group_by(vacancy_daily.c.day, vacancy_daily.c.skill)
+        totals_query = totals_query.where(vacancy_days.c.profession.not_in(LANGUAGES))
+        skills_query = skills_query.where(vacancy_days.c.profession.not_in(LANGUAGES))
+    skills_query = skills_query.group_by(vacancy_days.c.day, skill.c.key)
     with database.get_engine().connect() as conn:
         totals = [dict(row._mapping) for row in conn.execute(totals_query)]
         skills = [dict(row._mapping) for row in conn.execute(skills_query)]

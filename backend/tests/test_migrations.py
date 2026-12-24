@@ -22,8 +22,8 @@ def test_public_feedback_migration_preserves_private_rows_and_secures_votes():
     assert 'CREATE TABLE careerflow.feedback_votes' in sql
     assert 'CONSTRAINT uq_feedback_vote_user UNIQUE (feedback_id, user_id)' in sql
     assert 'ADD COLUMN public_consent BOOLEAN DEFAULT false NOT NULL' in sql
-    assert sql.count('ENABLE ROW LEVEL SECURITY') == 29
-    for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily', 'skill_courses',
+    assert sql.count('ENABLE ROW LEVEL SECURITY') == 30
+    for name in ('ai_trial_usage', 'ai_trial_budget', 'ai_trial_ip', 'vacancies', 'vacancy_daily', 'vacancy_days', 'skill_courses',
                  'usage_events', 'telegram_subscriptions', 'job_applications', 'job_application_events',
                  'telegram_links', 'telegram_link_codes', 'og_images', 'cli_device_codes', 'cli_tokens',
                  'saved_searches', 'salary_daily', 'market_breakdown_daily', 'profession_metrics_daily',
@@ -164,3 +164,15 @@ def test_daily_totals_index_migration_only_adds_indexes():
             "INCLUDE (profession, open_vacancies, new_vacancies, reconstructed) WHERE skill = ''") in sql
     assert sql.count('CREATE INDEX') == 5
     assert 'DROP' not in sql
+
+
+def test_compact_history_migration_copies_the_days_and_keeps_the_old_table():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0023_daily_totals_index:0024_vacancy_days', sql=True)
+    sql = output.getvalue()
+    assert 'CREATE TABLE careerflow.vacancy_days' in sql
+    assert 'ALTER TABLE careerflow.vacancy_days ENABLE ROW LEVEL SECURITY' in sql
+    assert 'REVOKE ALL ON TABLE careerflow.vacancy_days FROM PUBLIC, anon, authenticated' in sql
+    assert 'FROM careerflow.vacancy_daily GROUP BY country, day, profession' in sql
+    assert 'DROP' not in sql and 'DELETE' not in sql
