@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 
 from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest, parse_exclude_terms
 from api.auth import require_user
@@ -46,6 +46,7 @@ def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
         country=country,
         load_sources=lambda: {source: market_day(seen) for source, seen in market_store.list_source_first_seen(country).items()},
         load_places=_open_by_place if country == COUNTRY else None,
+        load_segment=lambda profession, segment, since: _segment_days(country, profession, segment, since),
         version=version)
     postings = MarketVacancies(
         lambda profession: market_store.list_recent_vacancies(profession, country, database.now() - WINDOW),
@@ -57,6 +58,13 @@ def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
 
 MARKETS = {country: _market(country) for country in MARKET_CODES}
 market_history, market_vacancies = MARKETS[COUNTRY]
+
+
+def _segment_days(country: str, profession: str | None, segment: str, since: date) -> list[dict]:
+    try:
+        return market_store.list_segment_days(country, profession, segment, since)
+    except ProgrammingError:  # the table is not migrated yet: the view shows its reconstructed days
+        return []
 
 
 def _build_analytics(country: str) -> MarketAnalytics:

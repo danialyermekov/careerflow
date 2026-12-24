@@ -223,6 +223,7 @@ class MarketResponse(BaseModel):
     updated: date | None = None
     counted_since: date | None = None  # first day counted on the day itself; earlier days are reconstructed
     compared_from: date | None = None  # changes compare the last day with this one (see application.market_history)
+    skills_compared_from: date | None = None  # the same for skills: the last day itself when their change cannot be measured
     series: list[MarketDay]
     professions: list[MarketProfession]
     skills: list[MarketSkillTrend]

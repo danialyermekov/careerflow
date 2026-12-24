@@ -99,20 +99,31 @@ def search(api: Client, country: str = 'KZ') -> Iterator[dict]:
         for params, first in _reachable(api, base, host):
             page, pages = 0, None
             while pages is None or page < pages:
-                data = first if page == 0 else api.get('/vacancies', {**params, 'page': page}, host=host).json()
+                data = first if page == 0 else _found(api, {**params, 'page': page}, host)
                 pages = min(data.get('pages') or 0, DEPTH // PER_PAGE)
-                for item in data.get('items') or []:
+                for item in data['items']:
                     if item.get('id') and item['id'] not in seen:
                         seen.add(item['id'])
                         yield {**item, '_country': country}
                 page += 1
+    if not seen:
+        raise ValueError(f'no postings at all in {country}')
+
+
+def _found(api: Client, params: dict, host: str) -> dict:
+    """One page of search results. Anything else hh answers with 200 (a captcha, an error) is its failure, not an empty
+    market: postings a full read did not list are deleted as closed."""
+    data = api.get('/vacancies', params, host=host).json()
+    if not isinstance(data, dict) or 'found' not in data or not isinstance(data.get('items'), list):
+        raise ValueError(f'not a page of search results: {str(data)[:200]}')
+    return data
 
 
 def _reachable(api: Client, params: dict, host: str,
                window: tuple[datetime | None, datetime] | None = None) -> Iterator[tuple[dict, dict]]:
     """Searches covering `params` that each find at most DEPTH postings, with the first page of each."""
-    first = api.get('/vacancies', {**params, 'page': 0}, host=host).json()
-    if first.get('found', 0) <= DEPTH:
+    first = _found(api, {**params, 'page': 0}, host)
+    if first['found'] <= DEPTH:
         yield params, first
         return
     if 'experience' not in params:
