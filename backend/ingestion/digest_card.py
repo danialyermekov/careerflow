@@ -8,10 +8,10 @@ the links. Chromium comes from Playwright, installed with the `digest` extra (on
 import html
 from datetime import date
 
-from domain.postings import week_change
+from domain.postings import compared_since, week_change
 from domain.skill_labels import skill_label
 
-from application.telegram_bot import followed_market, local_name, source_label
+from application.telegram_bot import followed_market, local_name, short_day, source_label
 
 WIDTH = 720           # CSS pixels; the PNG is twice that
 SKILLS_SHOWN = 6
@@ -23,7 +23,7 @@ TEXT = {
         'kicker': 'CareerFlow · market this week', 'scope': 'Week to {day} · vacancies open to Kazakhstan',
         'open': 'Open now', 'country': 'In Kazakhstan',
         'russia': {'scope': 'Week to {day} · the Russian market', 'country': 'In Russia'}, 'remote': 'Remote', 'junior': 'Open to juniors',
-        'week': '{change} in 7 days', 'new_sources': 'Starting this week we include {sources}',
+        'week': '{change} in 7 days', 'since': '{change} since {day}', 'new_sources': 'Starting this week we include {sources}',
         'trend': 'Open vacancies by day', 'skills': 'Skills asked for',
         'points': 'pp', 'salary': 'Stated salary', 'per_month': 'a month, median',
         'range': 'Middle half {p25}–{p75}', 'sample': 'From {count} postings in {currency}',
@@ -35,7 +35,7 @@ TEXT = {
         'kicker': 'CareerFlow · рынок за неделю', 'scope': 'Неделя до {day} · вакансии, доступные из Казахстана',
         'open': 'Открыто сейчас', 'country': 'В Казахстане',
         'russia': {'scope': 'Неделя до {day} · рынок России', 'country': 'В России'}, 'remote': 'Удалённо', 'junior': 'Для джуниоров',
-        'week': '{change} за 7 дней', 'new_sources': 'С этой недели учитываем {sources}',
+        'week': '{change} за 7 дней', 'since': '{change} с {day}', 'new_sources': 'С этой недели учитываем {sources}',
         'trend': 'Открытые вакансии по дням', 'skills': 'Какие навыки требуют',
         'points': 'п.п.', 'salary': 'Зарплата в вакансиях', 'per_month': 'в месяц, медиана',
         'range': 'Средняя половина {p25}–{p75}', 'sample': 'По {count} вакансиям в {currency}',
@@ -47,7 +47,7 @@ TEXT = {
         'kicker': 'CareerFlow · нарықтағы апта', 'scope': '{day} дейінгі апта · Қазақстаннан қолжетімді бос орындар',
         'open': 'Қазір ашық', 'country': 'Қазақстанда',
         'russia': {'scope': '{day} дейінгі апта · Ресей нарығы', 'country': 'Ресейде'}, 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
-        'week': '7 күнде {change}', 'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
+        'week': '7 күнде {change}', 'since': '{day} бастап {change}', 'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
         'trend': 'Күн бойынша ашық бос орындар', 'skills': 'Қандай дағдылар талап етіледі',
         'points': 'п.п.', 'salary': 'Бос орындардағы жалақы', 'per_month': 'айына, медиана',
         'range': 'Ортаңғы жартысы {p25}–{p75}', 'sample': '{currency} валютасындағы {count} бос орын бойынша',
@@ -152,7 +152,9 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     week = ''
     if change is not None:
         label, tone = _signed(change)
-        week = f'<small class="{tone}">{esc(text["week"].format(change=label))}</small>'
+        since = compared_since(market)
+        label = text['since'].format(change=label, day=short_day(since, lang)) if since else text['week'].format(change=label)
+        week = f'<small class="{tone}">{esc(label)}</small>'
     tiles = [(text['open'], snapshot.get('open', 0), week), (text['country'], snapshot.get('country', 0), ''),
              (text['remote'], snapshot.get('remote', 0), '')]
     if 'junior_open' in market:  # left out of the juniors digest, where every vacancy is open to juniors

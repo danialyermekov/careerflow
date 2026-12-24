@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -68,10 +69,13 @@ def test_start_without_a_profession_offers_the_keyboard_and_a_button_follows():
     assert edited is not None and edited['method'] == 'editMessageText' and edited['message_id'] == 7
 
 
-def test_groups_and_plain_text_are_ignored():
+def test_groups_are_ignored_and_unknown_text_gets_the_help():
     chats, store = memory_store()
     assert handle_update(message('/start data-analyst', chat_type='group'), store) is None
-    assert handle_update(message('hello'), store) is None
+    assert handle_update(message('java', chat_type='group'), store) is None
+    assert '/now' in handle_update(message('hello'), store)['text']
+    assert '/now' in handle_update(message('x' * 5000), store)['text']
+    assert handle_update({'message': {'chat': {'id': 42, 'type': 'private'}, 'sticker': {}}}, store) is None
     assert handle_update({'edited_message': {}}, store) is None
     assert chats == {}
     help_reply = handle_update(message('/help@careerflow_bot'), store)
@@ -100,9 +104,9 @@ def test_digest_text_is_escaped_and_complete():
     assert '<a href="https://example.org/1?a=1&amp;b=2">BI &lt;Analyst&gt;</a> · Kaspi &amp; Co' in text
     assert '• Junior Analyst' in text and 'javascript:' not in text
     assert 'В Казахстане: 20 · удалённо: 92' in text
-    assert 'https://careerflow.live/professions/data-analyst' in text and text.endswith('/stop')
+    assert 'https://careerflow.live/ru/professions/data-analyst' in text and text.endswith('/stop')
     empty = digest_text('Data Analyst', 'en', build([], [], {'open': 0}, 7), [], 'https://careerflow.live')
-    assert 'No open vacancies' in empty
+    assert 'No open vacancies' in empty and 'https://careerflow.live/professions/data-analyst' in empty
 
 
 def test_send_digests_computes_each_profession_once_and_drops_blocked_chats():
@@ -185,7 +189,8 @@ def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monk
     assert telegram_store.get_telegram_subscription(42)['profession'] == 'Backend Developer'
     telegram_store.mark_telegram_sent(42, NOW)
     assert [row['chat_id'] for row in telegram_store.list_telegram_subscriptions()] == [42]
-    assert client.post('/telegram/webhook', json=message('hello'), headers=headers).content == b''
+    group = client.post('/telegram/webhook', json=message('hello', chat_type='group'), headers=headers)
+    assert group.status_code == 200 and group.content == b''
     client.post('/telegram/webhook', json=message('/stop'), headers=headers)
     assert telegram_store.get_telegram_subscription(42) is None
 
@@ -306,7 +311,7 @@ def test_profile_fits_telegram_limits_and_is_set_in_every_language():
     assert set(PROFILE) == {None, 'en', 'kk'}
     for profile in PROFILE.values():
         assert len(profile['description']) <= 512 and len(profile['short']) <= 120
-        assert set(profile['commands']) == {'start', 'stop'} and all(len(hint) <= 256 for hint in profile['commands'].values())
+        assert set(profile['commands']) == {'start', 'now', 'stop'} and all(len(hint) <= 256 for hint in profile['commands'].values())
     calls = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -465,7 +470,7 @@ def test_the_russian_digest_names_its_market_and_links_to_it(monkeypatch):
     postings = [{'title': 'Аналитик', 'url': 'https://freehire.me/1', 'source': 'freehire', 'location_country': 'RU'}]
     text = digest_text('RU:Data Analyst', 'ru', {**market, 'new_sources': ['hh']}, postings, 'https://careerflow.live')
     assert 'Аналитик данных (Россия)' in text and 'В России:' in text and '· Россия' in text and 'hh.ru' in text
-    assert 'https://careerflow.live/professions/data-analyst?country=ru' in text and 'Казахстан' not in text
+    assert 'https://careerflow.live/ru/professions/data-analyst?country=ru' in text and 'Казахстан' not in text
     page = digest_card.card_html('RU:Data Analyst', 'ru', market, 7)
     assert 'рынок России' in page and 'Казахстан' not in page
     asked = []
@@ -474,3 +479,48 @@ def test_the_russian_digest_names_its_market_and_links_to_it(monkeypatch):
     for followed in ('Data Analyst', 'RU:Data Analyst', JUNIORS, f'RU:{JUNIORS}'):
         telegram_digest.followed_week(followed, NOW)
     assert asked == [('Data Analyst', 'KZ'), ('Data Analyst', 'RU'), (JUNIORS, 'KZ'), (JUNIORS, 'RU')]
+
+
+def test_now_shows_the_market_of_the_followed_profession_and_of_any_named_one():
+    chats, store = memory_store()
+    asked = []
+    store = replace(store, origin='https://careerflow.live', followed=lambda chat: chats.get(chat, (None,))[0],
+                    week=lambda followed: asked.append(followed) or week())
+
+    def press(data):
+        return handle_update({'callback_query': {'data': data, 'from': {'language_code': 'ru'},
+                                                 'message': {'message_id': 7, 'chat': {'id': 42, 'type': 'private'}}}}, store)
+
+    assert 'keyboard' in str(handle_update(message('/now'), store)) and asked == []  # follows nothing yet: the choice of professions
+    offered = handle_update(message(' Аналитик  данных '), store)
+    assert offered['text'].startswith('<b>Аналитик данных</b>') and '/stop' not in offered['text'] and chats == {}
+    follow = offered['reply_markup']['inline_keyboard'][0][0]
+    assert follow == {'text': 'Присылать по понедельникам', 'callback_data': 'add:data-analyst'}
+    added = press(follow['callback_data'])
+    assert added['method'] == 'sendMessage' and chats == {42: ('Data Analyst', 'ru')}  # the digest above stays
+    assert added['reply_markup']['inline_keyboard'][0][0]['callback_data'] == 'now'
+    mine = press('now')
+    assert mine['method'] == 'sendMessage' and 'reply_markup' not in mine and mine['text'].endswith('/stop')
+    chats[42] = ('RU:Data Analyst', 'ru')  # a named profession is looked up in the market the chat follows
+    asked.clear()
+    for text in ('java', 'QA Engineer', 'деректер аналитигі', 'джуниор'):
+        handle_update(message(text), store)
+    assert asked == ['RU:Java Developer', 'RU:QA Engineer', 'RU:Data Analyst', f'RU:{JUNIORS}']
+
+
+def test_a_change_over_fewer_days_is_not_called_a_weeks():
+    market, postings = week()
+    market = {**market, 'series': [{**market['series'][0], 'day': date(2026, 12, 8)}, {**market['series'][0], 'day': date(2026, 12, 11)},
+                                   market['series'][-1]], 'compared_from': date(2026, 12, 11), 'skills_compared_from': date(2026, 12, 11)}
+    text = digest_text('Data Analyst', 'ru', market, postings, '')
+    assert 'с 11.12)' in text and 'за 7 дней' not in text and '<b>Растут с 11.12</b>' in text and 'Растут за неделю' not in text
+    assert ' с 11.12</small>' in digest_card.card_html('Data Analyst', 'ru', market, 2)
+
+
+def test_the_web_service_answers_now_from_its_own_data(client, isolated_db, monkeypatch):
+    configure(monkeypatch, TOKEN)
+    headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
+    for text in ('/start ru-juniors', '/start java-developer', '/start data-analyst'):
+        client.post('/telegram/webhook', json=message(text), headers=headers)
+        reply = client.post('/telegram/webhook', json=message('/now'), headers=headers)
+        assert reply.status_code == 200 and reply.json()['parse_mode'] == 'HTML' and '/stop' in reply.json()['text']
