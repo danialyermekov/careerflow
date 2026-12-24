@@ -160,7 +160,8 @@
     flex-wrap: nowrap;
     gap: 8px 10px;
   }
-  .crumbs li[aria-current="page"] { flex-shrink: 1; }
+  /* Beside the logo and the buttons the names are cut to a few letters: the active tab below says where one is. */
+  .crumbs { display: none; }
   .actions { margin-left: auto; }
   .menuButton {
     display: inline-flex;
@@ -202,7 +203,6 @@
 }
 
 @media (max-width: 640px) {
-  .crumbs { display: none; }
   .menuButton { padding: 0 8px; }
   .menuLabel { display: none; }
   .languages button { min-width: 40px; min-height: var(--control-sm); }

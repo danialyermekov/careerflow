@@ -9,10 +9,10 @@ import { changeApplication, loadApplications, removeApplication, trackApplicatio
 import { deleteTelegramLink, getTelegramLink, importVacancy, startTelegramLink } from '../utils/api'
 import { Login } from './Account'
 import styles from './Applications.module.css'
+import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'no_response']
 const REASONS = ['', 'skills', 'experience', 'english', 'other', 'unknown']
-const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
 const day = (value, lang) => value ? formatDay(value.slice(0, 10), lang, { day: 'numeric', month: 'short' }) : ''
@@ -153,7 +153,7 @@ function ApplicationRow({ item, text, lang }) {
     setBusy(true); setError(false)
     try { await removeApplication(item.id) } catch { setError(true); setBusy(false) }
   }
-  const origin = item.source ? SOURCE_NAMES[item.source] || item.source : siteOf(item.url) || text.manual
+  const origin = item.source ? sourceSite(item, SOURCE_NAMES) : siteOf(item.url) || text.manual
   const history = item.history.length > 1 ? item.history.map(event => `${text.statuses[event.status] || event.status} ${day(event.at, lang)}`).join(' → ') : ''
   const id = `application-${item.id}`
   return <li className={styles.row} aria-busy={busy || undefined}>

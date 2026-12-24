@@ -72,7 +72,7 @@
   align-items: center;
   gap: 10px 14px;
 }
-.tgCheck {
+.tgCheck.tgCheck {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -81,7 +81,9 @@
   cursor: pointer;
   user-select: none;
 }
-.tgCheck input {
+.tgCheck.tgCheck input {
+  min-height: 0;
+  padding: 0;
   width: 15px;
   height: 15px;
   accent-color: var(--text);

@@ -65,7 +65,7 @@
 
 .card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .card h2 { margin: 0 0 14px; font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 24px; align-items: start; }
 .gridEven { align-items: stretch; }
 
 /* Dense CLI-aligned data tables */

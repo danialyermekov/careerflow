@@ -2,6 +2,15 @@ import { getLLMHeaders } from './llmSettings'
 import { getAuthHeaders, getGuestHeaders } from './supabase'
 import { isDemoSession } from './demoProfile'
 
+const PUBLIC_TIMEOUT = 45000 // the server may be waking up; after this the page offers to try again
+
+// Reading public market data: a server that never answers becomes an error, not a skeleton for ever.
+async function publicFetch(url, options = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PUBLIC_TIMEOUT)
+  try { return await fetch(url, { ...options, signal: controller.signal }) } finally { clearTimeout(timer) }
+}
+
 async function authorizedFetch(url, options = {}) {
   const { demo = false, ...init } = options
   return fetch(url, { ...init, headers: { ...init.headers, ...demo ? getGuestHeaders() : await getAuthHeaders() } })
@@ -271,14 +280,14 @@ export async function getMarket(profession, days = 30, { place, level, country }
   if (profession) query.set('profession', profession)
   if (place) query.set('place', place)
   if (level) query.set('level', level)
-  const res = await fetch(`${BASE}/market/history?${query}`)
+  const res = await publicFetch(`${BASE}/market/history?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 // The Telegram bot for the weekly digest: { username } or { username: null } while it is not configured.
 export async function getTelegramBot() {
-  const res = await fetch(`${BASE}/telegram/bot`)
+  const res = await publicFetch(`${BASE}/telegram/bot`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -288,13 +297,13 @@ export async function getMarketJuniors(experience = '', country = 'KZ') {
   const params = new URLSearchParams(experience ? { experience } : {})
   if (country && country !== 'KZ') params.set('country', country)
   const query = params.toString() ? `?${params}` : ''
-  const res = await fetch(`${BASE}/market/juniors${query}`)
+  const res = await publicFetch(`${BASE}/market/juniors${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 export async function getMarketSalaries(profession, country = 'KZ') {
-  const res = await fetch(`${BASE}/market/salaries?${new URLSearchParams({ profession, ...(country !== 'KZ' ? { country } : {}) })}`)
+  const res = await publicFetch(`${BASE}/market/salaries?${new URLSearchParams({ profession, ...(country !== 'KZ' ? { country } : {}) })}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -321,7 +330,7 @@ export async function getMarketVacancies({
   if (minSalary) query.set('min_salary', String(minSalary))
   if (sort && sort !== 'newest') query.set('sort', sort)
   if (newSince) query.set('new_since', newSince)
-  const res = await fetch(`${BASE}/market/vacancies?${query}`)
+  const res = await publicFetch(`${BASE}/market/vacancies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -364,7 +373,7 @@ export async function matchMarketVacancies({
 }
 
 export async function getMarketProfessions(country = 'KZ') {
-  const res = await fetch(`${BASE}/market/professions${country && country !== 'KZ' ? `?country=${country}` : ''}`)
+  const res = await publicFetch(`${BASE}/market/professions${country && country !== 'KZ' ? `?country=${country}` : ''}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -379,7 +388,7 @@ export async function getMarketCompanies({ profession, place, level, city, workF
   if (workFormat) query.set('work_format', workFormat)
   if (source) query.set('source', source)
   if (eligibility) query.set('eligibility', eligibility)
-  const res = await fetch(`${BASE}/market/companies?${query}`)
+  const res = await publicFetch(`${BASE}/market/companies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -391,7 +400,7 @@ export async function getMarketSkillsHistory({ profession, days = 30, place, lev
   if (place) query.set('place', place)
   if (level) query.set('level', level)
   if (skills && skills.length) query.set('skills', skills.join(','))
-  const res = await fetch(`${BASE}/market/skills/history?${query}`)
+  const res = await publicFetch(`${BASE}/market/skills/history?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }

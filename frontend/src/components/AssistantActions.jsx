@@ -8,7 +8,7 @@ const SKILLS = ['mark_skills_done', 'prioritize_skills']
 // when the action could not apply (for example, skills that are not in the open roadmap), or a promise
 // of that for actions that call the API.
 export default function AssistantActions({ actions, onRun, profLabel = name => name, formatSkill = skill => skill }) {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.experience.actions
   const [status, setStatus] = useState({})
   if (!actions?.length || !onRun) return null
@@ -36,7 +36,7 @@ export default function AssistantActions({ actions, onRun, profLabel = name => n
           <p><span>{text.suggested}</span>{describe(action)}</p>
           {status[index] && status[index] !== 'running'
             ? <p className="assistantActionStatus" role="status">{statusText(action, status[index])}
-                {status[index] === 'done' && TRACKER.includes(action.action) && <> <a href="/#applications">{t.applications.planLink} →</a></>}</p>
+                {status[index] === 'done' && TRACKER.includes(action.action) && <> <a href={link('/#applications')}>{t.applications.planLink} →</a></>}</p>
             : <div className="assistantActionButtons">
                 <button type="button" disabled={status[index] === 'running'} onClick={() => run(action, index)}>{status[index] === 'running' ? text.running : text.confirm}</button>
                 <button type="button" className="assistantActionDismiss" onClick={() => setStatus(previous => ({ ...previous, [index]: 'dismissed' }))}>{text.dismiss}</button>

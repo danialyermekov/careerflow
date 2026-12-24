@@ -17,7 +17,7 @@ const tracks = ['Software Engineer', 'Backend Developer', 'Frontend Developer', 
 const PREVIEW_PROFESSION = 'Data Analyst'
 
 export default function Hero({ onStart, onDemo, demoLoading = false, error = '' }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.shell.landing
   const market = useMarket('')
   const preview = useVacancyMatches(PREVIEW_PROFESSION, DEMO_PROFILE.skills)
@@ -96,10 +96,10 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
         : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
-      <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
-        <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
-        <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
-        <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
+      <p className={styles.marketLinks}><a className={styles.textLink} href={link('/market')}>{text.marketLink} →</a>
+        <a className={styles.textLink} href={link('/juniors')}>{t.shell.juniorsPage.title} →</a>
+        <a className={styles.textLink} href={link('/learn')}>{t.learn.title} →</a>
+        <a className={styles.textLink} href={link('/learn/python')}>{t.learn.python.title} →</a></p>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="how-it-works">
@@ -110,7 +110,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <section className={`${styles.container} ${styles.section}`} id="career-tracks" tabIndex={-1}>
       <header className={styles.sectionHeader}><h2>{t.hero.tracksTitle}</h2><p>{t.review.tracksNote}</p></header>
       <div className={styles.trackGrid}>{tracks.map(track => <article key={track}>
-        <h3><a className={styles.trackLink} href={professionPath(track)}>{t.professions[track]}</a></h3>
+        <h3><a className={styles.trackLink} href={link(professionPath(track))}>{t.professions[track]}</a></h3>
         <p>{t.hero.professionDescriptions[track]}</p>
       </article>)}</div>
     </section>
@@ -120,7 +120,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <div className={styles.columns}>
         {t.review.signals.map(([title, body]) => <article key={title} data-signal><h3>{title}</h3><p>{body}</p></article>)}
         <article><h3>{t.review.jobsTitle}</h3><p>{t.review.jobsText}</p><a className={styles.textLink} href="https://freehire.me" target="_blank" rel="noopener noreferrer">freehire.me ↗</a></article>
-        <article><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a className={styles.textLink} href="/privacy">{t.beta.fullPrivacy}</a></article>
+        <article><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a className={styles.textLink} href={link('/privacy')}>{t.beta.fullPrivacy}</a></article>
         <article><h3>{t.hero.noAiKey}</h3><p>{t.experience.byokText}</p></article>
       </div>
       <p className={styles.note}>{t.review.inspectNote}</p>

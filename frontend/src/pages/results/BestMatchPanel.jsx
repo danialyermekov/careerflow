@@ -5,9 +5,9 @@ import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../components/VacancyMatches'
 import styles from './Overview.module.css'
+import { SOURCE_NAMES } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
-const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 
 function nextStep(matches, missingSkills, text, formatSkill) {
   const skills = matches?.data?.market?.skills || []
@@ -140,7 +140,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
   missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
   progressImpact, hasMarkedSkills = false, previousVisit = null }) {
-  const { lang } = useApp()
+  const { lang, link } = useApp()
   const text = t.shell
   const [formulaOpen, setFormulaOpen] = useState(false)
   const formulaBtnRef = useRef(null)
@@ -230,8 +230,8 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>}
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href="/learn">{t.shell.practiceSql} →</a>}
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href="/learn/python">{t.shell.practicePython} →</a>}
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href={link('/learn/python')}>{t.shell.practicePython} →</a>}
           </div>
         </section>
         {hasMarkedSkills && <CloserCard impact={progressImpact?.data} loading={progressImpact?.loading} text={text} lang={lang} />}

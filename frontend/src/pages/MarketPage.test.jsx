@@ -117,7 +117,7 @@ test('each profession in the table links to its own page', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   await render(<MarketPage />, 'ru')
   const links = [...container.querySelectorAll('[aria-labelledby="market-professions"] tbody th a')]
-  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
+  expect(links.map(link => link.getAttribute('href'))).toContain('/ru/professions/data-analyst')
 })
 
 test('choosing a profession loads its own history and the period can be changed', async () => {
@@ -155,7 +155,7 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.textContent).toContain(text.ctaNote)
   expect(container.textContent).toContain(text.sources)
   expect(container.querySelector('h1').textContent).toBe(translations[lang].hero.title)
-  expect(container.querySelector('a[href="/market"]')).toBeTruthy()
+  expect(container.querySelector(`a[href="${lang === 'en' ? '' : `/${lang}`}/market"]`)).toBeTruthy()
 })
 
 test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries and remote by day in %s', async lang => {
@@ -535,6 +535,24 @@ test("the country switch shows Russia's market: its requests, wording, cities, e
   expect(api.getMarketCompanies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU' }))
 })
 
+
+test('another market starts without the city, the salary and the company chosen in this one', async () => {
+  window.history.replaceState({}, '', '/market?city=almaty&min_salary=500000&source=hh')
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, cities: [{ city: 'almaty', count: 1 }], items: [job('Analyst')] })
+  api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: ['sql'] }] })
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  const press = async name => act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === name).click())
+  await press('Kaspi')
+  expect(api.getMarketVacancies.mock.calls.at(-1)[0]).toMatchObject({ q: 'Kaspi', city: 'almaty' })
+  await act(async () => container.querySelector('.filterResetBtn, [class*="filterResetBtn"]').click())
+  await press(text.countries.RU)
+  const last = api.getMarketVacancies.mock.calls.at(-1)[0]
+  expect(last).toMatchObject({ country: 'RU' })
+  expect([last.q, last.city, last.minSalary].filter(Boolean)).toEqual([])
+  window.history.replaceState({}, '', '/')
+})
 
 test('a link names the profession in any case', async () => {
   window.history.replaceState({}, '', '/market?profession=data%20analyst')

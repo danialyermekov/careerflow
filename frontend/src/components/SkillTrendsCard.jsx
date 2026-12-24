@@ -4,6 +4,7 @@ import { useMarketSkillsHistory } from '../utils/useMarketData'
 import { shareLimit, spreadLabels } from '../utils/chartScale'
 import { formatDay } from './MarketChart'
 import ShareBar, { ShareScale } from './ShareBar'
+import { sourceName } from '../data/marketText'
 import { skillLabel } from './VacancyMatches'
 import styles from '../pages/MarketPage.module.css'
 import own from './SkillTrendsCard.module.css'
@@ -12,7 +13,6 @@ const WIDTH = 360
 const HEIGHT = 200
 const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 const MAX_SELECTED = 5
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 // A small change is noise: a skill in 10% of 4,000 vacancies moves by a point from day to day.
 const NOTABLE_POINTS = 2
@@ -55,7 +55,7 @@ function Sparkline({ shares, range, skillName, st, points: pointsText, showChang
   )
 }
 
-function MultiSkillChart({ history, selected, slotOf, lang, t }) {
+function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
   const [active, setActive] = useState(null)
   const dates = history?.dates || []
   const bySkill = useMemo(
@@ -86,7 +86,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t }) {
   const marks = (history.notes || [])
     .map(note => ({ ...note, index: dates.findIndex(day => day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules : t.shell.chartNoteSource(SOURCE_NAMES[note.source] || note.source))
+  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules : t.shell.chartNoteSource(sourceName(note.source, country)))
 
   const pick = event => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -266,7 +266,7 @@ export default function SkillTrendsCard({
               <tr>
                 <th scope="col">{text.columns.skill}</th>
                 <th scope="col">{text.columns.share} <ShareScale limit={limit} /></th>
-                {hasSparklines && <th scope="col">{st.colDays(days)}</th>}
+                {hasSparklines && <th scope="col" className={showChange ? own.withChange : undefined}>{st.colDays(days)}</th>}
                 {showChange && <th scope="col">{text.columns.change}</th>}
               </tr>
             </thead>
@@ -279,7 +279,7 @@ export default function SkillTrendsCard({
                     <th scope="row">{label}</th>
                     <td><ShareBar share={row.share} limit={limit} /></td>
                     {hasSparklines && (
-                      <td className={own.sparkCell}>
+                      <td className={`${own.sparkCell}${showChange ? ` ${own.withChange}` : ''}`}>
                         <Sparkline
                           shares={hist?.shares}
                           skillName={label}
@@ -323,7 +323,7 @@ export default function SkillTrendsCard({
                   )
                 })}
               </div>
-              <MultiSkillChart history={history} selected={selected} slotOf={slotOf} lang={lang} t={t} />
+              <MultiSkillChart history={history} selected={selected} slotOf={slotOf} lang={lang} t={t} country={country} />
               <p className={styles.muted}>{st.selectHint}</p>
             </>
           ) : (

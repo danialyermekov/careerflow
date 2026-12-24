@@ -22,7 +22,7 @@ const MoonIcon = () => (
 )
 
 export default function Navbar({ onLogoClick, lastResultId = null }) {
-  const { theme, toggleTheme, lang, setLanguage, t } = useApp()
+  const { theme, toggleTheme, lang, setLanguage, t, link } = useApp()
   const { user, loading } = useAuth()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sessionResultId, setSessionResultId] = useState(() => readLastResult())
@@ -82,11 +82,11 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
       if (!event.currentTarget.contains(event.relatedTarget)) setSettingsOpen(false)
     }}>
       <div className={styles.inner}>
-        <a className={styles.logo} href="/" onClick={event => { if (onLogoClick) { event.preventDefault(); onLogoClick() } }} aria-label={t.nav.title}>
+        <a className={styles.logo} href={link('/')} onClick={event => { if (onLogoClick) { event.preventDefault(); onLogoClick() } }} aria-label={t.nav.title}>
           <BrandLogo />
         </a>
         <div className={styles.actions}>
-          <a className={styles.accountLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
+          <a className={styles.accountLink} href={link(user ? '/#account' : '/#login')} aria-busy={loading || undefined} onClick={() => {
             if (!user) rememberReturn()
           }}>{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <button type="button" ref={settingsButton} className={`${styles.iconBtn} ${styles.settingsBtn}`}
@@ -97,14 +97,14 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
             </svg>
           </button>
           <div className={styles.preferences} id={settingsId} data-open={settingsOpen}>
-          {targetResultId && <a className={styles.resultsLink} href={`/#results/${targetResultId}`}>{t.shell.myResults}</a>}
-          {user && <a className={styles.feedbackLink} href="/#applications">{t.applications.nav}</a>}
-          <a className={styles.feedbackLink} href="/market">{t.shell.nav.market}</a>
+          {targetResultId && <a className={styles.resultsLink} href={link(`/#results/${targetResultId}`)}>{t.shell.myResults}</a>}
+          {user && <a className={styles.feedbackLink} href={link('/#applications')}>{t.applications.nav}</a>}
+          <a className={styles.feedbackLink} href={link('/market')}>{t.shell.nav.market}</a>
           {/* The phone menu has room for these; on wider screens the bar would not, and the footer links them. */}
-          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href="/juniors">{t.shell.juniorsPage.nav}</a>
-          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href="/professions">{t.shell.professionPage.breadcrumb}</a>
-          <a className={styles.feedbackLink} href="/learn">{t.learn.nav}</a>
-          <a className={styles.feedbackLink} href="/feedback">{t.product.feedbackNav}</a>
+          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href={link('/juniors')}>{t.shell.juniorsPage.nav}</a>
+          <a className={`${styles.feedbackLink} ${styles.menuOnly}`} href={link('/professions')}>{t.shell.professionPage.breadcrumb}</a>
+          <a className={styles.feedbackLink} href={link('/learn')}>{t.learn.nav}</a>
+          <a className={styles.feedbackLink} href={link('/feedback')}>{t.product.feedbackNav}</a>
           <button className={styles.iconBtn} onClick={toggleTheme} title={t.nav.themeToggle || t.nav.theme} aria-label={t.nav.themeToggle || t.nav.theme} aria-pressed={theme === 'dark'}>
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>

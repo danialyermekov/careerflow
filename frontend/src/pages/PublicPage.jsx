@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppContext'
 export default function PublicPage({ page }) {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.beta
   return <main id="main" className="betaPage readingPage">
     <header className="publicHeading"><h1>{text[page]}</h1></header>
@@ -16,7 +16,7 @@ export default function PublicPage({ page }) {
         <p><a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
         <p><a href="https://www.linkedin.com/in/danial-yermekov/" target="_blank" rel="noopener noreferrer">LinkedIn · Danial Yermekov</a></p>
         <p><a href="https://github.com/danialyermekov/Career-Recommendation-System/issues" target="_blank" rel="noopener noreferrer">{text.issues}</a></p>
-        <a href="/feedback">{t.product.feedback}</a>
+        <a href={link('/feedback')}>{t.product.feedback}</a>
       </>}
     </article>
   </main>

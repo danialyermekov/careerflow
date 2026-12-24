@@ -93,7 +93,7 @@ export function Login() {
 }
 
 export default function Account() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user, signOut } = useAuth()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('loading')
@@ -159,10 +159,10 @@ export default function Account() {
           <h1>{t.beta.account}</h1>
           <p>{displayName}{user.email && displayName !== user.email ? ` · ${user.email}` : ''}</p>
         </div>
-        <a href="/#profile" className="v3PrimaryBtn">{t.results.newAnalysis}</a>
+        <a href={link('/#profile')} className="v3PrimaryBtn">{t.results.newAnalysis}</a>
       </header>
 
-      <WeeklySummary resultHref={items[0]?.results?.session_id ? `/#results/${items[0].results.session_id}` : null} />
+      <WeeklySummary resultHref={items[0]?.results?.session_id ? link(`/#results/${items[0].results.session_id}`) : null} />
 
       <SavedSearches telegramLinked={Boolean(telegram?.linked)} />
 
@@ -177,12 +177,12 @@ export default function Account() {
             <dd>
               <span>{telegram?.linked ? t.beta.telegramLinked : t.beta.telegramNotLinked}</span>
               {telegram?.linked
-                ? <a href="/#applications">{t.beta.telegramManage}</a>
+                ? <a href={link('/#applications')}>{t.beta.telegramManage}</a>
                 : telegram?.available
                   ? <button type="button" className="accountInlineBtn" disabled={telegramConnecting} onClick={connectTelegram}>
                       {telegramConnecting ? t.beta.loading : t.beta.telegramConnect}
                     </button>
-                  : <a href="/#applications">{t.beta.telegramConnect}</a>}
+                  : <a href={link('/#applications')}>{t.beta.telegramConnect}</a>}
             </dd>
           </div>
         </dl>
@@ -212,7 +212,7 @@ export default function Account() {
               return (
                 <li key={item.id} className="accountHistoryRow">
                   <div className="accountHistoryMain">
-                    <a className="accountHistoryLink" href={`/#results/${item.results.session_id}`}>
+                    <a className="accountHistoryLink" href={link(`/#results/${item.results.session_id}`)}>
                       {t.professions[profession] || profession}
                     </a>
                     {hasValidDate && <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>}

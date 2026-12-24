@@ -171,7 +171,7 @@ def test_market_pages_fall_back_to_the_built_page_when_data_fails(market_pages, 
 def test_russian_and_kazakh_pages_are_served_with_figures_in_their_language(market_pages):
     assert {'ru', 'kk', 'ru/market', 'kk/professions/qa-engineer'} <= site.PUBLIC_PAGES
     page = market_pages.get('/ru/market').text
-    assert 'для жителей Казахстана было открыто 3 IT-вакансий: 2 в Казахстане и 1 удалённых' in page
+    assert ': 3, из них в Казахстане: 2, удалённых: 1.' in page
     assert '<a href="/ru/professions/data-analyst">Аналитик данных</a>' in page
     assert '"inLanguage": "ru"' in page and 'SQL: 67% вакансий' in page
     kazakh = market_pages.get('/kk/professions/data-analyst').text

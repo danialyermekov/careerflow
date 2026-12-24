@@ -8,6 +8,8 @@
 }
 .head h2 { margin: 0 !important; }
 .sparkCell { white-space: nowrap; }
+/* A phone has no room for the line and the change side by side: the number stays. */
+@media (max-width: 420px) { .withChange { display: none; } }
 .sparkBtn {
   display: inline-flex;
   align-items: center;

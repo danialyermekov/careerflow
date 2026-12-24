@@ -43,7 +43,7 @@ const TEXT = {
 }
 
 export default function WeeklySummary({ resultHref }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = TEXT[lang] || TEXT.en
   const [data, setData] = useState(null)
   const [status, setStatus] = useState('loading')
@@ -65,7 +65,7 @@ export default function WeeklySummary({ resultHref }) {
       <h2 id="account-weekly-title">{text.title}</h2>
       {status === 'loading' && <SkeletonLines lines={2} label={t.beta.loading} />}
       {status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={() => setRevision(n => n + 1)} />}
-      {status === 'ready' && !data.profile && <p>{text.noProfile} <a href="/#profile">{text.start}</a></p>}
+      {status === 'ready' && !data.profile && <p>{text.noProfile} <a href={link('/#profile')}>{text.start}</a></p>}
       {status === 'ready' && data.profile && !fitting && <p>{text.none(profession)}</p>}
       {status === 'ready' && data.profile && fitting > 0 && (
         <>

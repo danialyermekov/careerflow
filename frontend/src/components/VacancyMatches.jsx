@@ -9,6 +9,7 @@ import ApplyButton from './ApplyButton'
 import { useAuth } from '../context/AuthContext'
 import { rememberReturn } from '../utils/authReturn'
 import styles from './VacancyMatches.module.css'
+import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
 export const PAGE_SIZE = 10
 const PHONE_PAGE_SIZE = 5
@@ -29,7 +30,6 @@ function usePageSize() {
   return phone ? PHONE_PAGE_SIZE : PAGE_SIZE
 }
 
-const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
 const LEVELS = ['junior', 'middle', 'senior', 'lead', 'unknown']
 const SENIORITY_GROUP = { intern: 'junior', 'entry-level': 'junior', 'mid-level': 'middle', senior: 'senior', manager: 'lead', director: 'lead' }
@@ -78,7 +78,7 @@ function workplace(job, t) {
 }
 
 function VacancyCard({ job, lang, t }) {
-  const source = SOURCE_NAMES[job.source] || job.source
+  const source = sourceSite(job, SOURCE_NAMES)
   const seniority = t.seniority[job.seniority] || job.seniority
   const salary = salaryText(job, lang, t)
   const hasMeta = Boolean(job.company || seniority || salary)
@@ -118,7 +118,7 @@ function pageItems(current, total) {
 
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
 export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
-  const { lang, t } = useApp()
+  const { lang, t, link } = useApp()
   const { user } = useAuth()
   const text = t.vacancies
   const ftext = text.filters
@@ -229,7 +229,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
-      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!user && <> <a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
+      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
       <div className={styles.filters}>
         <input
           type="search"

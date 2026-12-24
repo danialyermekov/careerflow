@@ -11,7 +11,7 @@ import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionFromLink, professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText } from '../data/marketText'
+import { MARKET_COUNTRIES, initialCountry, marketText, setCountryInAddress } from '../data/marketText'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -38,7 +38,7 @@ function Segmented({ label, options, value, onChange, labels, className }) {
 export default function MarketPage() {
   // One column puts the vacancies below every table, so on a phone they come before them. Decided once: moving the list would reset it.
   const [phone] = useState(isPhone)
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [country, setCountry] = useState(initialCountry)
   const text = marketText(t.shell.marketPage, country)
   const [days, setDays] = useState(30)
@@ -69,6 +69,12 @@ export default function MarketPage() {
   if (current.status === 'done') kept.current = { view, data: current.data }
   const changingPeriod = current.status === 'loading' && kept.current?.view === view
   const data = current.status === 'done' ? current.data : changingPeriod ? kept.current.data : null
+  const chooseCountry = value => {
+    setCountryInAddress(value)
+    setCompanySearch(null) // the list of the other market starts without a company clicked in this one
+    setCountry(value)
+    track('market_filtered', 'market', `country:${value.toLowerCase()}`)
+  }
   const setFilter = (name, value) => {
     const query = new URLSearchParams(window.location.search)
     if (value) query.set(name, value)
@@ -76,7 +82,6 @@ export default function MarketPage() {
     const search = query.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
     if (name === 'profession') setProfessionState(value)
-    else if (name === 'country') setCountry((value || 'KZ').toUpperCase())
     else (name === 'place' ? setPlace : setLevel)(value)
     track('market_filtered', 'market', `${name}:${value || 'all'}`)
   }
@@ -104,6 +109,8 @@ export default function MarketPage() {
 
   const vacancies = <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
 
+  const juniorsQuery = [country === 'RU' && 'country=ru', level === 'junior-1-3' && 'experience=1-3'].filter(Boolean).join('&')
+  const juniorsRoute = `/juniors${juniorsQuery && `?${juniorsQuery}`}`
   return <main id="main" className={styles.page}>
     <header className={styles.header}>
       <h1>{text.title}</h1>
@@ -113,7 +120,7 @@ export default function MarketPage() {
     <div className={styles.controls}>
       <div className={styles.filter}><span>{text.countryLabel}</span>
         <Segmented className={styles.periods} label={text.countryLabel} options={MARKET_COUNTRIES} value={country}
-          labels={text.countries} onChange={value => setFilter('country', value === 'KZ' ? '' : value.toLowerCase())} /></div>
+          labels={text.countries} onChange={chooseCountry} /></div>
       <label>{text.profession}
         <select value={profession} onChange={event => setProfession(event.target.value)}>
           <option value="">{text.allProfessions}</option>
@@ -131,7 +138,7 @@ export default function MarketPage() {
         <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
           onChange={value => setFilter('level', value)} /></div>
     </div>
-    {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={level === 'junior-1-3' ? '/juniors?experience=1-3' : '/juniors'}>{t.shell.juniorsPage.title} →</a></p>}
+    {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={link(juniorsRoute)}>{t.shell.juniorsPage.title} →</a></p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && !changingPeriod && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
@@ -145,7 +152,7 @@ export default function MarketPage() {
       </dl>
       {data.updated && <p className={styles.muted}>{text.statsBase(count(data.snapshot.open), formatDay(String(data.updated).slice(0, 10), lang))}</p>}
       <section className={styles.card} aria-busy={changingPeriod || undefined}>
-        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes}
+        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes} country={country}
           controls={!fewDays && <div className={styles.periods} role="group" aria-label={text.period}>
             {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
           </div>} />
@@ -160,7 +167,7 @@ export default function MarketPage() {
           <table className={styles.table} data-collapsed={!opened.has('professions') || undefined} data-desktop-collapsed={!opened.has('professions') && data.professions.length > DESKTOP_ROWS ? 'true' : undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
-              <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`}>{name(row.profession)}</a></th>
+              <th scope="row"><a className={styles.rowLink} href={link(`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`)}>{name(row.profession)}</a></th>
               <td>{count(row.open)}</td>
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>
@@ -191,8 +198,8 @@ export default function MarketPage() {
     {profession && <TelegramFollow profession={profession} country={country} />}
     <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
-      <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
+      <a className={styles.ctaButton} href={link('/#profile')}>{text.ctaButton}</a>
     </section>
-    <p className={styles.muted}>{text.sourcesNote} <a href="/about#methodology">{text.methodLink}</a></p>
+    <p className={styles.muted}>{text.sourcesNote} <a href={link('/about#methodology')}>{text.methodLink}</a></p>
   </main>
 }

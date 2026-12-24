@@ -31,7 +31,7 @@ const UserIcon = () => (
 // Application frame: a sidebar whose brand row shares one line with the 56px top bar.
 // `nav` goes into the sidebar, `crumbs` and `actions` into the top bar, `profile` above the settings.
 export default function AppShell({ nav, links = [], crumbs = [], actions, profile, onHome, children }) {
-  const { theme, toggleTheme, lang, setLanguage, t } = useApp()
+  const { theme, toggleTheme, lang, setLanguage, t, link } = useApp()
   const { user, loading } = useAuth()
   const text = t.shell
   const [menuOpen, setMenuOpen] = useState(false)
@@ -40,12 +40,12 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label={t.nav.title} data-open={menuOpen}>
         <div className={styles.brand}>
-          <a href="/" aria-label={t.nav.title} onClick={event => { if (onHome) { event.preventDefault(); onHome() } }}><BrandLogo /></a>
+          <a href={link('/')} aria-label={t.nav.title} onClick={event => { if (onHome) { event.preventDefault(); onHome() } }}><BrandLogo /></a>
         </div>
         <div className={styles.nav}>{nav}
           {!!links.length && <nav className={styles.siteLinks} aria-label={text.siteLinks}>
             <span className={styles.profileLabel}>{text.siteLinks}</span>
-            {links.map(link => <a key={link.href} className={styles.footLink} href={link.href}>{link.label}</a>)}
+            {links.map(item => <a key={item.href} className={styles.footLink} href={link(item.href)}>{item.label}</a>)}
           </nav>}
         </div>
         <div className={styles.foot} id={menuId}>
@@ -53,7 +53,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             <span className={styles.profileLabel}>{text.profile}</span>
             {profile}
           </section>}
-          <a className={styles.footLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
+          <a className={styles.footLink} href={link(user ? '/#account' : '/#login')} aria-busy={loading || undefined} onClick={() => {
             if (!user) rememberReturn()
           }}><UserIcon />{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <div className={styles.settings}>

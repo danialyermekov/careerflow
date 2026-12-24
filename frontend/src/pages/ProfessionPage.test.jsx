@@ -73,7 +73,7 @@ test('the index links every profession, busiest first, and shows open count, med
   await render(<ProfessionPage page="professions" />, 'ru')
   const links = [...container.querySelectorAll('main ul a')]
   expect(links).toHaveLength(PROFESSION_NAMES.length)
-  expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
+  expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/ru/professions/qa-engineer', '/ru/professions/data-analyst'])
   const firstCard = container.querySelector('main ul li').textContent
   expect(firstCard).toContain('199 открыто сейчас')
   expect(firstCard).toMatch(/650\s?000/)
@@ -90,6 +90,17 @@ test('the index falls back to market summary when /market/professions is unavail
   const links = [...container.querySelectorAll('main ul a')]
   expect(links).toHaveLength(PAGE_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
+})
+
+test('the index says so and offers a retry when no figures load', async () => {
+  window.history.replaceState({}, '', '/professions')
+  api.getMarketProfessions.mockRejectedValue(new Error('down'))
+  api.getMarket.mockRejectedValue(new Error('down'))
+  await render(<ProfessionPage page="professions" />)
+  expect(container.querySelector('[role="alert"]').textContent).toContain(translations.en.shell.marketPage.error)
+  const calls = api.getMarketProfessions.mock.calls.length
+  await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === translations.en.product.retry).click())
+  expect(api.getMarketProfessions.mock.calls.length).toBeGreaterThan(calls)
 })
 
 test('offers to follow the profession in Telegram when the bot is set up', async () => {
@@ -122,6 +133,9 @@ test('selecting 2-4 professions on /professions shows compare bar and /professio
   expect(barLink).not.toBeNull()
   expect(barLink.textContent).toBe(cmp.barBtn(2))
   expect(barLink.getAttribute('href')).toBe('/ru/professions/compare?p=data-analyst,data-engineer')
+
+  // The choice is in the address, for Back from the comparison.
+  expect(window.location.search).toBe('?p=data-analyst,data-engineer')
 
   // Unchecking hides the bar.
   await act(async () => checkboxes[1].click())
@@ -168,7 +182,7 @@ test('the index offers the languages with enough vacancies, apart from the profe
   api.getMarketProfessions.mockResolvedValue(overview)
   await render(<ProfessionPage page="professions" />, 'ru')
   const section = container.querySelector('[aria-labelledby="professions-languages"]')
-  expect([...section.querySelectorAll('ul a')].map(link => link.getAttribute('href'))).toEqual(['/professions/java-developer', '/professions/csharp-developer'])
+  expect([...section.querySelectorAll('ul a')].map(link => link.getAttribute('href'))).toEqual(['/ru/professions/java-developer', '/ru/professions/csharp-developer'])
   expect(section.textContent).toContain('«Бэкенд-разработчик» и «Инженер-программист»')
 })
 
