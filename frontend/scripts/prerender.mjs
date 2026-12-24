@@ -33,7 +33,8 @@ const components = {}
 for (const route of Object.keys(seo.pages)) components[route] = await load(`pages/${pageFile(route)}.jsx`)
 
 // Each page's code and styles are separate files (src/pages.jsx). The page built here is shown before any script runs, so
-// it links its styles; the scripts of the page and its language are asked for early, not after the common one.
+// it links its styles. It does not preload its scripts: measured on a slow phone, they took bandwidth from the styles and
+// showed the page 0.1-0.2 s later.
 const manifest = JSON.parse(fs.readFileSync(path.join(build, 'asset-manifest.json'), 'utf8'))
 function chunksOf(key, seen = new Set()) { // the chunk and all it imports, in the order the browser would run them
   assert(manifest[key], `Missing chunk ${key}`)
@@ -43,10 +44,8 @@ function chunksOf(key, seen = new Set()) { // the chunk and all it imports, in t
 }
 function assets(route, lang) {
   const chunks = [`src/pages/${pageFile(route)}.jsx`, `src/locales/${lang}/index.js`].flatMap(key => chunksOf(key))
-  const styles = new Set(chunks.flatMap(chunk => chunk.css || []))
-  const scripts = new Set(chunks.map(chunk => chunk.file))
-  return [...scripts].map(file => `<link rel="modulepreload" crossorigin href="/${file}"/>`).join('')
-    + [...styles].map(file => `<link rel="stylesheet" crossorigin href="/${file}"/>`).join('')
+  const unique = files => [...new Set(files)].map(file => `/${file}`)
+  return { styles: unique(chunks.flatMap(chunk => chunk.css || [])), scripts: unique(chunks.map(chunk => chunk.file)) }
 }
 const templateDOM = new JSDOM(fs.readFileSync(path.join(build, 'index.html'), 'utf8'))
 templateDOM.window.document.getElementById('root').replaceChildren()
@@ -81,14 +80,15 @@ const written = []
 for (const route of Object.keys(seo.pages)) for (const lang of ALL_LANGS) {
   const metadata = pageMetadata(route, lang, translations[lang])
   const address = localizedPath(route, lang)
-  written.push({ route, lang, address, ...metadata })
+  const { styles, scripts } = assets(route, lang)
+  written.push({ route, lang, address, scripts, ...metadata })
   const content = e(components[route], { page: route.slice(1) })
   const tree = e(AppProvider, { initialLanguage: lang }, e('div', { className: 'appShell' },
     e('div', { className: 'dataGrid', 'aria-hidden': true }), e(Navbar), route === '/' ? e('main', null, content) : content, e(Footer)))
   const markup = localizeLinks(renderToStaticMarkup(tree), lang)
   let html = head(template, metadata, route, address).replace('<div id="root"></div>', `<div id="root">${markup}</div>`)
     .replace('<html lang="en"', `<html lang="${lang}"`)
-    .replace('</head>', `<meta name="robots" content="index, follow"/>${hreflang(route)}${assets(route, lang)}</head>`)
+    .replace('</head>', `<meta name="robots" content="index, follow"/>${hreflang(route)}${styles.map(file => `<link rel="stylesheet" crossorigin href="${file}"/>`).join('')}</head>`)
   if (route === '/') html = html.replace('</head>', `<script id="careerflow-schema" type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script></head>`)
   assert(html.includes('<h1'), `Missing initial content: ${address}`)
   assert(html.includes(`href="${seo.origin + address}"`), `Missing canonical: ${address}`)
@@ -96,7 +96,7 @@ for (const route of Object.keys(seo.pages)) for (const lang of ALL_LANGS) {
   fs.mkdirSync(directory, { recursive: true })
   fs.writeFileSync(path.join(directory, 'index.html'), html)
 }
-// scripts/check-seo.cjs checks every written page against this list.
+// scripts/check-seo.cjs checks every written page against this list, scripts/check-size.cjs adds up the scripts.
 fs.writeFileSync(path.join(build, 'seo-pages.json'), JSON.stringify(written))
 // Each URL lists its language versions (https://developers.google.com/search/docs/specialty/international/localized-versions#sitemap).
 const sitemapLinks = route => alternates(route).map(({ hreflang: code, href }) => `<xhtml:link rel="alternate" hreflang="${code}" href="${href}"/>`).join('')

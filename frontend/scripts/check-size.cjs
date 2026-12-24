@@ -6,14 +6,16 @@ const { gzipSync } = require('node:zlib')
 
 const build = path.resolve(__dirname, '../build')
 const KB = 1024
-const LIMITS = { // gzip, the scripts and styles the page's HTML names: common code, the page with what it imports, its language
+const LIMITS = { // gzip, scripts and styles: common code, the page with what it imports, its language
   '/ru': 210 * KB, '/ru/market': 215 * KB, '/ru/professions/data-analyst': 220 * KB, '/ru/learn': 210 * KB,
 }
 const size = file => gzipSync(fs.readFileSync(path.join(build, file))).length
+const pages = JSON.parse(fs.readFileSync(path.join(build, 'seo-pages.json'), 'utf8'))
 const failed = []
 for (const [address, limit] of Object.entries(LIMITS)) {
   const html = fs.readFileSync(path.join(build, address, 'index.html'), 'utf8')
-  const files = new Set([...html.matchAll(/(?:src|href)="(\/static\/[^"]+\.(?:js|css))"/g)].map(match => match[1]))
+  const { scripts } = pages.find(page => page.address === address)
+  const files = new Set([...html.matchAll(/(?:src|href)="(\/static\/[^"]+\.(?:js|css))"/g)].map(match => match[1]).concat(scripts))
   const total = [...files].reduce((sum, file) => sum + size(file), 0)
   console.log(`${address}: ${Math.round(total / KB)} KB of ${limit / KB} KB in ${files.size} files`)
   if (total > limit) failed.push(address)
