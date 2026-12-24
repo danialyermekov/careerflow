@@ -62,32 +62,32 @@ def new_sources(first_seen: dict[str, datetime], series: list[dict], since: date
 def market_week(profession: str, today: datetime, country: str = 'KZ') -> tuple[dict, list[dict]]:
     """build() over the last DAYS days, with the juniors and salaries of the open postings, and the postings first
     seen in those days, newest first."""
-    from infrastructure import database
+    from infrastructure import market_store
 
     since = (today - timedelta(days=DAYS - 1)).date()
-    totals, skills, snapshot = database.list_market(country, profession, since)
+    totals, skills, snapshot = market_store.list_market(country, profession, since)
     week = build(totals, skills, snapshot, DAYS)
-    month = build(*database.list_market(country, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
+    month = build(*market_store.list_market(country, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
                   OPEN_WINDOW.days)
-    rows = database.list_recent_vacancies(profession, country, today - OPEN_WINDOW)
+    rows = market_store.list_recent_vacancies(profession, country, today - OPEN_WINDOW)
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    added = new_sources(database.list_source_first_seen(country), week['series'], since, today.date())
+    added = new_sources(market_store.list_source_first_seen(country), week['series'], since, today.date())
     return {**week, **extras, 'month': month['series'], 'new_sources': added}, new_postings
 
 
 def junior_week(today: datetime, country: str = 'KZ') -> tuple[dict, list[dict]]:
     """market_week() for JUNIORS: vacancies open to juniors in every profession, counted like /market?level=junior."""
-    from infrastructure import database
+    from infrastructure import market_store
 
     since = (today - timedelta(days=DAYS - 1)).date()
-    history = MarketHistory(lambda profession, since: database.list_market(country, profession, since), lambda: today.date(),
-                            load_postings=lambda since: database.list_market_postings(
+    history = MarketHistory(lambda profession, since: market_store.list_market(country, profession, since), lambda: today.date(),
+                            load_postings=lambda since: market_store.list_market_postings(
                                 country, datetime.combine(since, datetime.min.time(), timezone.utc)), country=country)
     week = history.get(None, DAYS, None, 'junior')
     month = history.get(None, OPEN_WINDOW.days, None, 'junior')
-    rows = [row for row in database.list_recent_vacancies(None, country, today - OPEN_WINDOW) if is_junior(row)]
+    rows = [row for row in market_store.list_recent_vacancies(None, country, today - OPEN_WINDOW) if is_junior(row)]
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    added = new_sources(database.list_source_first_seen(country), week['series'], since, today.date())
+    added = new_sources(market_store.list_source_first_seen(country), week['series'], since, today.date())
     # Every posting here is open to juniors: no separate junior line or list.
     return {**week, 'salary': extras['salary'], 'month': month['series'], 'new_sources': added}, new_postings
 
@@ -197,7 +197,7 @@ def set_profile(telegram: Telegram) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     from core.settings import get_settings
-    from infrastructure import database
+    from infrastructure import telegram_store
 
     parser = argparse.ArgumentParser(description='Send the weekly Telegram digest.')
     parser.add_argument('--webhook-only', action='store_true',
@@ -223,10 +223,10 @@ def main(argv: list[str] | None = None) -> int:
             print('telegram digest: webhook registered')
             return 0
         now = datetime.now(timezone.utc)
-        counts = send_digests(telegram, database.list_telegram_subscriptions(),
+        counts = send_digests(telegram, telegram_store.list_telegram_subscriptions(),
                               lambda followed: followed_week(followed, now),
-                              settings.canonical_origin, database.delete_telegram_subscription,
-                              lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=card)
+                              settings.canonical_origin, telegram_store.delete_telegram_subscription,
+                              lambda chat_id: telegram_store.mark_telegram_sent(chat_id, now), now=now, picture=card)
     print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "
           f"{counts['unsubscribed']} unsubscribed, {counts['failed']} failed")
     return 1 if counts['failed'] and not counts['sent'] else 0

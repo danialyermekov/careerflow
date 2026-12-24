@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, Request, Response
 from api.auth import optional_user
 from api.schemas.requests import UsageEventRequest
 from application.usage import CLIENT_EVENTS, Tracker, visitor_id
-from infrastructure import database
+from infrastructure import community_store, database
 
 router = APIRouter()
-tracker = Tracker(lambda rows: database.insert_usage_events(rows), database.now)
+tracker = Tracker(lambda rows: community_store.insert_usage_events(rows), database.now)
 
 
 LOCAL_HOSTS = {'localhost', '127.0.0.1', '::1', '[::1]'}

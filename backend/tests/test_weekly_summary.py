@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from api import auth
 from api.routes import vacancies as vacancy_routes
 from application.weekly_summary import weekly_summary
-from infrastructure import database
+from infrastructure import account_store, database, tables
 
 LATEST = datetime(2026, 12, 18, 2, 30, tzinfo=timezone.utc)
 
@@ -43,7 +43,7 @@ def test_nothing_collected_gives_an_empty_week():
 def sign_in(monkeypatch):
     user_id = str(uuid4())
     monkeypatch.setattr(auth, 'verify_access_token', lambda _token: {'id': user_id, 'display_name': 'Weekly User'})
-    database.ensure_user({'id': user_id, 'display_name': 'Weekly User'})
+    account_store.ensure_user({'id': user_id, 'display_name': 'Weekly User'})
     return user_id, {'Authorization': 'Bearer weekly-user'}
 
 
@@ -54,7 +54,7 @@ def test_endpoint_uses_the_latest_result_and_done_skills(client, isolated_db, mo
     for profession, skills, done, updated in (('Data Analyst', ['Excel'], [], now - timedelta(days=3)),
                                               ('Data Engineer', ['Python'], ['sql'], now)):
         with isolated_db.begin() as connection:
-            connection.execute(sa.insert(database.sessions), {
+            connection.execute(sa.insert(tables.sessions), {
                 'id': str(uuid4()), 'user_id': user_id, 'top_profession': profession, 'alternative_profession': None,
                 'profile_json': {'skills': skills}, 'result_json': {}, 'context': '',
                 'progress_json': {'doneSkills': done}, 'created_at': updated, 'updated_at': updated})

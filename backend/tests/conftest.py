@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main as app_main
-from infrastructure import database, guest_sessions
+from infrastructure import database, guest_sessions, tables
 from api.routes import vacancies
 from core import security
 from core.settings import PreviewSettings
@@ -178,7 +178,7 @@ def isolated_db(tmp_path, monkeypatch):
     @sa.event.listens_for(engine, 'begin')
     def begin_immediate(connection):
         connection.exec_driver_sql('BEGIN IMMEDIATE')
-    database.metadata.create_all(engine)
+    tables.metadata.create_all(engine)
     monkeypatch.setattr(database, 'get_engine', lambda: engine)
     yield engine
     engine.dispose()

@@ -56,8 +56,8 @@ class Runtime:
                 finder = self.get('course_finder')
                 found = [(skill, lang, finder.find_courses(skill, lang)) for skill in todo]
                 if store:
-                    from infrastructure import database
-                    database.upsert_skill_courses(found, keep_existing=True)
+                    from infrastructure import content_store
+                    content_store.upsert_skill_courses(found, keep_existing=True)
             except Exception:
                 logger.exception('Background course lookup failed')
             finally:

@@ -6,7 +6,7 @@ import pytest
 import sqlalchemy as sa
 
 import main as app_main
-from infrastructure import database
+from infrastructure import content_store, database, tables
 from ingestion import courses as ingestion_courses
 from ingestion import free_courses as fc
 from ingestion.classify import SKILL_PATTERNS
@@ -258,7 +258,7 @@ def test_daily_precompute_adds_missing_skills_and_keeps_free_courses(isolated_db
                          location_country='KZ', is_remote=False, worldwide=False, eligible_countries=('KZ',))
                  for idx in range(30)]
     free = [_free('React free', lang) for lang in fc.LANGUAGES]
-    database.upsert_skill_courses([('react.js', lang, [course]) for lang, course in zip(fc.LANGUAGES, free)])
+    content_store.upsert_skill_courses([('react.js', lang, [course]) for lang, course in zip(fc.LANGUAGES, free)])
 
     class Finder:
         def find_courses(self, skill, lang='en'):
@@ -268,8 +268,8 @@ def test_daily_precompute_adds_missing_skills_and_keeps_free_courses(isolated_db
         upsert(conn, vacancies, stamp)
         assert ingestion_courses.refresh(conn, ('KZ',), stamp, finder=Finder()) == 3
         assert ingestion_courses.refresh(conn, ('KZ',), stamp, finder=Finder()) == 0
-    assert database.get_skill_courses(['react.js'], 'ru')['react.js'][0]['title'] == 'React free'
-    assert database.get_skill_courses(['typescript'], 'kk')['typescript'][0]['title'] == 'catalog typescript'
+    assert content_store.get_skill_courses(['react.js'], 'ru')['react.js'][0]['title'] == 'React free'
+    assert content_store.get_skill_courses(['typescript'], 'kk')['typescript'][0]['title'] == 'catalog typescript'
 
 
 class _CatalogFinder:
@@ -280,7 +280,7 @@ class _CatalogFinder:
 
 def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monkeypatch):
     monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
-    database.upsert_skill_courses([('docker', 'ru', [_free('Docker бесплатно', 'ru')])])
+    content_store.upsert_skill_courses([('docker', 'ru', [_free('Docker бесплатно', 'ru')])])
 
     free_only = client.post('/courses/filter', json={'skills_gaps': ['docker', 'sap'], 'lang': 'ru',
                                                      'filters': {'price_types': ['free']}})
@@ -296,9 +296,9 @@ def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monk
 def test_free_course_rows_fit_the_course_table(isolated_db):
     # A Russian course serves Russian and Kazakh readers; English readers are not offered it.
     entries = fc.collect(['git'], CHECKED, curated={'git': [_free('Pro Git', 'ru')]}, stepik=None, catalog=[])
-    assert database.upsert_skill_courses(entries) == 2
+    assert content_store.upsert_skill_courses(entries) == 2
     with database.get_connection() as conn:
-        rows = conn.execute(sa.select(database.skill_courses.c.lang)).scalars().all()
+        rows = conn.execute(sa.select(tables.skill_courses.c.lang)).scalars().all()
     assert sorted(rows) == ['kk', 'ru']
 
 

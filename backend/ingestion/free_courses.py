@@ -539,7 +539,7 @@ def collect(skills: Iterable[str], checked: str, *, curated: dict[str, list[dict
 
 
 def refresh(connection: Any, countries: Iterable[str], now: datetime, *, dry_run: bool = False) -> int:
-    from infrastructure.database import upsert_skill_courses
+    from infrastructure.content_store import upsert_skill_courses
     from ingestion.courses import market_skills
 
     skills = market_skills(connection, countries, now)

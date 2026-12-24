@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError
 
-from infrastructure.database import vacancies
+from infrastructure.tables import vacancies
 from ingestion.record import Vacancy
 
 RETENTION = timedelta(days=90)

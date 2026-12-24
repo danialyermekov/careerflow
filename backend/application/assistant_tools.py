@@ -152,16 +152,16 @@ class Tracker:
         self.user_id = user_id
 
     def applications(self) -> list[dict]:
-        from infrastructure import database
-        return database.list_job_applications(self.user_id)
+        from infrastructure import application_store
+        return application_store.list_job_applications(self.user_id)
 
     def profile_skills(self) -> list[str]:
-        from infrastructure import database
-        return database.latest_profile_skills(self.user_id)
+        from infrastructure import account_store
+        return account_store.latest_profile_skills(self.user_id)
 
     def vacancy(self, source: str, source_id: str) -> dict | None:
-        from infrastructure import database
-        return database.get_vacancy(source, source_id)
+        from infrastructure import market_store
+        return market_store.get_vacancy(source, source_id)
 
 
 class AssistantTools:
@@ -347,8 +347,8 @@ _PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profes
 
 
 def _recent_vacancies(profession: str) -> list[dict]:
-    from infrastructure import database
-    return database.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
+    from infrastructure import database, market_store
+    return market_store.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
 
 
 def _skill(value: Any) -> str:

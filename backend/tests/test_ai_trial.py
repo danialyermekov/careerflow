@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from api import auth
-from infrastructure import database as db
+from infrastructure import account_store, database as db, market_store, tables
 import main
 from conftest import TEST_PROFILE
 from application import ai_trial
@@ -53,8 +53,8 @@ def test_guest_preview_requires_sign_in_without_spending_budget(client, recommen
         client.cookies.clear()
     assert not provider.called
     with db.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(db.ai_trial_usage)) == 0
-        assert conn.scalar(sa.select(sa.func.count()).select_from(db.ai_trial_budget)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.ai_trial_usage)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.ai_trial_budget)) == 0
 
 
 def test_invalid_token_never_calls_preview_provider(client, recommendation_response, provider, monkeypatch):
@@ -181,9 +181,9 @@ def test_ip_rate_limit_and_global_concurrency(client, recommendation_response, p
         assert client.get('/ai/preview').status_code == 200
     assert client.get('/ai/preview').status_code == 429
     with db.get_connection() as conn:
-        conn.execute(db.ai_trial_ip.delete())
+        conn.execute(tables.ai_trial_ip.delete())
         for index in range(2):
-            conn.execute(db.ai_trial_usage.insert().values(identity=str(index), used=1, lease_until=db.now() + timedelta(seconds=60)))
+            conn.execute(tables.ai_trial_usage.insert().values(identity=str(index), used=1, lease_until=db.now() + timedelta(seconds=60)))
     assert client.post('/ai/preview', json=payload(recommendation_response['session_id'])).status_code == 429
     assert not provider.called
 
@@ -248,10 +248,10 @@ def test_postgres_concurrent_lifetime_quota(monkeypatch):
     with engine.begin() as conn:
         conn.execute(sa.schema.CreateSchema(schema))
     try:
-        db.metadata.create_all(test_engine)
+        tables.metadata.create_all(test_engine)
         monkeypatch.setattr(db, 'get_engine', lambda: test_engine)
         user = {'id': str(uuid4()), 'display_name': 'Quota test'}
-        db.ensure_user(user)
+        account_store.ensure_user(user)
         request = SimpleNamespace(client=SimpleNamespace(host='test'), cookies={}, url=SimpleNamespace(hostname='testserver'))
         def attempt(_):
             try:
@@ -267,19 +267,19 @@ def test_postgres_concurrent_lifetime_quota(monkeypatch):
         for _ in range(3):
             attempt(None)
         with test_engine.connect() as conn:
-            assert conn.scalar(sa.select(db.ai_trial_usage.c.used)) == 3
-            assert conn.scalar(sa.select(db.ai_trial_budget.c.attempts)) == 3
+            assert conn.scalar(sa.select(tables.ai_trial_usage.c.used)) == 3
+            assert conn.scalar(sa.select(tables.ai_trial_budget.c.attempts)) == 3
         assert sum(results) <= 3
         with test_engine.begin() as conn:
-            conn.execute(db.ai_trial_usage.delete())
-            conn.execute(db.ai_trial_budget.delete())
-            conn.execute(db.ai_trial_ip.delete())
+            conn.execute(tables.ai_trial_usage.delete())
+            conn.execute(tables.ai_trial_budget.delete())
+            conn.execute(tables.ai_trial_ip.delete())
         monkeypatch.setenv('GEMINI_DEMO_GLOBAL_DAILY_LIMIT', '2')
         def account_attempt(index):
             request = SimpleNamespace(client=SimpleNamespace(host=str(index)), cookies={}, url=SimpleNamespace(hostname='testserver'))
             try:
                 account = {'id': str(uuid4()), 'display_name': 'Budget test'}
-                db.ensure_user(account)
+                account_store.ensure_user(account)
                 ai_trial.reserve(request, Response(), account)
                 return True
             except ServiceError as error:
@@ -288,8 +288,8 @@ def test_postgres_concurrent_lifetime_quota(monkeypatch):
         with ThreadPoolExecutor(max_workers=8) as pool:
             assert sum(pool.map(account_attempt, range(8))) == 2
         with test_engine.connect() as conn:
-            assert conn.scalar(sa.select(db.ai_trial_budget.c.attempts)) == 2
-            assert conn.scalar(sa.select(sa.func.sum(db.ai_trial_usage.c.used))) == 2
+            assert conn.scalar(sa.select(tables.ai_trial_budget.c.attempts)) == 2
+            assert conn.scalar(sa.select(sa.func.sum(tables.ai_trial_usage.c.used))) == 2
     finally:
         assert schema.startswith('careerflow_trial_test_') and len(schema) == len('careerflow_trial_test_') + 32
         with engine.begin() as conn:
@@ -310,6 +310,6 @@ def test_out_of_credit_key_closes_preview_for_the_day(client, recommendation_res
 
 def test_preview_question_carries_live_market_context(client, recommendation_response, provider, signed_in, monkeypatch):
     rows = [{'title': 'Data Role', 'company': 'Acme', 'skills': ['python', 'sql'], 'nice_skills': [], 'worldwide': True}]
-    monkeypatch.setattr(db, 'list_recent_vacancies', lambda *args: rows)
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda *args: rows)
     assert client.post('/ai/preview', json=payload(recommendation_response['session_id'])).status_code == 200
     assert '## Live job market for' in provider.call_args.args[4]

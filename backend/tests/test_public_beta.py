@@ -5,7 +5,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi import HTTPException
 from api import auth
-from infrastructure import database
+from infrastructure import account_store, database, tables
 from infrastructure import guest_sessions
 from core import security
 from conftest import TEST_PROFILE
@@ -49,7 +49,7 @@ def test_full_user_isolation_and_ownership(client, identities):
     assert client.delete('/recommendation/history', headers=a).status_code == 200
     assert client.get(f'/recommendation/{session}/state', headers=a).status_code == 404
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.roadmap)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.roadmap)) == 0
 
 
 def test_delete_single_history_session_checks_ownership(client, identities):
@@ -77,7 +77,7 @@ def test_guest_credentials_and_expiry(client, monkeypatch):
     assert client.get('/recommendation/history').status_code == 401
     assert client.delete('/recommendation/history').status_code == 401
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.sessions)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.sessions)) == 0
     guest_sessions.sessions[session]['expires'] = 0
     assert client.get(f'/recommendation/{session}/state').status_code == 404
 
@@ -120,7 +120,7 @@ def test_feedback_anonymous_authenticated_and_validation(client, identities):
         assert client.post('/feedback', json={'type': 'review', 'rating': 3, **payload}).status_code in {400, 422}
     assert client.get('/api/feedback').json()['items'] == []
     with database.get_connection() as conn:
-        rows = conn.execute(sa.select(database.feedback)).mappings().all()
+        rows = conn.execute(sa.select(tables.feedback)).mappings().all()
         assert len(rows) == 2
         assert rows[0]['user_id'] is None
         assert rows[1]['user_id'] == A
@@ -133,11 +133,11 @@ def test_feedback_rate_and_body_limits(client):
 
 def test_atomic_recommendation_write_rolls_back(client, identities, monkeypatch):
     a, _ = identities
-    original = database.save_recommendation_session
+    original = account_store.save_recommendation_session
     def fail(**kwargs):
         kwargs['result_payload'] = {**kwargs['result_payload'], 'top_profession': None}  # NOT NULL
         original(**kwargs)
-    monkeypatch.setattr(database, 'save_recommendation_session', fail)
+    monkeypatch.setattr(account_store, 'save_recommendation_session', fail)
     assert client.post('/recommend', json=TEST_PROFILE, headers=a).status_code == 503
     assert client.get('/recommendation/history', headers=a).json()['items'] == []
 
@@ -159,8 +159,8 @@ def test_deletion_requires_config_and_handles_failure(client, identities, monkey
     assert client.delete('/account', headers=a).status_code == 200
     delete.assert_called_once_with(A)
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.sessions)) == 0
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.users)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.sessions)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.users)) == 0
 
 
 def test_a_full_guest_store_drops_the_oldest_result_and_keeps_calculating(client, monkeypatch):

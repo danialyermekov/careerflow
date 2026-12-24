@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from application import cli_auth
 from core.config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
-from infrastructure import database
+from infrastructure import account_store
 
 TOKEN_CACHE_TTL = 60.0
 TOKEN_CACHE_MAX_SIZE = 1024
@@ -134,7 +134,7 @@ def optional_user(request: Request):
         deleting = verified["deletion_pending"]
     else:
         user = verify_access_token(token)
-        deleting = database.ensure_user(user)
+        deleting = account_store.ensure_user(user)
     if deleting and request.url.path != "/account":
         raise HTTPException(403, "Account deletion is pending. Retry deletion from your account page.")
     return user

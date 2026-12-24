@@ -9,7 +9,7 @@ FastAPI service behind [careerflow.live](https://careerflow.live): ranking, mark
 | `api/` | routes and Pydantic request/response schemas |
 | `application/` | ranking (`market_profiles.py`), market history and vacancy lists, learning plans, assistant tools, course lookup |
 | `domain/` | deterministic rules: skills taxonomy, roadmap order, posting freshness and junior detection |
-| `infrastructure/` | PostgreSQL access (`database.py`), LLM providers (`llm.py`), course catalog, guest sessions, preview quotas |
+| `infrastructure/` | PostgreSQL connection (`database.py`), tables (`tables.py`) and queries (`*_store.py`), LLM providers (`llm.py`), course catalog, guest sessions, preview quotas |
 | `ingestion/` | daily vacancy collection, classification and history |
 | `core/` | typed settings, logging, request limits |
 | `migrations/` | Alembic schema versions for the `careerflow` schema |

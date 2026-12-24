@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import main
 from api.routes import site
 from application.profession_pages import PROFESSIONS_BY_SLUG
-from infrastructure import database
+from infrastructure import content_store
 from ingestion import og_cards
 
 
@@ -99,7 +99,7 @@ def test_og_endpoint_serves_stored_png_falls_back_to_default_and_404s_unknown(tm
         assert 'X-Robots-Tag' not in before.headers
 
         # Once stored, the generated card is served directly.
-        assert database.upsert_og_images([('juniors', stored)]) == 1
+        assert content_store.upsert_og_images([('juniors', stored)]) == 1
         after = client.get('/og/juniors.png')
         assert after.status_code == 200
         assert after.content == stored

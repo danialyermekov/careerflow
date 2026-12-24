@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from application.market_history import build
 from domain.postings import distinct_postings, is_fresh, posting_key, week_change
-from infrastructure import database
+from infrastructure import content_store
 from ingestion.classify import RULES_SINCE, extract_skill_sections, is_it_role, profession_for_title, without_company_skills
 from ingestion.free_courses import choose
 from ingestion.sources import hh
@@ -112,12 +112,12 @@ def test_titles_mixing_latin_and_cyrillic_letters_are_not_offered():
 
 def test_filling_a_missing_skill_never_replaces_stored_courses(isolated_db):
     stored = [{'title': 'Get started with Microsoft data analytics', 'platform': 'Microsoft Learn'}]
-    database.upsert_skill_courses([('powerbi', 'en', stored)])
-    database.upsert_skill_courses([('powerbi', 'en', []), ('tableau', 'en', [])], keep_existing=True)
-    assert database.get_skill_courses(['powerbi', 'tableau'], 'en') == {'powerbi': stored, 'tableau': []}
+    content_store.upsert_skill_courses([('powerbi', 'en', stored)])
+    content_store.upsert_skill_courses([('powerbi', 'en', []), ('tableau', 'en', [])], keep_existing=True)
+    assert content_store.get_skill_courses(['powerbi', 'tableau'], 'en') == {'powerbi': stored, 'tableau': []}
     # The weekly refresh still rewrites.
-    database.upsert_skill_courses([('powerbi', 'en', [])])
-    assert database.get_skill_courses(['powerbi'], 'en') == {'powerbi': []}
+    content_store.upsert_skill_courses([('powerbi', 'en', [])])
+    assert content_store.get_skill_courses(['powerbi'], 'en') == {'powerbi': []}
 
 
 

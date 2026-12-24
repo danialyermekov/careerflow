@@ -8,7 +8,7 @@ from api.routes import telegram as route
 from application.market_history import build
 from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
                                       keyboard, webhook_secret)
-from infrastructure import database
+from infrastructure import database, tables, telegram_store
 from ingestion import digest_card, telegram_digest
 from ingestion.classify import PROFESSION_RULES
 
@@ -179,12 +179,12 @@ def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monk
     headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
     response = client.post('/telegram/webhook', json=message('/start backend-developer', lang='en'), headers=headers)
     assert response.status_code == 200 and response.json()['method'] == 'sendMessage'
-    assert database.get_telegram_subscription(42)['profession'] == 'Backend Developer'
-    database.mark_telegram_sent(42, NOW)
-    assert [row['chat_id'] for row in database.list_telegram_subscriptions()] == [42]
+    assert telegram_store.get_telegram_subscription(42)['profession'] == 'Backend Developer'
+    telegram_store.mark_telegram_sent(42, NOW)
+    assert [row['chat_id'] for row in telegram_store.list_telegram_subscriptions()] == [42]
     assert client.post('/telegram/webhook', json=message('hello'), headers=headers).content == b''
     client.post('/telegram/webhook', json=message('/stop'), headers=headers)
-    assert database.get_telegram_subscription(42) is None
+    assert telegram_store.get_telegram_subscription(42) is None
 
 
 def test_a_pressed_button_is_answered_so_its_spinner_stops(client, monkeypatch):
@@ -195,7 +195,7 @@ def test_a_pressed_button_is_answered_so_its_spinner_stops(client, monkeypatch):
                                    'message': {'message_id': 5, 'chat': {'id': 43, 'type': 'private'}}}}
     response = client.post('/telegram/webhook', json=callback, headers={'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)})
     assert response.json()['method'] == 'editMessageText' and answered == [(TOKEN, '777')]
-    assert database.get_telegram_subscription(43)['profession'] == 'QA Engineer'
+    assert telegram_store.get_telegram_subscription(43)['profession'] == 'QA Engineer'
 
 
 def test_webhook_is_not_limited_like_a_public_form(client, monkeypatch):
@@ -392,7 +392,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
 
     monkeypatch.setattr(database, 'now', lambda: NOW)
     with isolated_db.begin() as conn:
-        conn.execute(sa.insert(database.vacancies), [
+        conn.execute(sa.insert(tables.vacancies), [
             {'source': 'freehire', 'source_id': '1', 'profession': 'Data Analyst', 'title': 'Junior Data Analyst',
              'company': 'Acme', 'skills': ['sql', 'python'], 'seniority': 'Entry-level', 'experience': None,
              'location_country': 'KZ', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['KZ'],
@@ -406,7 +406,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
              'first_seen_at': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
              'last_seen_at': datetime(2026, 12, 21, 4, tzinfo=timezone.utc)},
         ])
-        conn.execute(sa.insert(database.vacancy_daily), [
+        conn.execute(sa.insert(tables.vacancy_daily), [
             {'day': date(2026, 12, 15), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 1, 'new_vacancies': 1, 'reconstructed': False},
             {'day': date(2026, 12, 21), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
@@ -429,8 +429,8 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
     later = NOW + timedelta(days=7)
     monkeypatch.setattr(database, 'now', lambda: later)
     with isolated_db.begin() as conn:
-        conn.execute(sa.update(database.vacancies).values(last_seen_at=later))
-        conn.execute(sa.insert(database.vacancy_daily), [
+        conn.execute(sa.update(tables.vacancies).values(last_seen_at=later))
+        conn.execute(sa.insert(tables.vacancy_daily), [
             {'day': date(2026, 12, 22), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
             {'day': date(2026, 12, 28), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',

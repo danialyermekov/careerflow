@@ -19,7 +19,7 @@ from application.vacancy_matches import canonical_skills, match_vacancies, unrec
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
 from domain.postings import MARKETS as MARKET_CODES, day_start, eligibility_values, market_day
-from infrastructure import database
+from infrastructure import account_store, database, market_store
 from ingestion.history import places_by_day
 
 router = APIRouter()
@@ -29,26 +29,26 @@ COUNTRY = 'KZ'  # the default market; account pages, matches, SEO pages and Tele
 
 def _open_by_place(since: date, today: date) -> list[dict]:
     """The stored daily counts by place, or, before the collector has written any, counts of the stored postings."""
-    stored = database.list_open_by_place(since)
+    stored = market_store.list_open_by_place(since)
     if stored:
         return stored
-    postings = database.list_place_postings(MARKET_CODES)
+    postings = market_store.list_place_postings(MARKET_CODES)
     latest = max((market_day(row['last_seen_at']) for row in postings), default=today)
     return [point for point in places_by_day(postings, min(latest, today)) if point['day'] >= since]
 
 
 def _market(country: str) -> tuple[MarketHistory, MarketVacancies]:
-    version = DataVersion(lambda: database.market_data_version(country))
+    version = DataVersion(lambda: market_store.market_data_version(country))
     history = MarketHistory(
-        lambda profession, since: database.list_market(country, profession, since),
+        lambda profession, since: market_store.list_market(country, profession, since),
         lambda: market_day(database.now()),
-        load_postings=lambda since: database.list_market_postings(country, day_start(since)),
+        load_postings=lambda since: market_store.list_market_postings(country, day_start(since)),
         country=country,
-        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()},
+        load_sources=lambda: {source: market_day(seen) for source, seen in market_store.list_source_first_seen(country).items()},
         load_places=_open_by_place if country == COUNTRY else None,
         version=version)
     postings = MarketVacancies(
-        lambda profession: database.list_recent_vacancies(profession, country, database.now() - WINDOW),
+        lambda profession: market_store.list_recent_vacancies(profession, country, database.now() - WINDOW),
         country,
         now=database.now,
         version=version)
@@ -60,16 +60,16 @@ market_history, market_vacancies = MARKETS[COUNTRY]
 
 
 def _build_analytics(country: str) -> MarketAnalytics:
-    version = DataVersion(lambda: database.market_data_version(country))
+    version = DataVersion(lambda: market_store.market_data_version(country))
     return MarketAnalytics(
         country,
         today=lambda: market_day(database.now()),
-        load_salary_daily=lambda prof, lvl, since, cur: database.list_salary_daily(country, prof, lvl, since, cur),
-        load_breakdown_daily=lambda dim, prof, since: database.list_market_breakdown_daily(country, dim, prof, since),
-        load_metrics_daily=lambda prof, since: database.list_profession_metrics_daily(country, prof, since),
-        load_company_weekly=lambda since_week: database.list_company_weekly(country, since_week),
-        load_postings=lambda: database.list_analytics_postings(country),
-        load_sources=lambda: {source: market_day(seen) for source, seen in database.list_source_first_seen(country).items()},
+        load_salary_daily=lambda prof, lvl, since, cur: market_store.list_salary_daily(country, prof, lvl, since, cur),
+        load_breakdown_daily=lambda dim, prof, since: market_store.list_market_breakdown_daily(country, dim, prof, since),
+        load_metrics_daily=lambda prof, since: market_store.list_profession_metrics_daily(country, prof, since),
+        load_company_weekly=lambda since_week: market_store.list_company_weekly(country, since_week),
+        load_postings=lambda: market_store.list_analytics_postings(country),
+        load_sources=lambda: {source: market_day(seen) for source, seen in market_store.list_source_first_seen(country).items()},
         version=version,
     )
 
@@ -160,7 +160,7 @@ def vacancy_matches(request: VacancyMatchRequest):
 def account_weekly(user=Depends(require_user)):
     """New vacancies this week that fit the signed-in user's latest result; `profile: false` when there is none."""
     try:
-        profile = database.latest_profile(user['id'])
+        profile = account_store.latest_profile(user['id'])
         if profile is None:
             return {'profile': False}
         rows = market_vacancies.open_postings(profile['profession'])

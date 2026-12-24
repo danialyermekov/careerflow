@@ -81,13 +81,13 @@ def seed_database(uri: str, total_vacancies: int = 24_000, seed: int = 42) -> No
 
     os.environ['DATABASE_URL'] = uri
     from domain.postings import market_day
-    from infrastructure import database
+    from infrastructure import tables
 
     url = sa.make_url(uri).set(drivername='postgresql+psycopg')
     engine = sa.create_engine(url)
     with engine.begin() as conn:
         conn.execute(sa.text('CREATE SCHEMA IF NOT EXISTS careerflow'))
-        database.metadata.create_all(conn)
+        tables.metadata.create_all(conn)
 
     rng = random.Random(seed)
     now = datetime(2026, 12, 19, 8, 0, tzinfo=timezone.utc)
@@ -199,7 +199,7 @@ def seed_database(uri: str, total_vacancies: int = 24_000, seed: int = 42) -> No
     # Bulk insert vacancies in chunks
     with engine.begin() as conn:
         for i in range(0, len(rows), 2000):
-            conn.execute(sa.insert(database.vacancies), rows[i:i + 2000])
+            conn.execute(sa.insert(tables.vacancies), rows[i:i + 2000])
 
     # Build realistic vacancy_daily rows for 30 days for RU and KZ
     daily_rows: list[dict] = []
@@ -232,7 +232,7 @@ def seed_database(uri: str, total_vacancies: int = 24_000, seed: int = 42) -> No
 
     with engine.begin() as conn:
         for i in range(0, len(daily_rows), 5000):
-            conn.execute(sa.insert(database.vacancy_daily), daily_rows[i:i + 5000])
+            conn.execute(sa.insert(tables.vacancy_daily), daily_rows[i:i + 5000])
         conn.execute(sa.text('ANALYZE careerflow.vacancies'))
         conn.execute(sa.text('ANALYZE careerflow.vacancy_daily'))
     engine.dispose()
@@ -264,7 +264,7 @@ def run_worker(uri: str, do_profile: bool, do_explain: bool, as_json: bool) -> N
     t_import0 = time.perf_counter()
     import main
     from fastapi.testclient import TestClient
-    from infrastructure import database
+    from infrastructure import database, market_store, tables
     import_s = time.perf_counter() - t_import0
 
     # Replace get_engine to connect to local non-SSL pgserver with production pool settings.
@@ -418,41 +418,41 @@ def run_worker(uri: str, do_profile: bool, do_explain: bool, as_json: bool) -> N
         from domain.postings import day_start, market_day
         since_day = market_day(fixed_now) - timedelta(days=29)
         queries = {
-            'max_last_seen_ru': sa.select(sa.func.max(database.vacancies.c.last_seen_at)).where(database._open_to('RU')),
+            'max_last_seen_ru': sa.select(sa.func.max(tables.vacancies.c.last_seen_at)).where(market_store._open_to('RU')),
             'list_market_postings_ru': sa.select(
-                database.vacancies.c.source, database.vacancies.c.profession, database.vacancies.c.skills,
-                database.vacancies.c.company, database.vacancies.c.title, database.vacancies.c.seniority,
-                database.vacancies.c.experience, database.vacancies.c.location_country,
-                database.vacancies.c.location_city, database.vacancies.c.work_format, database.vacancies.c.is_remote,
-                database.vacancies.c.published_at, database.vacancies.c.first_seen_at, database.vacancies.c.last_seen_at,
-            ).where(database.vacancies.c.last_seen_at >= day_start(since_day), database._open_to('RU')),
+                tables.vacancies.c.source, tables.vacancies.c.profession, tables.vacancies.c.skills,
+                tables.vacancies.c.company, tables.vacancies.c.title, tables.vacancies.c.seniority,
+                tables.vacancies.c.experience, tables.vacancies.c.location_country,
+                tables.vacancies.c.location_city, tables.vacancies.c.work_format, tables.vacancies.c.is_remote,
+                tables.vacancies.c.published_at, tables.vacancies.c.first_seen_at, tables.vacancies.c.last_seen_at,
+            ).where(tables.vacancies.c.last_seen_at >= day_start(since_day), market_store._open_to('RU')),
             'list_recent_vacancies_ru': sa.select(
-                *[c for c in database.vacancies.c if c.name != 'description']
+                *[c for c in tables.vacancies.c if c.name != 'description']
             ).where(
-                database.vacancies.c.last_seen_at >= day_start(market_day(fixed_now)),
-                database._fresh(fixed_now),
-                database._open_to('RU'),
-            ).order_by(database.vacancies.c.published_at.desc().nulls_last()).limit(40000),
+                tables.vacancies.c.last_seen_at >= day_start(market_day(fixed_now)),
+                market_store._fresh(fixed_now),
+                market_store._open_to('RU'),
+            ).order_by(tables.vacancies.c.published_at.desc().nulls_last()).limit(40000),
             'list_source_first_seen_ru': sa.select(
-                database.vacancies.c.source, sa.func.min(database.vacancies.c.first_seen_at)
-            ).where(database._open_to('RU')).group_by(database.vacancies.c.source),
+                tables.vacancies.c.source, sa.func.min(tables.vacancies.c.first_seen_at)
+            ).where(market_store._open_to('RU')).group_by(tables.vacancies.c.source),
             'vacancy_daily_totals_ru': sa.select(
-                database.vacancy_daily.c.day, database.vacancy_daily.c.profession,
-                database.vacancy_daily.c.open_vacancies, database.vacancy_daily.c.new_vacancies,
-                database.vacancy_daily.c.reconstructed,
+                tables.vacancy_daily.c.day, tables.vacancy_daily.c.profession,
+                tables.vacancy_daily.c.open_vacancies, tables.vacancy_daily.c.new_vacancies,
+                tables.vacancy_daily.c.reconstructed,
             ).where(
-                database.vacancy_daily.c.country == 'RU',
-                database.vacancy_daily.c.skill == '',
-                database.vacancy_daily.c.day >= since_day,
+                tables.vacancy_daily.c.country == 'RU',
+                tables.vacancy_daily.c.skill == '',
+                tables.vacancy_daily.c.day >= since_day,
             ),
             'vacancy_daily_skills_ru': sa.select(
-                database.vacancy_daily.c.day, database.vacancy_daily.c.skill,
-                sa.func.sum(database.vacancy_daily.c.open_vacancies),
+                tables.vacancy_daily.c.day, tables.vacancy_daily.c.skill,
+                sa.func.sum(tables.vacancy_daily.c.open_vacancies),
             ).where(
-                database.vacancy_daily.c.country == 'RU',
-                database.vacancy_daily.c.skill != '',
-                database.vacancy_daily.c.day >= since_day,
-            ).group_by(database.vacancy_daily.c.day, database.vacancy_daily.c.skill),
+                tables.vacancy_daily.c.country == 'RU',
+                tables.vacancy_daily.c.skill != '',
+                tables.vacancy_daily.c.day >= since_day,
+            ).group_by(tables.vacancy_daily.c.day, tables.vacancy_daily.c.skill),
         }
         explains = {}
         with local_engine.connect() as conn:

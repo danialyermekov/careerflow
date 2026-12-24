@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'skill courses skipped ({type(error).__name__})', file=sys.stderr)
         try:
             from application.usage import RETENTION
-            from infrastructure.database import purge_usage_events
+            from infrastructure.community_store import purge_usage_events
             with get_connection() as connection:  # skips cleanly if 0008_usage_events is not migrated yet
                 print(f'usage events: {purge_usage_events(now - RETENTION, connection)} older than '
                       f'{RETENTION.days} days removed')

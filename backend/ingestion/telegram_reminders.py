@@ -140,7 +140,7 @@ def send_saved_search_alerts(
 
 def main() -> int:
     from core.settings import get_settings
-    from infrastructure import database
+    from infrastructure import account_store, application_store, market_store, search_store, telegram_store
 
     token = get_settings().telegram_bot_token.get_secret_value()
     if not token:
@@ -154,14 +154,14 @@ def main() -> int:
     settings = get_settings()
 
     def unlink(chat_id: int) -> object:
-        return database.delete_telegram_link(chat_id=chat_id)
+        return telegram_store.delete_telegram_link(chat_id=chat_id)
 
     def vacancies(profession: str) -> list[dict]:
-        return database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
+        return market_store.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
 
     def market(country: str) -> MarketVacancies:
         return MarketVacancies(
-            lambda profession: database.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS)),
+            lambda profession: market_store.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS)),
             country,
             now=lambda: now,
         )
@@ -174,16 +174,16 @@ def main() -> int:
 
     with httpx.Client() as client:
         telegram = Telegram(token, client)
-        counts = send_reminders(telegram, database.list_telegram_links(), database.list_applications_for_reminders,
-                                database.mark_application_reminded, unlink, now)
-        plans = send_plan_reminders(telegram, database.list_telegram_links(), database.list_weekly_plans, vacancies,
-                                    database.mark_plan_reminded, unlink, now, settings.canonical_origin)
+        counts = send_reminders(telegram, telegram_store.list_telegram_links(), application_store.list_applications_for_reminders,
+                                application_store.mark_application_reminded, unlink, now)
+        plans = send_plan_reminders(telegram, telegram_store.list_telegram_links(), account_store.list_weekly_plans, vacancies,
+                                    account_store.mark_plan_reminded, unlink, now, settings.canonical_origin)
         search_alerts = send_saved_search_alerts(
             telegram,
-            database.list_telegram_links(),
-            database.list_notifiable_saved_searches,
+            telegram_store.list_telegram_links(),
+            search_store.list_notifiable_saved_searches,
             new_in_search,
-            database.mark_saved_search_notified,
+            search_store.mark_saved_search_notified,
             unlink,
             now,
             settings.canonical_origin,

@@ -4,7 +4,7 @@ from datetime import timedelta
 import sqlalchemy as sa
 
 from application.vacancy_matches import canonical_skills, match_vacancies
-from infrastructure import database
+from infrastructure import database, market_store, tables
 
 
 def job(title, skills, **extra):
@@ -54,7 +54,7 @@ def add_vacancy(engine, source_id, profession='Data Engineer', seen_days_ago=1, 
            'is_remote': True, 'worldwide': False, 'eligible_countries': ['KZ'], 'published_at': now,
            'first_seen_at': now, 'last_seen_at': now - timedelta(days=seen_days_ago), **extra}
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), row)
+        connection.execute(sa.insert(tables.vacancies), row)
 
 
 def test_endpoint_returns_recent_vacancies_open_to_kazakhstan(client, isolated_db):
@@ -76,7 +76,7 @@ def test_endpoint_returns_recent_vacancies_open_to_kazakhstan(client, isolated_d
 def test_endpoint_reports_unavailable_database(client, monkeypatch):
     def fail(*args):
         raise sa.exc.OperationalError('select', {}, Exception('down'))
-    monkeypatch.setattr(database, 'list_recent_vacancies', fail)
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', fail)
     response = client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': ['Python']})
     assert response.status_code == 503
 

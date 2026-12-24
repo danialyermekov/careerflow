@@ -1,7 +1,7 @@
 """Device-flow sign-in and personal access tokens (`cf_cli_...`) for CareerFlow CLI.
 
-Tables attach to `infrastructure.database.metadata` so the existing test harness creates them automatically
-without modifying `infrastructure/database.py`. Raw device codes and CLI tokens are never persisted: only
+Tables attach to `infrastructure.tables.metadata` so the existing test harness creates them automatically
+without modifying `infrastructure/tables.py`. Raw device codes and CLI tokens are never persisted: only
 their SHA-256 digests are stored.
 """
 from datetime import datetime, timedelta, timezone
@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 
-from infrastructure import database
+from infrastructure import database, tables
 
 TOKEN_PREFIX = 'cf_cli_'
 DEVICE_CODE_TTL = timedelta(minutes=10)
@@ -24,12 +24,12 @@ CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 cli_device_codes = sa.Table(
     'cli_device_codes',
-    database.metadata,
+    tables.metadata,
     sa.Column('device_code_hash', sa.String(64), primary_key=True),
     sa.Column('user_code', sa.String(16), nullable=False),
     sa.Column('device_name', sa.String(120), nullable=False),
     sa.Column('status', sa.String(20), nullable=False),
-    sa.Column('user_id', database.uuid_type, sa.ForeignKey(database.users.c.id, ondelete='CASCADE')),
+    sa.Column('user_id', tables.uuid_type, sa.ForeignKey(tables.users.c.id, ondelete='CASCADE')),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
     sa.UniqueConstraint('user_code', name='uq_cli_device_user_code'),
@@ -40,9 +40,9 @@ sa.Index('ix_cli_device_codes_user', cli_device_codes.c.user_id)
 
 cli_tokens = sa.Table(
     'cli_tokens',
-    database.metadata,
-    sa.Column('id', database.uuid_type, primary_key=True),
-    sa.Column('user_id', database.uuid_type, sa.ForeignKey(database.users.c.id, ondelete='CASCADE'), nullable=False),
+    tables.metadata,
+    sa.Column('id', tables.uuid_type, primary_key=True),
+    sa.Column('user_id', tables.uuid_type, sa.ForeignKey(tables.users.c.id, ondelete='CASCADE'), nullable=False),
     sa.Column('token_hash', sa.String(64), nullable=False),
     sa.Column('device_name', sa.String(120), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
@@ -272,10 +272,10 @@ def verify_cli_token(token: str) -> dict | None:
                 cli_tokens.c.expires_at,
                 cli_tokens.c.revoked_at,
                 cli_tokens.c.last_used_at,
-                database.users.c.display_name,
-                database.users.c.deletion_pending,
+                tables.users.c.display_name,
+                tables.users.c.deletion_pending,
             )
-            .select_from(cli_tokens.join(database.users, cli_tokens.c.user_id == database.users.c.id))
+            .select_from(cli_tokens.join(tables.users, cli_tokens.c.user_id == tables.users.c.id))
             .where(cli_tokens.c.token_hash == digest)
         ).mappings().first()
         if row is None or row['revoked_at'] is not None or _aware(row['expires_at']) <= stamp:

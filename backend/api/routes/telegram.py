@@ -16,7 +16,7 @@ from api.auth import require_user
 from application.telegram_bot import LINK_PREFIX, Store, handle_update, link_code_hash, webhook_secret
 from core.logging import log_failure
 from core.settings import get_settings
-from infrastructure import database
+from infrastructure import application_store, database, telegram_store
 
 router = APIRouter()
 LINK_CODE_TTL = timedelta(minutes=15)
@@ -34,18 +34,18 @@ def answer_callback(token: str, callback_id: str) -> None:
 
 def linked_application(chat_id: int, application_id: str, status: str | None) -> dict | None:
     """An application of the account linked to the chat, after setting `status` if one is given."""
-    user_id = database.telegram_link_user(chat_id)
+    user_id = telegram_store.telegram_link_user(chat_id)
     if not user_id:
         return None
     if status:
-        return database.update_job_application(application_id, user_id, {'status': status})
-    return next((item for item in database.list_job_applications(user_id) if item['id'] == application_id), None)
+        return application_store.update_job_application(application_id, user_id, {'status': status})
+    return next((item for item in application_store.list_job_applications(user_id) if item['id'] == application_id), None)
 
 
-store = Store(save=lambda chat_id, profession, lang: database.save_telegram_subscription(chat_id, profession, lang),
-              delete=lambda chat_id: database.delete_telegram_subscription(chat_id),
-              link=lambda code_hash, chat_id, lang: database.redeem_telegram_link_code(code_hash, chat_id, lang) is not None,
-              unlink=lambda chat_id: database.delete_telegram_link(chat_id=chat_id),
+store = Store(save=lambda chat_id, profession, lang: telegram_store.save_telegram_subscription(chat_id, profession, lang),
+              delete=lambda chat_id: telegram_store.delete_telegram_subscription(chat_id),
+              link=lambda code_hash, chat_id, lang: telegram_store.redeem_telegram_link_code(code_hash, chat_id, lang) is not None,
+              unlink=lambda chat_id: telegram_store.delete_telegram_link(chat_id=chat_id),
               application=linked_application)
 
 
@@ -64,7 +64,7 @@ def _unavailable(error: Exception) -> HTTPException:
 def telegram_link(user=Depends(require_user)):
     """Whether the user's account has a Telegram chat for application reminders."""
     try:
-        linked = database.get_telegram_link(user['id']) is not None
+        linked = telegram_store.get_telegram_link(user['id']) is not None
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     return {'linked': linked, 'available': _bot_username() is not None}
@@ -78,7 +78,7 @@ def start_telegram_link(user=Depends(require_user)):
         raise HTTPException(404, 'The Telegram bot is not configured.')
     code = secrets.token_urlsafe(24)
     try:
-        database.create_telegram_link_code(user['id'], link_code_hash(code), database.now() + LINK_CODE_TTL)
+        telegram_store.create_telegram_link_code(user['id'], link_code_hash(code), database.now() + LINK_CODE_TTL)
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     return {'url': f'https://t.me/{username}?start={LINK_PREFIX}{code}', 'expires_in': int(LINK_CODE_TTL.total_seconds())}
@@ -87,7 +87,7 @@ def start_telegram_link(user=Depends(require_user)):
 @router.delete('/telegram/link', status_code=204)
 def delete_telegram_link(user=Depends(require_user)):
     try:
-        database.delete_telegram_link(user_id=user['id'])
+        telegram_store.delete_telegram_link(user_id=user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     return Response(status_code=204)
