@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import * as auth from '../context/AuthContext'
+import { translations } from '../i18n'
 import CliLogin, { CliDevicesSection } from './CliLogin'
 import { CLI_RETURN_KEY } from '../utils/authReturn'
 
@@ -142,6 +143,24 @@ test('signed-in /cli shows expired error when backend reports expired code', asy
 
   expect(container.querySelector('[role="alert"]').textContent).toContain('expired')
   expect(container.querySelector('.v3PrimaryBtn').disabled).toBe(true)
+})
+
+test('a wrong code from the link can be typed again, and a failed check can be repeated', async () => {
+  vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1' }, loading: false, error: false, configured: true, signIn: vi.fn() })
+  const answer = (status, body = {}) => Promise.resolve({ ok: status === 200, status, json: async () => body })
+  global.fetch = vi.fn(url => url.endsWith('ABCD-EFGH') ? answer(404) : answer(503))
+  await act(async () => root.render(<AppProvider initialLanguage="en"><CliLogin /></AppProvider>))
+  const input = container.querySelector('input')
+  expect(input.value).toBe('ABCD-EFGH')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'wxyz1234')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const retry = [...container.querySelectorAll('button')].find(button => button.textContent === translations.en.product.retry)
+  global.fetch = vi.fn(() => answer(200, { user_code: 'WXYZ-1234', device_name: 'Laptop', status: 'pending' }))
+  await act(async () => retry.click())
+  expect(global.fetch.mock.calls[0][0]).toContain('/cli/auth/code/WXYZ-1234')
+  expect(container.querySelector('.v3PrimaryBtn').disabled).toBe(false)
 })
 
 test('CliDevicesSection lists connected CLI devices and disconnects one', async () => {

@@ -109,3 +109,20 @@ test('production uses the same origin on custom ports and preserves an explicit 
     vi.unstubAllEnvs()
   }
 })
+
+test('a refused session is renewed once and the request repeated; a session that is over is not tried again', async () => {
+  const headers = vi.spyOn(authUtils, 'getAuthHeaders').mockResolvedValue({ Authorization: 'Bearer old' })
+  const refresh = vi.spyOn(authUtils, 'refreshAuthHeaders').mockResolvedValue({ Authorization: 'Bearer new' })
+  try {
+    fetch.mockResolvedValueOnce({ ok: false, status: 401 }).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [] }) })
+    await expect(api.getApplications()).resolves.toEqual({ items: [] })
+    expect(fetch.mock.calls.map(call => call[1].headers.Authorization)).toEqual(['Bearer old', 'Bearer new'])
+    refresh.mockResolvedValue(null); fetch.mockClear(); fetch.mockResolvedValue({ ok: false, status: 401 })
+    await expect(api.getApplications()).rejects.toMatchObject({ status: 401 })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    // A rejected provider key is a 401 too: the question is not asked twice.
+    refresh.mockClear(); fetch.mockClear()
+    await expect(api.sendChat('s', [], 'Hello')).rejects.toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(1); expect(refresh).not.toHaveBeenCalled()
+  } finally { headers.mockRestore(); refresh.mockRestore() }
+})

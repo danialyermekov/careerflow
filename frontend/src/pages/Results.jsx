@@ -210,7 +210,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const { t, lang, llmProvider, link } = useApp()
   const { user } = useAuth()
   const [stateLoaded, setStateLoaded] = useState(false)
-  const [persistenceError, setPersistenceError] = useState(false)
+  const [persistenceError, setPersistenceError] = useState('') // '', or what failed: 'load' the progress, 'save' it, 'open' another result
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const loadedFor = useRef(null)
+  const unsent = useRef({}) // changes of the plan and the course filters the server does not have yet
   // What the server has, as JSON: opening a result must not write it back.
   const savedProgress = useRef(null)
   const savedFilters = useRef(null)
@@ -468,18 +471,52 @@ export default function Results({ results: initialResults, formData, onBack, onR
     return next
   })
 }
+  const shownResult = useRef(null)
+  shownResult.current = results.session_id
+  const queueChange = (kind, value, body) => { unsent.current[`${kind} ${results.session_id}`] = { kind, id: results.session_id, value, body } }
+  const dropChange = kind => {
+    const key = `${kind} ${results.session_id}`
+    if (!unsent.current[key]?.sending) delete unsent.current[key]
+  }
+  const sendChanges = options => Object.entries(unsent.current).forEach(([key, change]) => {
+    if (change.sending) return
+    change.sending = true
+    const [save, saved] = change.kind === 'filters' ? [saveCourseFilterPreferences, savedFilters] : [saveRoadmapProgress, savedProgress]
+    if (change.id === shownResult.current) saved.current = change.body
+    save(change.id, change.value, ...options ? [options] : []).then(() => {
+      if (unsent.current[key] === change) delete unsent.current[key]
+      if (!Object.keys(unsent.current).length) setPersistenceError(current => current === 'save' ? '' : current)
+    }).catch(() => {
+      change.sending = false
+      if (change.id === shownResult.current && unsent.current[key] === change) saved.current = 'unsaved'
+      setPersistenceError('save')
+    })
+  })
+  const sendNow = useRef(sendChanges)
+  sendNow.current = sendChanges
+  // Marks made just before leaving, or while there was no connection, are sent too.
+  useEffect(() => {
+    const onHide = () => sendNow.current({ keepalive: true })
+    const onOnline = () => sendNow.current()
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('online', onOnline)
+    return () => { window.removeEventListener('pagehide', onHide); window.removeEventListener('online', onOnline); onHide() }
+  }, [results.session_id])
   useEffect(() => {
     const keys = Object.keys(roadmapAdapted)
     setCategoryOrder(keys)
     setSkillOrders(Object.fromEntries(keys.map(cat => [cat, roadmapAdapted[cat].map(item => item.skill)])))
-    setDoneSkills(new Set())
+    // Loading again after a failure keeps what was marked in the meantime.
+    const madeHere = loadedFor.current === results.session_id ? doneSkills : new Set()
+    loadedFor.current = results.session_id
+    if (!madeHere.size) setDoneSkills(new Set())
     setPriority([])
     setWeeklyHours(null)
     setRemindWeekly(false)
     setCourseFilters(COURSE_FILTER_DEFAULTS)
     let cancelled = false
     setStateLoaded(false)
-    setPersistenceError(false)
+    setPersistenceError('')
     if (results.session_id) {
       getRecommendationState(results.session_id)
         .then(state => {
@@ -489,7 +526,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           const hasServerProgress = (Array.isArray(serverProgress.doneSkills) && serverProgress.doneSkills.length > 0)
             || Boolean(serverProgress.selectedProfession)
           const progress = hasServerProgress ? serverProgress : (guestFallback || serverProgress)
-          if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set(progress.doneSkills))
+          if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set([...progress.doneSkills, ...madeHere]))
           if (Array.isArray(progress.priority)) setPriority(progress.priority)
           if (Number.isInteger(progress.weeklyHours)) setWeeklyHours(progress.weeklyHours)
           if (progress.remindWeekly) setRemindWeekly(true)
@@ -500,16 +537,16 @@ export default function Results({ results: initialResults, formData, onBack, onR
             setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
           }
           // Nothing to send until something differs from what was loaded; progress kept by this tab is not on the server yet.
-          savedProgress.current = progress === serverProgress ? { profession: progress.selectedProfession } : 'unsaved'
+          savedProgress.current = progress === serverProgress && !madeHere.size ? { profession: progress.selectedProfession } : 'unsaved'
           savedFilters.current = null
           setStateLoaded(true)
         })
-        .catch(() => { if (!cancelled) setPersistenceError(true) })
+        .catch(() => { if (!cancelled) setPersistenceError('load') })
     } else {
       setStateLoaded(true)
     }
     return () => { cancelled = true }
-  }, [resultStorageKey])
+  }, [resultStorageKey, loadAttempt])
 
   useEffect(() => {
     if (!results.session_id || !stateLoaded) return
@@ -531,11 +568,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (typeof loaded === 'object') {
       savedProgress.current = !loaded?.profession || loaded.profession === activeProfName ? body : 'unsaved'
     }
-    if (savedProgress.current === body) return
-    const timer = setTimeout(() => {
-      savedProgress.current = body
-      saveRoadmapProgress(results.session_id, payload).catch(() => { savedProgress.current = 'unsaved'; setPersistenceError(true) })
-    }, 350)
+    if (savedProgress.current === body) { dropChange('progress'); return }
+    queueChange('progress', payload, body)
+    const timer = setTimeout(() => sendNow.current(), 350)
     return () => clearTimeout(timer)
   }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded, priority, weeklyHours, remindWeekly])
 
@@ -543,11 +578,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (!results.session_id || !stateLoaded) return
     const body = JSON.stringify(courseFilters)
     if (savedFilters.current === null) savedFilters.current = body
-    if (savedFilters.current === body) return
-    const timer = setTimeout(() => {
-      savedFilters.current = body
-      saveCourseFilterPreferences(results.session_id, courseFilters).catch(() => { savedFilters.current = 'unsaved'; setPersistenceError(true) })
-    }, 350)
+    if (savedFilters.current === body) { dropChange('filters'); return }
+    queueChange('filters', courseFilters, body)
+    const timer = setTimeout(() => sendNow.current(), 350)
     return () => clearTimeout(timer)
   }, [courseFilters, results.session_id, stateLoaded])
 
@@ -788,7 +821,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     try {
       state = await getRecommendationState(sessionId)
     } catch {
-      setPersistenceError(true)
+      setPersistenceError('open')
       return
     }
     if (opening.current !== sessionId) return
@@ -900,11 +933,13 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
-  // A result from the same day, or of another market, says nothing about progress; compare with one at least a day old.
+  // A result from the same day, or of another market, says nothing about progress; compare with one made at least a day
+  // before this one, so an old result opened again is not compared with a later one.
+  const madeAt = new Date(history.find(item => item.results?.session_id === results.session_id)?.createdAt || Date.now()).getTime()
   const previousItem = useMemo(() => (user && history.find(item => item.results?.session_id
     && item.results.session_id !== results.session_id
     && (item.results._formData?.country === 'RU' ? 'RU' : 'KZ') === country
-    && Date.now() - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id, country])
+    && madeAt - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id, country, Math.floor(madeAt / 60000)])
   const previousId = previousItem?.results.session_id
   const [previousResult, setPreviousResult] = useState(null)
   useEffect(() => {
@@ -1007,7 +1042,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
               <a className={styles.guestSignIn} href="#login" onClick={() => rememberReturn()}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
-            {persistenceError && <p role="alert">{t.beta.saveError}</p>}
+            {persistenceError && <p role="alert">{{ load: t.beta.progressLoadError, save: t.beta.saveError, open: t.review.resultWaitingTitle }[persistenceError]}{' '}
+              {persistenceError === 'load' && <button type="button" className={styles.noticeButton} onClick={() => setLoadAttempt(n => n + 1)}>{t.product.retry}</button>}
+              {persistenceError === 'save' && <button type="button" className={styles.noticeButton} onClick={() => sendChanges()}>{t.beta.saveNow}</button>}</p>}
           </div> : <span hidden />}
         <div className={tab === 'history' ? styles.historyFeedbackLayout : undefined}>
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>

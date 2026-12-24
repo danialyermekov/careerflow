@@ -104,8 +104,12 @@ def update_application(application_id: str, payload: JobApplicationUpdate, user=
         changes.pop('status', None)
     if 'note' in changes:
         changes['note'] = (changes['note'] or '').strip() or None
+    if 'note_was' in changes:
+        changes['note_was'] = (changes['note_was'] or '').strip() or None
     try:
         item = application_store.update_job_application(application_id, user['id'], changes)
+    except application_store.NoteChanged:
+        raise HTTPException(409, 'The note was changed elsewhere since you opened it.') from None
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if item is None:

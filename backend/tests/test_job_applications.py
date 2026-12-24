@@ -72,6 +72,20 @@ def test_tracking_a_collected_vacancy_copies_it_and_records_each_status(client, 
         assert conn.scalar(sa.select(sa.func.count()).select_from(tables.job_application_events)) == 0
 
 
+def test_a_note_changed_elsewhere_is_not_replaced_unseen(client, identities):
+    a, _ = identities
+    path = f"/applications/{client.post('/applications', json={'title': 'QA', 'note': 'First'}, headers=a).json()['id']}"
+    assert client.patch(path, json={'note': 'Second', 'note_was': ' First '}, headers=a).json()['note'] == 'Second'
+    # Another tab still shows the first note.
+    assert client.patch(path, json={'note': 'Third', 'note_was': 'First'}, headers=a).status_code == 409
+    assert client.get('/applications', headers=a).json()['items'][0]['note'] == 'Second'
+    # The same text twice, a status with an old note beside it, and a client that does not send the old note.
+    assert client.patch(path, json={'note': 'Second', 'note_was': 'First'}, headers=a).status_code == 200
+    assert client.patch(path, json={'status': 'interview', 'note_was': 'First'}, headers=a).json()['status'] == 'interview'
+    assert client.patch(path, json={'note': ''}, headers=a).json()['note'] is None
+    assert client.patch(path, json={'note': 'Again', 'note_was': ''}, headers=a).json()['note'] == 'Again'
+
+
 def test_a_typed_in_vacancy_and_invalid_input(client, identities):
     a, _ = identities
     manual = client.post('/applications', json={'title': 'Python-разработчик (Django)', 'company': 'Kolesa',

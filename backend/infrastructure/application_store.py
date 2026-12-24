@@ -89,13 +89,22 @@ def _owned_application(conn, application_id: str, user_id: str):
                                                           job_applications.c.user_id == user_id).with_for_update()).mappings().first()
 
 
+class NoteChanged(Exception):
+    """The note was changed elsewhere since the user began writing."""
+
+
 def update_job_application(application_id: str, user_id: str, changes: dict) -> dict | None:
     """Apply `changes` (status, reason, note, applied_at) to one of the user's applications; a new status is recorded
-    in its history. None when the application is not the user's."""
+    in its history. None when the application is not the user's. `note_was` in the changes is the note the new one was
+    written over: NoteChanged when it is neither saved now nor the same as the new one."""
+    changes = dict(changes)
+    checked, note_was = 'note_was' in changes, changes.pop('note_was', None)
     with database.get_connection() as conn:
         row = _owned_application(conn, application_id, user_id)
         if not row:
             return None
+        if checked and 'note' in changes and (row['note'] or None) not in (note_was, changes['note']):
+            raise NoteChanged
         at = database.now()
         if changes.get('status') and changes['status'] != row['status']:
             conn.execute(job_application_events.insert().values(id=str(uuid4()), application_id=row['id'],

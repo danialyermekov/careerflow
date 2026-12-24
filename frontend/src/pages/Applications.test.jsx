@@ -67,7 +67,72 @@ test('changing the status, the reason and the note saves them', async () => {
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Note').click())
   await change(container.querySelector('textarea'), 'Call on Monday')
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Save note').click())
-  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'Call on Monday' })
+  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'Call on Monday', note_was: '' })
+})
+
+const openNote = async () => act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Note').click())
+const saveNoteButton = () => container.querySelector('textarea').parentElement.querySelector('button')
+
+test('a note is kept when the person leaves without the button', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary({ rejections_compared: 0 }) })
+  api.updateApplication.mockImplementation(async (id, changes) => item(id, { note: changes.note }))
+  await render(<Applications />)
+  await openNote()
+  await change(container.querySelector('textarea'), 'Asked about joins')
+  act(() => root.unmount())
+  expect(api.updateApplication).toHaveBeenCalledWith('1', { note: 'Asked about joins', note_was: '' }, { keepalive: true })
+  root = createRoot(container)
+})
+
+test('a note changed in another tab is shown, not replaced, until the person says so', async () => {
+  const text = translations.en.applications
+  api.getApplications.mockResolvedValueOnce({ items: [item('1', { note: 'Old' })], summary: summary({ rejections_compared: 0 }) })
+  await render(<Applications />)
+  api.getApplications.mockResolvedValue({ items: [item('1', { note: 'From the other tab' })], summary: summary({ rejections_compared: 0 }) })
+  api.updateApplication.mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409 }))
+  await change(container.querySelector('textarea'), 'Mine')
+  await act(async () => saveNoteButton().click())
+  expect(api.updateApplication).toHaveBeenCalledWith('1', { note: 'Mine', note_was: 'Old' })
+  expect(container.querySelector('textarea').value).toBe('Mine')
+  expect(container.querySelector('[role="alert"]').textContent).toContain('From the other tab')
+  api.updateApplication.mockImplementation(async (id, changes) => item(id, { note: changes.note }))
+  expect(saveNoteButton().textContent).toBe(text.replaceNote)
+  await act(async () => saveNoteButton().click())
+  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'Mine', note_was: 'From the other tab' })
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test('coming back to the page brings what another tab changed, and an application deleted there can be removed here', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1', { note: 'Old' }), item('2')], summary: summary({ rejections_compared: 0 }) })
+  await render(<Applications />)
+  api.getApplications.mockResolvedValue({ items: [item('1', { note: 'New' }), item('2')], summary: summary({ rejections_compared: 0 }) })
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  expect(container.querySelector('textarea').value).toBe('New')
+  api.deleteApplication.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }))
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await act(async () => [...container.querySelectorAll('button')].filter(button => button.textContent === 'Delete')[1].click())
+  confirm.mockRestore()
+  expect(container.textContent).not.toContain('Data Analyst 2')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
+test('a link without https:// is kept, and text that is not a link is not dropped silently', async () => {
+  api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0 }) })
+  api.addApplication.mockResolvedValue(item('9'))
+  await render(<Applications />)
+  const [url, title] = container.querySelectorAll('input')
+  await change(title, 'QA Engineer'); await change(url, 'not a link')
+  await submitForm(1)
+  expect(api.addApplication).not.toHaveBeenCalled()
+  expect(container.querySelector('[role="alert"]').textContent).toBe(translations.en.applications.linkError)
+  expect(url.value).toBe('not a link')
+  await change(url, 'hh.kz/vacancy/1?from=share')
+  await submitForm(1)
+  expect(api.addApplication).toHaveBeenCalledWith({ title: 'QA Engineer', url: 'https://hh.kz/vacancy/1?from=share' })
+  // The same vacancy again: the server answers with the one already tracked.
+  await change(title, 'QA Engineer')
+  await submitForm(1)
+  expect(container.textContent).toContain(translations.en.applications.alreadyTracked)
 })
 
 test('a vacancy from another site is added from the form and an empty tracker points to the market', async () => {

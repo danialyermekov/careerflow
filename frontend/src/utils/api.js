@@ -1,5 +1,5 @@
 import { getLLMHeaders } from './llmSettings'
-import { getAuthHeaders, getGuestHeaders } from './supabase'
+import { getAuthHeaders, getGuestHeaders, refreshAuthHeaders } from './supabase'
 import { isDemoSession } from './demoProfile'
 
 const PUBLIC_TIMEOUT = 45000 // the server may be waking up; after this the page offers to try again
@@ -17,9 +17,16 @@ async function publicFetch(url, options = {}) {
   }
 }
 
+// `timeout: false` for what may rightly take long: an assistant's answer or an upload.
 async function authorizedFetch(url, options = {}) {
-  const { demo = false, timeout = false, ...init } = options
-  return (timeout ? publicFetch : fetch)(url, { ...init, headers: { ...init.headers, ...demo ? getGuestHeaders() : await getAuthHeaders() } })
+  const { demo = false, timeout = true, ...init } = options
+  const send = headers => (timeout ? publicFetch : fetch)(url, { ...init, headers: { ...init.headers, ...headers } })
+  const headers = demo ? getGuestHeaders() : await getAuthHeaders()
+  const res = await send(headers)
+  // A 401 of an assistant request can be about the provider's key, and repeating it could be paid for twice.
+  if (res.status !== 401 || !headers.Authorization || !timeout) return res
+  const renewed = await refreshAuthHeaders()
+  return renewed ? send(renewed) : res
 }
 
 async function checkAIResponse(res) {
@@ -50,7 +57,6 @@ export async function getRecommendation(profile, { demo = false } = {}) {
   const res = await authorizedFetch(`${BASE}/recommend`, {
     method: 'POST',
     demo,
-    timeout: true,
     headers: { 'Content-Type': 'application/json', ...demo ? { 'X-Demo-Session': 'true' } : {} },
     body: JSON.stringify(profile),
   })
@@ -61,6 +67,7 @@ export async function getRecommendation(profile, { demo = false } = {}) {
 export async function sendChat(sessionId, history, message) {
   const res = await authorizedFetch(`${BASE}/chat`, {
     method: 'POST',
+    timeout: false,
     demo: isDemoSession(sessionId),
     headers: { 'Content-Type': 'application/json', ...getLLMHeaders() },
     body: JSON.stringify({
@@ -76,6 +83,7 @@ export async function sendChat(sessionId, history, message) {
 export async function sendChatStream(payload, signal) {
   const res = await authorizedFetch(`${BASE}/chat/stream`, {
     method: 'POST',
+    timeout: false,
     demo: isDemoSession(payload.session_id),
     headers: { 'Content-Type': 'application/json', ...getLLMHeaders() },
     body: JSON.stringify({
@@ -93,6 +101,7 @@ export async function sendChatStream(payload, signal) {
 export async function transcribeVoice(audioBlob, lang, signal) {
   const res = await authorizedFetch(`${BASE}/voice/transcribe?lang=${encodeURIComponent(lang || 'en')}`, {
     method: 'POST',
+    timeout: false,
     headers: { 'Content-Type': audioBlob.type || 'audio/wav', ...getLLMHeaders() },
     body: audioBlob,
     signal,
@@ -106,6 +115,7 @@ export async function transcribeVoice(audioBlob, lang, signal) {
 export async function parseResume(file) {
   const res = await authorizedFetch(`${BASE}/parse-resume`, {
     method: 'POST',
+    timeout: false,
     headers: {
       'Content-Type': file.type || 'application/octet-stream',
       'X-Filename': encodeURIComponent(file.name || 'resume'),
@@ -142,7 +152,7 @@ export async function deleteRecommendationSession(sessionId) {
 }
 
 export async function getRecommendationState(sessionId) {
-  const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId), timeout: true })
+  const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId) })
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -157,10 +167,11 @@ export async function claimGuestResult(sessionId) {
   return res.json()
 }
 
-export async function saveRoadmapProgress(sessionId, progress) {
+export async function saveRoadmapProgress(sessionId, progress, { keepalive = false } = {}) {
   const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/progress`, {
     method: 'PUT',
     demo: isDemoSession(sessionId),
+    keepalive, // the page may be closing
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(progress),
   })
@@ -191,10 +202,11 @@ export async function getProgressImpact(profession, skills, doneSkills, { countr
   return res.json()
 }
 
-export async function saveCourseFilterPreferences(sessionId, filters) {
+export async function saveCourseFilterPreferences(sessionId, filters, { keepalive = false } = {}) {
   const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/course-filters`, {
     method: 'PUT',
     demo: isDemoSession(sessionId),
+    keepalive,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filters }),
   })
@@ -242,7 +254,7 @@ export async function voteFeedback(id, voted) {
 }
 
 export async function getPublicRoadmap() {
-  const res = await fetch(`${BASE}/api/roadmap`)
+  const res = await publicFetch(`${BASE}/api/roadmap`)
   if (!res.ok) throw new Error('Roadmap unavailable')
   return res.json()
 }
@@ -261,7 +273,7 @@ export async function getTrialStatus() {
 
 export async function sendTrialMessage(sessionId, history, message, lang) {
   const response = await authorizedFetch(`${BASE}/ai/preview`, {
-    method: 'POST', credentials: 'include',
+    method: 'POST', timeout: false, credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(isDemoSession(sessionId) ? { ...getGuestHeaders(), 'X-Demo-Session': 'true' } : {}) },
     body: JSON.stringify({ session_id: sessionId, history: history.slice(-4).map(({ role, content }) => ({ role, content: content.slice(0, 1000) })), message, lang, consent: true }),
   })
@@ -318,7 +330,7 @@ export async function getMarketSalaries(profession, country = 'KZ') {
 // Open postings counted on the market page, newest first: { total, offset, items }.
 export async function getMarketVacancies({
   profession, skill, place, level, q, hasSalary, source, city, workFormat,
-  eligibility, freshDays, exclude, minSalary, sort, newSince, country,
+  eligibility, freshDays, exclude, minSalary, sort, newSince, onlyNew, country,
   offset = 0, limit = 20,
 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
@@ -338,6 +350,7 @@ export async function getMarketVacancies({
   if (minSalary) query.set('min_salary', String(minSalary))
   if (sort && sort !== 'newest') query.set('sort', sort)
   if (newSince) query.set('new_since', newSince)
+  if (newSince && onlyNew) query.set('only_new', 'true')
   const res = await publicFetch(`${BASE}/market/vacancies?${query}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
@@ -346,7 +359,7 @@ export async function getMarketVacancies({
 // Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
 export async function matchMarketVacancies({
   skills = [], profession, skill, place, level, q, hasSalary, source, city, workFormat,
-  eligibility, freshDays, exclude, minSalary, sort, missingMax, newSince, country,
+  eligibility, freshDays, exclude, minSalary, sort, missingMax, newSince, onlyNew, country,
   bucket = 'all', offset = 0, limit = 20,
 } = {}) {
   const body = {
@@ -371,8 +384,9 @@ export async function matchMarketVacancies({
     ...(sort && sort !== 'newest' ? { sort } : {}),
     ...(missingMax !== null && missingMax !== undefined && missingMax !== '' ? { missing_max: Number(missingMax) } : {}),
     ...(newSince ? { new_since: newSince } : {}),
+    ...(newSince && onlyNew ? { only_new: true } : {}),
   }
-  const res = await fetch(`${BASE}/market/vacancies/match`, {
+  const res = await publicFetch(`${BASE}/market/vacancies/match`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -449,14 +463,14 @@ export async function getMarketSkillsHistory({ profession, days = 30, place, lev
 
 // A learning plan: topics, free materials and practice tasks with their expected results (never the solutions).
 export async function getLearningPlan(skill, lang) {
-  const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)
+  const res = await publicFetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}?lang=${lang}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 // Reference solution for one practice task, fetched only when the learner asks after an attempt.
 export async function getLearningTaskSolution(skill, taskId) {
-  const res = await fetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}/tasks/${encodeURIComponent(taskId)}/solution`)
+  const res = await publicFetch(`${BASE}/learning-plans/${encodeURIComponent(skill)}/tasks/${encodeURIComponent(taskId)}/solution`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
@@ -468,6 +482,16 @@ export async function sendUsageEvent(event) {
     headers: { 'Content-Type': 'application/json', ...await getAuthHeaders() },
     body: JSON.stringify(event),
   })
+}
+
+// Sign-in of the CareerFlow CLI on another device, and the devices signed in that way.
+export async function cliAuthRequest(path, options = {}) {
+  const res = await authorizedFetch(`${BASE}/cli/auth${path}`, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+  })
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
 }
 
 // Application tracker (signed-in users only).
@@ -482,7 +506,7 @@ async function applicationsRequest(path = '', options = {}) {
 
 export const getApplications = () => applicationsRequest()
 export const addApplication = entry => applicationsRequest('', { method: 'POST', body: JSON.stringify(entry) })
-export const updateApplication = (id, changes) => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) })
+export const updateApplication = (id, changes, { keepalive = false } = {}) => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'PATCH', keepalive, body: JSON.stringify(changes) })
 export const importVacancy = url => applicationsRequest('/import', { method: 'POST', body: JSON.stringify({ url }) })
 export const deleteApplication = id => applicationsRequest(`/${encodeURIComponent(id)}`, { method: 'DELETE' })
 

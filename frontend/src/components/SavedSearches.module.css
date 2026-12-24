@@ -12,7 +12,8 @@
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
-.list {
+.list.list {
+  max-width: none;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -20,7 +21,9 @@
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-.item {
+.item.item {
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -29,7 +32,8 @@
   padding: 14px 16px;
   border-top: 1px solid var(--border-subtle);
 }
-.item:first-child { border-top: 0; }
+.item.item:first-child { border-top: 0; }
+
 .info {
   display: grid;
   gap: 4px;

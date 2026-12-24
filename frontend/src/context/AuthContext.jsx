@@ -38,9 +38,10 @@ export function AuthProvider({ children }) {
     if (error) setError(true)
   }
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut()
-    if (error) { setError(true); return }
-    clearPrivateBrowserState()
+    // Signing out always works in this browser: with no answer from the account service, its session is dropped here.
+    const { error } = await supabase.auth.signOut().catch(error => ({ error }))
+    if (error) Object.keys(localStorage).filter(key => /^sb-.+-auth-token/.test(key)).forEach(key => localStorage.removeItem(key))
+    clearPrivateBrowserState(); clearLLMSettings()
     setUser(null)
     window.location.hash = ''
   }

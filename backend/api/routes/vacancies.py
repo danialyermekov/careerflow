@@ -278,6 +278,7 @@ def market_postings(profession: str | None = Depends(market_profession),
                     skill: str | None = Depends(market_skill),
                     sort: VacancySort = 'newest',
                     new_since: datetime | None = Query(None),
+                    only_new: bool = Query(False, description='Only the postings first seen after new_since'),
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50),
                     country: str = Depends(market_country)):
     """The open postings counted on the market page, newest first, with links to the originals."""
@@ -293,7 +294,7 @@ def market_postings(profession: str | None = Depends(market_profession),
             q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since, skill=skill,
+            exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since, only_new=only_new, skill=skill,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
@@ -313,7 +314,7 @@ def market_postings_match(request: MarketVacancyMatchRequest):
             city=request.city, work_format=request.work_format, published_after=request.published_after,
             eligibility_filter=request.eligibility, fresh_days=request.fresh_days,
             exclude=request.exclude, min_salary=request.min_salary,
-            sort=request.sort, missing_max=request.missing_max, new_since=request.new_since,
+            sort=request.sort, missing_max=request.missing_max, new_since=request.new_since, only_new=request.only_new,
             unlocked_by=tried if request.unlocked_by else None, skill=request.skill,
         )
         return {**matched, 'unrecognized_skills': unrecognized_skills(request.skills)}

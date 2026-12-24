@@ -47,11 +47,11 @@ test('Account SavedSearches shows new badge, Open link with filters, Delete and 
   api.deleteSavedSearch.mockResolvedValue({ deleted: true })
 
   // Without linked Telegram: toggle is disabled and hint is shown.
-  await render(<SavedSearches telegramLinked={false} />, 'ru')
+  await render(<SavedSearches telegramLinked={false} telegramAvailable />, 'ru')
   const ss = translations.ru.shell.marketPage.savedSearches
   expect(container.textContent).toContain('Data Analyst · Алматы · Офис')
   expect(container.textContent).toContain(ss.openCount('14'))
-  expect(container.textContent).toContain(ss.newCount('4'))
+  expect(container.textContent).toContain(ss.newCount('4', 4))
   expect(container.textContent).toContain(ss.telegramNeedLink)
   const tgDisabled = container.querySelector('input[type="checkbox"]')
   expect(tgDisabled.disabled).toBe(true)
@@ -73,10 +73,25 @@ test('Account SavedSearches shows new badge, Open link with filters, Delete and 
   await act(async () => tgEnabled.click())
   expect(api.updateSavedSearch).toHaveBeenCalledWith('s-1', { notify_telegram: true })
 
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
   const deleteBtn = [...container.querySelectorAll('button')].find(btn => btn.textContent === ss.deleteBtn)
   await act(async () => deleteBtn.click())
   expect(api.deleteSavedSearch).toHaveBeenCalledWith('s-1')
+  expect(confirm).toHaveBeenCalledWith(ss.deleteConfirm)
   expect(container.textContent).toContain(ss.accountEmpty)
+  confirm.mockRestore()
+})
+
+test('Without a Telegram bot nothing about it is shown, and searches that did not load can be asked for again', async () => {
+  const ss = translations.ru.shell.marketPage.savedSearches
+  api.getSavedSearches.mockRejectedValueOnce(new Error('offline'))
+  await render(<SavedSearches />, 'ru')
+  expect(container.querySelector('[role="alert"]').textContent).toContain(ss.loadError)
+  api.getSavedSearches.mockResolvedValue({ items: [{ id: 's-1', name: 'QA', filters: {}, open: 1, new: 0 }], limit: 10 })
+  await act(async () => container.querySelector('[role="alert"] button').click())
+  expect(container.textContent).toContain('QA')
+  expect(container.textContent).not.toContain('Telegram')
+  expect(container.querySelector('input[type="checkbox"]')).toBeNull()
 })
 
 test('Save search prompts sign-in for guests and saves filters with default name for signed-in users', async () => {
@@ -139,8 +154,12 @@ test('Opening a saved search URL restores filters, marks new items, toggles only
 
   // Toggle "Только новые".
   const onlyNewCheckbox = [...container.querySelectorAll('label')].find(l => l.textContent.includes(ss.onlyNew)).querySelector('input')
+  // The server narrows the whole list, not the page of it that is on the screen.
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, cities: [{ city: 'almaty', count: 1 }], items: [
+    { title: 'Newest Analyst', company: 'Kaspi.kz', url: 'https://hh.kz/3', source: 'hh', profession: 'Data Analyst', skills: ['sql'], published_at: '2026-12-18T06:00:00Z', is_new: true }] })
   await act(async () => onlyNewCheckbox.click())
-  expect(container.textContent).toContain('Fresh Analyst')
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ newSince: '2026-12-17T08:00:00Z', onlyNew: true }))
+  expect(container.textContent).toContain('Newest Analyst')
   expect(container.textContent).not.toContain('Older Analyst')
 })
 

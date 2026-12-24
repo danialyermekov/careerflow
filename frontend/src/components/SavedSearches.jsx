@@ -7,6 +7,7 @@ import { skillLabel } from '../data/skillLabels'
 import { professionPath } from '../data/professionPages'
 import { localizedPath } from '../data/seoLocalized'
 import { formatCount } from './MarketChart'
+import { ErrorState } from './DataState'
 import { SkeletonLines } from './Skeleton'
 import own from './SavedSearches.module.css'
 
@@ -57,15 +58,17 @@ export function formatSearchFilters(filters, { t, lang }) {
   return parts.length ? parts.join(' · ') : mp.savedSearches.defaultNameAll
 }
 
-export default function SavedSearches({ telegramLinked = false }) {
+export default function SavedSearches({ telegramLinked = false, telegramAvailable = telegramLinked }) {
   const { t, lang } = useApp()
   const ss = t.shell.marketPage.savedSearches
   const [state, setState] = useState({ status: 'loading', items: [], limit: 10 })
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
+    setState(previous => ({ ...previous, status: 'loading' }))
     if (typeof getSavedSearches !== 'function') {
       setState({ status: 'done', items: [], limit: 10 })
       return () => { active = false }
@@ -81,7 +84,7 @@ export default function SavedSearches({ telegramLinked = false }) {
       })
       .catch(() => active && setState(prev => ({ ...prev, status: 'error' })))
     return () => { active = false }
-  }, [])
+  }, [attempt])
 
   const toggleTelegram = async item => {
     if (!telegramLinked) return
@@ -91,20 +94,21 @@ export default function SavedSearches({ telegramLinked = false }) {
       const updated = await updateSavedSearch(item.id, { notify_telegram: !item.notify_telegram })
       setState(prev => ({ ...prev, items: prev.items.map(row => (row.id === item.id ? updated : row)) }))
     } catch {
-      setError(ss.errorGeneric)
+      setError(ss.changeError)
     } finally {
       setBusyId('')
     }
   }
 
   const remove = async item => {
+    if (!window.confirm(ss.deleteConfirm)) return
     setBusyId(item.id)
     setError('')
     try {
       await deleteSavedSearch(item.id)
       setState(prev => ({ ...prev, items: prev.items.filter(row => row.id !== item.id) }))
     } catch {
-      setError(ss.errorGeneric)
+      setError(ss.changeError)
     } finally {
       setBusyId('')
     }
@@ -120,7 +124,7 @@ export default function SavedSearches({ telegramLinked = false }) {
       </div>
 
       {state.status === 'loading' && <SkeletonLines lines={2} label={t.beta.loading} />}
-      {state.status === 'error' && <p className={own.hint}>{ss.errorGeneric}</p>}
+      {state.status === 'error' && <ErrorState message={ss.loadError} retryLabel={t.product.retry} onRetry={() => setAttempt(n => n + 1)} />}
       {error && <p className="betaAlert" role="alert">{error}</p>}
 
       {state.status === 'done' && state.items.length === 0 && (
@@ -136,12 +140,12 @@ export default function SavedSearches({ telegramLinked = false }) {
                   <div className={own.nameRow}>
                     <span className={own.name}>{item.name}</span>
                     <span className={own.openTag}>{ss.openCount(formatCount(item.open || 0, lang))}</span>
-                    {item.new > 0 && <span className={own.newBadge}>{ss.newCount(formatCount(item.new, lang))}</span>}
+                    {item.new > 0 && <span className={own.newBadge}>{ss.newCount(formatCount(item.new, lang), item.new)}</span>}
                   </div>
                   <p className={own.summary}>{formatSearchFilters(item.filters, { t, lang })}</p>
                 </div>
                 <div className={own.controls}>
-                  <label className={`${own.tgCheck}${!telegramLinked ? ` ${own.tgCheckDisabled}` : ''}`}>
+                  {(telegramLinked || telegramAvailable) && <label className={`${own.tgCheck}${!telegramLinked ? ` ${own.tgCheckDisabled}` : ''}`}>
                     <input
                       type="checkbox"
                       checked={Boolean(item.notify_telegram)}
@@ -149,7 +153,7 @@ export default function SavedSearches({ telegramLinked = false }) {
                       onChange={() => toggleTelegram(item)}
                     />
                     <span>{ss.telegramToggle}</span>
-                  </label>
+                  </label>}
                   <a href={savedSearchHref(item, lang)} className={own.openBtn}>{ss.openBtn}</a>
                   <button
                     type="button"
@@ -163,7 +167,7 @@ export default function SavedSearches({ telegramLinked = false }) {
               </li>
             ))}
           </ul>
-          {!telegramLinked && <p className={own.hint}>{ss.telegramNeedLink}</p>}
+          {!telegramLinked && telegramAvailable && <p className={own.hint}>{ss.telegramNeedLink}</p>}
         </>
       )}
     </section>

@@ -130,6 +130,19 @@ def test_new_since_marks_is_new_in_vacancies_and_match(client, isolated_searches
     assert {item['title']: item['is_new'] for item in matched['items']} == by_title
 
 
+def test_only_new_leaves_the_new_ones_in_the_list_and_its_counts(client, isolated_searches):
+    since = {'city': 'almaty', 'new_since': (NOW - timedelta(hours=12)).isoformat(), 'only_new': True}
+    # A page of one: the list is narrowed before it is cut into pages, not after.
+    listed = client.get('/market/vacancies', params={**since, 'limit': 1}).json()
+    matched = client.post('/market/vacancies/match', json={**since, 'limit': 1, 'skills': ['sql']}).json()
+    for body in (listed, matched):
+        assert body['total'] == 1 and [item['title'] for item in body['items']] == ['Fresh Almaty Analyst']
+        assert {item['city']: item['count'] for item in body['cities']}['almaty'] == 1
+    assert matched['counts']['all'] == 1
+    # Without the time there is nothing to be new since.
+    assert client.get('/market/vacancies', params={'city': 'almaty', 'only_new': True}).json()['total'] == 2
+
+
 def test_telegram_saved_search_alerts_send_count_and_link_only_without_hh_titles():
     class FakeResponse:
         def __init__(self, status_code=200):

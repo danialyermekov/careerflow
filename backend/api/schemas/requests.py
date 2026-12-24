@@ -101,6 +101,7 @@ class MarketVacancyMatchRequest(MarketVacancyFilters):
     # Skills of `skills` being tried out: with missing_max, only the postings that do not fit without them.
     unlocked_by: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     new_since: Optional[datetime] = None
+    only_new: bool = False  # only the postings first seen after new_since
     offset: int = Field(default=0, ge=0, le=10000)
     limit: int = Field(default=20, ge=1, le=50)
 
@@ -270,3 +271,5 @@ class JobApplicationUpdate(BaseModel):
     status: Optional[ApplicationStatus] = None
     reason: Optional[RejectionReason] = None
     note: Optional[str] = Field(default=None, max_length=2000)
+    # The note this change was written over: another one saved since then answers 409 instead of being lost.
+    note_was: Optional[str] = Field(default=None, max_length=2000)
