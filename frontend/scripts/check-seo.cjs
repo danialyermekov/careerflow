@@ -79,7 +79,7 @@ for (const metadata of written) {
   // Only the styles this page links: it is shown before scripts bring the rest.
   const css = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => styles[link.getAttribute('href')] || '').join('\n')
   for (const node of document.querySelectorAll('[class]')) for (const name of node.classList) {
-    if (name.includes('__')) assert(css.includes('.' + name.replace(/[+/]/g, '\\$&')), `SSR/CRA CSS module mismatch: ${name}`)
+    if (name.includes('__')) assert(css.includes('.' + name.replace(/[+/]/g, '\\$&')), `Prerendered CSS module mismatch: ${name}`)
   }
   const schemas = [...document.querySelectorAll('script[type="application/ld+json"]')].map(node => JSON.parse(node.textContent))
   assert.equal(schemas.length, route === '/' ? 1 : 0)

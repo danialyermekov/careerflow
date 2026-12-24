@@ -13,7 +13,7 @@ test('another part that loads fine does not allow a second reload', async () => 
 })
 
 test('without storage a failure is an error at once: nothing would stop the reloads', async () => {
-  const blocked = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+  const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
   await expect(loadChunk(broken)).rejects.toThrow('ChunkLoadError')
   blocked.mockRestore()
 })

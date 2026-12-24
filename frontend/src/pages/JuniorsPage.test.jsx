@@ -1,10 +1,11 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import * as api from '../utils/api'
+import { forgetTelegramBot } from '../components/TelegramFollow'
 import JuniorsPage from './JuniorsPage'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
@@ -13,7 +14,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
   api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
 const render = async (lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}><JuniorsPage /></AppProvider>))
 const summary = extra => ({
@@ -53,7 +54,7 @@ test('offers a retry when the data cannot be loaded', async () => {
 })
 
 test('offers the junior digest in Telegram when the bot is configured', async () => {
-  require('../components/TelegramFollow').forgetTelegramBot()
+  forgetTelegramBot()
   api.getMarketJuniors.mockResolvedValue(summary())
   api.getTelegramBot.mockResolvedValue({ username: 'careerflow_live_bot' })
   await render('ru')

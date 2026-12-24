@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
@@ -6,7 +6,7 @@ import { translations } from '../i18n'
 import * as api from '../utils/api'
 import Form, { completeSkill, skillsInText } from './Form'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
@@ -14,9 +14,9 @@ beforeEach(() => {
   localStorage.setItem('lang', 'en')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
-const render = async () => act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={jest.fn()} /></AppProvider>))
+const render = async () => act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={vi.fn()} /></AppProvider>))
 const chips = () => [...container.querySelectorAll('span')].filter(node => node.querySelector('button[aria-label]')).map(node => node.textContent.trim())
 const type = async value => {
   const input = container.querySelector('input[role="combobox"]')
@@ -70,7 +70,7 @@ test.each([['питон', 'Python'], ['ML', 'Machine learning'], ['k8s', 'Kubern
   })
 
 test('the skill still in the field is sent with the profile', async () => {
-  const onSubmit = jest.fn()
+  const onSubmit = vi.fn()
   await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))
   await type('Python')
   await act(async () => Simulate.change(container.querySelector('input[role="combobox"]'), { target: { value: 'эксель' } }))

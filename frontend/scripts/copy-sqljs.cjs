@@ -1,6 +1,5 @@
 // Copies the SQLite engine used by the practice page (sql.js) into public/sqljs/ before start and build.
-// It is served as a separate script because its Node-oriented package does not bundle with this webpack setup,
-// and it loads only when someone runs a practice query.
+// It is served as a separate script, not bundled: the practice worker imports it by address, and it loads only when someone runs a practice query.
 const fs = require('node:fs')
 const path = require('node:path')
 

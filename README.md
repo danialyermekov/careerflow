@@ -64,10 +64,10 @@ The numbers describe these sources, not the whole labour market. Roles whose pos
 | --- | --- |
 | Backend | Python 3.12, FastAPI, SQLAlchemy Core, Alembic, Pydantic |
 | Data | Supabase PostgreSQL, daily ingestion in GitHub Actions |
-| Frontend | React 18 (Create React App), CSS Modules, sql.js, Pyodide |
+| Frontend | React 18, Vite, CSS Modules, sql.js, Pyodide |
 | Auth | Supabase Auth (Google, GitHub) |
 | AI | Gemini (free preview), Claude or Gemini with the user's key |
-| Quality | pytest, Ruff, Pyright, Jest; [Release checks](.github/workflows/ci.yml) on every pull request |
+| Quality | pytest, Ruff, Pyright, Vitest, ESLint; [Release checks](.github/workflows/ci.yml) on every pull request |
 | Hosting | One Docker container on Render (Frankfurt), deployed after checks pass on `main` |
 
 The backend is layered (`api` → `application` → `domain`, with `infrastructure` for storage and integrations); see [docs/architecture.md](docs/architecture.md).
@@ -90,7 +90,7 @@ render.yaml     Render service; Dockerfile builds frontend and backend into one 
 
 ## Running locally
 
-You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 22 and a **separate development Supabase project** (migrations reference `auth.users`). Never point local runs or tests at production.
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 22.13 or newer and a **separate development Supabase project** (migrations reference `auth.users`). Never point local runs or tests at production.
 
 ```bash
 git clone https://github.com/danialyermekov/careerflow.git
@@ -136,7 +136,7 @@ To fill the database with vacancies, run `uv run --locked python -m ingestion.ru
 ```bash
 cd backend && uv run --locked --extra dev python -m pytest --ignore=tests/test_recommendations.py
 cd backend && uv run --locked --extra dev python -m ruff check . && uv run --locked --extra dev python -m pyright
-cd frontend && npm test -- --watchAll=false && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 `e2e/` runs the built site in Chromium and the released CLI against the server on a throwaway local Postgres; [e2e/conftest.py](e2e/conftest.py) shows how to start it.

@@ -1,8 +1,8 @@
-/** @jest-environment node */
-const fs = require('node:fs')
-const path = require('node:path')
-const { JSDOM } = require('jsdom')
-const template = fs.readFileSync(path.resolve(__dirname, '../public/index.html'), 'utf8')
+// @vitest-environment node
+import fs from 'node:fs'
+import path from 'node:path'
+import { JSDOM } from 'jsdom'
+const template = fs.readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8')
 
 test.each([[null, 'dark'], ['dark', 'dark'], ['light', 'light'], ['invalid', 'dark']])(
   'initial HTML applies preference %s before React loads', (stored, expected) => {

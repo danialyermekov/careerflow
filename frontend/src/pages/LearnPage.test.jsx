@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
@@ -7,12 +7,12 @@ import * as practice from '../utils/sqlPractice'
 import * as pyPractice from '../utils/pythonPractice'
 import LearnPage from './LearnPage'
 
-jest.mock('../utils/api')
-jest.mock('../utils/sqlPractice', () => ({ ...jest.requireActual('../utils/sqlPractice'), runQuery: jest.fn() }))
-jest.mock('../utils/pythonPractice', () => ({
-  ...jest.requireActual('../utils/pythonPractice'),
-  preloadPython: jest.fn(() => Promise.resolve(true)),
-  runPythonTask: jest.fn(),
+vi.mock('../utils/api')
+vi.mock('../utils/sqlPractice', async () => ({ ...await vi.importActual('../utils/sqlPractice'), runQuery: vi.fn() }))
+vi.mock('../utils/pythonPractice', async () => ({
+  ...await vi.importActual('../utils/pythonPractice'),
+  preloadPython: vi.fn(() => Promise.resolve(true)),
+  runPythonTask: vi.fn(),
 }))
 
 let root, container
@@ -23,7 +23,7 @@ beforeEach(() => {
   pyPractice.preloadPython.mockResolvedValue(true)
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
 const plan = {
   skill: 'sql', title: 'SQL', intro: 'Intro from the plan.',

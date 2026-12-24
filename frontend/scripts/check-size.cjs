@@ -6,7 +6,7 @@ const { gzipSync } = require('node:zlib')
 
 const build = path.resolve(__dirname, '../build')
 const KB = 1024
-const LIMITS = { // gzip, the scripts and styles the page's HTML names: common code, the page, its language
+const LIMITS = { // gzip, the scripts and styles the page's HTML names: common code, the page with what it imports, its language
   '/ru': 210 * KB, '/ru/market': 215 * KB, '/ru/professions/data-analyst': 220 * KB, '/ru/learn': 210 * KB,
 }
 const size = file => gzipSync(fs.readFileSync(path.join(build, file))).length

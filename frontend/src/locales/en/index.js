@@ -175,7 +175,6 @@ export default {
   hero: {
     badge: "IT career direction",
     title: 'Which IT profession fits your stack',
-    title: 'Which IT profession fits your stack',
     subtitle: 'Compare your profile with IT professions from current vacancies, inspect the ranking signals, and explore a learning roadmap.',
     recommendationAccess: 'No account or AI key required for recommendations', guestNote: 'Guest results are temporary: they expire after two hours or a server restart.',
     methodology: 'Explore methodology',

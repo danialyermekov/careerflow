@@ -20,25 +20,25 @@ function page(load, name = 'default') {
   return Page
 }
 
-const publicPage = page(() => import(/* webpackChunkName: "page-text" */ './pages/PublicPage'))
-const learn = page(() => import(/* webpackChunkName: "page-learn" */ './pages/LearnPage'))
+const publicPage = page(() => import('./pages/PublicPage'))
+const learn = page(() => import('./pages/LearnPage'))
 export const PAGES = {
-  hero: page(() => import(/* webpackChunkName: "page-hero" */ './pages/Hero')),
-  form: page(() => import(/* webpackChunkName: "page-form" */ './pages/Form')),
-  results: page(() => import(/* webpackChunkName: "page-results" */ './pages/Results')),
-  market: page(() => import(/* webpackChunkName: "page-market" */ './pages/MarketPage')),
-  juniors: page(() => import(/* webpackChunkName: "page-juniors" */ './pages/JuniorsPage')),
-  professions: page(() => import(/* webpackChunkName: "page-professions" */ './pages/ProfessionPage')),
+  hero: page(() => import('./pages/Hero')),
+  form: page(() => import('./pages/Form')),
+  results: page(() => import('./pages/Results')),
+  market: page(() => import('./pages/MarketPage')),
+  juniors: page(() => import('./pages/JuniorsPage')),
+  professions: page(() => import('./pages/ProfessionPage')),
   learn,
   'learn/python': learn,
-  login: page(() => import(/* webpackChunkName: "page-account" */ './pages/Account'), 'Login'),
-  account: page(() => import(/* webpackChunkName: "page-account" */ './pages/Account')),
-  applications: page(() => import(/* webpackChunkName: "page-applications" */ './pages/Applications')),
-  cli: page(() => import(/* webpackChunkName: "page-cli" */ './pages/CliLogin')),
-  about: page(() => import(/* webpackChunkName: "page-about" */ './pages/About')),
-  changelog: page(() => import(/* webpackChunkName: "page-changelog" */ './pages/Changelog')),
-  roadmap: page(() => import(/* webpackChunkName: "page-roadmap" */ './pages/ProductRoadmap')),
-  feedback: page(() => import(/* webpackChunkName: "page-feedback" */ './pages/FeedbackPage')),
+  login: page(() => import('./pages/Account'), 'Login'),
+  account: page(() => import('./pages/Account')),
+  applications: page(() => import('./pages/Applications')),
+  cli: page(() => import('./pages/CliLogin')),
+  about: page(() => import('./pages/About')),
+  changelog: page(() => import('./pages/Changelog')),
+  roadmap: page(() => import('./pages/ProductRoadmap')),
+  feedback: page(() => import('./pages/FeedbackPage')),
   contact: publicPage, privacy: publicPage, terms: publicPage, disclaimer: publicPage,
 }
 

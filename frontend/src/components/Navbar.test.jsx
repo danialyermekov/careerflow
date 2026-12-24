@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
@@ -9,8 +9,8 @@ import { clearPrivateBrowserState } from '../utils/supabase'
 import { useAuth } from '../context/AuthContext'
 import Navbar from './Navbar'
 
-jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
-jest.mock('../utils/api')
+vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }))
+vi.mock('../utils/api')
 
 let container, root
 beforeEach(async () => {
@@ -24,7 +24,7 @@ beforeEach(async () => {
   root = createRoot(container)
   await act(async () => root.render(<AppProvider><Navbar /></AppProvider>))
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 test('settings disclosure keeps sign-in outside and Escape closes it and restores focus', async () => {
   const trigger = container.querySelector('button[aria-expanded]')

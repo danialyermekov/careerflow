@@ -8,7 +8,7 @@ export async function loadChunk(load) {
   try {
     return await load()
   } catch (error) {
-    let reload = false
+    let reload
     try {
       reload = !(Date.now() - Number(sessionStorage.getItem(RELOADED)) < ONCE_PER)
       if (reload) sessionStorage.setItem(RELOADED, String(Date.now()))

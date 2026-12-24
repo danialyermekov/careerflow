@@ -10,38 +10,24 @@
     "sql.js": "^1.13.0"
   },
   "devDependencies": {
-    "react-scripts": "5.0.1",
-    "typescript": "4.9.5"
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "jsdom": "^27.4.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "prestart": "node scripts/copy-sqljs.cjs",
-    "start": "react-scripts start",
+    "start": "vite",
     "prebuild": "node scripts/check-auth-config.cjs && node scripts/copy-sqljs.cjs",
-    "build": "node scripts/build.cjs && node scripts/check-auth-config.cjs --built && node scripts/prerender.cjs && node scripts/check-seo.cjs && node scripts/check-size.cjs && node scripts/compress.cjs",
-    "test": "react-scripts test --watchAll=false"
+    "build": "vite build && node scripts/check-auth-config.cjs --built && node scripts/prerender.mjs && node scripts/check-seo.cjs && node scripts/check-size.cjs && node scripts/compress.cjs",
+    "lint": "eslint .",
+    "test": "vitest run"
   },
-  "eslintConfig": {
-    "extends": "react-app/base",
-    "rules": {
-      "no-console": [
-        "error",
-        {
-          "allow": [
-            "warn",
-            "error"
-          ]
-        }
-      ]
-    }
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version"
-    ]
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
   }
 }

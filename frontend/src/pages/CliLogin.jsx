@@ -100,8 +100,8 @@ const COPY = {
 }
 
 function getBaseUrl() {
-  if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL
-  if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+  if (import.meta.env.REACT_APP_API_URL) return import.meta.env.REACT_APP_API_URL
+  if (import.meta.env.DEV && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
     if (window.location.port !== '8000' && window.location.port !== '') return 'http://localhost:8000'
   }
   return ''

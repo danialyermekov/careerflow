@@ -2,7 +2,7 @@ import { preloadPython, runPythonTask, setWorkerFactory, terminatePythonWorker }
 
 afterEach(() => {
   terminatePythonWorker()
-  jest.useRealTimers()
+  vi.useRealTimers()
 })
 
 test('spawns the worker lazily and executes a task through started -> result lifecycle', async () => {
@@ -12,7 +12,7 @@ test('spawns the worker lazily and executes a task through started -> result lif
     const worker = {
       onmessage: null,
       onerror: null,
-      terminate: jest.fn(),
+      terminate: vi.fn(),
       postMessage(msg) {
         if (msg.type === 'preload') {
           setTimeout(() => worker.onmessage?.({ data: { id: msg.id, type: 'preloaded' } }), 0)
@@ -49,14 +49,14 @@ test('spawns the worker lazily and executes a task through started -> result lif
 })
 
 test('terminates a wedged worker on execution timeout and recovers with a fresh worker on the next run', async () => {
-  jest.useFakeTimers()
+  vi.useFakeTimers()
   const workers = []
   setWorkerFactory(() => {
     const index = workers.length
     const worker = {
       onmessage: null,
       onerror: null,
-      terminate: jest.fn(),
+      terminate: vi.fn(),
       postMessage(msg) {
         // First worker enters an infinite loop after emitting 'started'; second worker succeeds.
         worker.onmessage?.({ data: { id: msg.id, type: 'started' } })
@@ -77,11 +77,11 @@ test('terminates a wedged worker on execution timeout and recovers with a fresh 
     timeoutMs: 3000,
   })
   await Promise.resolve()
-  jest.advanceTimersByTime(3001)
+  vi.advanceTimersByTime(3001)
   await expect(stuck).rejects.toThrow('timeout')
   expect(workers[0].terminate).toHaveBeenCalledTimes(1)
 
-  jest.useRealTimers()
+  vi.useRealTimers()
   const recovered = await runPythonTask({
     code: 'def f(): return 1',
     task: { function: 'f', cases: [{ args: [], expected: 1 }] },
@@ -95,7 +95,7 @@ test('reports engine error when Pyodide cannot load', async () => {
     const worker = {
       onmessage: null,
       onerror: null,
-      terminate: jest.fn(),
+      terminate: vi.fn(),
       postMessage(msg) {
         worker.onmessage?.({ data: { id: msg.id, type: 'engine_error' } })
       },

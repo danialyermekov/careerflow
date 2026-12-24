@@ -4,9 +4,9 @@ import { loadChunk } from '../utils/loadChunk'
 
 export const LANGS = ['ru', 'en', 'kk']
 const loaders = {
-  en: () => import(/* webpackChunkName: "lang-en" */ './en'),
-  ru: () => import(/* webpackChunkName: "lang-ru" */ './ru'),
-  kk: () => import(/* webpackChunkName: "lang-kk" */ './kk'),
+  en: () => import('./en'),
+  ru: () => import('./ru'),
+  kk: () => import('./kk'),
 }
 const loaded = {}
 

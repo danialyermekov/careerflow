@@ -1,19 +1,20 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import App from './App'
 import { preloadAllPages } from './pages'
 import { DEMO_PROFILE, isDemoSession } from './utils/demoProfile'
 import * as api from './utils/api'
+import { translations } from './i18n'
+import seo from './data/seo.json'
 
-jest.mock('./utils/api')
+vi.mock('./utils/api')
 let mockUser = null
-jest.mock('./context/AuthContext', () => {
-  const actual = jest.requireActual('./context/AuthContext')
+vi.mock('./context/AuthContext', async () => {
+  const actual = await vi.importActual('./context/AuthContext')
   return { ...actual, useAuth: () => mockUser ? { ...actual.useAuth(), user: mockUser } : actual.useAuth() }
 })
-jest.mock('framer-motion', () => {
-  const React = require('react')
+vi.mock('framer-motion', () => {
   return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main>, div: ({ children }) => <div>{children}</div> }, useReducedMotion: () => false }
 })
 
@@ -40,9 +41,9 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   window.history.replaceState({}, '', '/')
   localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en')
-  window.scrollTo = jest.fn()
-  window.scrollBy = jest.fn()
-  HTMLElement.prototype.scrollIntoView = jest.fn()
+  window.scrollTo = vi.fn()
+  window.scrollBy = vi.fn()
+  HTMLElement.prototype.scrollIntoView = vi.fn()
   api.getRecommendation.mockResolvedValue(result)
   api.getRecommendationHistory.mockResolvedValue({ items: [] })
   api.getRecommendationState.mockResolvedValue({ results: result, progress: {} })
@@ -55,7 +56,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container)
   root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 test('text-only branding appears in navbar and footer in both themes and keeps home navigation', async () => {
   localStorage.setItem('theme', 'dark')
@@ -152,7 +153,7 @@ test.each(['hashchange', 'popstate'])('leaving demo via %s ignores a late succes
   })
   await act(async () => rejectDemo(new Error('Service unavailable')))
   expect(window.location.hash).toBe('#login')
-  expect(container.textContent).not.toContain(require('./i18n').translations.en.experience.demoFailed)
+  expect(container.textContent).not.toContain(translations.en.experience.demoFailed)
   expect(container.querySelector('.appError')).toBeNull()
   expect(container.querySelector('[aria-busy="true"]')).toBeNull()
 })
@@ -168,10 +169,10 @@ test.each(['success', 'failure'])('changing language keeps the pending demo and 
   if (outcome === 'success') {
     await act(async () => resolveDemo(result))
     expect(window.location.hash).toBe('#results/review-test-session')
-    expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.ru.results.title)
+    expect(container.querySelector('h1').textContent).toBe(translations.ru.results.title)
   } else {
     await act(async () => rejectDemo(new Error('Request failed')))
-    expect(container.querySelector('[role="alert"]').textContent).toBe(require('./i18n').translations.ru.experience.demoFailed)
+    expect(container.querySelector('[role="alert"]').textContent).toBe(translations.ru.experience.demoFailed)
   }
 })
 
@@ -181,7 +182,7 @@ test.each([500, 429])('failed demo (%s) restores all actions and Retry can succe
   await act(async () => root.render(<App />))
   await act(async () => button('Try the demo').click())
   await act(async () => rejectDemo(Object.assign(new Error('Request failed'), { status })))
-  const text = require('./i18n').translations.en.experience
+  const text = translations.en.experience
   expect(container.querySelector('[role="alert"]').textContent).toBe(status === 429 ? text.demoBusy : text.demoFailed)
   expect([...container.querySelectorAll('button[aria-label="Try the demo"]')].every(el => !el.disabled)).toBe(true)
   await act(async () => button('Try again').click())
@@ -198,7 +199,7 @@ test('an empty profile asks for a skill and a skills-only profile is submitted',
   expect(api.getRecommendation).not.toHaveBeenCalled()
   expect(document.activeElement).toBe(skillInput())
   expect(skillInput().getAttribute('aria-invalid')).toBe('true')
-  expect(container.querySelector('#skills-error').textContent).toBe(require('./i18n').translations.en.errors.skills)
+  expect(container.querySelector('#skills-error').textContent).toBe(translations.en.errors.skills)
   expect(container.querySelector('#skills-error').getAttribute('role')).toBe('alert')
   await addSkill('Python')
   expect(container.querySelector('#skills-error').textContent).toBe('')
@@ -243,7 +244,7 @@ test('profile keyboard skill entry can leave an empty combobox and reset a norma
   window.history.replaceState({}, '', '/#profile')
   await act(async () => root.render(<App />))
   const input = container.querySelector('input[aria-label="Your skills"]')
-  const preventDefault = jest.fn()
+  const preventDefault = vi.fn()
   await act(async () => Simulate.keyDown(input, { key: 'Tab', preventDefault }))
   expect(preventDefault).not.toHaveBeenCalled()
   await act(async () => Simulate.change(input, { target: { value: 'Pyth' } }))
@@ -372,8 +373,8 @@ test('PDF uses the selected career and score units', async () => {
   await act(async () => root.render(<App />))
   const alternative = [...container.querySelectorAll('.alternativeGrid button')].find(el => el.textContent.includes('Data Scientist'))
   await act(async () => alternative.click())
-  const write = jest.fn()
-  const open = jest.spyOn(window, 'open').mockReturnValue({ document: { write, close: jest.fn() } })
+  const write = vi.fn()
+  const open = vi.spyOn(window, 'open').mockReturnValue({ document: { write, close: vi.fn() } })
   try {
     await act(async () => container.querySelector('.actionsDisclosure > button').click())
     await act(async () => button('Download PDF').click())
@@ -396,8 +397,8 @@ test.each(['en', 'ru', 'kk'])('compact footer retains unique public destinations
   expect(footer.querySelectorAll('nav h2')).toHaveLength(2)
   const github = footer.querySelector('a[target="_blank"]')
   expect(github.rel).toBe('noopener noreferrer')
-  expect(container.querySelector('nav').textContent).not.toContain(require('./i18n').translations[lang].beta.beta)
-  expect(footer.textContent).not.toContain(require('./i18n').translations[lang].beta.beta)
+  expect(container.querySelector('nav').textContent).not.toContain(translations[lang].beta.beta)
+  expect(footer.textContent).not.toContain(translations[lang].beta.beta)
   window.history.pushState({}, '', '/contact')
   await act(async () => window.dispatchEvent(new PopStateEvent('popstate')))
   expect(container.querySelector('main a[href="mailto:contact@careerflow.live"]')).not.toBeNull()
@@ -414,7 +415,7 @@ test.each(['en', 'ru', 'kk'])('public updates distinguish verified availability 
   const entries = [...container.querySelectorAll('.releaseTimeline > li')]
   expect(entries).toHaveLength(6)
   expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-16', '2026-12-16', '2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
-  const text = require('./i18n').translations[lang].product
+  const text = translations[lang].product
   expect(entries[0].textContent).toContain(text.progressRelease)
   expect([...entries[0].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.progressChanges)
   expect(entries[1].textContent).toContain(text.practiceRelease)
@@ -437,7 +438,7 @@ test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and explorat
   window.history.replaceState({}, '', '/roadmap')
   await act(async () => root.render(<App />))
   const groups = [...container.querySelectorAll('.roadmapGroup')]
-  const text = require('./i18n').translations[lang].product
+  const text = translations[lang].product
   expect(groups.map(group => group.querySelector('h2').firstChild.textContent.trim())).toEqual([text.roadmapPlanned, text.completed, text.exploring])
   expect(groups[0].querySelector('#telegram-digest h3').textContent).toBe(text.roadmapItems['telegram-digest'])
   expect(groups[1].querySelector('#return-visit h3').textContent).toBe(text.roadmapItems['return-visit'])
@@ -466,8 +467,8 @@ test.each(['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'ch
 test.each(['about', 'feedback', 'changelog', 'roadmap'])('clean /%s route works on direct load and popstate', async page => {
   window.history.replaceState({}, '', `/${page}`)
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.en.product[page])
-  expect(document.title).toBe(require('./data/seo.json').pages[`/${page}`].title)
+  expect(container.querySelector('h1').textContent).toBe(translations.en.product[page])
+  expect(document.title).toBe(seo.pages[`/${page}`].title)
   window.history.pushState({}, '', '/about')
   await act(async () => window.dispatchEvent(new PopStateEvent('popstate')))
   expect(container.textContent).toContain('Developer & Maintainer')
@@ -553,7 +554,7 @@ describe('a result calculated before signing in', () => {
 test('unknown path renders 404 NotFound page and recovers cleanly to home', async () => {
   window.history.replaceState({}, '', '/nonexistent-path')
   await act(async () => root.render(<App />))
-  expect(container.querySelector('h1').textContent).toBe(require('./i18n').translations.en.beta.notFoundTitle)
+  expect(container.querySelector('h1').textContent).toBe(translations.en.beta.notFoundTitle)
   expect(document.querySelector('meta[name="robots"]').content).toBe('noindex, follow')
   await act(async () => container.querySelector('a.v3PrimaryBtn').click())
   expect(window.location.pathname).toBe('/')
