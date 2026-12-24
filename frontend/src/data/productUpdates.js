@@ -1,5 +1,17 @@
 // Dates describe the evidence, not inferred deployment times. See design/CONTENT_MAINTENANCE_AUDIT.md.
 export const productUpdates = [{
+  date: '2026-12-24',
+  dateLabel: 'changedOn',
+  commit: '491166c31735f6f85fab56ad598bfe0b34bfca24',
+  title: 'languagesRelease',
+  changes: 'languagesChanges',
+}, {
+  date: '2026-12-20',
+  dateLabel: 'changedOn',
+  commit: 'b9f2bc624a2eae834892480997eebb60b66b3601',
+  title: 'trackerRelease',
+  changes: 'trackerChanges',
+}, {
   date: '2026-12-16',
   dateLabel: 'availabilityVerified',
   commit: '022d52bb086ec8c4aa8c78ba0a321141a7545131',
@@ -41,7 +53,7 @@ export const productUpdates = [{
 // in locales/*/product.js, and backend/infrastructure/database.py ROADMAP_KEYS lets feedback link to it.
 export const productRoadmap = {
   inProgress: [],
-  planned: ['more-sources', 'telegram-digest', 'application-tracker'],
-  completed: ['profession-pages', 'return-visit', 'python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
+  planned: ['more-sources'],
+  completed: ['application-tracker', 'telegram-digest', 'profession-pages', 'return-visit', 'python-practice', 'sql-practice', 'market-filters', 'live-market', 'career-ranking', 'vacancy-matches', 'learning-roadmaps', 'ai-assistant', 'private-accounts', 'guided-demo', 'community-feedback'],
   exploring: ['kazakh-materials', 'recommendation-quality'],
 }

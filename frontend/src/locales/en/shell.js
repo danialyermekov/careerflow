@@ -26,7 +26,7 @@ const marketPage = {
   countryLabel: 'Country', countries: { KZ: 'Kazakhstan', RU: 'Russia' },
   russia: {
     title: 'IT vacancies in Russia',
-    intro: "Vacancies of Russia's IT market from hh.ru and freehire: in an office in Russia or remote. Counted every day; the first days of hh.ru are still filling in.",
+    intro: "Vacancies of Russia's IT market from hh.ru and freehire: in an office in Russia or remote. Counted every day.",
     country: 'in Russia',
     places: { country: 'In Russia' },
     eligibility: { ru: 'In Russia', worldwide: 'Remote · any country', ru_listed: 'Remote · Russia' },
