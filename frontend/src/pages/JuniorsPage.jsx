@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from '../components/MarketChart'
@@ -71,6 +72,7 @@ export default function JuniorsPage() {
   }
   const vacancies = <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
   return <main id="main" className={styles.page}>
+    <MarketNav current="juniors" />
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
     <div className={styles.controls}>
       <div className={styles.filter}><span>{text.scope}</span>

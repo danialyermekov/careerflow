@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import MarketVacancyList from '../components/MarketVacancyList'
@@ -26,6 +27,7 @@ function SkillIndex() {
   const rows = skills.status === 'done' ? skills.data.items : SKILL_PAGES.map(skill => ({ skill }))
   const elsewhere = ['1C Developer', ...LANGUAGE_NAMES.filter(name => name !== 'Python Developer')]
   return <main id="main" className={styles.page}>
+    <MarketNav current="skills" />
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     {skills.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={skills.retry} />}
@@ -58,6 +60,7 @@ export default function SkillPage({ page }) {
   const data = state.status === 'done' ? state.data : null
   const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ skill, ...extra })}`)) + `#${VACANCIES_ID}`
   return <main id="main" className={styles.page}>
+    <MarketNav current="skills" inside />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/skills'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
     <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />

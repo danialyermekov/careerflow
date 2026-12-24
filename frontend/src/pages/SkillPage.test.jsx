@@ -68,7 +68,7 @@ test('the list of skills shows the numbers and keeps the market in its links', a
   window.history.replaceState({}, '', '/skills?country=ru')
   api.getMarketSkills.mockResolvedValue({ total: 1000, items: [{ skill: 'sql', slug: 'sql', open: 500, share: .5 }, { skill: 'ci/cd', slug: 'ci-cd', open: 200, share: .2 }] })
   await render(<SkillPage page="skills" />, 'en')
-  expect([...container.querySelectorAll('li')].map(row => [row.textContent, row.querySelector('a').getAttribute('href')]))
+  expect([...container.querySelectorAll('section li')].map(row => [row.textContent, row.querySelector('a').getAttribute('href')]))
     .toEqual([['SQL50050%', '/skills/sql?country=ru'], ['CI/CD20020%', '/skills/ci-cd?country=ru']])
 })
 

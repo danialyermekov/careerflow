@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import MarketVacancyList from '../components/MarketVacancyList'
@@ -30,6 +31,7 @@ function CityIndex() {
   const elsewhere = Object.keys(CITY_PAGES[country === 'KZ' ? 'RU' : 'KZ'])
   const links = names => names.map((city, index) => <span key={city}>{index > 0 && ', '}<a href={link(cityPath(city))}>{cityName(city, lang)}</a></span>)
   return <main id="main" className={styles.page}>
+    <MarketNav current="cities" />
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     {cities.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={cities.retry} />}
@@ -66,6 +68,7 @@ export default function CityPage({ page }) {
   const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ city, ...extra })}`)) + `#${VACANCIES_ID}`
   const allSalary = data?.country_salary
   return <main id="main" className={styles.page}>
+    <MarketNav current="cities" inside withCountry={withCountry} />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/cities'))}>{text.breadcrumb}</a> / <span>{cityName(city, lang)}</span></nav>
     <header className={styles.header}><h1>{text.title(inside)}</h1><p>{text.intro(inside)}</p></header>
     {state.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={state.retry} />}

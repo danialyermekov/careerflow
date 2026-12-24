@@ -88,10 +88,10 @@ test('the index links every profession, busiest first, and shows open count, med
     ],
   })
   await render(<ProfessionPage page="professions" />, 'ru')
-  const links = [...container.querySelectorAll('main ul a')]
+  const links = [...container.querySelectorAll('main > ul a, main > section ul a')]
   expect(links).toHaveLength(PROFESSION_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/ru/professions/qa-engineer', '/ru/professions/data-analyst'])
-  const firstCard = container.querySelector('main ul li').textContent
+  const firstCard = container.querySelector('main > ul li').textContent
   expect(firstCard).toContain('199 открыто сейчас')
   expect(firstCard).toMatch(/650\s?000/)
   expect(firstCard).toContain('20% джуниорам')
@@ -104,7 +104,7 @@ test('the index falls back to market summary when /market/professions is unavail
   api.getMarketProfessions.mockRejectedValue(new Error('404'))
   api.getMarket.mockResolvedValue(market)
   await render(<ProfessionPage page="professions" />)
-  const links = [...container.querySelectorAll('main ul a')]
+  const links = [...container.querySelectorAll('main > ul a, main > section ul a')]
   expect(links).toHaveLength(PAGE_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
 })

@@ -150,7 +150,7 @@ def test_a_skill_leads_from_the_market_to_its_vacancies(page):
 
 def test_a_city_leads_from_the_market_to_its_vacancies(page):
     page.goto('/ru/market')
-    page.get_by_role('link', name='IT-вакансии по городам').click()
+    page.get_by_role('navigation', name='Разделы рынка').get_by_role('link', name='Города').click()
     page.wait_for_url(re.compile(r'/ru/cities$'))
     row = page.locator('[aria-labelledby=cities-list] li').first
     expect(row.locator('span').first).to_have_text(re.compile(r'\d'))
