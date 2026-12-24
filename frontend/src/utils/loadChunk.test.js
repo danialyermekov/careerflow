@@ -17,3 +17,16 @@ test('without storage a failure is an error at once: nothing would stop the relo
   await expect(loadChunk(broken)).rejects.toThrow('ChunkLoadError')
   blocked.mockRestore()
 })
+
+test('a download stopped by leaving the page does not bring the visitor back', async () => {
+  vi.useFakeTimers()
+  try {
+    const settled = vi.fn()
+    loadChunk(async () => { window.dispatchEvent(new Event('beforeunload')); throw new Error('aborted') }).then(settled, settled)
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(settled).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(KEY)).toBeNull() // no reload asked for
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(sessionStorage.getItem(KEY)).not.toBeNull() // the visitor stayed: now it is a failure like any other
+  } finally { vi.useRealTimers() }
+})

@@ -5,18 +5,19 @@ import { loadChunk } from './utils/loadChunk'
 
 function page(load, name = 'default') {
   let Loaded = null
-  const preload = async () => {
-    Loaded = (await loadChunk(load))[name]
+  const loadWith = async loader => {
+    Loaded = (await loader())[name]
     return { default: Loaded }
   }
-  const Lazy = lazy(preload)
+  const Lazy = lazy(() => loadWith(() => loadChunk(load)))
   // Once loaded, a page renders at once, without a frame of the skeleton. The choice holds while it is mounted:
   // another component type in the same place would lose the page's state.
   function Page(props) {
     const [Component] = useState(() => Loaded || Lazy)
     return <Component {...props} />
   }
-  Page.preload = preload
+  // Ahead of time: a failure waits until the page is opened, it does not reload the one being read.
+  Page.preload = () => loadWith(load)
   return Page
 }
 
