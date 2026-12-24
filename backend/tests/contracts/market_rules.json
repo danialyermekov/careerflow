@@ -85,6 +85,28 @@
   "техподдержка": "IT Support Specialist",
   "фронтенд": "Frontend Developer"
  },
+ "languages": [
+  "Java Developer",
+  "Python Developer",
+  "Go Developer",
+  "C# Developer",
+  "PHP Developer",
+  "C++ Developer"
+ ],
+ "language_aliases": {
+  "java": "Java Developer",
+  "python": "Python Developer",
+  "django": "Python Developer",
+  "go": "Go Developer",
+  "golang": "Go Developer",
+  "c#": "C# Developer",
+  "csharp": "C# Developer",
+  ".net": "C# Developer",
+  "dotnet": "C# Developer",
+  "php": "PHP Developer",
+  "c++": "C++ Developer",
+  "cpp": "C++ Developer"
+ },
  "cities": {
   "KZ": {
    "aktau": "aktau",

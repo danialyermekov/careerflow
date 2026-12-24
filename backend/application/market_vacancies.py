@@ -156,7 +156,7 @@ class MarketVacancies:
             if not current and not self._refresh_in_background(key):
                 self._cache.pop(key, None)
                 continue
-            if key == profession:
+            if key == profession or profession is None:
                 return cached[1]
             part = [row for row in cached[1] if is_counted_as(row, profession)]
             if current:
