@@ -373,7 +373,7 @@ const telegram = { title: 'Follow this profession in Telegram', text: 'Once a we
 
 export default {
   nav: { market: 'Market', best: 'Overview', all: 'Professions', roadmap: 'Learning roadmap', history: 'History' },
-  marketParts: 'Parts of the market',
+  marketParts: 'Parts of the market', marketOverview: 'Market overview',
   navLabel: 'Results sections',
   skipToContent: 'Skip to content', siteLinks: 'More on CareerFlow', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice', practicePython: 'Python practice', practiceMeta: tasks => `CareerFlow · ${tasks} tasks in the browser · free`, practiceOpen: 'Practise',
   results: 'Results',

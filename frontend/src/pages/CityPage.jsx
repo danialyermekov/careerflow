@@ -90,13 +90,14 @@ export default function CityPage({ page }) {
         <ShareTable id="city-skills" title={text.skillsTitle(inside)} note={text.shareNote} head={[columns.skill, text.shareColumn]}
           rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill), href: marketHref({ skill: row.skill }) }))} />
       </div>
-      <section className={styles.card} aria-labelledby="city-salaries">
-        <h2 id="city-salaries">{text.salaryTitle(inside)}</h2>
-        <SalaryCards data={data} />
-        {allSalary && <p>{text.countrySalary(money(allSalary.median, allSalary.currency, lang), formatCount(allSalary.count, lang))}</p>}
-      </section>
-      <ShareTable id="city-formats" title={text.formatsTitle(inside)} note={text.shareNote} head={[marketText.formatLabel, text.shareColumn]}
-        rows={data.formats.filter(row => row.open).map(row => ({ ...row, name: marketText.formats[row.format], href: marketHref({ work_format: row.format }) }))} />
+      <div className={`${styles.grid} ${styles.gridEven}`}>
+        <section className={styles.card} aria-labelledby="city-salaries">
+          <h2 id="city-salaries">{text.salaryTitle(inside)}</h2>
+          <SalaryCards data={data} compare={allSalary && text.countrySalary(money(allSalary.median, allSalary.currency, lang), formatCount(allSalary.count, lang))} />
+        </section>
+        <ShareTable id="city-formats" title={text.formatsTitle(inside)} note={text.shareNote} head={[marketText.formatLabel, text.shareColumn]}
+          rows={data.formats.filter(row => row.open).map(row => ({ ...row, name: marketText.formats[row.format], href: marketHref({ work_format: row.format }) }))} />
+      </div>
       <LevelsTable levels={data.levels} country={country} href={level => marketHref({ level })} />
       <HiringCompanies city={city} country={country} onSelectCompany={company => setCompanySearch({ value: company, nonce: Date.now() })} />
       <MarketVacancyList key={city} country={country} city={city} profession={null} place={null} level={null} externalSearch={companySearch} />

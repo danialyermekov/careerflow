@@ -46,6 +46,7 @@ export default {
     'Cities have pages too, from Almaty and Astana to Moscow: who is wanted there, how people work and what they pay next to the whole country. A job open in several cities is listed in each of them.',
     'All salaries are on one page now: professions side by side for any level, the skills of the best-paid vacancies and cities. An offer can be checked there: where it stands among what open vacancies promise.',
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
+    'Professions, skills, cities, salaries and jobs for juniors are in one row on every page of the market, and the table of levels shows the range each one pays.',
     'Professions to compare are chosen on the comparison page itself, and the page of a profession compares it with a close one in a click.',
     'A new page explains how to ask Claude, ChatGPT and Cursor about the market, and how to open it in a terminal.',
     'The Telegram bot answers right away: write a profession, for example java, or send /now.',
