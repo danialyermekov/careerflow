@@ -2,12 +2,13 @@
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError
 
+from domain.postings import market_day
 from infrastructure.tables import vacancies
 from ingestion.record import Vacancy
 
@@ -90,6 +91,12 @@ def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tup
         query = query.where(vacancies.c.skills_partial.is_(False))
     return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ()), tuple(row.eligible_countries or ()))
             for row in connection.execute(query)}
+
+
+def stored_before(connection: sa.Connection, source: str, day: date) -> set[str]:
+    """source_id of `source`'s postings no run has seen since `day`: their skills were found by the rules before it."""
+    rows = connection.execute(sa.select(vacancies.c.source_id, vacancies.c.last_seen_at).where(vacancies.c.source == source))
+    return {row.source_id for row in rows if market_day(row.last_seen_at) < day}
 
 
 def _row(item: Vacancy, seen_at: datetime) -> dict:

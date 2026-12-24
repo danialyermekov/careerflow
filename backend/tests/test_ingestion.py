@@ -35,7 +35,7 @@ from ingestion.store import merge_duplicates
     ('Junior Database Administrator (PostgreSQL)', 'System Administrator'),
     ('Senior JavaScript Test Automation Engineer', 'QA Engineer'),
     ('QA-инженер (Middle)', 'QA Engineer'),
-    ('Desarrollador/a Java Senior', 'Software Engineer'),
+    ('Desarrollador/a Java Senior', 'Backend Developer'),
     ('Senior Android Developer (Kotlin)', 'Mobile Developer'),
     ('Frontend Developer (React)', 'Frontend Developer'),
     ('Fullstack-разработчик', 'Full-stack Developer'),
@@ -381,7 +381,7 @@ def test_russian_bonus_lines_spring_microservices_and_oracle():
     assert set(extract_skills('Опыт работы с фреймворком Spring; Spring / Vert.x')) == {'spring'}
     assert extract_skills('Spring 2027 internship, spring semester, Spring Break') == ()
     assert set(extract_skills('PostgreSQL / Oracle, SQL')) == {'postgresql', 'oracle', 'sql'}
-    assert set(extract_skills('СУБД – ORACLE, MSSQL Server')) == {'oracle'}
+    assert set(extract_skills('СУБД – ORACLE, MSSQL Server')) == {'oracle', 'sql', 'ms sql server'}
     assert 'oracle' not in extract_skills('Linux (RHEL/Oracle Linux), Oracle Cloud Infrastructure')
 
 
@@ -532,3 +532,47 @@ def test_a_bare_administrator_needs_a_sign_of_it():
     assert not is_it_role('System Administrator', 'Администратор (г. Галич)', ())
     assert is_it_role('System Administrator', 'Старший администратор', ('linux', 'docker'))
     assert is_it_role('System Administrator', 'Системный администратор', ())
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('Опыт с REST, знание MSSQL и С#', {'rest api', 'sql', 'ms sql server', 'c#'}),
+    ('Знание машинного обучения, математической статистики, XGBoost', {'machine learning', 'statistics', 'gradient boosting'}),
+    ('Настройка межсетевых экранов, резервное копирование, IP-телефония', {'firewalls', 'backup', 'voip'}),
+    ('Ремонт и настройка ПК, заправка картриджей, групповые политики', {'pc hardware', 'active directory'}),
+    ('Требования ФСТЭК и 152-ФЗ, работа с СКЗИ, DLP', {'fstec', 'cryptography', 'dlp'}),
+    ('Написание тест-кейсов, регрессионное тестирование, Swagger', {'test design', 'manual testing', 'swagger'}),
+    ('Составление технических заданий и ТЗ, анализ требований', {'requirements'}),
+    ('ПЛК Siemens, SCADA, STM32', {'plc', 'microcontrollers'}),
+    ('Разработка на 1С-Битрикс, PHP', {'bitrix', 'php'}),
+    ('1С:Предприятие 8.3, интеграция с Битрикс24', {'1c', 'bitrix'}),
+    ('JS/TS, Nest.js, Redux, SCSS', {'javascript', 'typescript', 'nestjs', 'redux', 'css'}),
+    ('Kafka, Oracle, Redis', {'kafka', 'oracle', 'redis'}),
+])
+def test_skills_in_russian_wording(text, expected):
+    assert set(extract_skills(text)) == expected
+
+
+@pytest.mark.parametrize('text', [
+    'Разработка по ТЗ и сопровождение', 'Ведение статистики обращений', 'Помогаем бизнесу строить нейросети будущего',
+    'The rest of the team, step 7: an offer', 'Unity of purpose, unreal growth', 'Работа в дружной команде', 'Oracle Cloud partner',
+])
+def test_russian_wording_that_names_no_skill(text):
+    assert extract_skills(text) == ()
+
+
+@pytest.mark.parametrize('title, expected', [
+    ('Python Team Lead', 'Backend Developer'), ('Тимлид PHP', 'Backend Developer'), ('Java', 'Backend Developer'),
+    ('Программист 1С-Битрикс', 'Backend Developer'), ('Разработчик Битрикс24', 'Backend Developer'), ('Программист 1С', '1C Developer'),
+    ('Vue.js Middle', 'Frontend Developer'), ('React Team Lead', 'Frontend Developer'), ('React Native Developer', 'Mobile Developer'),
+    ('ИИ-инженер', 'Machine Learning Engineer'), ('Промпт-инженер', 'Machine Learning Engineer'), ('Бизнес-аналитик по внедрению ИИ', 'Business Analyst'),
+    ('Автоматизатор тестирования', 'QA Engineer'), ('Тест-аналитик', 'QA Engineer'), ('Lead QA', 'QA Engineer'),
+    ('Linux-инженер', 'System Administrator'), ('Сисадмин', 'System Administrator'), ('Embedded Linux Engineer', 'Software Engineer'),
+    ('ИТ-инженер', 'IT Support Specialist'), ('Техник ПК', 'IT Support Specialist'),
+    ('BI-разработчик', 'Data Analyst'), ('Веб-аналитик', 'Data Analyst'), ('Аналитик бизнес-процессов', 'Business Analyst'),
+    ('Менеджер ИТ-проектов', 'Project Manager'), ('Дизайнер интерфейсов', 'UI/UX Designer'), ('Инженер СЗИ', 'Security Engineer'),
+    ('Инженер технической поддержки (СКЗИ)', 'IT Support Specialist'), ('Tech Lead', 'Software Engineer'),
+    ('Руководитель группы разработки', 'Software Engineer'), ('Release Engineer', 'Cloud Engineer'),
+    ('Аналитик продаж', None), ('Инженер по качеству', None), ('Начальник отдела ИТ', None), ('Team Lead', None), ('Дизайнер интерьера', None),
+])
+def test_titles_no_rule_knew_before_december_25(title, expected):
+    assert profession_for_title(title) == expected

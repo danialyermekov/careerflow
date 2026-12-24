@@ -16,6 +16,10 @@ SKILL_LABELS = {
     'jmeter': 'JMeter', 'siem': 'SIEM', 'soc': 'SOC', 'iam': 'IAM', 'owasp': 'OWASP', 'iso 27001': 'ISO 27001',
     'windows server': 'Windows Server', 'active directory': 'Active Directory', 'vmware': 'VMware', 'vpn': 'VPN',
     'microsoft 365': 'Microsoft 365', 'itil': 'ITIL', '1c': '1C', 'sap': 'SAP', 'soap': 'SOAP', 'xml': 'XML',
+    'bitrix': '1C-Bitrix', 'ms sql server': 'MS SQL Server', 'greenplum': 'Greenplum', 'dwh': 'DWH', 'datalens': 'DataLens',
+    'nestjs': 'NestJS', 'entity framework': 'Entity Framework', 'unreal engine': 'Unreal Engine', 'pytest': 'pytest',
+    'nginx': 'nginx', 'yandex cloud': 'Yandex Cloud', 'voip': 'VoIP', 'pc hardware': 'PC hardware', 'dlp': 'DLP',
+    'fstec': 'FSTEC / 152-FZ', 'plc': 'PLC / SCADA', 'fpga': 'FPGA',
 }
 
 
