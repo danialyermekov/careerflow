@@ -11,6 +11,7 @@ import own from './SalaryCheck.module.css'
 const LEVELS = ['junior', 'junior-1-3', 'middle', 'senior', 'lead']
 const FEW = 10
 const MAX_DIGITS = 9
+const MAX_FILTER = 100_000_000 // the list of vacancies takes no more
 
 // Where a sum stands among the stated salaries: only their quartiles are known, so no exact place is named.
 export function verdict(amount, { p25, median, p75 }) {
@@ -66,6 +67,6 @@ export default function SalaryCheck({ data, country }) {
           {salary.count < FEW && ` ${text.few}`}</p>
       </>}
     </div>
-    {answer && <p className={own.link}><a className={styles.rowLink} href={`${link(`/market?${params}`)}#${VACANCIES_ID}`}>{text.vacancies} →</a></p>}
+    {answer && amount <= MAX_FILTER && <p className={own.link}><a className={styles.rowLink} href={`${link(`/market?${params}`)}#${VACANCIES_ID}`}>{text.vacancies} →</a></p>}
   </section>
 }

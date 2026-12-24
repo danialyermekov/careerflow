@@ -210,7 +210,7 @@ const professionPage = {
     clear: 'Clear',
     hint: 'Select 2–4 professions to compare.',
     remove: name => `Remove ${name}`,
-    add: 'Add a profession', choose: 'Choose…', professions: 'Professions', pairs: 'For example:', versus: ' and ',
+    add: 'Add a profession', choose: 'Choose…', professions: 'Professions', addChosen: 'Add', pairs: 'For example:', versus: ' and ',
     oneMore: 'Add one more to see the comparison.', full: n => `${n} at a time is the most: remove one to add another.`,
     title: 'Compare IT professions',
     intro: 'Side-by-side demand, new postings in 7 days, junior share, median salary in tenge, and skills.',

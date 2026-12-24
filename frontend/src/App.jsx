@@ -9,7 +9,7 @@ import { claimGuestResult, getRecommendation, getRecommendationState, saveRoadma
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
-import { forgetDraft } from './utils/profileDraft'
+import { forgetDraft, rememberDraft } from './utils/profileDraft'
 import './fonts.css'
 import './index.css'
 import './beta.css'
@@ -208,7 +208,7 @@ function AppInner() {
 
   const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
   useEffect(() => { track('page_view', pageName(page)) }, [page])
-  const handleEditProfile = profile => { handleStart(); setProfileDraft(profile) }
+  const handleEditProfile = profile => { handleStart(); rememberDraft(profile); setProfileDraft(profile) }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
   const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
   const showResult = data => {

@@ -116,6 +116,38 @@ test('coming back to the page brings what another tab changed, and an applicatio
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
+test('a list asked for before a change does not take the change back', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary({ rejections_compared: 0 }) })
+  await render(<Applications />)
+  let answer
+  api.getApplications.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  api.updateApplication.mockResolvedValue(item('1', { status: 'interview' }))
+  await change(container.querySelector('li select'), 'interview')
+  api.getApplications.mockResolvedValue({ items: [item('1', { status: 'interview' })], summary: summary({ rejections_compared: 0 }) })
+  await act(async () => answer({ items: [item('1')], summary: summary({ rejections_compared: 0 }) }))
+  expect(container.querySelector('li select').value).toBe('interview')
+  expect(api.getApplications).toHaveBeenCalledTimes(3) // asked again
+})
+
+test('what is typed while a note is being saved goes after it, not against it', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary({ rejections_compared: 0 }) })
+  await render(<Applications />)
+  await openNote()
+  let answer
+  api.updateApplication.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+  await change(container.querySelector('textarea'), 'One')
+  await act(async () => saveNoteButton().click())
+  await change(container.querySelector('textarea'), 'One two')
+  await act(async () => container.querySelector('textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  expect(api.updateApplication).toHaveBeenCalledTimes(1)
+  api.updateApplication.mockImplementation(async (id, changes) => item(id, { note: changes.note }))
+  await act(async () => answer(item('1', { note: 'One' })))
+  expect(api.updateApplication).toHaveBeenLastCalledWith('1', { note: 'One two', note_was: 'One' })
+  expect(container.querySelector('textarea').value).toBe('One two')
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+})
+
 test('a link without https:// is kept, and text that is not a link is not dropped silently', async () => {
   api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0 }) })
   api.addApplication.mockResolvedValue(item('9'))

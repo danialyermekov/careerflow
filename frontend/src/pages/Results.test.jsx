@@ -1228,6 +1228,16 @@ describe('editorial History and Feedback', () => {
     expect(container.querySelector('.bestName').textContent).toBe('Cloud Engineer')
   })
 
+  test('opening an earlier analysis does not give it the plan of the one on the screen', async () => {
+    api.saveRoadmapProgress.mockClear(); api.saveCourseFilterPreferences.mockClear()
+    api.getRecommendationState.mockResolvedValueOnce({ results: { ...result, session_id: 'previous-history' }, progress: {} })
+      .mockReturnValue(new Promise(() => {})) // its progress is still on the way when the person leaves
+    await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))
+    await act(async () => window.dispatchEvent(new Event('pagehide')))
+    expect(api.saveRoadmapProgress.mock.calls.filter(([id]) => id === 'previous-history')).toEqual([])
+    expect(api.saveCourseFilterPreferences.mock.calls.filter(([id]) => id === 'previous-history')).toEqual([])
+  })
+
   test('an analysis that cannot be loaded leaves the current one on the screen and says so', async () => {
     api.getRecommendationState.mockRejectedValue(new Error('offline'))
     await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))

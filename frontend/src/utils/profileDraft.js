@@ -1,7 +1,7 @@
 // The profile being filled in, kept in this tab: Back from a result or a refresh returns to it, not to an empty form.
 const KEY = 'careerflow-profile-draft'
 
-export function rememberDraft({ skills, country }) {
+export function rememberDraft({ skills = [], country }) {
   try {
     if (skills.length) sessionStorage.setItem(KEY, JSON.stringify({ skills, country }))
     else sessionStorage.removeItem(KEY)

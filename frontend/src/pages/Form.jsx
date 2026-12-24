@@ -118,7 +118,7 @@ const DEFAULT = { skills: [] }
 
 export default function Form({ onSubmit, loading, error = '', initialDemo = false, initialProfile }) {
   const { t, lang, link } = useApp()
-  const [draft] = useState(() => initialProfile || (initialDemo ? null : readDraft()))
+  const [draft] = useState(() => (initialDemo ? null : readDraft()) || initialProfile)
   const [form,       setForm]       = useState(() => draft ? { skills: [...(draft.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
   const [isDemo, setIsDemo] = useState(initialDemo)
   const [skillInput, setSkillInput] = useState('')
@@ -129,7 +129,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   const [resumeNotice, setResumeNotice] = useState('')
   const [resumeLoading, setResumeLoading] = useState(false)
   // A link from a page about Russia names the market; the draft's own is for coming back.
-  const [country, setCountry] = useState(() => draft && !(draft !== initialProfile && initialCountry() === 'RU') ? (draft.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
+  const [country, setCountry] = useState(() => draft && !(!initialProfile && initialCountry() === 'RU') ? (draft.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
   useEffect(() => { if (!isDemo) rememberDraft({ skills: form.skills, country }) }, [form.skills, country, isDemo])
   const [target, setTarget] = useState('')
   const targetMarket = useMarket(target || null, 30, { country })

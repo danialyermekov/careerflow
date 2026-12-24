@@ -266,6 +266,19 @@
   cursor: pointer;
 }
 .pickerChosen button:hover { color: var(--text); }
+.pickerAdd {
+  align-self: end;
+  min-height: var(--control-md);
+  padding: 0 14px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+.pickerAdd:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
 .pickerPairs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-3); font-size: var(--text-ui); }
 .pickerPairs button {
   min-height: 32px;

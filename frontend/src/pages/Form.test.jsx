@@ -130,3 +130,12 @@ test('the profile being filled in is still there after a refresh, and gone after
   await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Reset form').click())
   expect(sessionStorage.getItem('careerflow-profile-draft')).toBeNull()
 })
+
+test('Back to a profile opened from a result finds what was added to it', async () => {
+  const container = document.createElement('div'); document.body.appendChild(container)
+  sessionStorage.setItem('careerflow-profile-draft', JSON.stringify({ skills: ['Python', 'Docker'], country: 'KZ' }))
+  const root = createRoot(container)
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={() => {}} initialProfile={{ skills: ['Python'], country: 'KZ' }} /></AppProvider>))
+  expect(container.textContent).toContain('Docker')
+  act(() => root.unmount()); container.remove(); sessionStorage.clear()
+})

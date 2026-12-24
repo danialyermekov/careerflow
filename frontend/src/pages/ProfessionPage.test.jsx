@@ -183,6 +183,23 @@ test('selecting 2-4 professions on /professions shows compare bar and /professio
   expect(window.location.search).toBe('?p=data-engineer,data-analyst')
   expect(container.querySelectorAll('thead th')).toHaveLength(2)
 
+  // The arrows go through a closed list one by one, so with the keyboard nothing is added before Enter.
+  const press = (key, value) => act(async () => {
+    select.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    if (value) { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) }
+  })
+  select.focus()
+  await press('ArrowDown', 'backend-developer')
+  await press('ArrowDown', 'data-scientist')
+  expect(window.location.search).toBe('?p=data-engineer,data-analyst')
+  expect([...container.querySelectorAll('button')].some(button => button.textContent === cmp.addChosen)).toBe(true)
+  await press('Enter')
+  expect(window.location.search).toBe('?p=data-engineer,data-analyst,data-scientist')
+  const remove = container.querySelector(`button[aria-label="${cmp.remove('Специалист по Data Science')}"]`)
+  remove.focus()
+  await act(async () => remove.click())
+  expect(document.activeElement).toBe(container.querySelector('select')) // not lost with the button
+
   // Compare route must stay out of seo.json (and therefore out of sitemap.xml).
   expect(seo.pages['/professions/compare']).toBeUndefined()
   window.history.replaceState({}, '', '/')
