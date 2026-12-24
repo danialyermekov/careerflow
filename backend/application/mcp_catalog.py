@@ -169,7 +169,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'salary_stats',
-        'Monthly salary p25/median/p75/n by currency (excludes hourly; min_sample=5). Pass role + optional filters.',
+        'Monthly salary p25/median/p75/n by currency (excludes hourly; min_sample=5), in total and by level. Pass role + optional filters.',
         {
             'profession': _PROFESSION_PROP,
             'place': _PLACE_PROP,
@@ -225,6 +225,15 @@ MCP_TOOLS: list[dict[str, Any]] = [
             'level': _LEVEL_PROP,
         },
         required=['profession'],
+    ),
+    _tool_def(
+        'skill_brief',
+        'One skill on the market: open vacancies asking for it, 7d new, junior, salaries (with n) in total and by level, professions that ask for it, skills asked for along with it.',
+        {
+            'skill': {'type': 'string', 'description': 'One skill, by name or synonym (e.g. python, k8s, Power BI).'},
+            'country': _COUNTRY_PROP,
+        },
+        required=['skill'],
     ),
     _tool_def(
         'get_cities_breakdown',

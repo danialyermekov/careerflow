@@ -34,7 +34,8 @@ from application.mcp_arguments import (
 )
 from application.mcp_catalog import VACANCY_SOURCES
 from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
-from application.profession_pages import MIN_SAMPLE, languages_overview, newly_posted, salary_summary
+from application.profession_pages import MIN_SAMPLE, languages_overview, newly_posted, salaries_by_level, salary_summary
+from application.skill_pages import resolve_skill, skill_overview
 from application.vacancy_matches import canonical_skills
 from domain.languages import LANGUAGES
 from domain.postings import (
@@ -368,6 +369,10 @@ def top_skills(call: ToolCall) -> dict[str, Any]:
     }
 
 
+def _level_salaries(row: dict[str, Any]) -> dict[str, Any]:
+    return {key: row[key] for key in ('level', 'open', 'with_salary', 'groups')}
+
+
 @tool
 def salary_stats(call: ToolCall) -> dict[str, Any]:
     args, country, postings = call.args, call.country, call.postings
@@ -388,6 +393,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
         'updated': postings.updated(prof),
         'min_sample_per_currency': MIN_SAMPLE,
         **summary,
+        'levels': [] if level else [_level_salaries(row) for row in salaries_by_level(rows)],
     }
 
 
@@ -560,6 +566,43 @@ def role_brief(call: ToolCall) -> dict[str, Any]:
         out['junior_open'] = jun_cnt
         out['junior_share_pct'] = round((jun_cnt / len(rows)) * 100, 1) if len(rows) >= MIN_SAMPLE else None
     return out
+
+
+@tool
+def skill_brief(call: ToolCall) -> dict[str, Any]:
+    args, country, postings = call.args, call.country, call.postings
+    raw = str(args.get('skill') or '').strip()
+    if not raw:
+        raise ValueError('`skill` is required.')
+    skill = resolve_skill(raw)
+    if not skill:
+        raise ValueError(f'Unknown skill: "{raw[:60]}". Pass one skill name, e.g. "python", "k8s" or "power bi".')
+    # The key of GET /market/skill: the site's page and this tool share one kept answer.
+    found = postings.cached_view(('skill', skill), lambda rows: skill_overview(rows, skill, country))
+    return {
+        'country': country,
+        'skill': skill,
+        'updated': postings.updated(None),
+        'open': found['open'],
+        'share_pct': _percent(found['share']),
+        'in_country': found['in_country'],
+        'remote': found['remote'],
+        'new_7d': found['new_7d'],
+        'junior_open': found['junior'],
+        'min_sample_per_currency': MIN_SAMPLE,
+        'with_salary': found['with_salary'],
+        'salaries': found['groups'],
+        'levels': [_level_salaries(row) for row in found['levels']],
+        'professions': [{'profession': row['profession'], 'open': row['open'], 'share_pct': _percent(row['share'])}
+                        for row in found['professions']],
+        'asked_with': skill_shares(found['with']),
+        'shares_note': 'share_pct: of all open vacancies; in professions, of that profession\'s own; in asked_with, of the '
+                       'vacancies that ask for this skill.',
+    }
+
+
+def _percent(share: float | None) -> float | None:
+    return None if share is None else round(share * 100, 1)
 
 
 @tool
