@@ -137,6 +137,9 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('published_at', sa.DateTime(timezone=True)),
     sa.Column('first_seen_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
+# Of two copies of a job published at the same moment the first one read is kept (domain.postings.distinct_postings), so every
+# query whose rows are merged reads them in this order: otherwise two numbers on one page can differ by such a job.
+POSTING_ORDER = (vacancies.c.source, vacancies.c.source_id)
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
 sa.Index('ix_vacancies_last_seen', vacancies.c.last_seen_at.desc())
 
