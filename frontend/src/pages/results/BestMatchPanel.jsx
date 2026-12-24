@@ -243,7 +243,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
             <button type="button" onClick={() => onSelect(p.name)}>
               <span className={styles.alternativeName}><span className={styles.alternativeRank}>#{ranks[p.name]}</span>{profLabel(p.name)}</span>
               <span className={styles.num}>{[p.skillCoverage && text.coverageOf(p.skillCoverage.known.length, p.skillCoverage.total),
-                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count)].filter(Boolean).join(' · ')}</span>
+                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count, formatNumber(p.vacancy_count, lang))].filter(Boolean).join(' · ')}</span>
             </button>
           </li>)}</ul>
         </section>}

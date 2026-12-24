@@ -376,7 +376,7 @@ export default {
   nextDone: 'You cover every key skill. Look through the vacancies below.',
   otherProfessions: 'Other professions',
   compareAll: 'Compare all',
-  vacanciesCount: n => `${n} ${plural('en', n, vacanciesWord)}`,
+  vacanciesCount: (n, shown = n) => `${shown} ${plural('en', n, vacanciesWord)}`,
   whoIsWanted: 'Who these vacancies are for',
   seniority: { junior: 'Junior', middle: 'Middle', senior: 'Senior', lead: 'Lead', unknown: 'Not stated' },
   place: { country: 'In Kazakhstan', remote: 'Remote' },

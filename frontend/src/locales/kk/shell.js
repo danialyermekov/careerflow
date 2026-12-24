@@ -374,7 +374,7 @@ export default {
   nextDone: 'Барлық негізгі дағдыларды меңгергенсіз. Төмендегі бос орындарды қараңыз.',
   otherProfessions: 'Басқа мамандықтар',
   compareAll: 'Барлығын салыстыру',
-  vacanciesCount: n => `${n} бос орын`,
+  vacanciesCount: (n, shown = n) => `${shown} бос орын`,
   whoIsWanted: 'Кімді іздейді',
   seniority: { junior: 'Бастапқы', middle: 'Орта', senior: 'Аға', lead: 'Жетекші', unknown: 'Көрсетілмеген' },
   place: { country: 'Қазақстанда', remote: 'Қашықтан' },

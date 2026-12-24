@@ -233,6 +233,7 @@ button, input, select, textarea {
 
 /* One arrow for every list, in place of the browser's own. */
 select {
+  max-width: 100%; /* its longest option may be wider than a phone */
   appearance: none;
   padding-right: 32px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2384848F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") !important;
