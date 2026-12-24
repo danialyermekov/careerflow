@@ -35,7 +35,7 @@ One FastAPI process serves the API and the built React app from the same origin.
 - **Recommendation:** profile → `RecommendationService` → market profiles → ranking, missing skills, courses → a guest session in memory, or history in Postgres for a signed-in user.
 - **Assistant:** the owner's own key goes straight to the provider and is never stored. The free preview reserves its allowance in Postgres first and returns it if the provider fails. Model names are in `core/settings.py`.
 - **Pages:** `api/routes/site.py` serves HTML built in advance for each public address and language and writes the current numbers into it (`seo_summary.py`), so a page is readable before JavaScript runs.
-- **MCP:** `/mcp` answers with the tools of `application/mcp_service.py`, all read-only and without sign-in.
+- **MCP:** `/mcp` (`application/mcp_service.py`) answers with the tools described in `mcp_catalog.py` and written in `mcp_tools.py`, all read-only and without sign-in.
 
 ## Limits to keep in mind
 

@@ -12,7 +12,9 @@ from application import usage
 from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
-from application.mcp_service import PROFESSIONS, TOOL_NAMES
+from application.mcp_catalog import SERVER_INSTRUCTIONS, TOOL_NAMES
+from application.mcp_tools import TOOLS
+from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
 from core import security
 from infrastructure import database
 
@@ -39,7 +41,7 @@ def mcp_market_data(isolated_db, monkeypatch):
     now = datetime(today.year, today.month, today.day, 12, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(database, 'now', lambda: now)
     monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
-    monkeypatch.setattr('application.mcp_service.RUSSIA_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.mcp_arguments.RUSSIA_SINCE', date(2026, 1, 1))
 
     # 7 non-reconstructed days in vacancy_daily so days=7 is sufficient, while days=30 is insufficient.
     daily_rows = []
@@ -416,15 +418,17 @@ def test_mcp_compare_cities_cross_country(client, isolated_db, mcp_market_data, 
     assert payload2['cities'][1]['country'] == 'RU' and payload2['cities'][1]['open'] == 2
 
 
-def test_every_alias_and_every_profession_named_in_the_instructions_exists():
-    from application import mcp_service
+def test_every_tool_of_the_catalog_has_its_function():
+    assert set(TOOLS) == TOOL_NAMES
 
-    assert set(mcp_service.PROFESSION_ALIASES.values()) <= set(mcp_service.PROFESSIONS)
-    named = mcp_service.SERVER_INSTRUCTIONS.split('live counts): ', 1)[1].split('. Skills', 1)[0]
+
+def test_every_alias_and_every_profession_named_in_the_instructions_exists():
+    assert set(PROFESSION_ALIASES.values()) <= set(PROFESSIONS)
+    named = SERVER_INSTRUCTIONS.split('live counts): ', 1)[1].split('. Skills', 1)[0]
     for part in named.split('), '):
         name, _, aliases = part.rstrip(')').partition(' (')
-        assert name in mcp_service.PROFESSIONS, name
-        assert {mcp_service.resolve_profession(alias) for alias in aliases.split('/')} == {name}
+        assert name in PROFESSIONS, name
+        assert {resolve_profession(alias) for alias in aliases.split('/')} == {name}
 
 
 def test_a_huge_since_means_everything_and_the_level_is_named(client, mcp_market_data):

@@ -86,7 +86,6 @@ async def mcp_post(request: Request) -> Response:
                 message,
                 get_history=vacancy_routes._history,
                 get_postings=vacancy_routes._postings,
-                get_juniors=vacancy_routes._junior_summary,
                 get_analytics=vacancy_routes._analytics,
                 on_tool_call=_record_tool,
                 now_fn=database.now,
