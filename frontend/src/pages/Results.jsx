@@ -1495,8 +1495,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }
 
   // The history list has only what its cards show; the full result is loaded when one is opened.
+  const opening = useRef(null) // the last one asked for wins, whichever answer comes first
   const openHistoryItem = async item => {
     const sessionId = item.results.session_id
+    opening.current = sessionId
     let state
     try {
       state = await getRecommendationState(sessionId)
@@ -1504,6 +1506,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       setPersistenceError(true)
       return
     }
+    if (opening.current !== sessionId) return
     const opened = { ...state.results, _isDemo: isDemoSession(sessionId) }
     setResults(opened)
     onHistorySelect?.(opened)

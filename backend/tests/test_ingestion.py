@@ -462,3 +462,9 @@ def test_a_run_with_a_failed_source_keeps_the_rest_and_ends_red(monkeypatch):
     assert run.main(['--dry-run', '--sources', 'remoteok']) == 1
     monkeypatch.setattr(run, 'collect', lambda *args, **kwargs: ([], {}, []))
     assert run.main(['--dry-run', '--sources', 'remoteok']) == 0
+
+
+def test_a_posting_whose_link_would_run_a_script_is_not_stored():
+    for link in ('javascript:alert(1)', ' https://acme.example/jobs/1', 'data:text/html,x', '//acme.example'):
+        with pytest.raises(ValueError):
+            himalayas.parse({**HIMALAYAS_JOB, 'applicationLink': link})

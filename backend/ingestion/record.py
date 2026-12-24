@@ -30,3 +30,8 @@ class Vacancy:
     # The posting's text, kept only for sources whose pages the application tracker cannot read later (Himalayas
     # answers the server 403). Others leave it empty: everything CareerFlow needs is read from it during the run.
     description: str | None = None
+
+    def __post_init__(self):
+        # Employers write some of these links themselves; the site shows them as links to click.
+        if not str(self.url).lower().startswith(('https://', 'http://')):
+            raise ValueError('not a web link')

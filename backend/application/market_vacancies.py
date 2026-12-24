@@ -463,7 +463,7 @@ class MarketVacancies:
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary,
+            exclude=exclude, min_salary=min_salary, company=company,
         )
         items = []
         for row, _, _, matchable in page:

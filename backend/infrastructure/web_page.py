@@ -5,16 +5,21 @@ address that was checked, so a host that changes its DNS answer in between gains
 needs a signed-in user and reads at most one page per request."""
 import ipaddress
 import socket
+import zlib
 from collections.abc import Callable
+from threading import BoundedSemaphore
+from time import monotonic
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 MAX_BYTES = 2_000_000
-TIMEOUT = 8.0
+TIMEOUT = 8.0  # for one read
+DEADLINE = 15.0  # for the whole page: a site that sends a byte a second would hold the thread for hours
+AT_ONCE = BoundedSemaphore(4)  # so that slow sites never take the threads that serve everyone else
 MAX_REDIRECTS = 3
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; CareerFlow/1.0; +https://careerflow.live)',
-           'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'ru,en;q=0.8'}
+           'Accept': 'text/html,application/xhtml+xml', 'Accept-Encoding': 'gzip', 'Accept-Language': 'ru,en;q=0.8'}
 
 
 class PageError(Exception):
@@ -59,9 +64,23 @@ def _pinned(url: str, address: str) -> dict:
             'extensions': {'sni_hostname': parsed.raw_host.decode('ascii')}}
 
 
+def _unpacked(raw: bytes, encoding: str) -> bytes:
+    """At most MAX_BYTES of the page: 400 KB of gzip can unpack to 400 MB, and the host has 512."""
+    if encoding in ('', 'identity'):
+        return raw
+    if encoding not in ('gzip', 'x-gzip', 'deflate'):
+        raise PageError('The page is packed in an unknown way.')
+    try:
+        return zlib.decompressobj(zlib.MAX_WBITS | 32).decompress(raw, MAX_BYTES)
+    except zlib.error:
+        raise PageError('The page is damaged.') from None
+
+
 def fetch(url: str, client: httpx.Client | None = None, resolve: Callable = socket.getaddrinfo) -> tuple[str, str]:
     """(final URL, HTML) of a public page; raises PageError."""
-    own = client is None
+    if not AT_ONCE.acquire(blocking=False):
+        raise PageError('Too many pages are being read.')
+    own, started = client is None, monotonic()
     client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False, headers=HEADERS, trust_env=False)
     try:
         for _ in range(MAX_REDIRECTS + 1):
@@ -77,14 +96,18 @@ def fetch(url: str, client: httpx.Client | None = None, resolve: Callable = sock
                 if 'html' not in response.headers.get('content-type', '').lower():
                     raise PageError('The page is not HTML.')
                 body = bytearray()
-                for chunk in response.iter_bytes():
+                for chunk in response.iter_raw():
                     body.extend(chunk)
                     if len(body) >= MAX_BYTES:
                         break
-                return url, bytes(body[:MAX_BYTES]).decode(response.encoding or 'utf-8', errors='replace')
+                    if monotonic() - started > DEADLINE:
+                        raise PageError('The page is too slow.')
+                page = _unpacked(bytes(body[:MAX_BYTES]), response.headers.get('content-encoding', '').strip().lower())
+                return url, page.decode(response.encoding or 'utf-8', errors='replace')
         raise PageError('Too many redirects.')
     except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as error:
         raise PageError(type(error).__name__) from None
     finally:
+        AT_ONCE.release()
         if own:
             client.close()

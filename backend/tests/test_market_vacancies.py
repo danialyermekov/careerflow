@@ -372,3 +372,11 @@ def test_professions_are_read_in_any_case_and_unknown_ones_refused(client, monke
     body = {'profession': 'data analist', 'skills': ['sql']}
     assert client.post('/market/vacancies/match', json=body).status_code == 404
     assert client.post('/vacancies/matches', json=body).status_code == 404
+
+
+def test_the_cities_beside_a_skill_match_count_only_the_chosen_company():
+    rows = [{**posting(f'{company} {city}', country='KZ', location_city=city), 'company': company}
+            for company, city in (('Kaspi', 'almaty'), ('Kaspi', 'astana'), ('Halyk', 'almaty'))]
+    market = MarketVacancies(lambda profession: rows, clock=lambda: 0)
+    cities = market.match(['sql'], None, None, None, 0, 10, city='almaty', company='Kaspi')['cities']
+    assert {row['city']: row['count'] for row in cities} == {'almaty': 1, 'astana': 1}
