@@ -4,6 +4,7 @@ import { AppProvider } from '../context/AppContext'
 import { setCountryInAddress } from '../data/marketText'
 import Footer from './Footer'
 import MarketChart from './MarketChart'
+import MarketNav from './MarketNav'
 
 let container, root
 beforeEach(() => {
@@ -30,4 +31,16 @@ test('numbers that did not come are not "no history yet"', async () => {
   expect(container.textContent).not.toContain('appears after')
   await act(async () => container.querySelector('button').click())
   expect(retry).toHaveBeenCalled()
+})
+
+test('the parts of the market name the open one and stay in its market', async () => {
+  window.history.replaceState({}, '', '/salaries?country=ru')
+  await render(<MarketNav current="salaries" />)
+  expect(hrefs()).toEqual(['market', 'professions', 'skills', 'cities', 'salaries', 'juniors'].map(name => `/${name}?country=ru`))
+  expect([...container.querySelectorAll('[aria-current="page"]')].map(node => node.textContent)).toEqual(['Salaries'])
+  // A page of Moscow is about Russia without saying so in its address, and its part is still a link up.
+  window.history.replaceState({}, '', '/cities/moscow')
+  await render(<MarketNav current="cities" inside withCountry={href => `${href}?country=ru`} />)
+  expect(hrefs()).toContain('/market?country=ru')
+  expect(container.querySelector('[aria-current="true"]').getAttribute('href')).toBe('/cities?country=ru')
 })

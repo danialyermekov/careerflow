@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import RelatedProfessions from '../components/RelatedProfessions'
@@ -180,8 +181,10 @@ export function ProfessionIndex() {
   }
 
   return <main id="main" className={styles.page}>
+    <MarketNav current="professions" />
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
+    <p className={styles.muted}><a href={withCountry(link('/professions/compare'))}>{cmp.title}</a></p>
     {overview.status === 'error' && market.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={() => { overview.retry(); market.retry() }} />}
     {loading ? <SkeletonCards count={8} rows={2} label={t.shell.loading} />
       : <ul className={own.index}>{names.map(card)}</ul>}
@@ -234,6 +237,7 @@ export function ProfessionCompare() {
   const professionsHref = withCountry(link('/professions'))
 
   return <main id="main" className={styles.page}>
+    <MarketNav current="professions" inside />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}>
       <a href={professionsHref}>{text.breadcrumb}</a> / <span>{cmp.title}</span>
     </nav>
@@ -385,6 +389,7 @@ export default function ProfessionPage({ page }) {
   const name = t.professions[profession] || profession
   const data = market.status === 'done' ? market.data : null
   return <main id="main" className={styles.page}>
+    <MarketNav current="professions" inside />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/professions'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
     <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import { formatCount } from '../components/MarketChart'
 import { CountrySwitch, useCountry } from '../components/MarketParts'
 import { percentOf } from '../components/ShareBar'
@@ -59,6 +60,7 @@ export default function SalariesPage() {
   const limit = data ? salaryLimit(data.professions.flatMap(row => [row.salary, ...Object.values(row.levels)]).filter(Boolean).map(salary => salary.p75)) : 1
   const chooseLevel = value => { setLevel(value); track('market_filtered', 'salaries', `level:${value || 'all'}`) }
   return <main id="main" className={styles.page}>
+    <MarketNav current="salaries" />
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     {state.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={state.retry} />}

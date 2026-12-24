@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
@@ -123,6 +124,7 @@ export default function MarketPage() {
   const juniorsQuery = [country === 'RU' && 'country=ru', level === 'junior-1-3' && 'experience=1-3'].filter(Boolean).join('&')
   const juniorsRoute = `/juniors${juniorsQuery && `?${juniorsQuery}`}`
   return <main id="main" className={styles.page}>
+    <MarketNav current="market" />
     <header className={styles.header}>
       <h1>{text.title}</h1>
       <p>{text.intro}</p>
@@ -213,7 +215,6 @@ export default function MarketPage() {
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
       <a className={styles.ctaButton} href={link(profileRoute(country))}>{text.ctaButton}</a>
     </section>
-    <p className={styles.muted}><a href={link(`/cities${country === 'KZ' ? '' : '?country=ru'}`)}>{text.byCity}</a> · <a href={link(`/salaries${country === 'KZ' ? '' : '?country=ru'}`)}>{t.shell.salariesPage.nav}</a></p>
     <p className={styles.muted}>{text.sourcesNote} <a href={link('/about#methodology')}>{text.methodLink}</a></p>
   </main>
 }
