@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 14px;
+  margin: -4px 0 10px; /* the switch is taller than a heading: the rows stay level with the table beside */
 }
 .head h2 { margin: 0 !important; }
 .sparkCell { white-space: nowrap; }
