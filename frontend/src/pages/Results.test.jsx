@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import { TextDecoder, TextEncoder } from 'util'
@@ -13,7 +13,7 @@ import * as auth from '../context/AuthContext'
 import { portfolioProject } from '../data/portfolioProjects'
 import { formatDay } from '../components/MarketChart'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 describe('getCourseProviderUrl', () => {
   test('returns direct url when course.url is an http link', () => {
@@ -67,7 +67,7 @@ describe('Results component', () => {
     sessionStorage.clear()
     localStorage.clear()
     localStorage.setItem('lang', 'en')
-    HTMLElement.prototype.scrollIntoView = jest.fn()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.saveRoadmapProgress.mockResolvedValue({})
@@ -85,7 +85,7 @@ describe('Results component', () => {
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
-    jest.clearAllMocks()
+    vi.clearAllMocks()
   })
 
   test('real assistant is disabled without a key and responds immediately to save/remove', async () => {
@@ -109,7 +109,7 @@ describe('Results component', () => {
       'data: {"type":"error","code":"key_rejected","content":"test-only-secret"}\n\n' +
       'data: [DONE]\n\n'
     const chunks = [stream.slice(0, 24), stream.slice(24, 62), stream.slice(62)]
-    const reader = { read: jest.fn(async () => chunks.length
+    const reader = { read: vi.fn(async () => chunks.length
       ? { value: new TextEncoder().encode(chunks.shift()), done: false }
       : { done: true }) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
@@ -130,7 +130,7 @@ describe('Results component', () => {
       'data: {"type":"text","content":"Press the button below."}\n\n' +
       'data: [DONE]\n\n'
     const chunks = [stream]
-    const reader = { read: jest.fn(async () => chunks.length
+    const reader = { read: vi.fn(async () => chunks.length
       ? { value: new TextEncoder().encode(chunks.shift()), done: false }
       : { done: true }) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
@@ -151,7 +151,7 @@ describe('Results component', () => {
     const chunks = ['data: {"type":"text","content":"Partial answer."}\n\n' +
       'data: {"type":"action","action":{"action":"compare_professions"}}\n\n' +
       'data: {"type":"error","code":"provider_unavailable","content":"x"}\n\n']
-    const reader = { read: jest.fn(async () => chunks.length
+    const reader = { read: vi.fn(async () => chunks.length
       ? { value: new TextEncoder().encode(chunks.shift()), done: false }
       : { done: true }) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
@@ -227,7 +227,7 @@ describe('editorial results navigation and Best Match', () => {
   const button = text => [...container.querySelectorAll('button')].find(el => el.textContent === text)
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
-    HTMLElement.prototype.scrollIntoView = jest.fn()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.getTrialStatus.mockResolvedValue({ available: false, remaining: 0, total: 3 })
@@ -235,7 +235,7 @@ describe('editorial results navigation and Best Match', () => {
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
   })
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks(); jest.restoreAllMocks() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
   test('four tabs retain the selected career without duplicate charts', async () => {
     const tabs = [...container.querySelectorAll('[role="tab"]')]
@@ -259,7 +259,7 @@ describe('editorial results navigation and Best Match', () => {
     const full = ['python', 'sql', 'r']
     const edited = { ...result, session_id: `gap-${known}`, _formData: { ...result._formData, skills: full.slice(0, known) },
       roadmaps_by_profession: { ...result.roadmaps_by_profession, 'Data Analyst': { full: { programming: full }, gap: { programming: full.slice(known) } } } }
-    const onEditProfile = jest.fn()
+    const onEditProfile = vi.fn()
     await act(async () => root.render(<AppProvider><Results results={edited} onEditProfile={onEditProfile} /></AppProvider>))
     expect(container.querySelector('.gapAssessment')).toBeNull()
     expect(container.textContent).not.toContain(translations.en.review.skillGapsToggle)
@@ -350,7 +350,7 @@ describe('editorial results navigation and Best Match', () => {
   })
 
   test('feedback is contextual to History and remains reachable through More actions', async () => {
-    const feedback = container.querySelector('.betaCard[aria-label="Feedback & Ideas"]').closest('[hidden]')
+    const feedback = [...container.querySelectorAll('.betaCard')].find(card => card.getAttribute('aria-label') === 'Feedback & Ideas').closest('[hidden]')
     expect(feedback.hidden).toBe(true)
     await act(async () => container.querySelector('.actionsDisclosure > button').click())
     const action = [...container.querySelectorAll('.actionsMenu button')].find(el => el.textContent === translations.en.product.shareFeedback)
@@ -364,7 +364,7 @@ describe('editorial results navigation and Best Match', () => {
 
   test('unavailable preview hides its composer and offers BYOK', async () => {
     api.getRecommendationHistory.mockResolvedValue({ items: [] })
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'preview-owner' }, loading: false })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'preview-owner' }, loading: false })
     await act(async () => container.querySelector('[data-assistant-open]').click())
     expect(container.querySelector('.advisorPreview [data-advisor-composer]')).toBeNull()
     expect(container.querySelector('.advisorPreview .previewQuota')).toBeNull()
@@ -389,9 +389,9 @@ describe('editorial results navigation and Best Match', () => {
       await act(async () => { saveLLMSettings('gemini', 'polish-browser-key'); container.querySelector('[data-assistant-open]').click() })
       const microphone = () => container.querySelector(`button[aria-label="${translations.en.results.voiceRecord}"]`)
       expect(microphone().hidden).toBe(true)
-      const getUserMedia = jest.fn()
+      const getUserMedia = vi.fn()
       Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
-      window.AudioContext = jest.fn()
+      window.AudioContext = vi.fn()
       await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
       expect(microphone().hidden).toBe(false)
       await act(async () => saveLLMSettings('anthropic', 'polish-browser-key'))
@@ -412,8 +412,8 @@ describe('editorial results navigation and Best Match', () => {
     await act(async () => button(translations.en.results.viewFullRoadmap).click())
     expect(container.querySelector('.roadmapHint').textContent).toContain('Data Scientist')
     expect(container.querySelector('.learningPanel').textContent).toContain('NumPy')
-    const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
-    jest.spyOn(window, 'open').mockReturnValue(printWindow)
+    const printWindow = { document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(printWindow)
     await act(async () => container.querySelector('.actionsDisclosure > button').click())
     await act(async () => button(translations.en.results.downloadPdf).click())
     expect(printWindow.document.write.mock.calls[0][0]).toContain('<div class="prof-name">Data Scientist</div>')
@@ -503,7 +503,7 @@ describe('editorial All Professions master-detail', () => {
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
-    HTMLElement.prototype.scrollIntoView = jest.fn()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.getTrialStatus.mockResolvedValue({ available: false, remaining: 0, total: 3 })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
@@ -511,7 +511,7 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
     await openAll()
   })
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks(); jest.restoreAllMocks() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
   test.each([
     ['score', [4, 1, 2, 3, 6, 5, 0]], ['skill', [1, 5, 6, 3, 4, 2, 0]],
@@ -660,7 +660,7 @@ describe('editorial Learning Roadmap', () => {
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
-    HTMLElement.prototype.scrollIntoView = jest.fn()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.getTrialStatus.mockResolvedValue({ available: false, remaining: 0, total: 3 })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
@@ -684,7 +684,7 @@ describe('editorial Learning Roadmap', () => {
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await render(result); await openRoadmap()
   })
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks(); jest.restoreAllMocks() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
   test('manual skill completion updates counts, prerequisites and the unchanged debounced payload', async () => {
     expect(container.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('0')
@@ -759,7 +759,7 @@ describe('editorial Learning Roadmap', () => {
   }
 
   test('signed-in user sees skill and vacancy diff compared with the previous history entry', async () => {
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
     api.getRecommendationHistory.mockResolvedValue({
       items: [{
         id: 'older-session',
@@ -811,7 +811,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('previous visit card names the day in words and skips a result from the same day', async () => {
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
     const older = createdAt => ({ id: `older-${createdAt}`, createdAt, top_profession: 'Data Analyst', selectedProfession: 'Data Analyst', progress: {},
       results: { ...result, session_id: `older-${createdAt}`, demand_scores: { ...result.demand_scores, 'Data Analyst': { market_share: 0.12, vacancies: 40 } },
         roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python', 'sql', 'r'] }, gap: { programming: ['python', 'sql', 'r'] }, roadmap_with_courses: {} } } } })
@@ -838,8 +838,8 @@ describe('editorial Learning Roadmap', () => {
     act(() => root.unmount()); root = createRoot(container)
     await render({ ...result, session_id: 'pdf-session' }); await openRoadmap()
     await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
-    const printWindow = { document: { write: jest.fn(), close: jest.fn() }, focus: jest.fn(), print: jest.fn() }
-    jest.spyOn(window, 'open').mockReturnValue(printWindow)
+    const printWindow = { document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(printWindow)
     await click(container.querySelector('.actionsDisclosure > button'))
     await act(async () => [...container.querySelectorAll('button')].find(item => item.textContent.includes('Download PDF')).click())
     const html = printWindow.document.write.mock.calls[0][0]
@@ -911,7 +911,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('signed-in learners can turn on the Monday reminder, which is restored with the progress', async () => {
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
     api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.getRecommendationState.mockResolvedValueOnce({ progress: { weeklyHours: 3, remindWeekly: true } })
     act(() => root.unmount()); root = createRoot(container)
@@ -926,7 +926,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('a course link can be reported as broken once, with the bare link as the event detail', async () => {
-    const trackSpy = jest.spyOn(usage, 'track')
+    const trackSpy = vi.spyOn(usage, 'track')
     await click(skill('python').querySelector('.moreCoursesSummary'))
     const card = skill('python').querySelector('.courseBrokenBtn').closest('.courseWrap')
     expect(skill('python').querySelectorAll('.courseBrokenBtn')).toHaveLength(1) // the course with no link gets no button
@@ -1001,7 +1001,7 @@ describe('editorial Learning Roadmap', () => {
   })
 
   test('courses prioritize one free primary course with an action button, hide extras behind more, and track course_opened everywhere', async () => {
-    const trackSpy = jest.spyOn(usage, 'track')
+    const trackSpy = vi.spyOn(usage, 'track')
     const pythonBlock = skill('python')
     const courses = pythonBlock.querySelectorAll('.courseWrap')
     // Free course comes first as the primary recommendation; the paid one is tucked inside the disclosure.
@@ -1163,7 +1163,7 @@ describe('editorial History and Feedback', () => {
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'test-owner' } })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'test-owner' } })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
     api.clearRecommendationHistory.mockResolvedValue({}); api.submitFeedback.mockResolvedValue({ submitted: true })
@@ -1171,11 +1171,11 @@ describe('editorial History and Feedback', () => {
     const light = ({ session_id, top_profession, final_scores, _formData }) => ({ session_id, top_profession, final_scores, _formData })
     api.getRecommendationHistory.mockResolvedValue({ items: [{ ...previous, id: 'current-record', results: light(result), selectedProfession: 'Data Analyst' }, { ...previous, results: light(previous.results) }] })
     api.getRecommendationState.mockImplementation(async id => id === 'previous-history' ? { results: previous.results, progress: {} } : { progress: {} })
-    onHistorySelect = jest.fn(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
+    onHistorySelect = vi.fn(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} onHistorySelect={onHistorySelect} /></AppProvider>))
     await openHistory()
   })
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks(); jest.restoreAllMocks() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
   test('current and previous cards use actual selected-career scores, dates and profile data with inspect navigation', async () => {
     const cards = container.querySelectorAll('.historyRecord')
@@ -1214,7 +1214,7 @@ describe('editorial History and Feedback', () => {
   })
 
   test('history clear retains its existing confirmation and guest history does not request account storage', async () => {
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await click(container.querySelector('.historyPanel .historyClear'))
     expect(api.clearRecommendationHistory).not.toHaveBeenCalled()
     confirm.mockReturnValue(true)
@@ -1253,10 +1253,10 @@ describe('editorial AI Advisor drawer', () => {
   const drawer = () => container.querySelector('.advisorModal[open]')
   const mode = async name => click(container.querySelector(`.advisorModes button[data-mode="${name}"]`))
   beforeEach(async () => {
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'advisor-owner' }, loading: false })
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'advisor-owner' }, loading: false })
     global.IS_REACT_ACT_ENVIRONMENT = true; global.TextDecoder = TextDecoder
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
-    HTMLElement.prototype.scrollIntoView = jest.fn()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} }); api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
     api.getTrialStatus.mockResolvedValue({ available: true, remaining: 3, total: 3 })
@@ -1264,7 +1264,7 @@ describe('editorial AI Advisor drawer', () => {
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} /></AppProvider>))
   })
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks(); jest.restoreAllMocks() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks(); vi.restoreAllMocks() })
 
   test('opening from an alternative comparison preserves page state and exposes actual career context with no AI send', async () => {
     await click(container.querySelector('#results-tab-all'))
@@ -1316,7 +1316,7 @@ describe('editorial AI Advisor drawer', () => {
     await mode('byok'); await act(async () => saveLLMSettings('gemini', 'test-key'))
     expect(container.querySelector('.chatMessages').textContent).toContain(translations.en.results.initialChat('Data Analyst'))
     expect(container.querySelector('.chatMessages').textContent).not.toContain(translations.en.results.initialChat('Cloud Engineer'))
-    const reader = { read: jest.fn().mockResolvedValueOnce({ value: new TextEncoder().encode('data: {"content":"Career advice"}\n\n'), done: false }).mockResolvedValue({ done: true }) }
+    const reader = { read: vi.fn().mockResolvedValueOnce({ value: new TextEncoder().encode('data: {"content":"Career advice"}\n\n'), done: false }).mockResolvedValue({ done: true }) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
     await act(async () => Simulate.change(container.querySelector('.chatInputField'), { target: { value: 'Career advice', style: {}, scrollHeight: 20 } }))
     await click(container.querySelector('.chatSend'))
@@ -1348,7 +1348,7 @@ describe('editorial AI Advisor drawer', () => {
     await click(container.querySelector('.previewSuggestions button'))
     await mode('byok'); await act(async () => saveLLMSettings('gemini', 'test-key'))
     let finishStream
-    const reader = { read: jest.fn(() => new Promise(resolve => { finishStream = resolve })) }
+    const reader = { read: vi.fn(() => new Promise(resolve => { finishStream = resolve })) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
     await act(async () => Simulate.change(container.querySelector('.chatInputField'), { target: { value: 'Career advice', style: {}, scrollHeight: 20 } }))
     await click(container.querySelector('.chatSend'))
@@ -1371,13 +1371,13 @@ describe('editorial AI Advisor drawer', () => {
     const originalDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
     const originalContext = window.AudioContext
     let rejectOld
-    const node = () => ({ connect: jest.fn(), disconnect: jest.fn() })
+    const node = () => ({ connect: vi.fn(), disconnect: vi.fn() })
     const processor = node()
-    const audio = { sampleRate: 16000, destination: {}, createMediaStreamSource: node, createScriptProcessor: () => processor, createGain: () => ({ ...node(), gain: {} }), close: jest.fn().mockResolvedValue() }
-    window.AudioContext = jest.fn(() => audio)
+    const audio = { sampleRate: 16000, destination: {}, createMediaStreamSource: node, createScriptProcessor: () => processor, createGain: () => ({ ...node(), gain: {} }), close: vi.fn().mockResolvedValue() }
+    window.AudioContext = vi.fn(function AudioContext() { return audio })
     const getUserMedia = failure === 'permission'
-      ? jest.fn(() => new Promise((_, reject) => { rejectOld = reject }))
-      : jest.fn().mockResolvedValue({ getTracks: () => [{ stop: jest.fn() }] })
+      ? vi.fn(() => new Promise((_, reject) => { rejectOld = reject }))
+      : vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] })
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
     api.transcribeVoice.mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject }))
     try {
@@ -1433,8 +1433,8 @@ describe('assistant actions on the page', () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
     global.TextDecoder = TextDecoder
     clearLLMSettings(); sessionStorage.clear(); localStorage.clear(); localStorage.setItem('lang', 'en')
-    HTMLElement.prototype.scrollIntoView = jest.fn()
-    jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'action-owner' }, loading: false })
+    HTMLElement.prototype.scrollIntoView = vi.fn()
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'action-owner' }, loading: false })
     api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.saveRoadmapProgress.mockResolvedValue({})
@@ -1444,20 +1444,20 @@ describe('assistant actions on the page', () => {
     api.filterCourses.mockResolvedValue({ roadmap_with_courses: result.roadmap_with_courses })
     api.addApplication.mockResolvedValue({ id: 'n1', source: 'himalayas', source_id: 'v2', title: 'Junior Analyst', status: 'applied', history: [] })
     api.updateApplication.mockResolvedValue({ id: 'a2', title: 'BI Analyst', status: 'rejected', reason: 'skills', history: [] })
-    onEditProfile = jest.fn(); onRecalculate = jest.fn()
+    onEditProfile = vi.fn(); onRecalculate = vi.fn()
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} onEditProfile={onEditProfile} onRecalculate={onRecalculate} /></AppProvider>))
     await act(async () => container.querySelector('[data-assistant-open]').click())
     await act(async () => [...container.querySelectorAll('.advisorModes button')].find(button => button.textContent === translations.en.experience.modeKey).click())
     await act(async () => saveLLMSettings('gemini', 'test-only-secret'))
     const chunks = [actions.map(action => `data: ${JSON.stringify({ type: 'action', action })}\n\n`).join('') + 'data: [DONE]\n\n']
-    const reader = { read: jest.fn(async () => chunks.length ? { value: new TextEncoder().encode(chunks.shift()), done: false } : { done: true }) }
+    const reader = { read: vi.fn(async () => chunks.length ? { value: new TextEncoder().encode(chunks.shift()), done: false } : { done: true }) }
     api.sendChatStream.mockResolvedValue({ ok: true, body: { getReader: () => reader } })
     await act(async () => Simulate.change(container.querySelector('.chatInputField'), { target: { value: 'Help me', style: {}, scrollHeight: 20 } }))
     await act(async () => container.querySelector(`.advisorByok button[aria-label="${translations.en.results.chatSend}"]`).click())
   })
 
-  afterEach(() => { act(() => root.unmount()); container.remove(); jest.restoreAllMocks(); jest.clearAllMocks(); clearLLMSettings() })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.clearAllMocks(); clearLLMSettings() })
 
   const card = index => container.querySelectorAll('.advisorByok .assistantAction')[index]
   const confirm = async index => act(async () => card(index).querySelector('button').click())
@@ -1553,11 +1553,11 @@ describe('Copy roadmap URLs and visible guest expiry notice', () => {
   afterEach(() => {
     act(() => localRoot.unmount())
     localContainer.remove()
-    jest.clearAllMocks()
+    vi.clearAllMocks()
   })
 
   test('Copy roadmap includes course links', async () => {
-    const writeText = jest.fn().mockResolvedValue()
+    const writeText = vi.fn().mockResolvedValue()
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await act(async () => localRoot.render(<AppProvider initialLanguage="en"><Results results={sampleResult} /></AppProvider>))
     await act(async () => localContainer.querySelector('.actionsDisclosure > button').click())

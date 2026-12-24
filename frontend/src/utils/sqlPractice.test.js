@@ -27,7 +27,7 @@ test('shows table definitions without the data', () => {
 test('a query that never ends stops its worker, and the next query runs in a new one', async () => {
   const workers = []
   setSqlWorkerFactory(() => {
-    const worker = { terminate: jest.fn(), postMessage({ id, query }) {
+    const worker = { terminate: vi.fn(), postMessage({ id, query }) {
       Promise.resolve().then(() => {
         worker.onmessage({ data: { id, type: 'started' } })
         if (query === 'bad') worker.onmessage({ data: { id, type: 'query_error', message: 'no such table: bad' } })

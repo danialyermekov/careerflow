@@ -1,8 +1,8 @@
 import { AuthClient } from '@supabase/auth-js'
 import { takeReturn } from './authReturn'
 
-const url = process.env.REACT_APP_SUPABASE_URL
-const key = process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY
+const url = import.meta.env.REACT_APP_SUPABASE_URL
+const key = import.meta.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY
 export const authStorage = {
   getItem: key => localStorage.getItem(key),
   removeItem: key => localStorage.removeItem(key),

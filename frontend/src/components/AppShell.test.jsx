@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { AuthProvider } from '../context/AuthContext'

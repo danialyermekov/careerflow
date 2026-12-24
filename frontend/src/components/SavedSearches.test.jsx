@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -7,8 +7,8 @@ import * as api from '../utils/api'
 import SavedSearches, { formatSearchFilters, savedSearchHref } from './SavedSearches'
 import MarketVacancyList from './MarketVacancyList'
 
-jest.mock('../utils/api')
-jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
+vi.mock('../utils/api')
+vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }))
 
 let root, container
 beforeEach(() => {
@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  jest.resetAllMocks()
+  vi.resetAllMocks()
   window.history.replaceState({}, '', '/')
 })
 

@@ -7,7 +7,7 @@ beforeEach(() => {
   clearLLMSettings()
   sessionStorage.clear()
   saveLLMSettings('anthropic', 'test-only-secret')
-  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
 })
 afterEach(() => { delete global.fetch })
 
@@ -26,7 +26,7 @@ test('free preview uses cookies and bounded history, without BYOK or server key 
 })
 
 test('demo calls stay guest-owned while the preview quota follows verified auth', async () => {
-  const auth = jest.spyOn(authUtils, 'getAuthHeaders').mockResolvedValue({ Authorization: 'Bearer verified-test-user' })
+  const auth = vi.spyOn(authUtils, 'getAuthHeaders').mockResolvedValue({ Authorization: 'Bearer verified-test-user' })
   try {
     await api.getRecommendation({}, { demo: true })
     expect(fetch.mock.calls[0][1].headers.Authorization).toBeUndefined()
@@ -91,25 +91,21 @@ test('stream payload serializes only conversation fields', async () => {
 
 test('production uses the same origin on custom ports and preserves an explicit API URL', async () => {
   const location = window.location
-  const nodeEnv = process.env.NODE_ENV
-  const apiUrl = process.env.REACT_APP_API_URL
   Object.defineProperty(window, 'location', { configurable: true, value: { hostname: '127.0.0.1', port: '18000' } })
   try {
     for (const [mode, configured, expected] of [
       ['production', '', '/recommend'], ['development', '', 'http://localhost:8000/recommend'],
       ['production', 'https://api.example.test', 'https://api.example.test/recommend'],
     ]) {
-      process.env.NODE_ENV = mode
-      process.env.REACT_APP_API_URL = configured
-      let client
-      jest.isolateModules(() => { client = require('./api') })
+      vi.stubEnv('DEV', mode === 'development')
+      vi.stubEnv('REACT_APP_API_URL', configured)
+      vi.resetModules()
+      const client = await import('./api')
       await client.getRecommendation({})
       expect(fetch.mock.calls.at(-1)[0]).toBe(expected)
     }
   } finally {
     Object.defineProperty(window, 'location', { configurable: true, value: location })
-    process.env.NODE_ENV = nodeEnv
-    if (apiUrl === undefined) delete process.env.REACT_APP_API_URL
-    else process.env.REACT_APP_API_URL = apiUrl
+    vi.unstubAllEnvs()
   }
 })

@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
@@ -8,7 +8,7 @@ import { Simulate } from 'react-dom/test-utils'
 import MarketPage from './MarketPage'
 import Hero from './Hero'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
@@ -21,7 +21,7 @@ beforeEach(() => {
   api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [] })
   api.matchMarketVacancies.mockResolvedValue({ total: 0, offset: 0, counts: { all: 0, exact: 0, one: 0, almost: 0, matched: 0 }, items: [] })
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
 const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
 const day = (date, open, reconstructed = false) => ({ day: date, open, new: reconstructed ? 0 : 3, reconstructed })
@@ -486,9 +486,9 @@ test('Download control under vacancy list exports CSV and Markdown via paged exi
   })
   const origCreate = URL.createObjectURL
   const origRevoke = URL.revokeObjectURL
-  URL.createObjectURL = jest.fn(() => 'blob:test')
-  URL.revokeObjectURL = jest.fn()
-  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   try {
     await render(<MarketPage />, 'ru')
     const exp = translations.ru.shell.marketPage.export
@@ -604,7 +604,7 @@ test('companies that fail to load say so and can be asked for again', async () =
 })
 
 test('on a phone the vacancies come before the tables, eight rows first', async () => {
-  window.matchMedia = jest.fn(query => ({ matches: query === '(max-width: 640px)', addEventListener() {}, removeEventListener() {} }))
+  window.matchMedia = vi.fn(query => ({ matches: query === '(max-width: 640px)', addEventListener() {}, removeEventListener() {} }))
   try {
     api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
     const items = Array.from({ length: 20 }, (_, index) => ({ title: `Job ${index}`, url: `https://hh.kz/${index}`, source: 'hh', source_id: `${index}`, skills: [], published_at: '2026-12-16' }))

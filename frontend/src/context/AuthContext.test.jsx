@@ -1,15 +1,15 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AuthProvider, useAuth } from './AuthContext'
 import { supabase, completeOAuthCallback } from '../utils/supabase'
 
-jest.mock('../utils/supabase', () => {
-  const actual = jest.requireActual('../utils/supabase')
+vi.mock('../utils/supabase', async () => {
+  const actual = await vi.importActual('../utils/supabase')
   return {
     ...actual,
-    supabase: { auth: { getSession: jest.fn(), onAuthStateChange: jest.fn(), signInWithOAuth: jest.fn(), signOut: jest.fn() } },
-    completeOAuthCallback: jest.fn(),
-    clearPrivateBrowserState: jest.fn(),
+    supabase: { auth: { getSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() } },
+    completeOAuthCallback: vi.fn(),
+    clearPrivateBrowserState: vi.fn(),
   }
 })
 let container, root, context, listener
@@ -19,12 +19,12 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/#login'); sessionStorage.clear()
   supabase.auth.getSession.mockResolvedValue({ data: { session: null } })
   completeOAuthCallback.mockResolvedValue(null)
-  supabase.auth.onAuthStateChange.mockImplementation(callback => { listener = callback; return { data: { subscription: { unsubscribe: jest.fn() } } } })
+  supabase.auth.onAuthStateChange.mockImplementation(callback => { listener = callback; return { data: { subscription: { unsubscribe: vi.fn() } } } })
   supabase.auth.signInWithOAuth.mockResolvedValue({ error: null })
   supabase.auth.signOut.mockResolvedValue({ error: null })
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 test('guest, authenticated, refreshed and signed-out states follow Supabase events', async () => {
   await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>))

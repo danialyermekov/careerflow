@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
@@ -7,9 +7,9 @@ import * as api from '../utils/api'
 import FreePreview from './FreePreview'
 import { useAuth } from '../context/AuthContext'
 
-jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
+vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }))
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
@@ -19,7 +19,7 @@ beforeEach(() => {
   api.sendTrialMessage.mockResolvedValue({ response: 'Learn SQL first.', remaining: 2, provider: 'gemini' })
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 test.each(['en', 'ru', 'kk'])('preview is localized in %s, needs consent and never sends automatically', async lang => {
   const text = translations[lang].experience
@@ -38,7 +38,7 @@ test.each(['en', 'ru', 'kk'])('preview is localized in %s, needs consent and nev
 
 test('unavailable preview hides quota and disabled chat, and offers BYOK', async () => {
   api.getTrialStatus.mockResolvedValue({ available: false, remaining: 1, total: 3 })
-  const onByok = jest.fn()
+  const onByok = vi.fn()
   await act(async () => root.render(<AppProvider initialLanguage="en"><FreePreview sessionId="owned-session" onByok={onByok} /></AppProvider>))
   expect(container.textContent).not.toContain('1 of 3 free messages remaining')
   expect(container.textContent).toContain(translations.en.experience.unavailable)
@@ -94,7 +94,7 @@ test.each(['en', 'ru', 'kk'])('a proposed action runs only after the user confir
   const text = translations[lang].experience
   api.sendTrialMessage.mockResolvedValue({ response: 'Opening it is up to you.', remaining: 2, provider: 'gemini',
     actions: [{ action: 'open_profession', profession: 'Data Engineer' }, { action: 'mark_skills_done', skills: ['docker'] }] })
-  const onAction = jest.fn(action => action.action !== 'mark_skills_done')
+  const onAction = vi.fn(action => action.action !== 'mark_skills_done')
   await act(async () => root.render(<AppProvider initialLanguage={lang}><FreePreview sessionId="s" onAction={onAction} profLabel={name => `[${name}]`} /></AppProvider>))
   await act(async () => Simulate.change(container.querySelector('input[type="checkbox"]'), { target: { checked: true } }))
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === text.suggestions[0]).click())
@@ -111,7 +111,7 @@ test.each(['en', 'ru', 'kk'])('a proposed action runs only after the user confir
 test('a dismissed action never runs', async () => {
   const text = translations.en.experience
   api.sendTrialMessage.mockResolvedValue({ response: 'ok', remaining: 2, provider: 'gemini', actions: [{ action: 'compare_professions' }] })
-  const onAction = jest.fn()
+  const onAction = vi.fn()
   await act(async () => root.render(<AppProvider initialLanguage="en"><FreePreview sessionId="s" onAction={onAction} /></AppProvider>))
   await act(async () => Simulate.change(container.querySelector('input[type="checkbox"]'), { target: { checked: true } }))
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === text.suggestions[0]).click())

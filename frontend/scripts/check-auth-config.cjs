@@ -25,16 +25,16 @@ function checkAuthConfig(env, bundle) {
   }
 }
 
-if (require.main === module) {
-  process.env.NODE_ENV = 'production'
-  require('react-scripts/config/env')
+async function main() {
+  const { loadEnv } = await import('vite')
+  const env = loadEnv('production', path.resolve(__dirname, '..'), 'REACT_APP_') // .env files and the environment
   try {
-    checkAuthConfig(process.env)
+    checkAuthConfig(env)
     if (process.argv.includes('--built')) {
       const directory = path.resolve(__dirname, '../build/static/js')
       const bundle = fs.readdirSync(directory).filter(name => /^main\..*\.js$/.test(name))
         .map(name => fs.readFileSync(path.join(directory, name), 'utf8')).join('\n')
-      checkAuthConfig(process.env, bundle)
+      checkAuthConfig(env, bundle)
     }
     console.log('Supabase public Auth build configuration verified' + (process.argv.includes('--built') ? ' in compiled JavaScript.' : '.'))
   } catch (error) {
@@ -42,5 +42,6 @@ if (require.main === module) {
     process.exitCode = 1
   }
 }
+if (require.main === module) main()
 
 module.exports = { checkAuthConfig }

@@ -1,30 +1,30 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
-import { AuthProvider } from '../context/AuthContext'
+import * as auth from '../context/AuthContext'
 import { translations } from '../i18n'
 import Account, { Login } from './Account'
 import * as api from '../utils/api'
+import { completeOAuthCallback, supabase } from '../utils/supabase'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
-jest.mock('../utils/supabase', () => {
-  const actual = jest.requireActual('../utils/supabase')
+vi.mock('../utils/supabase', async () => {
+  const actual = await vi.importActual('../utils/supabase')
   return {
     ...actual,
-    supabase: { auth: { getSession: jest.fn(), onAuthStateChange: jest.fn(), signInWithOAuth: jest.fn(), signOut: jest.fn() } },
-    completeOAuthCallback: jest.fn(),
-    clearPrivateBrowserState: jest.fn(),
+    supabase: { auth: { getSession: vi.fn(), onAuthStateChange: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() } },
+    completeOAuthCallback: vi.fn(),
+    clearPrivateBrowserState: vi.fn(),
   }
 })
 
 let container, root
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
-  const { supabase, completeOAuthCallback } = require('../utils/supabase')
   supabase.auth.getSession.mockResolvedValue({ data: { session: null } })
   completeOAuthCallback.mockResolvedValue(null)
-  supabase.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } })
+  supabase.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
   supabase.auth.signInWithOAuth.mockResolvedValue({ error: null })
   api.getWeeklySummary.mockResolvedValue({ profile: false })
   container = document.createElement('div')
@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  jest.clearAllMocks()
+  vi.clearAllMocks()
 })
 
 test.each(['en', 'ru', 'kk'])('Login page renders single card without duplicate brand logo, title, buttons with icons, divider, and guest link in %s', async lang => {
@@ -43,9 +43,9 @@ test.each(['en', 'ru', 'kk'])('Login page renders single card without duplicate 
   await act(async () => {
     root.render(
       <AppProvider initialLanguage={lang}>
-        <AuthProvider>
+        <auth.AuthProvider>
           <Login />
-        </AuthProvider>
+        </auth.AuthProvider>
       </AppProvider>
     )
   })
@@ -73,13 +73,12 @@ test.each(['en', 'ru', 'kk'])('Login page renders single card without duplicate 
 })
 
 test('Google and GitHub buttons trigger OAuth sign-in with correct provider', async () => {
-  const { supabase } = require('../utils/supabase')
   await act(async () => {
     root.render(
       <AppProvider initialLanguage="en">
-        <AuthProvider>
+        <auth.AuthProvider>
           <Login />
-        </AuthProvider>
+        </auth.AuthProvider>
       </AppProvider>
     )
   })
@@ -99,8 +98,7 @@ test('Google and GitHub buttons trigger OAuth sign-in with correct provider', as
 })
 
 test('unconfigured authentication explains why sign-in buttons are disabled', async () => {
-  const auth = require('../context/AuthContext')
-  const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({ configured: false, loading: false, error: null, signIn: jest.fn() })
+  const mock = vi.spyOn(auth, 'useAuth').mockReturnValue({ configured: false, loading: false, error: null, signIn: vi.fn() })
   try {
     await act(async () => root.render(<AppProvider initialLanguage="en"><Login /></AppProvider>))
     expect(container.querySelector('.loginGoogleBtn').disabled).toBe(true)
@@ -113,12 +111,11 @@ test('unconfigured authentication explains why sign-in buttons are disabled', as
 })
 
 test('Account shows aria-busy skeleton while loading, renders details, time, skills count, and single-item delete', async () => {
-  const auth = require('../context/AuthContext')
-  const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({
+  const mock = vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: { id: 'u1', email: 'danial@example.com', app_metadata: { provider: 'google' }, user_metadata: { full_name: 'Danial' } },
-    signOut: jest.fn(),
+    signOut: vi.fn(),
   })
-  const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   let resolveHistory
   api.getRecommendationHistory.mockReturnValue(new Promise(resolve => { resolveHistory = resolve }))
   api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
@@ -164,10 +161,9 @@ test('Account shows aria-busy skeleton while loading, renders details, time, ski
 })
 
 test('Account shows Email sign-in fallback and Linked Telegram status', async () => {
-  const auth = require('../context/AuthContext')
-  const mock = jest.spyOn(auth, 'useAuth').mockReturnValue({
+  const mock = vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: { id: 'u2', email: 'person@example.com', app_metadata: { provider: 'email' }, user_metadata: {} },
-    signOut: jest.fn(),
+    signOut: vi.fn(),
   })
   api.getRecommendationHistory.mockResolvedValue({ items: [] })
   api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
@@ -183,8 +179,8 @@ test('Account shows Email sign-in fallback and Linked Telegram status', async ()
 })
 
 
-const signedIn = () => jest.spyOn(require('../context/AuthContext'), 'useAuth').mockReturnValue({
-  user: { id: 'u3', email: 'week@example.com', app_metadata: { provider: 'email' }, user_metadata: {} }, signOut: jest.fn(),
+const signedIn = () => vi.spyOn(auth, 'useAuth').mockReturnValue({
+  user: { id: 'u3', email: 'week@example.com', app_metadata: { provider: 'email' }, user_metadata: {} }, signOut: vi.fn(),
 })
 
 test.each(['en', 'ru', 'kk'])('Account shows the week\'s new fitting vacancies and the skill that unlocks most of them in %s', async lang => {

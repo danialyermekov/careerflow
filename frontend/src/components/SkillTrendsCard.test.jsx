@@ -1,11 +1,11 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
 import SkillTrendsCard from './SkillTrendsCard'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  jest.resetAllMocks()
+  vi.resetAllMocks()
 })
 
 const render = async (node, lang = 'ru') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))

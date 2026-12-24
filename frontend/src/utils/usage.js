@@ -6,7 +6,7 @@ const DETAIL = /^[A-Za-z0-9 ._:/+#-]{1,100}$/
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 export function track(name, page, detail) {
-  if (process.env.NODE_ENV === 'test') return
+  if (import.meta.env.MODE === 'test') return
   if (typeof window !== 'undefined' && LOCAL_HOSTS.has(window.location.hostname)) return
   const event = { name, ...(page ? { page } : {}), ...(detail && DETAIL.test(detail) ? { detail } : {}) }
   sendUsageEvent(event).catch(() => {})

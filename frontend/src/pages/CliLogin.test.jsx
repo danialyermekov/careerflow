@@ -1,16 +1,16 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import * as auth from '../context/AuthContext'
 import CliLogin, { CliDevicesSection } from './CliLogin'
 import { CLI_RETURN_KEY } from '../utils/authReturn'
 
-jest.mock('../utils/supabase', () => ({
-  getAuthHeaders: jest.fn().mockResolvedValue({ Authorization: 'Bearer test-jwt' }),
+vi.mock('../utils/supabase', () => ({
+  getAuthHeaders: vi.fn().mockResolvedValue({ Authorization: 'Bearer test-jwt' }),
   supabase: null,
-  completeOAuthCallback: jest.fn().mockResolvedValue(null),
-  clearPrivateBrowserState: jest.fn(),
-  getOAuthRedirectUrl: jest.fn().mockReturnValue('http://localhost/auth/callback'),
+  completeOAuthCallback: vi.fn().mockResolvedValue(null),
+  clearPrivateBrowserState: vi.fn(),
+  getOAuthRedirectUrl: vi.fn().mockReturnValue('http://localhost/auth/callback'),
 }))
 
 let container, root, origFetch
@@ -29,12 +29,12 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   global.fetch = origFetch
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 test('signed-out /cli stores return path with code and triggers OAuth sign-in', async () => {
-  const signIn = jest.fn()
-  jest.spyOn(auth, 'useAuth').mockReturnValue({
+  const signIn = vi.fn()
+  vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: null,
     loading: false,
     error: false,
@@ -58,15 +58,15 @@ test('signed-out /cli stores return path with code and triggers OAuth sign-in', 
 })
 
 test('signed-in /cli verifies device code and approves sign-in', async () => {
-  jest.spyOn(auth, 'useAuth').mockReturnValue({
+  vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: { id: 'u1', email: 'danial@example.com' },
     loading: false,
     error: false,
     configured: true,
-    signIn: jest.fn(),
+    signIn: vi.fn(),
   })
 
-  global.fetch = jest.fn((url, init = {}) => {
+  global.fetch = vi.fn((url, init = {}) => {
     if (url.endsWith('/cli/auth/code/ABCD-EFGH')) {
       return Promise.resolve({
         ok: true,
@@ -113,15 +113,15 @@ test('signed-in /cli verifies device code and approves sign-in', async () => {
 })
 
 test('signed-in /cli shows expired error when backend reports expired code', async () => {
-  jest.spyOn(auth, 'useAuth').mockReturnValue({
+  vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: { id: 'u1' },
     loading: false,
     error: false,
     configured: true,
-    signIn: jest.fn(),
+    signIn: vi.fn(),
   })
 
-  global.fetch = jest.fn().mockResolvedValue({
+  global.fetch = vi.fn().mockResolvedValue({
     ok: true,
     status: 200,
     json: () => Promise.resolve({
@@ -145,12 +145,12 @@ test('signed-in /cli shows expired error when backend reports expired code', asy
 })
 
 test('CliDevicesSection lists connected CLI devices and disconnects one', async () => {
-  jest.spyOn(auth, 'useAuth').mockReturnValue({
+  vi.spyOn(auth, 'useAuth').mockReturnValue({
     user: { id: 'u1' },
     loading: false,
   })
 
-  global.fetch = jest.fn((url, init = {}) => {
+  global.fetch = vi.fn((url, init = {}) => {
     if (url.endsWith('/cli/auth/tokens') && (!init.method || init.method === 'GET')) {
       return Promise.resolve({
         ok: true,

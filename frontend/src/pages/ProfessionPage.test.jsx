@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
@@ -8,7 +8,7 @@ import { forgetTelegramBot } from '../components/TelegramFollow'
 import { PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
 import seo from '../data/seo.json'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
@@ -16,7 +16,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
   api.getMarketVacancies.mockResolvedValue({ total: 0, offset: 0, items: [] })
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
 const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
 const market = {

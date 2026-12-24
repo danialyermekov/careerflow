@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider, useApp } from './AppContext'
 
@@ -21,11 +21,11 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 test.each([null, 'invalid'])('new or invalid preference %s follows the browser and saves a usable theme toggle', stored => {
-  jest.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'ru-RU', 'en-US'])
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'ru-RU', 'en-US'])
   if (stored) localStorage.setItem('lang', stored)
   if (stored) localStorage.setItem('theme', stored)
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
@@ -39,13 +39,13 @@ test.each([null, 'invalid'])('new or invalid preference %s follows the browser a
 })
 
 test.each([[['kk-KZ', 'ru'], 'kk'], [['de', 'fr'], 'en'], [[], 'en']])('browser languages %p open the site in %s', (languages, lang) => {
-  jest.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
   expect(document.documentElement.lang).toBe(lang)
 })
 
 test('a light system theme is the first theme, and a saved choice wins over it', () => {
-  window.matchMedia = jest.fn(query => ({ matches: query === '(prefers-color-scheme: light)' }))
+  window.matchMedia = vi.fn(query => ({ matches: query === '(prefers-color-scheme: light)' }))
   try {
     act(() => root.render(<AppProvider><Preferences /></AppProvider>))
     expect(document.documentElement.dataset.theme).toBe('light')
@@ -77,8 +77,8 @@ test.each(['en', 'ru', 'kk'])('saved dark preference survives %s language change
 })
 
 test('unavailable browser storage keeps the dark default and theme toggle usable', () => {
-  jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage blocked') })
-  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage blocked') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
   expect(document.documentElement.dataset.theme).toBe('dark')
   act(() => container.querySelector('button').click())

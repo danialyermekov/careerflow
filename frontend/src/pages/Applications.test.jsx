@@ -1,4 +1,4 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -8,8 +8,8 @@ import { resetApplications } from '../utils/useApplications'
 import ApplyButton from '../components/ApplyButton'
 import Applications from './Applications'
 
-jest.mock('../utils/api')
-jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
+vi.mock('../utils/api')
+vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }))
 
 const USER = { id: 'user-1' }
 const item = (id, extra = {}) => ({
@@ -28,9 +28,9 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   resetApplications()
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
-  useAuth.mockReturnValue({ user: USER, signIn: jest.fn(), configured: true, loading: false, error: null })
+  useAuth.mockReturnValue({ user: USER, signIn: vi.fn(), configured: true, loading: false, error: null })
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.resetAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
 
 const render = async (node, lang = 'en') => act(async () => root.render(<AppProvider initialLanguage={lang}>{node}</AppProvider>))
 const change = async (element, value) => act(async () => {
@@ -135,7 +135,7 @@ test('a collected posting read from its link is tracked as that posting', async 
 })
 
 test('signed-out visitors see the sign-in page instead of the tracker', async () => {
-  useAuth.mockReturnValue({ user: null, signIn: jest.fn(), configured: true, loading: false, error: null })
+  useAuth.mockReturnValue({ user: null, signIn: vi.fn(), configured: true, loading: false, error: null })
   await render(<Applications />)
   expect(api.getApplications).not.toHaveBeenCalled()
   expect(container.textContent).toContain(translations.en.beta.welcome)
@@ -171,7 +171,7 @@ test.each(['en', 'ru', 'kk'])('the learning plan marks the steps rejected vacanc
   const props = {
     profession: 'Data Analyst', total: 3, completed: 1, doneSkills: new Set(['tools::excel']), openCats: new Set(['tools']), dragItem: null,
     entries: [['tools', [{ skill: 'tableau' }, { skill: 'excel' }, { skill: 'sql' }, { skill: 'powerbi' }]]],
-    onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(), onToggleCategory: jest.fn(), onToggleSkill: jest.fn(),
+    onDragChange: vi.fn(), onMoveCategory: vi.fn(), onMoveSkill: vi.fn(), onToggleCategory: vi.fn(), onToggleSkill: vi.fn(),
     catLabel: value => value, t, formatSkill: value => value, demand: [], renderCourses: () => null,
   }
   await render(<LearningRoadmapPanel {...props} />, lang)
@@ -189,8 +189,8 @@ test('the learning plan stays as it was for guests and without rejections', asyn
   useAuth.mockReturnValue({ user: null })
   const props = {
     profession: 'Data Analyst', total: 1, completed: 0, doneSkills: new Set(), openCats: new Set(['tools']), dragItem: null,
-    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(),
-    onToggleCategory: jest.fn(), onToggleSkill: jest.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
+    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: vi.fn(), onMoveCategory: vi.fn(), onMoveSkill: vi.fn(),
+    onToggleCategory: vi.fn(), onToggleSkill: vi.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
     demand: [], renderCourses: () => null,
   }
   await render(<LearningRoadmapPanel {...props} />)
@@ -202,8 +202,8 @@ test('the demo learning plan does not compare the rejections of the signed-in us
   const { default: LearningRoadmapPanel } = await import('./results/LearningRoadmapPanel')
   const props = {
     profession: 'Data Analyst', total: 1, completed: 0, doneSkills: new Set(), openCats: new Set(['tools']), dragItem: null,
-    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: jest.fn(), onMoveCategory: jest.fn(), onMoveSkill: jest.fn(),
-    onToggleCategory: jest.fn(), onToggleSkill: jest.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
+    entries: [['tools', [{ skill: 'tableau' }]]], onDragChange: vi.fn(), onMoveCategory: vi.fn(), onMoveSkill: vi.fn(),
+    onToggleCategory: vi.fn(), onToggleSkill: vi.fn(), catLabel: value => value, t: translations.en, formatSkill: value => value,
     demand: [], renderCourses: () => null, showRejections: false,
   }
   await render(<LearningRoadmapPanel {...props} />)
@@ -219,8 +219,8 @@ test.each(['en', 'ru', 'kk'])('Telegram reminders connect through the bot and di
   api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
   api.startTelegramLink.mockResolvedValue({ url: 'https://t.me/careerflow_bot?start=link-code', expires_in: 900 })
   api.deleteTelegramLink.mockResolvedValue(null)
-  const tab = { location: { href: '' }, opener: {}, close: jest.fn() }
-  const open = jest.spyOn(window, 'open').mockReturnValue(tab)
+  const tab = { location: { href: '' }, opener: {}, close: vi.fn() }
+  const open = vi.spyOn(window, 'open').mockReturnValue(tab)
   await render(<Applications />, lang)
   expect(telegramCard().textContent).toContain(text.privacy)
   await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.connect).click())
@@ -262,8 +262,8 @@ test('a failed link request closes the opened tab and says so', async () => {
   api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary() })
   api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
   api.startTelegramLink.mockRejectedValue(new Error('offline'))
-  const tab = { location: { href: '' }, close: jest.fn() }
-  const open = jest.spyOn(window, 'open').mockReturnValue(tab)
+  const tab = { location: { href: '' }, close: vi.fn() }
+  const open = vi.spyOn(window, 'open').mockReturnValue(tab)
   await render(<Applications />)
   await act(async () => [...telegramCard().querySelectorAll('button')].find(button => button.textContent === text.connect).click())
   expect(tab.close).toHaveBeenCalled()

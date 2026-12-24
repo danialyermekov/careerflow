@@ -1,11 +1,11 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
 import VacancyMatches, { skillLabel } from './VacancyMatches'
 
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 
 const job = (title, extra = {}) => ({
   title, company: 'Acme', url: `https://himalayas.app/${title}`, source: 'himalayas', seniority: 'Entry-level',
@@ -18,7 +18,7 @@ beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 const render = async (lang = 'en') => act(async () => root.render(
   <AppProvider initialLanguage={lang}><VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['Python', 'SQL']} /></AppProvider>))
@@ -129,7 +129,7 @@ test('names freehire and tells remote jobs from office jobs in Kazakhstan', asyn
 })
 
 test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab counts, keyboard-accessible controls and focus transfer in %s', async lang => {
-  HTMLElement.prototype.scrollIntoView = jest.fn()
+  HTMLElement.prototype.scrollIntoView = vi.fn()
   const ready = Array.from({ length: 47 }, (_, index) => job(`ready-${index + 1}`))
   const almost = Array.from({ length: 14 }, (_, index) => job(`almost-${index + 1}`, { missing_skills: ['kafka', 'spark'] }))
   api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 80, days: 30, ready, almost })

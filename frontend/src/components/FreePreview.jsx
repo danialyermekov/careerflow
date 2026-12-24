@@ -29,7 +29,7 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
   const text = t.experience
   const [quota, setQuota] = useState(null)
   const [consent, setConsent] = useState(() => {
-    if (typeof window === 'undefined' || process.env.NODE_ENV === 'test') return false
+    if (typeof window === 'undefined' || import.meta.env.MODE === 'test') return false
     try {
       return sessionStorage.getItem('careerflow-ai-consent') === 'true'
     } catch {

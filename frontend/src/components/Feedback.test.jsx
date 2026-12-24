@@ -1,18 +1,18 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { submitFeedback } from '../utils/api'
 import Feedback from './Feedback'
 import { translations } from '../i18n'
-jest.mock('../utils/api')
+vi.mock('../utils/api')
 let container, root
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
   localStorage.setItem('lang', 'en')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 test.each(['en', 'ru', 'kk'])('feedback validates and submits with confirmation in %s', async lang => {
   localStorage.setItem('lang', lang)
   await act(async () => root.render(<AppProvider><Feedback sessionId="owned-session" /></AppProvider>))

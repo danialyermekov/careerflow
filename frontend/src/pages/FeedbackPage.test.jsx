@@ -1,11 +1,11 @@
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { getPublicFeedback, voteFeedback } from '../utils/api'
 import FeedbackPage from './FeedbackPage'
-jest.mock('../utils/api')
-jest.mock('../context/AuthContext', () => ({ useAuth: jest.fn() }))
+vi.mock('../utils/api')
+vi.mock('../context/AuthContext', () => ({ useAuth: vi.fn() }))
 let container, root
 const feature = { id: 'feature-id', type: 'feature', title: '<script>unsafe()</script>', message: 'A real suggestion', votes: 0, voted: false,
   development_status: 'suggested', created_at: '2026-10-09T12:00:00Z', developer_feedback: false }
@@ -16,7 +16,7 @@ beforeEach(() => {
   getPublicFeedback.mockResolvedValue({ items: [], has_more: false })
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
-afterEach(() => { act(() => root.unmount()); container.remove(); jest.clearAllMocks() })
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 const render = () => act(async () => root.render(<AppProvider><FeedbackPage /></AppProvider>))
 test('empty state is honest, shows inline idea form, modal opens and feature voting requests login', async () => {
   await render()
@@ -25,7 +25,7 @@ test('empty state is honest, shows inline idea form, modal opens and feature vot
   const inlineForm = container.querySelector('#feedback-list form')
   expect(inlineForm).not.toBeNull()
   expect(inlineForm.querySelector('select').value).toBe('feature')
-  const dialog = container.querySelector('dialog'); dialog.showModal = jest.fn()
+  const dialog = container.querySelector('dialog'); dialog.showModal = vi.fn()
   await act(async () => container.querySelector('header button').click())
   expect(dialog.showModal).toHaveBeenCalled()
   getPublicFeedback.mockResolvedValue({ items: [feature], has_more: false })
