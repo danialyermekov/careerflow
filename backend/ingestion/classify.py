@@ -18,6 +18,8 @@ from datetime import date
 # (1C analysts and administrators as 1C developers, project administrators as system ones), so changes are not measured across it.
 # Postings stored before it are also read in full once more, for the skills the rules now find in them (ingestion.run).
 RULES_SINCE = date(2026, 12, 25)
+# Every such day: the charts keep a mark on each.
+RULES_CHANGES = (date(2026, 12, 19), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
@@ -432,7 +434,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
 }
 _COMPILED_SKILLS = {skill: re.compile('|'.join(patterns), re.IGNORECASE) for skill, patterns in SKILL_PATTERNS.items()}
 _COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in FIRST_RULES + PROFESSION_RULES)
-_TAGS = re.compile(r'<[^>]+>')
+_TAGS = re.compile(r'<[^<>]+>')
 
 
 def profession_for_title(title: str) -> str | None:

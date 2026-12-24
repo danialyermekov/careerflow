@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from api.auth import require_user
 from api.routes import vacancies as market_routes
 from api.schemas.requests import SavedSearchCreate, SavedSearchUpdate
+from application.profession_names import resolve_profession
 from core.logging import log_failure
 from infrastructure import search_store
 
@@ -55,6 +56,11 @@ def list_searches(user=Depends(require_user)):
 @router.post('/account/searches', status_code=201)
 def create_search(payload: SavedSearchCreate, user=Depends(require_user)):
     filters = payload.filters.model_dump(mode='json', exclude_none=True, exclude_defaults=True)
+    try:
+        if filters.get('profession'):
+            filters['profession'] = resolve_profession(filters['profession'])
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
     try:
         row, err = search_store.create_saved_search(
             user['id'], payload.name, filters, notify_telegram=payload.notify_telegram,

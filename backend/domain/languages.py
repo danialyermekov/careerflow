@@ -19,7 +19,7 @@ LANGUAGE_MIN_JOBS = 25
 _RULES = {
     'Java Developer': (r'(?<!\w)java(?!\w|[\s-]*script)', 'java'),
     'Python Developer': (r'(?<!\w)(?:python|питон|django|fastapi)', 'python'),
-    'Go Developer': (r'(?<![\w-])(?:golang|go(?![\w-]|\s+to\b))', 'go'),
+    'Go Developer': (r'(?<![\w-])(?:golang|go(?!\w|[\s-]+(?:to|live|no)\b))', 'go'),
     'C# Developer': (r'(?<!\w)[cс]\s?#|\.net(?!\w)|(?<!\w)dotnet', 'c#'),
     'PHP Developer': (r'(?<!\w)(?:php|рнр|laravel|symfony|drupal|bitrix|битрикс)', 'php'),
     'C++ Developer': (r'(?<!\w)[cс]\s?\+\+', 'c++'),

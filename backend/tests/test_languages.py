@@ -22,7 +22,11 @@ from ingestion.classify import PROFESSION_RULES
     ('Питон разработчик', {'Python Developer'}),
     ('Backend-разработчик (Django)', {'Python Developer'}),
     ('GO разработчик', {'Go Developer'}),
+    ('Go-разработчик', {'Go Developer'}),
+    ('Senior Go-инженер', {'Go Developer'}),
+    ('Middle+ Go-developer', {'Go Developer'}),
     ('Go-to-market engineer', set()),
+    ('Go-live support engineer', set()),
     ('Программист С# Middle', {'C# Developer'}),  # the letter is Cyrillic
     ('Middle .NET Developer', {'C# Developer'}),
     ('Разработчик C# / C++', {'C# Developer', 'C++ Developer'}),

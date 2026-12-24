@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+import json
+
+from pydantic import AfterValidator, BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Optional, Literal, Annotated, Any
 from datetime import datetime
 from uuid import UUID
@@ -59,6 +61,20 @@ class MarketVacancyFilters(BaseModel):
         if value is not None:
             parse_exclude_terms(value)
         return value
+
+def _small(filters: dict[str, Any]) -> dict[str, Any]:
+    # Kept in memory for guests and as a cache key: a megabyte of nested lists takes 27 MB there. NaN cannot be stored.
+    try:
+        size = len(json.dumps(filters, allow_nan=False))
+    except RecursionError:
+        size = None
+    if size is None or size > 4000:
+        raise ValueError('Too many filters.')
+    return filters
+
+
+Filters = Annotated[dict[str, Any], AfterValidator(_small)]
+
 
 class StudentProfile(BaseModel):
     # Skills drive skill matching, the roadmap and the course search. Fields that older clients still
@@ -184,13 +200,13 @@ class LearningPathRequest(BaseModel):
 
 class CourseFilterPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    filters: dict[str, Any] = Field(default_factory=dict)
+    filters: Filters = Field(default_factory=dict)
 
 
 class CourseFilterRequest(BaseModel):
-    skills_gaps: list[str]
-    lang: str = 'en'
-    filters: dict[str, Any]
+    skills_gaps: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=100)  # one plan's; each is a catalog search
+    lang: Literal['en', 'ru', 'kk'] = 'en'
+    filters: Filters
 
 class FeedbackRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')

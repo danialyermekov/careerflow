@@ -10,7 +10,7 @@ import pytest
 from api.routes import recommendations, site, vacancies
 from application.market_vacancies import CACHE_SECONDS, MarketVacancies
 from core import security
-from infrastructure import guest_sessions, market_store, resume_parser
+from infrastructure import guest_sessions, market_store, pdf_text, resume_parser
 
 
 def test_health_does_not_wait_for_the_thread_pool():
@@ -50,10 +50,10 @@ def test_an_endless_pdf_is_read_only_to_the_limit(monkeypatch):
     for name in ('Python', 'Docker', 'Kubernetes'):
         document.new_page().insert_text((50, 50), name)
     content = document.tobytes()
-    monkeypatch.setattr(resume_parser, 'MAX_PDF_PAGES', 2)
+    monkeypatch.setattr(pdf_text, 'MAX_PDF_PAGES', 2)
     assert resume_parser.extract_text_from_upload('cv.pdf', content).split() == ['Python', 'Docker']
-    monkeypatch.setattr(resume_parser, 'MAX_TEXT', 3)
-    assert resume_parser.extract_text_from_upload('cv.pdf', content).split() == ['Python']
+    monkeypatch.setattr(pdf_text, 'MAX_TEXT', 3)
+    assert resume_parser.extract_text_from_upload('cv.pdf', content).split() == ['Pyt']
 
 
 def test_matches_and_the_learning_path_use_the_postings_already_in_memory(client, monkeypatch):
@@ -92,3 +92,39 @@ def test_the_first_page_of_a_list_is_built_once_until_the_postings_change(monkey
     market.open_postings(None)
     market.get('Data Analyst', None, None, 0, 20)
     assert len(builds) == 4
+
+
+def test_characters_the_database_cannot_store_are_refused(client):
+    for bad in (r'"a\u0000b"', r'"\ud800"', r'"x\udc00"', r'"\\\u0000"'):
+        body = '{"skills_gaps": [%s], "lang": "ru", "filters": {}}' % bad
+        assert client.post('/courses/filter', content=body, headers={'content-type': 'application/json'}).status_code == 422
+    # A whole pair is an emoji, and an escaped backslash is only text.
+    for good in (rb'"\ud83d\ude00"', rb'"C:\\u0000"', '"навык"'.encode()):
+        assert not security._UNSTORABLE.search(good)
+
+
+def test_a_course_search_takes_one_plan_and_small_filters(client):
+    def ask(**changes):
+        body = {'skills_gaps': ['sql'], 'lang': 'ru', 'filters': {}, **changes}
+        return client.post('/courses/filter', content=json.dumps(body), headers={'content-type': 'application/json'}).status_code
+    assert ask(skills_gaps=[f'skill {number}' for number in range(101)]) == 422
+    assert ask(skills_gaps=['x' * 201]) == 422
+    assert ask(lang='xx') == 422
+    assert ask(filters={'price': 'x' * 5000}) == 422
+    assert ask(filters={'price': float('nan')}) == 422
+
+
+def test_a_heavy_or_damaged_pdf_ends_and_does_not_stop_the_site(monkeypatch):
+    with pytest.raises(resume_parser.UnreadableResume):
+        resume_parser.extract_text_from_upload('cv.pdf', b'%PDF-1.4 damaged')
+    monkeypatch.setattr(pdf_text, 'TIMEOUT', 0.001)
+    with pytest.raises(resume_parser.UnreadableResume):
+        resume_parser.extract_text_from_upload('cv.pdf', b'%PDF-1.4 slow')
+
+
+def test_one_ipv6_subscriber_is_one_visitor():
+    def address(value):
+        return security.client_address({'headers': [(b'cf-connecting-ip', value)], 'client': ('10.0.0.1', 1)})
+    assert address(b'2001:db8:1:2::1') == address(b'2001:db8:1:2:ffff::9') != address(b'2001:db8:1:3::1')
+    assert address(b'203.0.113.7') == '203.0.113.7'
+    assert address(b'not:an:address') == 'not:an:address'

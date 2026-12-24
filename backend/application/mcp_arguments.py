@@ -84,10 +84,15 @@ def unrecognized(skills: list[str]) -> dict[str, list[str]]:
     return {'unrecognized_skills': unknown} if unknown else {}
 
 
+MAX_SKILLS, MAX_SKILL_LENGTH = 200, 200  # as on the site
+
+
 def parse_skills_arg(raw: Any) -> list[str]:
     if raw is None:
         return []
-    items = [raw] if isinstance(raw, str) else list(raw)
+    if not isinstance(raw, (str, list)):
+        raise ValueError('Pass skills as a list of names, or as one comma-separated text.')
+    items = [raw] if isinstance(raw, str) else raw
     out: list[str] = []
     seen: set[str] = set()
     for item in items:
@@ -96,6 +101,8 @@ def parse_skills_arg(raw: Any) -> list[str]:
             if c and c.lower() not in seen:
                 seen.add(c.lower())
                 out.append(c)
+    if len(out) > MAX_SKILLS or any(len(skill) > MAX_SKILL_LENGTH for skill in out):
+        raise ValueError(f'Pass at most {MAX_SKILLS} skills of at most {MAX_SKILL_LENGTH} characters each.')
     return out
 
 
@@ -117,7 +124,7 @@ def parse_since(raw: Any, now: datetime) -> datetime | None:
 def parse_min_salary(raw: Any, country: str) -> int | None:
     if raw is None or not str(raw).strip():
         return None
-    m = _MIN_SALARY_RE.match(str(raw))
+    m = _MIN_SALARY_RE.match(str(raw)) if len(str(raw)) <= 40 else None  # its spaces backtrack cubically
     if not m:
         raise ValueError(f'Invalid min_salary "{raw}". Examples: "500k", "200k₽", "$3k", "2500eur".')
     prefix, num_str, mult, suffix = m.groups()
@@ -254,9 +261,9 @@ def iso(value: Any) -> Any:
 
 
 def new_in_week(series: list[dict] | None) -> int | None:
-    """Vacancies first seen in the last seven days; None when none of these days was really counted."""
-    counted = [day for day in (series or [])[-7:] if not day.get('reconstructed')]
-    return sum(int(day.get('new') or 0) for day in counted) if counted else None
+    """Vacancies first seen in the last seven days; None unless all seven were really counted."""
+    week = (series or [])[-7:]
+    return sum(int(day.get('new') or 0) for day in week) if len(week) == 7 and not any(day.get('reconstructed') for day in week) else None
 
 
 def skill_shares(rows: list[dict]) -> list[dict[str, Any]]:

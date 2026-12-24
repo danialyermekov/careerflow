@@ -24,7 +24,7 @@ from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
 )
-from ingestion.classify import RULES_SINCE
+from ingestion.classify import RULES_CHANGES
 from ingestion.history import TOTAL
 
 log = logging.getLogger(__name__)
@@ -253,24 +253,23 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
 
 def chart_notes(days: list[date], sources_since: dict[str, date]) -> list[dict]:
     """Days inside the series where counts jump for a reason other than the market: a source was first collected
-    (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_SINCE). Charts mark them."""
+    (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_CHANGES). Charts mark them."""
     if not days:
         return []
     notes = [{'day': joined, 'kind': 'source', 'source': source}
              for source, joined in sources_since.items() if days[0] < joined <= days[-1]]
-    if days[0] < RULES_SINCE <= days[-1]:
-        notes.append({'day': RULES_SINCE, 'kind': 'rules', 'source': None})
+    notes += [{'day': changed, 'kind': 'rules', 'source': None} for changed in RULES_CHANGES if days[0] < changed <= days[-1]]
     return sorted(notes, key=lambda note: (note['day'], note['kind'], note['source'] or ''))
 
 
 def comparable_day(series: list[dict], sources_since: dict[str, date]) -> date:
     """The first day changes are measured from: the first counted (not reconstructed) day, moved to the day a
-    source was first collected, or the classification rules changed (RULES_SINCE), when that falls later in the
+    source was first collected, or the classification rules changed (RULES_CHANGES), when that falls later in the
     window. The last day when nothing is comparable."""
     days = [point['day'] for point in series]
     counted = [point['day'] for point in series if not point['reconstructed']]
     base = counted[0] if counted else days[-1]
-    for joined in [*sources_since.values(), RULES_SINCE]:
+    for joined in [*sources_since.values(), *RULES_CHANGES]:
         if days[0] < joined <= days[-1]:
             base = max(base, joined)
     return min((day for day in days if day >= base), default=days[-1])

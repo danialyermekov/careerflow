@@ -34,7 +34,7 @@ from application.mcp_arguments import (
 )
 from application.mcp_catalog import VACANCY_SOURCES
 from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
-from application.profession_pages import MIN_SAMPLE, languages_overview, salary_summary
+from application.profession_pages import MIN_SAMPLE, languages_overview, newly_posted, salary_summary
 from application.vacancy_matches import canonical_skills
 from domain.languages import LANGUAGES
 from domain.postings import (
@@ -52,6 +52,11 @@ from ingestion.classify import extract_skills as classify_extract_skills
 
 RISING_MIN_PP = 0.01
 MAX_EXTRACT_TEXT_LEN = 20_000
+
+
+def most_named(counts: Counter, limit: int) -> list[str]:
+    """The most frequent names; equal ones by name, so that the answer does not change between restarts."""
+    return [name for name, _ in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:limit]]
 
 
 @dataclass
@@ -259,6 +264,9 @@ def market_overview(call: ToolCall) -> dict[str, Any]:
     data = history.get(prof, 30, place, level)
     snap = data.get('snapshot') or {}
     updated = data.get('updated')
+    rows = call.postings.open_postings(prof)
+    if place or level:
+        rows = segment(rows, country, prof, place, level)
     return {
         'country': country,
         'profession': prof,
@@ -268,7 +276,7 @@ def market_overview(call: ToolCall) -> dict[str, Any]:
         'open': int(snap.get('open') or 0),
         'in_country': int(snap.get('country') or 0),
         'remote': int(snap.get('remote') or 0),
-        'new_7d': new_in_week(data.get('series')) or 0,
+        'new_7d': newly_posted(rows, call.now()),
         'sources': translate_sources(dict(snap.get('sources') or {}), country),
         'top_professions': [
             {'profession': p['profession'], 'open': int(p['open']), 'change': int(p.get('change') or 0)}
@@ -409,7 +417,7 @@ def compare_professions(call: ToolCall) -> dict[str, Any]:
             'open': int(snap.get('open') or 0),
             'in_country': int(snap.get('country') or 0),
             'remote': int(snap.get('remote') or 0),
-            'new_7d': new_in_week(h.get('series')) or 0,
+            'new_7d': newly_posted(rows, call.now()),
             'junior_open': None if (place or level) else jun_cnt,
             'junior_share_pct': (
                 None if (place or level or len(rows) < MIN_SAMPLE)
@@ -538,7 +546,7 @@ def role_brief(call: ToolCall) -> dict[str, Any]:
         'open': int(snap.get('open') or 0),
         'in_country': int(snap.get('country') or 0),
         'remote': int(snap.get('remote') or 0),
-        'new_7d': new_in_week(h.get('series')) or 0,
+        'new_7d': newly_posted(rows, call.now()),
         'min_sample_per_currency': MIN_SAMPLE,
         'with_salary': int(sal['with_salary']),
         'salaries': sal['groups'],
@@ -585,7 +593,7 @@ def get_cities_breakdown(call: ToolCall) -> dict[str, Any]:
             'with_salary': int(sal['with_salary']),
             'hourly': hourly,
             'salaries': sal['groups'],
-            'top_skills': [s for s, _ in sk.most_common(5)],
+            'top_skills': most_named(sk, 5),
         })
     return {
         'country': country,
@@ -684,8 +692,8 @@ def compare_cities(call: ToolCall) -> dict[str, Any]:
             'hourly': hourly,
             'salaries': sal['groups'],
             'sources': translate_sources(dict(srcs), c_code),
-            'top_skills': [s for s, _ in sk.most_common(5)],
-            'top_professions': [p for p, _ in profs_c.most_common(3)],
+            'top_skills': most_named(sk, 5),
+            'top_professions': most_named(profs_c, 3),
         })
     return {
         'country': distinct_countries[0] if len(distinct_countries) == 1 else '+'.join(distinct_countries),

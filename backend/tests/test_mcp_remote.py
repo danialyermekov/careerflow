@@ -43,7 +43,7 @@ def mcp_market_data(isolated_db, monkeypatch):
     today = date(2026, 12, 26)
     now = datetime(today.year, today.month, today.day, 12, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(database, 'now', lambda: now)
-    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
     monkeypatch.setattr('application.mcp_arguments.RUSSIA_SINCE', date(2026, 1, 1))
 
     # 7 non-reconstructed days in vacancy_days so days=7 is sufficient, while days=30 is insufficient.
@@ -487,3 +487,33 @@ def test_mcp_batches_are_small_counted_by_call_and_off_the_event_loop(client, mc
         assert len(client.post('/mcp', json=[ping] * 20).json()) == 20
     assert client.post('/mcp', json=ping).status_code == 429  # 120 calls were made in 6 requests
     assert threads and all('AnyIO worker' in name for name in threads)
+
+
+def test_wrong_argument_types_are_explained_and_never_break_the_server(client, mcp_market_data):
+    def call(tool, arguments):
+        response = _rpc(client, 'tools/call', {'name': tool, 'arguments': arguments})
+        assert response.status_code == 200, (tool, arguments, response.text)
+        return response.json()['result']
+    for tool, arguments in (('profession_trend', {'profession': 'da', 'days': [7]}), ('top_companies', {'limit': 'abc'}),
+                            ('match_skills_to_vacancies', {'skills': 5}), ('top_skills', {'profession': 5})):
+        result = call(tool, arguments)
+        assert result['isError'] and 'invalid literal' not in result['content'][0]['text']
+    many = call('match_skills_to_vacancies', {'skills': [f'skill {number}' for number in range(201)]})
+    assert many['isError'] and '200' in many['structuredContent']['error']
+    for body in (b'[' * 100_000, b'{"id": ' + b'9' * 5000 + b'}', b'\xff'):
+        assert client.post('/mcp', content=body, headers={'content-type': 'application/json'}).status_code == 400
+
+
+def test_new_vacancies_of_the_week_are_the_same_in_every_tool(client, mcp_market_data):
+    def call(tool, arguments):
+        return _rpc(client, 'tools/call', {'name': tool, 'arguments': arguments}).json()['result']['structuredContent']
+    overview = call('market_overview', {'profession': 'da'})['new_7d']
+    compared = {row['profession']: row['new_7d'] for row in call('compare_professions', {'professions': ['da', 'ds']})['professions']}
+    assert overview == compared['Data Analyst'] == call('role_brief', {'profession': 'da'})['new_7d'] > 0
+
+
+def test_a_week_is_counted_only_from_seven_counted_days():
+    from application.mcp_arguments import new_in_week
+    week = [{'new': 2, 'reconstructed': False}] * 7
+    assert new_in_week(week) == 14
+    assert new_in_week(week[:6]) is None and new_in_week([{'new': 2, 'reconstructed': True}, *week[:6]]) is None

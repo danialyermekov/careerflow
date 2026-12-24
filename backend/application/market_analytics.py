@@ -470,9 +470,9 @@ class MarketAnalytics:
             if entry is None or entry[0] <= now:
                 return None
             cached_version = self._versions.get(key)
-        if cached_version is not None and self._version() != cached_version:
-            return None
-        return entry[1]
+        current = self._version() if cached_version is not None else None
+        # None: the database did not answer, and the copy is better than an error.
+        return entry[1] if current is None or current == cached_version else None
 
     def _store(self, key: tuple, value: dict, version: object) -> None:
         now = self._clock()

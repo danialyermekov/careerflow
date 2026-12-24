@@ -138,6 +138,15 @@ def send_saved_search_alerts(
     return counts
 
 
+def _part(name: str, send: Callable[[], dict]) -> dict:
+    """One kind of message. Its rows are read in one query, so a failure there must not stop the other kinds."""
+    try:
+        return send()
+    except Exception as error:
+        log_failure(name, error)
+        return {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 1, 'broken': True}
+
+
 def main() -> int:
     from core.settings import get_settings
     from infrastructure import account_store, application_store, market_store, search_store, telegram_store
@@ -174,11 +183,13 @@ def main() -> int:
 
     with httpx.Client() as client:
         telegram = Telegram(token, client)
-        counts = send_reminders(telegram, telegram_store.list_telegram_links(), application_store.list_applications_for_reminders,
-                                application_store.mark_application_reminded, unlink, now)
-        plans = send_plan_reminders(telegram, telegram_store.list_telegram_links(), account_store.list_weekly_plans, vacancies,
-                                    account_store.mark_plan_reminded, unlink, now, settings.canonical_origin)
-        search_alerts = send_saved_search_alerts(
+        counts = _part('Application reminders', lambda: send_reminders(
+            telegram, telegram_store.list_telegram_links(), application_store.list_applications_for_reminders,
+            application_store.mark_application_reminded, unlink, now))
+        plans = _part('Plan reminders', lambda: send_plan_reminders(
+            telegram, telegram_store.list_telegram_links(), account_store.list_weekly_plans, vacancies,
+            account_store.mark_plan_reminded, unlink, now, settings.canonical_origin))
+        search_alerts = _part('Saved search alerts', lambda: send_saved_search_alerts(
             telegram,
             telegram_store.list_telegram_links(),
             search_store.list_notifiable_saved_searches,
@@ -187,13 +198,14 @@ def main() -> int:
             unlink,
             now,
             settings.canonical_origin,
-        )
+        ))
     print(f"telegram reminders: {counts['sent']} sent to {counts['chats']} chats, {counts['unlinked']} unlinked, "
           f"{counts['failed']} failed; plans: {plans['sent']} sent, {plans['unlinked']} unlinked, {plans['failed']} failed; "
           f"searches: {search_alerts['sent']} sent, {search_alerts['unlinked']} unlinked, {search_alerts['failed']} failed")
     failed = counts['failed'] + plans['failed'] + search_alerts['failed']
     sent = counts['sent'] + plans['sent'] + search_alerts['sent']
-    return 1 if failed and not sent else 0
+    broken = any(part.get('broken') for part in (counts, plans, search_alerts))
+    return 1 if broken or (failed and not sent) else 0
 
 
 if __name__ == '__main__':

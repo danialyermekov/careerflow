@@ -102,7 +102,8 @@ def verify_access_token(token: str) -> dict:
             raise HTTPException(503, "Authentication is temporarily unavailable.")
         data = response.json()
         user_id = str(UUID(data["id"]))
-        name = data.get("user_metadata", {}).get("full_name") or data.get("user_metadata", {}).get("name") or "CareerFlow user"
+        metadata = data.get("user_metadata") or {}
+        name = metadata.get("full_name") or metadata.get("name") or "CareerFlow user"
         user = {"id": user_id, "display_name": str(name)[:200]}
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(503, "Authentication is temporarily unavailable.") from None
@@ -135,7 +136,7 @@ def optional_user(request: Request):
     else:
         user = verify_access_token(token)
         deleting = account_store.ensure_user(user)
-    if deleting and request.url.path != "/account":
+    if deleting and request.scope["path"] != "/account":
         raise HTTPException(403, "Account deletion is pending. Retry deletion from your account page.")
     return user
 
