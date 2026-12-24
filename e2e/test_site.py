@@ -1,8 +1,11 @@
 """What people do on the site, in Chromium: these paths cross the page, the API and the database, so no unit test sees them."""
+import csv
 import json
 import os
 import re
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 import httpx
 import pytest
@@ -20,9 +23,9 @@ def browser():
         chromium.close()
 
 
-@pytest.fixture
-def page(browser, server):
-    context = browser.new_context(base_url=server, locale='ru-RU', viewport={'width': 1280, 'height': 900})
+@contextmanager
+def visitor(browser, server, **device):
+    context = browser.new_context(base_url=server, locale='ru-RU', **device)
     context.add_init_script("localStorage.setItem('lang', 'ru')")
     context.route(lambda url: not url.startswith(server), lambda route: route.abort())  # fonts, analytics: nothing leaves the machine
     opened = context.new_page()
@@ -33,6 +36,18 @@ def page(browser, server):
     assert errors == []
 
 
+@pytest.fixture
+def page(browser, server):
+    with visitor(browser, server, viewport={'width': 1280, 'height': 900}) as opened:
+        yield opened
+
+
+@pytest.fixture
+def phone(browser, server):
+    with visitor(browser, server, viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True) as opened:
+        yield opened
+
+
 def sign_in(page, token: str) -> None:
     """The session Supabase leaves in the browser after its login page."""
     session = {'access_token': token, 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 9999,
@@ -40,7 +55,8 @@ def sign_in(page, token: str) -> None:
     page.evaluate("session => localStorage.setItem('sb-build-fixture-auth-token', session)", json.dumps(session))
 
 
-def test_a_guests_result_stays_after_signing_in(page):
+def recommend(page) -> str:
+    """Fills the form and returns the address of the result."""
     page.goto('/#profile')
     field = page.get_by_role('combobox').first
     for skill in ('питон', 'SQL'):
@@ -49,7 +65,11 @@ def test_a_guests_result_stays_after_signing_in(page):
     field.fill('эксель')  # left in the field: it counts too
     page.locator('button[type=submit]').click()
     page.wait_for_url(re.compile(r'#results/'), timeout=60_000)
-    result = page.url
+    return page.url
+
+
+def test_a_guests_result_stays_after_signing_in(page):
+    result = recommend(page)
     expect(page.get_by_role('heading', name='Аналитик данных').first).to_be_visible(timeout=15_000)
     sign_in(page, 'user-guest')
     with page.expect_response(re.compile(r'/recommendation/[^/]+/claim')) as claim:
@@ -91,3 +111,98 @@ def test_a_query_that_never_ends_does_not_hang_the_practice(page):
     page.locator('textarea').first.fill('WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t) SELECT count(*) FROM t')
     page.get_by_role('button', name='Выполнить').first.click()
     expect(page.locator('main')).to_contain_text('Остановлено через', timeout=30_000)
+
+
+def test_an_application_goes_from_the_market_to_the_tracker(page):
+    page.goto('/')
+    sign_in(page, 'user-applications')
+    page.goto('/ru/market')
+    row = page.locator('[aria-labelledby="market-vacancies"] li').first
+    title = row.get_by_role('link').first.inner_text()
+    row.get_by_role('button', name='Отметить отклик').click()
+    row.get_by_role('link', name='Отклик отмечен').click()
+    tracked = page.get_by_role('listitem').filter(has=page.get_by_role('link', name=title, exact=True))
+    with page.expect_response(re.compile(r'/applications/')) as saved:
+        tracked.get_by_label('Статус').select_option('interview')
+    assert saved.value.ok
+    tracked.get_by_role('button', name='Заметка', exact=True).click()
+    tracked.get_by_role('textbox').fill('Созвон в пятницу')
+    tracked.get_by_role('button', name='Сохранить заметку').click()
+    expect(tracked.get_by_role('button', name='Сохранить заметку')).to_be_disabled()
+    page.reload()
+    expect(tracked.get_by_label('Статус')).to_have_value('interview', timeout=15_000)
+    expect(tracked.get_by_role('textbox')).to_have_value('Созвон в пятницу')
+    page.on('dialog', lambda dialog: dialog.accept())
+    tracked.get_by_role('button', name='Удалить').click()
+    expect(tracked).to_have_count(0)
+    page.reload()
+    expect(page.get_by_role('heading', level=1)).to_be_visible(timeout=15_000)
+    expect(tracked).to_have_count(0)
+
+
+def test_a_finished_step_of_the_plan_is_kept_in_the_account(page, browser, server):
+    page.goto('/')
+    sign_in(page, 'user-plan')
+    page.reload()
+    result = recommend(page)
+    page.get_by_role('tab', name='План обучения').click()
+    step = page.locator('[data-skill]').get_by_role('checkbox').first
+    expect(step).to_be_visible(timeout=15_000)
+    skill = step.get_attribute('aria-label')
+    with page.expect_response(re.compile(r'/recommendation/[^/]+/progress$')) as saved:
+        step.click()  # the step moves to the finished ones, so check() would look at the next one
+    assert saved.value.ok
+    # Another computer: nothing in the browser but the sign-in.
+    with visitor(browser, server, viewport={'width': 1280, 'height': 900}) as other:
+        other.goto('/')
+        sign_in(other, 'user-plan')
+        other.goto(result)
+        other.reload()
+        other.get_by_role('tab', name='План обучения').click()
+        expect(other.get_by_role('checkbox', name=skill, exact=True)).to_be_checked(timeout=15_000)
+
+
+def test_the_plan_prints_with_its_vacancies(page):
+    recommend(page)
+    expect(page.get_by_role('heading', name='Аналитик данных').first).to_be_visible(timeout=15_000)
+    page.get_by_role('button', name='Ещё', exact=True).click()
+    with page.expect_popup() as popup:
+        page.get_by_role('button', name='Скачать PDF').click()
+    printed = popup.value.locator('body')
+    expect(printed).to_contain_text('Аналитик данных')
+    expect(printed.locator('.rm-skill').first).to_be_visible()
+    expect(printed.locator('.job a[href^="https://hh.kz/vacancy/"]').first).to_be_visible()
+
+
+def test_the_exported_file_has_every_vacancy_of_the_filter(page):
+    page.goto('/ru/market')
+    with page.expect_response(re.compile(r'/market/vacancies\?(?=.*profession=Data)')) as listing:
+        page.get_by_label('Профессия').first.select_option('Data Analyst')
+    page.get_by_role('button', name='Скачать', exact=True).click()
+    with page.expect_download() as download:
+        page.get_by_role('button', name='CSV (Excel)').click()
+    text = Path(download.value.path()).read_text(encoding='utf-8-sig')
+    rows = list(csv.reader(text.splitlines(), delimiter=';' if ';' in text.splitlines()[0] else ','))
+    assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
+
+
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'learn', 'about', 'feedback')
+
+
+@pytest.mark.parametrize('path', PAGES)
+def test_a_page_fits_a_phone(phone, path):
+    phone.goto(f'/ru/{path}'.rstrip('/'))
+    phone.wait_for_load_state('networkidle')
+    expect(phone.get_by_role('heading', level=1).first).to_be_visible()
+    assert phone.evaluate('document.documentElement.scrollWidth') <= 390
+
+
+def test_the_phone_menu_leads_to_vacancies_above_the_tables(phone):
+    phone.goto('/ru')
+    phone.get_by_role('navigation').first.get_by_role('button', expanded=False).click()
+    phone.get_by_role('link', name='Рынок', exact=True).first.click()
+    vacancies = phone.locator('[aria-labelledby="market-vacancies"]')
+    expect(vacancies.locator('li').first).to_be_visible(timeout=15_000)
+    tables = phone.locator('[aria-labelledby="market-professions"]')
+    expect(tables).to_be_visible()
+    assert vacancies.bounding_box()['y'] < tables.bounding_box()['y']

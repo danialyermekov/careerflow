@@ -26,7 +26,7 @@ import pytest
 BACKEND = Path(__file__).parents[1] / 'backend'
 PORT, AUTH_PORT = 8765, 8766
 URL = f'http://localhost:{PORT}'
-TOKENS = ('user-guest', 'user-searches', 'user-cli')
+TOKENS = ('user-guest', 'user-searches', 'user-cli', 'user-applications', 'user-plan')
 CITIES = {'KZ': ['almaty', 'astana'], 'RU': ['moscow', 'kazan']}
 
 
