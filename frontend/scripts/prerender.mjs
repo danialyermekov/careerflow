@@ -26,7 +26,7 @@ const Footer = await load('components/Footer.jsx')
 // A public page's file in src/pages: the component to render and the chunk to ask for.
 const FILES = {
   '/': 'Hero', '/about': 'About', '/feedback': 'FeedbackPage', '/changelog': 'Changelog', '/roadmap': 'ProductRoadmap',
-  '/market': 'MarketPage', '/juniors': 'JuniorsPage', '/learn': 'LearnPage', '/salaries': 'SalariesPage', '/learn/python': 'LearnPage',
+  '/market': 'MarketPage', '/juniors': 'JuniorsPage', '/learn': 'LearnPage', '/salaries': 'SalariesPage', '/tools': 'ToolsPage', '/learn/python': 'LearnPage',
 }
 const pageFile = route => FILES[route] || (/^\/professions(\/|$)/.test(route) ? 'ProfessionPage' : /^\/skills(\/|$)/.test(route) ? 'SkillPage' : /^\/cities(\/|$)/.test(route) ? 'CityPage' : 'PublicPage')
 const components = {}

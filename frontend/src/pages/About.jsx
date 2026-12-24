@@ -12,7 +12,7 @@ export default function About({ onExploreAdvisor }) {
     <section className="publicSection"><h2>{text.technology}</h2><ul className="technologyList">{technologies.map(name => <li key={name}>{name}</li>)}</ul></section>
     <section className="publicSection"><h2>{text.developerTitle}</h2><h3>Danial Yermekov</h3><p className="publicNote">{text.developerRole}</p><p>{text.developerText}</p>
       <p className="publicLinks"><a href="https://github.com/danialyermekov" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/danial-yermekov/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></p>
-      <p><a href="https://github.com/danialyermekov/Career-Recommendation-System#contributors" target="_blank" rel="noopener noreferrer">{text.historicalCredits}</a></p>
+      <p><a href="https://github.com/danialyermekov/careerflow/graphs/contributors" target="_blank" rel="noopener noreferrer">{text.historicalCredits}</a></p>
       <p className="publicNote">{t.experience.contact} <a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
     </section>
     <aside className="advisorShowcase" aria-labelledby="advisor-showcase-title"><h2 id="advisor-showcase-title">{text.aiTitle}</h2><p>{text.aiText}</p>

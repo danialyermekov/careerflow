@@ -103,7 +103,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         <a className={styles.textLink} href={link('/skills')}>{t.shell.skillPage.indexTitle} →</a>
         <a className={styles.textLink} href={link('/juniors')}>{t.shell.juniorsPage.title} →</a>
         <a className={styles.textLink} href={link('/learn')}>{t.learn.title} →</a>
-        <a className={styles.textLink} href={link('/learn/python')}>{t.learn.python.title} →</a></p>
+        <a className={styles.textLink} href={link('/learn/python')}>{t.learn.python.title} →</a>
+        <a className={styles.textLink} href={link('/tools')}>{t.shell.toolsPage.title} →</a></p>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="how-it-works">
