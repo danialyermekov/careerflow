@@ -389,6 +389,7 @@ export default function ProfessionPage({ page }) {
         <h2 id="profession-trend" className={own.hidden}>{text.trendTitle}</h2>
         <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} />
       </section>
+      <Languages profession={profession} country={country} withCountry={withCountry} />
       <Salaries profession={profession} country={country} />
       <SkillTrendsCard
         id="profession-skills"
@@ -400,7 +401,6 @@ export default function ProfessionPage({ page }) {
       />
       <HiringCompanies profession={profession} country={country} onSelectCompany={selectCompany} />
       <MarketVacancyList key={country} country={country} profession={profession} place={null} level={null} externalSearch={companySearch} />
-      <Languages profession={profession} country={country} withCountry={withCountry} />
       <TelegramFollow profession={profession} country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>

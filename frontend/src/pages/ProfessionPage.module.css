@@ -29,7 +29,7 @@
 .languages { display: grid; gap: 12px; margin-top: var(--space-5); }
 .languages h2 { margin: 0; }
 .languages .index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.languageLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.languageLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .languageLinks a {
   display: inline-flex;
   align-items: baseline;
