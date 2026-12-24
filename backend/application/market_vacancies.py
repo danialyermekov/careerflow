@@ -197,7 +197,7 @@ class MarketVacancies:
         version = self.version() if self.version else None  # before the rows, so a change in between is noticed
         rows = self.load(profession)
         latest = max((market_day(row['last_seen_at']) for row in rows), default=None)
-        current = [row for row in rows if market_day(row['last_seen_at']) == latest]
+        current = type(rows)(row for row in rows if market_day(row['last_seen_at']) == latest)  # stays marked as DistinctPostings
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
         now = self.clock()
         self._prune_cache(now)

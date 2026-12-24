@@ -17,9 +17,9 @@ MIN_PROFESSION_OPEN = 10  # a share of juniors over fewer postings says little
 
 def junior_market(rows: Iterable[dict], country: str, include_one_to_three: bool = False) -> dict:
     """`rows`: postings seen on the latest collected day (MarketVacancies.open_postings)."""
-    rows = list(rows)
+    rows = distinct_postings(rows)
     latest = max((row['last_seen_at'] for row in rows), default=None)
-    current = distinct_postings(row for row in rows if latest is not None and is_fresh(row, latest))
+    current = [row for row in rows if latest is not None and is_fresh(row, latest)]
     matches = is_junior_or_early if include_one_to_three else is_junior
     juniors = [row for row in current if matches(row)]
     totals = Counter(row['profession'] for row in current)
