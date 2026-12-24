@@ -48,6 +48,7 @@ export default {
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
     'The form and the result survive a lost connection and the Back button.',
+    'SQL practice has six tasks of the kind asked at interviews: the top row of each group, a running total, change from the previous month and others.',
   ],
   trackerRelease: 'Application tracker, saved searches and the terminal',
   trackerChanges: [

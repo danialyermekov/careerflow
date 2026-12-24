@@ -343,7 +343,7 @@ const telegram = { title: 'Мамандықты Telegram-да бақылау', t
 export default {
   nav: { market: 'Нарық', best: 'Шолу', all: 'Мамандықтар', roadmap: 'Оқу жоспары', history: 'Тарих' },
   navLabel: 'Нәтиже бөлімдері',
-  skipToContent: 'Мазмұнға өту', siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practicePython: 'Python практикасы', practiceMeta: 'CareerFlow · браузерде 20 тапсырма · тегін', practiceOpen: 'Шешу',
+  skipToContent: 'Мазмұнға өту', siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practicePython: 'Python практикасы', practiceMeta: tasks => `CareerFlow · браузерде ${tasks} тапсырма · тегін`, practiceOpen: 'Шешу',
   results: 'Нәтижелер',
   myResults: 'Менің нәтижелерім',
   assistant: 'AI-көмекші',

@@ -944,7 +944,7 @@ describe('editorial Learning Roadmap', () => {
 
   test('a step with practice shows tasks solved in this browser and offers to mark it once most are solved', async () => {
     const python = () => skill('python').querySelector('.practiceBlock')
-    expect(python().textContent).toContain(translations.en.shell.practiceMeta)
+    expect(python().textContent).toContain(translations.en.shell.practiceMeta(20))
     expect(python().querySelector('.practicePassed')).toBeNull()
     localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: ['t1', 't2', 't3'] }))
     act(() => root.unmount()); root = createRoot(container)
