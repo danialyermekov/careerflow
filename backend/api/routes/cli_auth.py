@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import require_user, require_web_user
+from api.routes import site
 from application import cli_auth
 from core.logging import log_failure
 from core.settings import get_settings
@@ -36,8 +37,8 @@ def _unavailable(error: Exception) -> HTTPException:
 
 @router.get('/cli', include_in_schema=False)
 def serve_cli_login_page():
-    """Serve the SPA shell for `/cli?code=XXXX-XXXX` without touching `api/routes/site.py`."""
-    app_shell = get_settings().frontend_build_dir.resolve() / 'app-shell.html'
+    """The page that approves a sign-in, `/cli?code=XXXX-XXXX`."""
+    app_shell = site.FRONTEND_BUILD_DIR / 'app-shell.html'
     if not app_shell.is_file():
         raise HTTPException(404, 'Frontend build not found. Build frontend or run it separately.')
     return FileResponse(

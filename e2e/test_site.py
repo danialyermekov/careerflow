@@ -31,6 +31,7 @@ def visitor(browser, server, **device):
     opened = context.new_page()
     errors: list[str] = []
     opened.on('pageerror', lambda error: errors.append(str(error)))
+    opened.on('console', lambda message: errors.append(message.text) if 'Content Security Policy' in message.text else None)
     yield opened
     context.close()
     assert errors == []
@@ -112,6 +113,23 @@ def test_a_saved_search_of_the_account_opens_its_market(page, server):
     with page.expect_response(re.compile(r'/market/vacancies\?(?=.*country=RU)(?=.*city=moscow)')) as listing:
         page.goto(link.get_attribute('href'))
     assert listing.value.json()['total'] == created.json()['open']
+
+
+def test_a_strangers_script_in_a_page_does_not_run(browser, server):
+    context = browser.new_context(base_url=server)
+    page = context.new_page()
+    page.goto('/market')
+    assert page.evaluate("document.documentElement.dataset.theme") in ('light', 'dark')  # the page's own inline script ran
+    page.evaluate("""() => {
+        const image = document.createElement('div')
+        image.innerHTML = '<img src="/none.png" onerror="window.stolen = 1">'
+        const script = document.createElement('script')
+        script.textContent = 'window.stolen = 2'
+        document.body.append(image, script)
+    }""")
+    page.wait_for_timeout(300)
+    assert page.evaluate('window.stolen') is None
+    context.close()
 
 
 def test_a_query_that_never_ends_does_not_hang_the_practice(page):
