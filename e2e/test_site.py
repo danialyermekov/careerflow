@@ -55,10 +55,10 @@ def sign_in(page, token: str) -> None:
     page.evaluate("session => localStorage.setItem('sb-build-fixture-auth-token', session)", json.dumps(session))
 
 
-def recommend(page) -> str:
+def recommend(page, address: str = '/#profile') -> str:
     """Fills the form and returns the address of the result."""
-    page.goto('/#profile')
-    field = page.get_by_role('combobox').first
+    page.goto(address)
+    field = page.locator('input[role=combobox]')
     for skill in ('питон', 'SQL'):
         field.fill(skill)
         field.press('Enter')
@@ -89,6 +89,14 @@ def test_the_russian_market_stays_russian_through_its_links(page):
     expect(page.locator('main')).to_contain_text('₽')
     expect(page.locator('main')).not_to_contain_text('₸')
     expect(page.locator('a[href^="https://hh.ru/vacancy/"]').first).to_be_visible()
+
+
+def test_a_result_for_russia_shows_russian_vacancies(page):
+    recommend(page, '/ru?country=ru#profile')
+    vacancies = page.locator('section[aria-labelledby=vacancy-matches-title]')
+    expect(vacancies).to_contain_text('доступных из России', timeout=15_000)
+    expect(vacancies.locator('a[href^="https://hh.ru/vacancy/"]').first).to_be_visible()
+    expect(vacancies.locator('a[href^="https://hh.kz/"]')).to_have_count(0)
 
 
 def test_a_saved_search_of_the_account_opens_its_market(page, server):
