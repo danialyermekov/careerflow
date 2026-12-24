@@ -1,5 +1,9 @@
+import base64
+import hashlib
 import json
+import re
 import time
+from functools import lru_cache
 from mimetypes import guess_type
 from pathlib import Path
 
@@ -38,6 +42,34 @@ health_router = APIRouter()
 frontend_router = APIRouter()
 
 
+@lru_cache(maxsize=4)
+def page_policy(build: Path) -> str:
+    """What a page of the site may run: the scripts of the site itself, the one written into the page (it sets the theme before
+    the first paint) and Cloudflare's visit counter. Text of a stranger that got into a page then runs nothing: the browser keeps
+    the visitor's sign-in and AI key. Nobody may show the site inside their own page, where a covered button could be pressed."""
+    shell = build / 'app-shell.html'
+    inline = re.findall(r'<script>(.*?)</script>', shell.read_text(encoding='utf-8'), re.S) if shell.is_file() else []
+    own = [f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'" for script in inline]
+    scripts = ' '.join(["'self'", *own, 'https://static.cloudflareinsights.com'])
+    return '; '.join((f'script-src {scripts}', "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"))
+
+
+def protect(request: Request, response: Response) -> None:
+    headers = response.headers
+    headers['X-Content-Type-Options'] = 'nosniff'
+    headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    if request.url.scheme == 'https' and request.url.hostname == 'careerflow.live':
+        headers['Strict-Transport-Security'] = 'max-age=15552000'
+    if headers.get('content-type', '').startswith('text/html'):
+        headers['X-Frame-Options'] = 'DENY'
+        headers['Permissions-Policy'] = 'camera=(), geolocation=(), microphone=(self)'
+        if request.url.path not in API_DOCS:
+            headers['Content-Security-Policy'] = page_policy(FRONTEND_BUILD_DIR)
+
+
+API_DOCS = frozenset({'/docs', '/docs/oauth2-redirect', '/redoc'})  # FastAPI's own pages load their scripts from a CDN
+
+
 async def indexing_and_canonical_host(request: Request, call_next):
     if request.url.hostname in {'careerflow.live', 'www.careerflow.live'} and (
         request.url.hostname != 'careerflow.live' or request.url.scheme != 'https'
@@ -47,6 +79,7 @@ async def indexing_and_canonical_host(request: Request, call_next):
             target += '?' + request.url.query
         return RedirectResponse(target, status_code=308)
     response = await call_next(request)
+    protect(request, response)
     if request.url.path.startswith('/market/') and response.status_code == 200:
         ua = (request.headers.get('user-agent') or '').strip()
         if ua.lower().startswith('careerflow-cli/'):

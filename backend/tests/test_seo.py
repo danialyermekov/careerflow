@@ -1,4 +1,6 @@
+import base64
 import gzip
+import hashlib
 import pytest
 from fastapi.testclient import TestClient
 import main
@@ -39,6 +41,25 @@ def test_public_initial_response_is_accessible_without_auth(built_client, page):
         redirect = built_client.get('/' + page + '/', follow_redirects=False)
         assert redirect.status_code == 308
         assert redirect.headers['location'] == 'http://testserver/' + page
+
+
+def test_pages_run_only_their_own_scripts_and_cannot_be_framed(built_client, tmp_path):
+    site.page_policy.cache_clear()
+    script = "document.documentElement.dataset.theme = 'dark'"
+    (tmp_path / 'app-shell.html').write_text(f'<script>{script}</script><script type="module" src="/static/js/main.js"></script>', encoding='utf8')
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    for path in ('/', '/market', '/cli'):
+        headers = built_client.get(path, headers={'Accept': 'text/html'}).headers
+        policy = headers['content-security-policy']
+        assert f"script-src 'self' 'sha256-{digest}' " in policy and 'unsafe-inline' not in policy and "frame-ancestors 'none'" in policy
+        assert headers['x-frame-options'] == 'DENY'
+    # The practice worker loads its engine from a CDN under its own policy, and so do FastAPI's pages about the API.
+    for path in ('/python/worker.js', '/docs', '/health'):
+        headers = built_client.get(path).headers
+        assert 'content-security-policy' not in headers and headers['x-content-type-options'] == 'nosniff'
+    assert 'strict-transport-security' not in headers
+    live = built_client.get('https://careerflow.live/health').headers
+    assert live['strict-transport-security'] == 'max-age=15552000'
 
 
 @pytest.mark.parametrize('path', ['/not-a-page', '/api/missing', '/static/missing.js', '/app-shell.html', '/about/index.html', '/.env', '/build/index.html', '/static/%2e%2e/app-shell.html'])
