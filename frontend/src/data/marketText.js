@@ -1,3 +1,4 @@
+export const VACANCIES_ID = 'market-vacancies' // the heading of the list of vacancies, on every page that has one
 // The market page's wording for a country: Kazakhstan's as written in locales/*/shell.js, Russia's with its `russia` overrides.
 export const MARKET_COUNTRIES = ['KZ', 'RU']
 

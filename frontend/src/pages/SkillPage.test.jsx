@@ -52,7 +52,7 @@ test('shows who asks for the skill, with what, and only the vacancies that ask f
   const rows = [...container.querySelectorAll('[aria-labelledby="skill-with"] tbody th')]
   expect(rows.map(row => [row.textContent, row.querySelector('a')?.getAttribute('href')])).toEqual([
     ['TypeScript', '/ru/skills/typescript'], ['Java', '/ru/professions/java-developer'], ['Agile', undefined]])
-  expect(container.querySelector('[aria-labelledby="market-levels"] a').getAttribute('href')).toBe('/ru/market?skill=react.js&level=junior')
+  expect(container.querySelector('[aria-labelledby="market-levels"] a').getAttribute('href')).toBe('/ru/market?skill=react.js&level=junior#market-vacancies')
   expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ skill: 'react.js' }))
   expect(api.getMarketCompanies).toHaveBeenCalledWith(expect.objectContaining({ skill: 'react.js' }))
 })

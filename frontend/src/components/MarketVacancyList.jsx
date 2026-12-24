@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SOURCE_NAMES, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
+import { SOURCE_NAMES, VACANCIES_ID, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
@@ -623,7 +623,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
 
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
-      <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
+      <h2 id={VACANCIES_ID}>{text.vacanciesTitle}</h2>
       <div className={styles.cardHeadRight}>
         {/* Always here, so that a screen reader hears how many are left after a filter. */}
         <span className={styles.muted} role="status">{status === 'done' || items.length ? <>
