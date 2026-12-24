@@ -42,6 +42,7 @@ from domain.postings import (
     effective_work_format,
     eligibility,
     eligibility_values,
+    every_city,
     is_junior,
     MARKETS as MARKET_CODES,
     normalize_city,
@@ -166,7 +167,7 @@ def get_vacancy(call: ToolCall) -> dict[str, Any]:
     raw_id = str(args.get('id') or '').strip()
     if not raw_id:
         raise ValueError('`id` is required (pass id from search_vacancies, e.g. "hh:12345", or vacancy url).')
-    rows = postings.open_postings(None)
+    rows = [posting for row in postings.open_postings(None) for posting in every_city(row)]
     matched_row: dict | None = None
     if ':' in raw_id and not raw_id.startswith(('http://', 'https://')):
         src, sid = raw_id.split(':', 1)
@@ -619,7 +620,7 @@ def get_cities_breakdown(call: ToolCall) -> dict[str, Any]:
         rows = [r for r in rows if (r.get('source') or '').lower() == source]
     total_open = len(rows)
     by_loc: dict[str, list[dict]] = {}
-    for r in rows:
+    for r in (posting for row in rows for posting in every_city(row)):
         slug = r.get('location_city') or ('remote' if r.get('is_remote') else 'unspecified')
         by_loc.setdefault(str(slug), []).append(r)
     locations = []
@@ -710,7 +711,7 @@ def compare_cities(call: ToolCall) -> dict[str, Any]:
         c_upd = c_postings.updated(prof)
         if c_upd and (updated is None or str(c_upd) > str(updated)):
             updated = str(c_upd)
-        for r in c_rows:
+        for r in (posting for row in c_rows for posting in every_city(row)):
             c_slug = str(r.get('location_city') or '').strip().lower()
             if (c_slug, c_code) in by_city:
                 by_city[(c_slug, c_code)].append(r)

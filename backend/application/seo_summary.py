@@ -9,7 +9,7 @@ import html
 from collections import Counter
 from collections.abc import Iterable
 
-from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_name, city_overview
+from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_name, city_overview, city_postings
 from application.junior_market import junior_market
 from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
 from application.salary_page import salaries_overview
@@ -314,7 +314,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
     elif base.startswith('cities/') and base.split('/', 1)[1] in CITY_PAGES[country]:
         city = base.split('/', 1)[1]
         local, found = city_name(city, lang), city_overview(rows, city)
-        mine = [row for row in rows if row.get('location_city') == city and row.get('location_country') == country]
+        mine = city_postings(rows, city)
         formats = {item['format']: count(item['open']) for item in found['formats']}
         by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                                 + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])

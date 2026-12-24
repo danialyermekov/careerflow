@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from application.city_pages import CITY_PAGES
 from application.profession_pages import PAGES_BY_SLUG, salary_summary
 from domain.languages import counted_as
-from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, distinct_postings, matches_level
+from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, distinct_postings, every_city, matches_level
 
 SKILL_SAMPLE = 30  # skills are many: with fewer salaries the top of the list would be chance
 SKILLS_LISTED = 15
@@ -34,8 +34,10 @@ def salaries_overview(rows: Iterable[dict], country: str) -> dict:
                 by_profession[name, level].append(row)
         for skill in set(row.get('skills') or ()):
             by_skill[skill].append(row)
-        if row.get('location_country') == country:
-            by_city[str(row.get('location_city'))].append(row)
+
+    for posting in (posting for row in postings for posting in every_city(row)):
+        if posting.get('location_country') == country and str(posting.get('salary_currency') or '').upper() == currency:
+            by_city[str(posting.get('location_city'))].append(posting)
 
     def by_level(name: str | None) -> dict[str, dict | None]:
         return {level: pay(by_profession[name, level]) for level in VACANCY_LEVELS}

@@ -21,7 +21,7 @@ import { SkeletonLines } from './Skeleton'
 import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
-import { cityName } from '../data/cities'
+import { cityName, vacancyCities } from '../data/cities'
 import { formatNumber } from '../utils/scoring'
 import {
   exportFilename,
@@ -127,7 +127,8 @@ function formatVacancyDate(publishedAt, lang, text) {
 }
 
 function buildLocationTag(job, lang, text, country = 'KZ') {
-  const cityText = job.location_city ? cityName(job.location_city, lang) : ''
+  const cities = vacancyCities(job, lang)
+  const cityText = cities.slice(0, 2).join(', ') + (cities.length > 2 ? ` +${cities.length - 2}` : '')
   const formatText = job.work_format && job.work_format !== 'remote' ? text.formats[job.work_format] : ''
   if (cityText && formatText) return `${cityText} · ${formatText}`
   if (cityText) return cityText

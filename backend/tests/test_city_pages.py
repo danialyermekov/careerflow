@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 
 from api.routes import site, vacancies
-from application.city_pages import CITY_PAGES, MARKET_OF_CITY, city_days, city_overview, resolve_page_city
+from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_days, city_overview, resolve_page_city
 from application.seo_summary import THIN, summary, thin_pages
-from domain.postings import CITY_TABLES
+from domain.postings import CITY_TABLES, distinct_postings
+from ingestion.analytics import compute_breakdown_daily
 
 NOW = datetime(2026, 12, 24, 6, tzinfo=timezone.utc)
 FRONTEND = Path(__file__).resolve().parents[2] / 'frontend/src'
@@ -139,3 +140,26 @@ def test_pages_with_almost_nothing_stay_out_of_the_search_results(client, postin
     sitemap = client.get('/sitemap.xml')
     assert sitemap.headers['content-type'].startswith('application/xml')
     assert re.findall(r'<loc>https://careerflow.live([^<]*)<', sitemap.text) == ['/', '/cities', '/cities/almaty', '/skills/sql']
+
+
+def test_a_job_open_in_two_cities_is_counted_in_both(client, monkeypatch):
+    earlier = NOW - timedelta(hours=1)
+    rows = distinct_postings([posting(1, 'astana', title='DevOps', company='Kaspi', **PAY),
+                              posting(2, 'almaty', title='DevOps', company='Kaspi', published_at=earlier), *(posting(10 + i, 'almaty') for i in range(3))])
+    listed = {row['city']: row['open'] for row in cities_overview(rows, 'KZ')['items']}
+    assert (listed['almaty'], listed['astana'], cities_overview(rows, 'KZ')['total']) == (4, 1, 4)
+    assert city_overview(rows, 'almaty')['open'] == 4 and city_overview(rows, 'almaty')['with_salary'] == 0
+    remote = [posting(1, None, None, title='DevOps', company='Kaspi', is_remote=True, eligible_countries=['KZ']), {**rows[0]['elsewhere'][0]}]
+    assert city_overview(remote, 'almaty')['open'] == 1  # the newest posting of the job names no city
+    counted = {row['value']: row['open_vacancies'] for row in compute_breakdown_daily(rows, NOW.date(), 'KZ', reconstructed=False)
+               if row['dimension'] == 'city' and row['profession'] == ''}
+    assert counted == {'almaty': 4, 'astana': 1}
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: rows)
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    body = client.get('/market/vacancies').json()
+    assert body['total'] == 4 and {row['city']: row['count'] for row in body['cities']} == {'almaty': 4, 'astana': 1}
+    assert [row.get('other_cities') for row in body['items']].count(['almaty']) == 1
+    almaty = client.get('/market/vacancies', params={'city': 'almaty'}).json()
+    assert almaty['total'] == 4 and almaty['items'][-1]['source_id'] == '2'  # the posting of this city, the oldest here
+    assert client.get('/market/vacancies', params={'city': 'almaty', 'has_salary': True}).json()['total'] == 0

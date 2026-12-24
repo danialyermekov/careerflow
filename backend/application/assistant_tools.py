@@ -21,7 +21,7 @@ from application import job_applications
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_country, result_skills
 from application.market_profiles import ProfessionProfile, fit
 from application.vacancy_matches import canonical_skills, match_vacancies
-from domain.postings import COUNTRY_NAMES, effective_work_format, normalize_city, shareable
+from domain.postings import COUNTRY_NAMES, effective_work_format, in_city, normalize_city, shareable
 from core.logging import log_failure
 
 MAX_JOBS = 5
@@ -218,10 +218,7 @@ class AssistantTools:
         rows = self._list_vacancies(profession)
         target_city = (normalize_city(city, self.country) or str(city).strip().lower()) if str(city or '').strip() else None
         if target_city:
-            rows = [
-                row for row in rows
-                if (normalize_city(row.get('location_city'), self.country) or str(row.get('location_city') or '').strip().lower()) == target_city
-            ]
+            rows = in_city(rows, target_city)
         data = match_vacancies(rows, self.known, self.country)
         jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
         response: dict[str, Any] = {
