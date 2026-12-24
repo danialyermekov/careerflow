@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext'
 import { deleteSavedSearch, getSavedSearches, updateSavedSearch } from '../utils/api'
 import { marketText, sourceName } from '../data/marketText'
 import { cityName } from '../data/cities'
+import { skillLabel } from '../data/skillLabels'
 import { professionPath } from '../data/professionPages'
 import { localizedPath } from '../data/seoLocalized'
 import { formatCount } from './MarketChart'
@@ -19,7 +20,7 @@ export function savedSearchHref(search, lang) {
   const query = new URLSearchParams()
   if (russia) query.set('country', 'ru')
   if (!useProfessionRoute && filters.profession) query.set('profession', filters.profession)
-  for (const key of ['place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort']) {
+  for (const key of ['place', 'level', 'city', 'work_format', 'eligibility', 'source', 'skill', 'q', 'exclude', 'sort']) {
     if (filters[key]) query.set(key, String(filters[key]))
   }
   if (filters.has_salary) query.set('has_salary', '1')
@@ -37,6 +38,7 @@ export function formatSearchFilters(filters, { t, lang }) {
   const parts = []
   if (filters?.country === 'RU') parts.push(mp.countries.RU)
   if (filters?.profession) parts.push(t.professions[filters.profession] || filters.profession)
+  if (filters?.skill) parts.push(skillLabel(filters.skill))
   if (filters?.place && mp.places[filters.place]) parts.push(mp.places[filters.place])
   if (filters?.level && mp.levels[filters.level]) parts.push(mp.levels[filters.level])
   if (filters?.city) parts.push(cityName(filters.city, lang))

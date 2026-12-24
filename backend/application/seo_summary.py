@@ -11,6 +11,7 @@ from collections.abc import Iterable
 
 from application.junior_market import junior_market
 from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
+from application.skill_pages import SKILLS_BY_SLUG, skill_overview, skills_overview
 from application.telegram_bot import local_name
 from domain.languages import is_counted_as
 from domain.postings import distinct_postings, is_junior, market_day
@@ -45,9 +46,15 @@ TEXT = {
         'juniors_skills': 'Skills juniors are asked for',
         'profession': 'On {day}, {open} {name} vacancies were open to residents of Kazakhstan; {junior} of them were open to juniors.',
         'profession_skills': 'Skills {name} vacancies ask for',
+        'skills': 'On {day}, {open} IT vacancies were open to residents of Kazakhstan. How many of them ask for each skill:',
+        'skills_line': '{open} open vacancies ({share}%)',
+        'one_skill': 'On {day}, {open} of {total} IT vacancies open to residents of Kazakhstan asked for {name}: {country} in Kazakhstan and {remote} remote; {junior} of them were open to juniors.',
+        'one_skill_professions': 'Who is asked for {name}',
+        'one_skill_with': 'Skills asked for along with {name}',
         'salary': 'Salary: {money}.',
         'names': {'market': 'IT vacancies open to Kazakhstan', 'professions': 'IT professions in Kazakhstan',
-                  'juniors': 'Junior IT vacancies in Kazakhstan', 'profession': '{name} vacancies in Kazakhstan'},
+                  'juniors': 'Junior IT vacancies in Kazakhstan', 'profession': '{name} vacancies in Kazakhstan',
+                  'skills': 'IT skills in vacancies open to Kazakhstan', 'skill': 'vacancies in Kazakhstan that ask for {name}'},
         'dataset': 'Daily count of {name}, with requested skills and stated salaries, from hh.kz, freehire.me, Himalayas and Remote OK.',
     },
     'ru': {
@@ -68,9 +75,15 @@ TEXT = {
         'juniors_skills': 'Какие навыки требуют от джуниоров',
         'profession': 'Вакансий «{name}», открытых для жителей Казахстана на {day}: {open}, из них для джуниоров: {junior}.',
         'profession_skills': 'Какие навыки требуют в вакансиях «{name}»',
+        'skills': 'IT-вакансий, открытых для жителей Казахстана на {day}: {open}. Сколько из них требуют каждый навык:',
+        'skills_line': 'открытых вакансий: {open} ({share}%)',
+        'one_skill': '{name} требуют {open} из {total} IT-вакансий, открытых для жителей Казахстана на {day}: в Казахстане {country}, удалённых {remote}; джуниорам открыто {junior}.',
+        'one_skill_professions': 'У кого просят {name}',
+        'one_skill_with': 'Что просят вместе с {name}',
         'salary': 'Зарплата: {money}.',
         'names': {'market': 'IT-вакансии, доступные из Казахстана', 'professions': 'IT-профессии в Казахстане',
-                  'juniors': 'IT-вакансии для джуниоров в Казахстане', 'profession': '{name}: вакансии в Казахстане'},
+                  'juniors': 'IT-вакансии для джуниоров в Казахстане', 'profession': '{name}: вакансии в Казахстане',
+                  'skills': 'IT-навыки в вакансиях, доступных из Казахстана', 'skill': 'вакансии в Казахстане, где требуют {name}'},
         'dataset': 'Ежедневный подсчёт: {name}, с требуемыми навыками и указанными зарплатами, по данным hh.kz, freehire.me, Himalayas и Remote OK.',
     },
     'kk': {
@@ -91,9 +104,15 @@ TEXT = {
         'juniors_skills': 'Джуниорлардан қандай дағдылар талап етіледі',
         'profession': '{day} Қазақстан тұрғындары үшін «{name}» бойынша {open} бос орын ашық болды; оның {junior} джуниорларға ашық.',
         'profession_skills': '«{name}» бос орындарында қандай дағдылар талап етіледі',
+        'skills': '{day} Қазақстан тұрғындары үшін {open} IT бос орны ашық болды. Әр дағдыны қаншасы талап етеді:',
+        'skills_line': '{open} ашық бос орын ({share}%)',
+        'one_skill': '{day} Қазақстан тұрғындарына ашық {total} IT бос орнының {open} {name} білуді талап етті: Қазақстанда {country}, қашықтан {remote}; оның {junior} джуниорларға ашық.',
+        'one_skill_professions': '{name} кімнен талап етіледі',
+        'one_skill_with': '{name} қатар талап етілетін дағдылар',
         'salary': 'Жалақы: {money}.',
         'names': {'market': 'Қазақстаннан қолжетімді IT бос орындары', 'professions': 'Қазақстандағы IT мамандықтары',
-                  'juniors': 'Қазақстандағы джуниорларға арналған IT бос орындары', 'profession': '{name}: Қазақстандағы бос орындар'},
+                  'juniors': 'Қазақстандағы джуниорларға арналған IT бос орындары', 'profession': '{name}: Қазақстандағы бос орындар',
+                  'skills': 'Қазақстаннан қолжетімді бос орындардағы IT дағдылары', 'skill': 'Қазақстандағы {name} талап етілетін бос орындар'},
         'dataset': 'Күнделікті есеп: {name}, талап етілетін дағдылар мен көрсетілген жалақылар, hh.kz, freehire.me, Himalayas және Remote OK деректері бойынша.',
     },
 }
@@ -194,6 +213,26 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
                 + salary((salary_summary(mine)['groups'] or [None])[0]) + '</p>'
                 + _skill_list(mine, text['profession_skills'].format(name=local), text) + _vacancies(mine, text))
         title = text['names']['profession'].format(name=local)
+    elif base == 'skills':
+        overview = skills_overview(rows)
+        lines = ''.join(f'<li><a href="{prefix}/skills/{item["slug"]}">{html.escape(skill_label(item["skill"]))}</a>: '
+                        + html.escape(text['skills_line'].format(open=count(item['open']), share=round(100 * item['share']))) + '</li>'
+                        for item in overview['items'] if item['open'])
+        body = f'<p>{html.escape(text["skills"].format(day=day, open=count(len(rows))))}</p><ul>{lines}</ul>'
+        title = text['names']['skills']
+    elif base.startswith('skills/') and base.split('/', 1)[1] in SKILLS_BY_SLUG:
+        skill = SKILLS_BY_SLUG[base.split('/', 1)[1]]
+        label, found = skill_label(skill), skill_overview(rows, skill, country)
+        by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
+                                + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])
+        others = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(item["skill"]), share=round(100 * item["share"])))}</li>'
+                         for item in found['with'])
+        body = (f'<p>{html.escape(text["one_skill"].format(day=day, name=label, open=count(found["open"]), total=count(found["total"]), country=count(found["in_country"]), remote=count(found["remote"]), junior=count(found["junior"])))}'
+                + salary((found['groups'] or [None])[0]) + '</p>'
+                + (f'<h2>{html.escape(text["one_skill_professions"].format(name=label))}</h2><ul>{by_profession}</ul>' if by_profession else '')
+                + (f'<h2>{html.escape(text["one_skill_with"].format(name=label))}</h2><ul>{others}</ul>' if others else '')
+                + _vacancies([row for row in rows if skill in (row.get('skills') or ())], text))
+        title = text['names']['skill'].format(name=label)
     else:
         return None
     block = f'<section class="marketSummary" aria-label="{html.escape(text["label"], quote=True)}">{body}</section>'

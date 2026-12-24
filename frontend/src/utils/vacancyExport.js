@@ -1,5 +1,5 @@
 import { cityName } from '../data/cities'
-import { skillLabel } from '../components/VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
 export const EXPORT_PAGE_SIZE = 50

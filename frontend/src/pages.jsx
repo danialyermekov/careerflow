@@ -29,6 +29,7 @@ export const PAGES = {
   market: page(() => import('./pages/MarketPage')),
   juniors: page(() => import('./pages/JuniorsPage')),
   professions: page(() => import('./pages/ProfessionPage')),
+  skills: page(() => import('./pages/SkillPage')),
   learn,
   'learn/python': learn,
   login: page(() => import('./pages/Account'), 'Login'),
@@ -43,7 +44,7 @@ export const PAGES = {
 }
 
 export const preloadPage = name => {
-  const target = PAGES[name.startsWith('professions') ? 'professions' : name]
+  const target = PAGES[name.startsWith('professions') ? 'professions' : name.startsWith('skills') ? 'skills' : name]
   return target ? target.preload() : Promise.resolve()
 }
 export const preloadAllPages = () => Promise.all(Object.values(PAGES).map(item => item.preload()))

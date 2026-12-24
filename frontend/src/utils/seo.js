@@ -2,6 +2,8 @@ import seo from '../data/seo.json'
 import { structuredData } from '../data/structuredData'
 import { initialCountry } from '../data/marketText'
 import { professionFromPage } from '../data/professionPages'
+import { skillFromPage } from '../data/skillPages'
+import { skillLabel } from '../data/skillLabels'
 import { alternates, localizedPath, pageMetadata } from '../data/seoLocalized'
 
 export function updatePageMetadata(page, t, lang, viewTitle) {
@@ -11,12 +13,15 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const privateTitles = { results: t.results.title, form: t.review.start, applications: t.applications.title, login: t.beta.login, account: t.beta.account, notFound: t.beta.notFoundTitle }
   const profession = professionFromPage(page)
   const professionName = profession && (t.professions[profession] || profession)
+  const skill = page.startsWith('skills/') ? skillFromPage(page) : null
   const professionText = t.shell.professionPage
   const title = viewTitle || (page === 'professions/compare' && professionText.compare.title) || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'juniors' && t.shell.juniorsPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
   const localized = publicPage && pageMetadata(path, lang, t)
   const russian = publicPage && initialCountry() === 'RU' && {
     market: t.shell.marketPage.russia.title, juniors: t.shell.juniorsPage.russia.title, professions: professionText.russia.indexTitle,
-    [profession ? page : '']: professionText.russia.title(professionName) }[page]
+    skills: t.shell.skillPage.russia.indexTitle,
+    [profession ? page : '']: professionText.russia.title(professionName),
+    [skill ? page : '']: skill && t.shell.skillPage.russia.title(skillLabel(skill)) }[page]
   document.title = russian ? `${russian} | CareerFlow` : localized ? localized.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, juniors: t.shell.juniorsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
   const description = localized ? localized.description

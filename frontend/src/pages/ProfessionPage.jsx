@@ -4,14 +4,14 @@ import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import MarketVacancyList from '../components/MarketVacancyList'
+import { CountrySwitch, LevelsTable, SalaryCards, useCountry } from '../components/MarketParts'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { skillLabel } from '../components/VacancyMatches'
-import { track } from '../utils/usage'
+import { skillLabel } from '../data/skillLabels'
 import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
 import { LANGUAGE_NAMES, LANGUAGE_PROFESSIONS, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
-import { MARKET_COUNTRIES, countryParam, initialCountry, marketText as textFor, profileRoute, setCountryInAddress } from '../data/marketText'
+import { countryParam, marketText as textFor, profileRoute } from '../data/marketText'
 import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -47,16 +47,6 @@ function readCompareSlugs() {
 }
 
 // The market of the page, kept in the address (?country=ru) and in the links between the profession pages.
-function useCountry() {
-  const [country, setState] = useState(initialCountry)
-  const setCountry = value => {
-    setCountryInAddress(value)
-    setState(value)
-    track('market_filtered', 'professions', `country:${value}`)
-  }
-  return [country, setCountry, href => (country === 'KZ' ? href : `${href}${href.includes('?') ? '&' : '?'}country=${country.toLowerCase()}`)]
-}
-
 // The professions of the summary, then its languages: only those with enough vacancies are there.
 const overviewRows = data => [...data.items, ...(data.languages || [])]
 const offeredLanguages = overview => overview.status === 'done' ? (overview.data.languages || []).map(row => row.profession) : LANGUAGE_NAMES
@@ -65,44 +55,8 @@ const languageProfessions = (t, text) => LANGUAGE_PROFESSIONS.map(name => `«${t
 
 const pageText = (t, country) => (country === 'RU' ? { ...t.shell.professionPage, ...t.shell.professionPage.russia } : t.shell.professionPage)
 
-function CountrySwitch({ country, onChange }) {
-  const { t } = useApp()
-  const text = t.shell.marketPage
-  return <div className={styles.controls}><div className={styles.filter}><span>{text.countryLabel}</span>
-    <div className={styles.periods} role="group" aria-label={text.countryLabel}>
-      {MARKET_COUNTRIES.map(code => <button key={code} type="button" aria-pressed={country === code}
-        onClick={() => onChange(code)}>{text.countries[code]}</button>)}
-    </div></div></div>
-}
-
-// Every level: how many vacancies are open to it and what they pay, in the market's own currency when enough of them state it.
-function Levels({ profession, country, levels, withCountry }) {
-  const { t, lang, link } = useApp()
-  const text = t.shell.professionPage
-  const names = t.shell.marketPage.levels
-  const currency = country === 'RU' ? 'RUB' : 'KZT'
-  if (!levels?.some(row => row.open > 0)) return null
-  return <section className={styles.card} aria-labelledby="profession-levels">
-    <h2 id="profession-levels">{text.levelsTitle}</h2>
-    <div className={styles.tableWrap}><table className={styles.table}>
-      <thead><tr><th scope="col">{t.shell.marketPage.level}</th><th scope="col">{t.shell.marketPage.columns.open}</th><th scope="col">{text.levelsSalary}</th></tr></thead>
-      <tbody>{levels.map(row => {
-        const salary = row.groups.find(group => group.currency === currency) || row.groups[0]
-        return <tr key={row.level}>
-          <th scope="row">{row.open > 0
-            ? <a className={styles.rowLink} href={withCountry(link(`/market?${new URLSearchParams({ profession, level: row.level })}`))}>{names[row.level]}</a>
-            : names[row.level]}</th>
-          <td>{formatCount(row.open, lang)}</td>
-          <td>{salary ? <>{money(salary.median, salary.currency, lang)} <span className={own.sample}>{text.levelsSample(formatCount(salary.count, lang), salary.count)}</span></> : '—'}</td>
-        </tr>
-      })}</tbody>
-    </table></div>
-    <p className={styles.muted}>{text.levelsNote}</p>
-  </section>
-}
-
 function Salaries({ profession, country, withCountry }) {
-  const { t, lang } = useApp()
+  const { t, link } = useApp()
   const text = t.shell.professionPage
   const salaries = useMarketSalaries(profession, country)
   const data = salaries.status === 'done' ? salaries.data : null
@@ -110,17 +64,9 @@ function Salaries({ profession, country, withCountry }) {
     <h2 id="profession-salaries">{text.salaryTitle}</h2>
     {salaries.status === 'loading' && <SkeletonLines lines={2} label={t.shell.loading} />}
     {salaries.status === 'error' && <p className={styles.muted} role="alert">{text.salaryError}</p>}
-    {data && !data.groups.length && <p className={styles.muted}>{text.salaryNone}</p>}
-    {data && data.groups.length > 0 && <div className={own.salaryGrid}>
-      {data.groups.map(group => <div key={group.currency} className={own.salary}>
-        <p className={own.median}>{money(group.median, group.currency, lang)} <span>{text.salaryPerMonth}, {text.salaryMedian}</span></p>
-        <p>{text.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-        <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang))}</p>
-      </div>)}
-    </div>}
-    {data && data.groups.length > 0 && <p className={styles.muted}>{text.salaryNote}</p>}
+    {data && <SalaryCards data={data} />}
   </section>
-  {data && <Levels profession={profession} country={country} levels={data.levels} withCountry={withCountry} />}</>
+  {data && <LevelsTable levels={data.levels} country={country} href={level => withCountry(link(`/market?${new URLSearchParams({ profession, level })}`))} />}</>
 }
 
 // All professions with links to their pages, enriched with cached market summary (open now, median salary, junior share, top 3 skills).

@@ -117,11 +117,28 @@ def test_a_saved_search_of_the_account_opens_its_market(page, server):
 
 def test_a_level_of_a_profession_opens_its_vacancies(page):
     page.goto('/ru/professions/data-analyst')
-    row = page.locator('[aria-labelledby=profession-levels] tbody tr').filter(has=page.get_by_role('link', name='Middle'))
+    row = page.locator('[aria-labelledby=market-levels] tbody tr').filter(has=page.get_by_role('link', name='Middle'))
     count = row.locator('td').first.inner_text()
     row.get_by_role('link').click()
     expect(page.get_by_label('Уровень')).to_have_value('middle')
     expect(page.locator('dd').first).to_have_text(count)
+
+
+def test_a_skill_leads_from_the_market_to_its_vacancies(page):
+    page.goto('/ru/market')
+    page.locator('[aria-labelledby=market-skills] tbody').get_by_role('link', name='SQL', exact=True).click()
+    page.wait_for_url(re.compile(r'/ru/skills/sql$'))
+    expect(page.get_by_role('heading', level=1)).to_contain_text('SQL')
+    count = page.locator('dd').first
+    expect(count).to_be_visible()
+    asked = int(re.sub(r'\D', '', count.inner_text()))
+    assert asked > 0
+    level = page.locator('[aria-labelledby=market-levels]').get_by_role('link', name='Middle')
+    with page.expect_response(re.compile(r'/market/vacancies\?(?=.*skill=sql)(?=.*level=middle)')) as listing:
+        level.click()
+    assert 0 < listing.value.json()['total'] <= asked
+    assert all('sql' in row['skills'] for row in listing.value.json()['items'] if len(row['skills']) < 6)
+    expect(page.locator('[aria-labelledby=market-vacancies]').get_by_role('button', name=re.compile('SQL'))).to_be_visible()
 
 
 def test_a_strangers_script_in_a_page_does_not_run(browser, server):
@@ -221,7 +238,7 @@ def test_the_exported_file_has_every_vacancy_of_the_filter(page):
     assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
 
 
-PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'learn', 'about', 'feedback')
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'learn', 'about', 'feedback')
 
 
 @pytest.mark.parametrize('path', PAGES)

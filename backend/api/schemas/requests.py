@@ -44,6 +44,7 @@ class MarketVacancyFilters(BaseModel):
     has_salary: bool = False
     min_salary: Optional[int] = Field(default=None, ge=1, le=100_000_000)
     source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
+    skill: Optional[str] = Field(default=None, max_length=60)
     sort: Optional[Literal['newest', 'salary', 'fit']] = None
     # The market: Kazakhstan's (default) or Russia's. Saved searches keep it among their filters.
     country: Market = 'KZ'

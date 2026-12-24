@@ -4,7 +4,7 @@ import { getWeeklySummary } from '../utils/api'
 import { formatNumber } from '../utils/scoring'
 import { ErrorState } from './DataState'
 import { SkeletonLines } from './Skeleton'
-import { skillLabel } from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 
 const TEXT = {
   en: {

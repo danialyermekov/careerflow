@@ -15,11 +15,13 @@ from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_names import resolve_profession
 from application.profession_pages import languages_overview, professions_overview, salaries_by_level, salary_summary
+from application.skill_pages import resolve_skill, skill_overview, skills_overview
 from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
 from domain.postings import MARKETS as MARKET_CODES, day_start, eligibility_values, market_day
 from infrastructure import account_store, database, market_store
+from ingestion.classify import SKILL_PATTERNS
 from ingestion.history import places_by_day
 
 router = APIRouter()
@@ -144,6 +146,21 @@ def required_profession(profession: str = Query(..., min_length=1, max_length=10
     return name
 
 
+def market_skill(skill: str | None = Query(None, min_length=1, max_length=60,
+                                           description='A skill: its name, slug or synonym, in any case.')) -> str | None:
+    name = resolve_skill(skill) if skill else None
+    if skill and name is None:
+        raise HTTPException(404, f'Unknown skill: {skill}')
+    return name
+
+
+def required_skill(skill: str = Query(..., min_length=1, max_length=60)) -> str:
+    name = market_skill(skill)
+    if name is None:
+        raise HTTPException(422, 'Give a skill.')
+    return name
+
+
 def market_country(country: str = Query(COUNTRY, pattern=r'^(?i:kz|ru)$',
                                         description="The market: Kazakhstan's (KZ, default) or Russia's (RU).")) -> str:
     return country.upper()
@@ -246,6 +263,7 @@ def market_postings(profession: str | None = Depends(market_profession),
                     has_salary: bool = False,
                     min_salary: int | None = Query(None, ge=1, le=100_000_000),
                     source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
+                    skill: str | None = Depends(market_skill),
                     sort: VacancySort = 'newest',
                     new_since: datetime | None = Query(None),
                     offset: int = Query(0, ge=0, le=10000), limit: int = Query(20, ge=1, le=50),
@@ -263,7 +281,7 @@ def market_postings(profession: str | None = Depends(market_profession),
             q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since,
+            exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since, skill=skill,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market vacancies', error)
@@ -284,7 +302,7 @@ def market_postings_match(request: MarketVacancyMatchRequest):
             eligibility_filter=request.eligibility, fresh_days=request.fresh_days,
             exclude=request.exclude, min_salary=request.min_salary,
             sort=request.sort, missing_max=request.missing_max, new_since=request.new_since,
-            unlocked_by=tried if request.unlocked_by else None,
+            unlocked_by=tried if request.unlocked_by else None, skill=request.skill,
         )
         return {**matched, 'unrecognized_skills': unrecognized_skills(request.skills)}
     except (SQLAlchemyError, RuntimeError) as error:
@@ -301,6 +319,7 @@ def market_companies(
     work_format: WorkFormatFilter | None = None,
     source: Literal['hh', 'freehire', 'himalayas', 'remoteok'] | None = None,
     eligibility: EligibilityFilter | None = None,
+    skill: str | None = Depends(market_skill),
     limit: int = Query(20, ge=1, le=50),
     country: str = Depends(market_country),
 ):
@@ -310,11 +329,11 @@ def market_companies(
         items = _postings(country).companies(
             profession=profession, place=place, level=level,
             city=city, work_format=work_format, source=source,
-            eligibility_filter=eligibility, limit=limit,
+            eligibility_filter=eligibility, limit=limit, skill=skill,
         )
         total = _postings(country).get(
             profession, place, level, 0, 1, city=city, work_format=work_format, source=source,
-            eligibility_filter=eligibility,
+            eligibility_filter=eligibility, skill=skill,
         )['total']
         return {'country': country, 'total': total, 'items': items}
     except (SQLAlchemyError, RuntimeError) as error:
@@ -333,6 +352,37 @@ def market_professions(country: str = Depends(market_country)):
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market professions', error)
         raise HTTPException(503, 'Professions data is unavailable right now.') from None
+
+
+@router.get('/market/skills')
+def market_skills(country: str = Depends(market_country)):
+    """The skills with a page of their own on the site and how many open postings ask for each."""
+    try:
+        return {'country': country, 'updated': _postings(country).updated(None),
+                **_postings(country).cached_view('skills', skills_overview)}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market skills', error)
+        raise HTTPException(503, 'Skills data is unavailable right now.') from None
+
+
+@router.get('/market/skill')
+def market_skill_page(name: str = Depends(required_skill), country: str = Depends(market_country)):
+    """One skill on the market: the open postings that ask for it by profession, level and salary, the skills asked for along
+    with it, and its daily count over 30 days."""
+    try:
+        postings = _postings(country)
+        overview = postings.cached_view(('skill', name), lambda rows: skill_overview(rows, name, country))
+        # All skills at once: one kept answer serves every skill's page.
+        history = _history(country).skills_history(None, 30, skills_filter=tuple(sorted(SKILL_PATTERNS)))
+        days = next((row for row in history['skills'] if row['skill'] == name), None)
+        return {'country': country, 'updated': postings.updated(None), **overview, 'history': None if days is None else {
+            'counted_since': history['counted_since'], 'compared_from': history['compared_from'], 'change': days['change'],
+            'notes': history['notes'],
+            'series': [{'day': day, 'open': count, 'share': share, 'reconstructed': rebuilt} for day, count, share, rebuilt
+                       in zip(history['dates'], days['series'], days['shares'], history['reconstructed'], strict=True)]}}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market skill', error)
+        raise HTTPException(503, 'Skill data is unavailable right now.') from None
 
 
 @router.get('/market/juniors')

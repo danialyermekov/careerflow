@@ -12,6 +12,7 @@ from threading import Lock, Thread
 from typing import TypeVar
 
 from application.market_history import segment
+from application.skill_pages import resolve_skill
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
 from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
@@ -222,6 +223,7 @@ class MarketVacancies:
         exclude: str | None = None,
         min_salary: int | None = None,
         company: str | None = None,
+        skill: str | None = None,
     ) -> list[dict]:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
         query = (q or '').strip().lower()
@@ -236,6 +238,9 @@ class MarketVacancies:
                 if company_q in (row.get('company') or '').lower()
                 or (target_key and company_group_key(row.get('company')) == target_key)
             ]
+        if skill:
+            asked = resolve_skill(skill)
+            rows = [row for row in rows if asked in (row.get('skills') or ())]
         if has_salary:
             rows = [row for row in rows if _states_salary(row)]
         if source:
@@ -277,15 +282,16 @@ class MarketVacancies:
         source: str | None = None,
         eligibility_filter: str | None = None,
         limit: int = 20,
+        skill: str | None = None,
     ) -> list[dict]:
         """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills and sources."""
         def build(_: list[dict]) -> list[dict]:
             return aggregate_companies(self._filtered(
                 profession, place, level,
-                city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter,
+                city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter, skill=skill,
             ), limit=limit)
 
-        key = ('companies', profession, place, level, city, work_format, source, eligibility_filter, limit)
+        key = ('companies', profession, place, level, city, work_format, source, eligibility_filter, limit, skill)
         return self.cached_view(key, build)
 
     def count_saved_search(self, filters: dict, since: datetime | None = None) -> tuple[int, int]:
@@ -307,6 +313,7 @@ class MarketVacancies:
             fresh_days=filters.get('fresh_days'),
             exclude=filters.get('exclude'),
             min_salary=filters.get('min_salary'),
+            skill=filters.get('skill'),
         )
         if since is None:
             return len(rows), 0
@@ -334,13 +341,14 @@ class MarketVacancies:
         sort: str = 'newest',
         new_since: datetime | None = None,
         company: str | None = None,
+        skill: str | None = None,
     ) -> dict:
         def build(_: list[dict] | None = None) -> dict:
             return self._list(
                 profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source, city=city,
                 work_format=work_format, published_after=published_after, eligibility_filter=eligibility_filter,
                 fresh_days=fresh_days, exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since,
-                company=company)
+                company=company, skill=skill)
 
         # The first page of a list picked with the page's menus is the same for everyone. Typed words are rarely
         # repeated, and dates make the answer depend on the hour. A view needs the whole market in memory; before it is
@@ -348,7 +356,7 @@ class MarketVacancies:
         if None not in self._cache or offset or q or company or exclude or min_salary is not None or fresh_days is not None or published_after or new_since:
             return build()
         return self.cached_view(('list', profession, place, level, limit, has_salary, source, city, work_format,
-                                 eligibility_filter, sort), build)
+                                 eligibility_filter, sort, skill), build)
 
     def _list(self, profession: Names, place: str | None, level: str | None, offset: int, limit: int, *,
               has_salary: bool, city: str | None, sort: str, new_since: datetime | None, **filters) -> dict:
@@ -392,6 +400,7 @@ class MarketVacancies:
         new_since: datetime | None = None,
         company: str | None = None,
         unlocked_by: set[str] | None = None,
+        skill: str | None = None,
     ) -> dict:
         """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
         `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
@@ -399,7 +408,7 @@ class MarketVacancies:
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company,
+            exclude=exclude, min_salary=min_salary, company=company, skill=skill,
         )
         known = canonical_skills(skills)
         # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.
@@ -469,7 +478,7 @@ class MarketVacancies:
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company,
+            exclude=exclude, min_salary=min_salary, company=company, skill=skill,
         )
         items = []
         for row, _, _, matchable in page:

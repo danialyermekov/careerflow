@@ -14,6 +14,7 @@ import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PROFESSION_PAGES } from './data/professionPages'
+import { SKILL_ROUTES } from './data/skillPages'
 import { pageName, track } from './utils/usage'
 import { CLI_RETURN_KEY } from './utils/authReturn'
 import Footer from './components/Footer'
@@ -22,7 +23,7 @@ import { focusMain, focusPage } from './utils/pageFocus'
 import { COUNTRY_EVENT } from './data/marketText'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES, 'skills', ...SKILL_ROUTES]
 const resolvePathPage = pathname => {
   const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
@@ -42,7 +43,7 @@ export const firstPage = () => {
 }
 // Loaded while the visitor reads this page: what the main button leads to.
 const NEXT_PAGE = { hero: 'form', form: 'results' }
-const { hero: Hero, form: Form, results: Results, market: MarketPage, juniors: JuniorsPage, professions: ProfessionPage, learn: LearnPage,
+const { hero: Hero, form: Form, results: Results, market: MarketPage, juniors: JuniorsPage, professions: ProfessionPage, skills: SkillPage, learn: LearnPage,
   login: Login, account: Account, applications: Applications, cli: CliLogin, about: About, changelog: Changelog,
   roadmap: ProductRoadmap, feedback: FeedbackPage, contact: PublicPage } = PAGES
 
@@ -265,6 +266,7 @@ function AppInner() {
       {page === 'market' && <MarketPage />}
       {page === 'juniors' && <JuniorsPage />}
       {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} />}
+      {(page === 'skills' || page.startsWith('skills/')) && <SkillPage page={page} />}
       {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}
       {page === 'cli' && <CliLogin />}

@@ -398,7 +398,7 @@ def saved_search_url(search: dict, lang: str, origin: str, since: datetime | Non
         query['country'] = str(filters['country']).lower()
     if filters.get('profession'):
         query['profession'] = str(filters['profession'])
-    for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort'):
+    for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'skill', 'q', 'exclude', 'sort'):
         if filters.get(key):
             query[key] = str(filters[key])
     if filters.get('has_salary'):

@@ -28,7 +28,7 @@ const FILES = {
   '/': 'Hero', '/about': 'About', '/feedback': 'FeedbackPage', '/changelog': 'Changelog', '/roadmap': 'ProductRoadmap',
   '/market': 'MarketPage', '/juniors': 'JuniorsPage', '/learn': 'LearnPage', '/learn/python': 'LearnPage',
 }
-const pageFile = route => FILES[route] || (/^\/professions(\/|$)/.test(route) ? 'ProfessionPage' : 'PublicPage')
+const pageFile = route => FILES[route] || (/^\/professions(\/|$)/.test(route) ? 'ProfessionPage' : /^\/skills(\/|$)/.test(route) ? 'SkillPage' : 'PublicPage')
 const components = {}
 for (const route of Object.keys(seo.pages)) components[route] = await load(`pages/${pageFile(route)}.jsx`)
 

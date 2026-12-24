@@ -63,7 +63,7 @@ test('shows every level with its vacancies, its salary in the currency of the ma
     level('junior', 12), level('junior-1-3', 30, [usd, { currency: 'KZT', count: 5, median: 450000, p25: 1, p75: 2 }]), level('middle', 7, [usd]), level('senior', 0), level('lead', 1)] })
   await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
   const text = translations.ru.shell
-  const rows = [...container.querySelectorAll('[aria-labelledby="profession-levels"] tbody tr')]
+  const rows = [...container.querySelectorAll('[aria-labelledby="market-levels"] tbody tr')]
   expect(rows.map(row => row.querySelector('th').textContent)).toEqual(['junior', 'junior-1-3', 'middle', 'senior', 'lead'].map(name => text.marketPage.levels[name]))
   expect(rows.map(row => row.querySelector('a')?.getAttribute('href'))).toEqual(
     ['junior', 'junior-1-3', 'middle', undefined, 'lead'].map(name => name && `/ru/market?profession=Data+Analyst&level=${name}`))
