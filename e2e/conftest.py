@@ -93,7 +93,8 @@ SEED = """
 import json, sys
 from datetime import datetime
 import sqlalchemy as sa
-from infrastructure.database import get_connection, vacancies
+from infrastructure.database import get_connection
+from infrastructure.tables import vacancies
 from ingestion import analytics, history
 data = json.load(sys.stdin)
 now = datetime.fromisoformat(data['now'])

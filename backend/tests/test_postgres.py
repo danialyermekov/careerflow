@@ -5,7 +5,7 @@ import os
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
-from infrastructure import database
+from infrastructure import database, tables
 import main
 from test_public_beta import test_full_user_isolation_and_ownership as isolation_scenario, A, B
 from test_public_feedback import test_publication_requires_consent_moderation_and_verified_origin as publication_scenario
@@ -21,7 +21,7 @@ def test_postgres_user_isolation_and_atomicity(monkeypatch, mocked_services):
         try:
             raw.execute(sa.schema.CreateSchema(schema))
             conn = raw.execution_options(schema_translate_map={'careerflow': schema})
-            database.metadata.create_all(conn)
+            tables.metadata.create_all(conn)
             class TransactionalEngine:
                 @contextmanager
                 def begin(self):

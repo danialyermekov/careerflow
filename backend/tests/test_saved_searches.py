@@ -5,7 +5,7 @@ import pytest
 from api.auth import require_user
 from api.routes import vacancies as vacancy_routes
 from ingestion.telegram_reminders import send_saved_search_alerts
-from infrastructure import database
+from infrastructure import account_store, database
 import main
 
 NOW = datetime(2026, 12, 18, 8, 0, tzinfo=timezone.utc)
@@ -38,8 +38,8 @@ def _posting(title, first_seen_offset_hours=0, **extra):
 
 @pytest.fixture
 def isolated_searches(client, monkeypatch):
-    database.ensure_user(USER_A)
-    database.ensure_user(USER_B)
+    account_store.ensure_user(USER_A)
+    account_store.ensure_user(USER_B)
     postings = [
         _posting('Old Almaty Analyst', first_seen_offset_hours=48),
         _posting('Fresh Almaty Analyst', first_seen_offset_hours=1),

@@ -16,7 +16,7 @@ from application.profession_pages import PROFESSIONS_BY_SLUG
 from application.usage import daily_ip_visitor
 from core.settings import get_settings
 from domain.postings import market_day
-from infrastructure import database
+from infrastructure import content_store, database, tables
 
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 ENGLISH_PAGES = {
@@ -90,14 +90,14 @@ async def health_head():
 @health_router.get('/ready', response_model=StatusResponse)
 def ready():
     with database.get_connection() as conn:
-        conn.execute(database.users.select().limit(0))
-        conn.execute(database.feedback.select().limit(0))
-        conn.execute(database.feedback_votes.select().limit(0))
+        conn.execute(tables.users.select().limit(0))
+        conn.execute(tables.feedback.select().limit(0))
+        conn.execute(tables.feedback_votes.select().limit(0))
         if ai_trial.settings()[0]:
-            for table in (database.ai_trial_usage, database.ai_trial_budget, database.ai_trial_ip):
+            for table in (tables.ai_trial_usage, tables.ai_trial_budget, tables.ai_trial_ip):
                 conn.execute(table.select().limit(0))
         if get_settings().telegram_bot_token.get_secret_value():
-            conn.execute(database.telegram_subscriptions.select().limit(0))
+            conn.execute(tables.telegram_subscriptions.select().limit(0))
     if not auth.SUPABASE_URL or not auth.SUPABASE_PUBLISHABLE_KEY:
         raise HTTPException(503, 'Authentication is not configured.')
     return {'status': 'ready'}
@@ -183,9 +183,9 @@ def serve_og_image(slug: str, request: Request):
     page = slug.removeprefix('ru-').removeprefix('kk-')
     if page not in OG_PAGES or slug not in {page, f'ru-{page}', f'kk-{page}'}:
         raise HTTPException(404, 'Preview image not found.')
-    png = database.get_og_image(slug)
+    png = content_store.get_og_image(slug)
     if png is None and slug != page:
-        png = database.get_og_image(page)
+        png = content_store.get_og_image(page)
     if png is not None:
         return Response(content=b'' if request.method == 'HEAD' else png, media_type='image/png',
                         headers={'Cache-Control': 'public, max-age=3600', 'Content-Length': str(len(png))})

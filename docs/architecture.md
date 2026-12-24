@@ -17,7 +17,7 @@ One FastAPI process serves the API and the built React app from the same origin.
 | `api/` | Routes, request and response models, identity, error envelopes | `application`, `infrastructure`, `core` |
 | `application/` | Use cases: ranking, market views, profession pages, learning plans, applications, Telegram bot, MCP tools | `domain`, `infrastructure`, `core` |
 | `domain/` | Rules without I/O: ranking weights, skill names and synonyms, cities and levels, chat topics | the standard library |
-| `infrastructure/` | Tables and queries (`database.py`), guest sessions, model providers, resume parsing, artifact loading | `core`, `domain`, the skill patterns of `ingestion/classify.py` |
+| `infrastructure/` | Tables (`tables.py`), queries (`*_store.py`), guest sessions, model providers, resume parsing, artifact loading | `core`, `domain`, the skill patterns of `ingestion/classify.py` |
 | `ingestion/` | Collectors, the rules that classify a posting, daily snapshots, courses, digest and link cards | `domain`, `infrastructure`, `application` |
 | `core/` | Settings, request limits, logging, public errors | nothing above it |
 

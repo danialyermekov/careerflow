@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from api import auth
-from infrastructure import database
+from infrastructure import account_store, database, tables
 
 USER_ID = '11111111-1111-4111-8111-111111111111'
 
@@ -118,7 +118,7 @@ def test_is_deleting_is_checked_on_every_request_even_on_cache_hit(client, monke
     assert transport.get.call_count == 1
 
     # Mark account as deleting; next request hits token cache but MUST still be blocked with 403
-    database.begin_account_deletion(USER_ID)
+    account_store.begin_account_deletion(USER_ID)
     resp2 = client.get('/recommendation/history', headers={'Authorization': 'Bearer cached-tok'})
     assert resp2.status_code == 403
     assert transport.get.call_count == 1
@@ -138,6 +138,6 @@ def test_a_known_user_is_read_but_not_written_again(client, isolated_db, monkeyp
     assert len(statements) == 2, statements
     assert not any(statement.startswith('INSERT') for statement in statements)  # the user, the list
     # A new name is stored.
-    database.ensure_user({'id': USER_ID, 'display_name': 'Renamed'})
+    account_store.ensure_user({'id': USER_ID, 'display_name': 'Renamed'})
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(database.users.c.display_name)) == 'Renamed'
+        assert conn.scalar(sa.select(tables.users.c.display_name)) == 'Renamed'

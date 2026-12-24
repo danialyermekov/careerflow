@@ -16,7 +16,7 @@ from application.mcp_catalog import SERVER_INSTRUCTIONS, TOOL_NAMES
 from application.mcp_tools import TOOLS
 from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
 from core import security
-from infrastructure import database
+from infrastructure import community_store, database, market_store, tables
 
 
 class _InlineExecutor:
@@ -116,28 +116,28 @@ def mcp_market_data(isolated_db, monkeypatch):
     })
 
     with isolated_db.begin() as conn:
-        conn.execute(sa.insert(database.vacancy_daily), daily_rows)
-        conn.execute(sa.insert(database.vacancies), vac_rows)
+        conn.execute(sa.insert(tables.vacancy_daily), daily_rows)
+        conn.execute(sa.insert(tables.vacancies), vac_rows)
 
     history = MarketHistory(
-        lambda profession, since: database.list_market('KZ', profession, since),
+        lambda profession, since: market_store.list_market('KZ', profession, since),
         lambda: today,
-        load_postings=lambda since: database.list_market_postings('KZ', since),
+        load_postings=lambda since: market_store.list_market_postings('KZ', since),
         country='KZ',
     )
     postings = MarketVacancies(
-        lambda profession: database.list_recent_vacancies(profession, 'KZ', now - timedelta(days=30)),
+        lambda profession: market_store.list_recent_vacancies(profession, 'KZ', now - timedelta(days=30)),
         'KZ',
         now=lambda: now,
     )
     analytics = MarketAnalytics(
         'KZ',
         today=lambda: today,
-        load_salary_daily=lambda prof, lvl, since, cur: database.list_salary_daily('KZ', prof, lvl, since, cur),
-        load_breakdown_daily=lambda dim, prof, since: database.list_market_breakdown_daily('KZ', dim, prof, since),
-        load_metrics_daily=lambda prof, since: database.list_profession_metrics_daily('KZ', prof, since),
-        load_company_weekly=lambda since_week: database.list_company_weekly('KZ', since_week),
-        load_postings=lambda: database.list_analytics_postings('KZ'),
+        load_salary_daily=lambda prof, lvl, since, cur: market_store.list_salary_daily('KZ', prof, lvl, since, cur),
+        load_breakdown_daily=lambda dim, prof, since: market_store.list_market_breakdown_daily('KZ', dim, prof, since),
+        load_metrics_daily=lambda prof, since: market_store.list_profession_metrics_daily('KZ', prof, since),
+        load_company_weekly=lambda since_week: market_store.list_company_weekly('KZ', since_week),
+        load_postings=lambda: market_store.list_analytics_postings('KZ'),
     )
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
     monkeypatch.setattr(vacancy_routes, 'market_vacancies', postings)
@@ -321,7 +321,7 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
 
 
 def test_mcp_rate_limit_and_anonymized_metrics(client, isolated_db, mcp_market_data, monkeypatch):
-    tracker = usage.Tracker(database.insert_usage_events, database.now, executor=_InlineExecutor())  # type: ignore[arg-type]
+    tracker = usage.Tracker(community_store.insert_usage_events, database.now, executor=_InlineExecutor())  # type: ignore[arg-type]
     monkeypatch.setattr(usage_routes, 'tracker', tracker)
 
     # Non-local request records mcp_tool event with daily hashed IP (never raw IP)
@@ -340,7 +340,7 @@ def test_mcp_rate_limit_and_anonymized_metrics(client, isolated_db, mcp_market_d
     )
     assert cli_res.status_code == 200
 
-    rows = database.list_usage_events(database.now() - timedelta(minutes=5))
+    rows = community_store.list_usage_events(database.now() - timedelta(minutes=5))
     events = {(r['name'], r['page'], r['detail']) for r in rows}
     assert ('mcp_tool', 'mcp', 'market_overview') in events
     assert ('cli_market', 'market', 'careerflow-cli/0.5.2') in events
@@ -391,11 +391,11 @@ def test_mcp_compare_cities_cross_country(client, isolated_db, mcp_market_data, 
         for i in range(2)
     ]
     with isolated_db.begin() as conn:
-        conn.execute(sa.insert(database.vacancies), ru_rows)
+        conn.execute(sa.insert(tables.vacancies), ru_rows)
 
     orig_postings = vacancy_routes._postings
     ru_postings = MarketVacancies(
-        lambda profession: database.list_recent_vacancies(profession, 'RU', now - timedelta(days=30)),
+        lambda profession: market_store.list_recent_vacancies(profession, 'RU', now - timedelta(days=30)),
         'RU',
         now=lambda: now,
     )

@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 import sqlalchemy as sa
 
 from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
-from infrastructure import database
+from infrastructure import database, market_store, tables
 from ingestion import history
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
@@ -53,13 +53,13 @@ def test_queries_leave_out_stale_postings_and_reposts(isolated_db):
             row('stale', company='Evergreen', published=now - timedelta(days=200), first_seen_at=now, last_seen_at=now),
             row('other', company='Beta', first_seen_at=now, last_seen_at=now)]
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), rows)
+        connection.execute(sa.insert(tables.vacancies), rows)
 
     since = now - timedelta(days=30)
-    listed = database.list_recent_vacancies('Data Analyst', 'KZ', since)
+    listed = market_store.list_recent_vacancies('Data Analyst', 'KZ', since)
     assert sorted(item['source_id'] for item in listed) == ['fresh', 'other']
-    assert database.list_vacancy_skills('KZ', since) == [{'profession': 'Data Analyst', 'skills': ['sql']}] * 2
-    _, _, snapshot = database.list_market('KZ', None, now.date() - timedelta(days=7))
+    assert market_store.list_vacancy_skills('KZ', since) == [{'profession': 'Data Analyst', 'skills': ['sql']}] * 2
+    _, _, snapshot = market_store.list_market('KZ', None, now.date() - timedelta(days=7))
     assert snapshot['open'] == 2
 
 
@@ -67,18 +67,18 @@ def test_rebuild_recounts_stored_days(isolated_db):
     now = database.now()
     yesterday = market_day(now) - timedelta(days=1)
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), [
+        connection.execute(sa.insert(tables.vacancies), [
             row('a', published=now - timedelta(days=2), first_seen_at=now - timedelta(days=1), last_seen_at=now),
             row('b', company='Evergreen', published=now - timedelta(days=300),
                 first_seen_at=now - timedelta(days=1), last_seen_at=now)])
-        connection.execute(sa.insert(database.vacancy_daily), {
+        connection.execute(sa.insert(tables.vacancy_daily), {
             'day': yesterday, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
             'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False})
 
     def stored():
         with isolated_db.connect() as connection:
-            return connection.scalar(sa.select(database.vacancy_daily.c.open_vacancies).where(
-                database.vacancy_daily.c.day == yesterday, database.vacancy_daily.c.skill == ''))
+            return connection.scalar(sa.select(tables.vacancy_daily.c.open_vacancies).where(
+                tables.vacancy_daily.c.day == yesterday, tables.vacancy_daily.c.skill == ''))
 
     with isolated_db.begin() as connection:
         history.record(connection, ['KZ'], now)
@@ -98,12 +98,12 @@ def test_every_count_uses_the_postings_open_on_the_latest_day(isolated_db):
             row('old copy', company='Beta', published=now - timedelta(days=1), first_seen_at=yesterday, last_seen_at=yesterday),
             row('beta', company='Beta', published=now - timedelta(days=4), first_seen_at=yesterday, last_seen_at=now)]
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), rows)
+        connection.execute(sa.insert(tables.vacancies), rows)
     since = now - timedelta(days=30)
-    listed = sorted(item['source_id'] for item in database.list_recent_vacancies(None, 'KZ', since))
+    listed = sorted(item['source_id'] for item in market_store.list_recent_vacancies(None, 'KZ', since))
     assert listed == ['beta', 'today']
-    assert len(database.list_vacancy_skills('KZ', since)) == 2
-    _, _, snapshot = database.list_market('KZ', 'Data Analyst', market_day(now) - timedelta(days=7))
+    assert len(market_store.list_vacancy_skills('KZ', since)) == 2
+    _, _, snapshot = market_store.list_market('KZ', 'Data Analyst', market_day(now) - timedelta(days=7))
     assert snapshot['open'] == 2
     counts = history.daily_counts([dict(item) for item in rows], market_day(now))
     assert counts[('Data Analyst', history.TOTAL)][0] == 2

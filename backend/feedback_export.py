@@ -3,7 +3,8 @@ import argparse
 import csv
 from pathlib import Path
 import sqlalchemy as sa
-from infrastructure.database import feedback, get_connection
+from infrastructure.database import get_connection
+from infrastructure.tables import feedback
 
 def export_feedback(path: Path):
     # Exclusive creation avoids overwriting an existing review/export.

@@ -1,6 +1,7 @@
 from alembic import context
 import sqlalchemy as sa
-from infrastructure.database import get_engine, metadata
+from infrastructure.database import get_engine
+from infrastructure.tables import metadata
 
 def configure(connection=None):
     context.configure(connection=connection, dialect_name='postgresql', target_metadata=metadata,

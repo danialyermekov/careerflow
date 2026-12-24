@@ -3,7 +3,7 @@ from application.learning_path import learning_path
 from application.recommendations import RecommendationService
 from application.runtime import Runtime
 from application.skill_hours import COURSE_HOURS_CAP, estimated_hours, step_hours
-from infrastructure import database
+from infrastructure import content_store, market_store
 from test_progress_impact import VACANCY_ROWS, _CourseStub, _FixedMarket, _LLMStub
 
 
@@ -66,8 +66,8 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
     service = RecommendationService(runtime)
     from api.dependencies import get_recommendation_service
     client.app.dependency_overrides[get_recommendation_service] = lambda: service
-    monkeypatch.setattr(database, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
-    monkeypatch.setattr(database, 'get_skill_courses', lambda skills, lang: {
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
+    monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: {
         'powerbi': [{'title': 'paid', 'price_type': 'paid', 'hours': 2}, {'title': 'free', 'price_type': 'free', 'hours': 7}]})
     try:
         response = client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'skills': ['Python', 'SQL'], 'lang': 'ru'})

@@ -6,7 +6,7 @@ from api.auth import require_user
 from api.routes import vacancies as market_routes
 from api.schemas.requests import SavedSearchCreate, SavedSearchUpdate
 from core.logging import log_failure
-from infrastructure import database
+from infrastructure import search_store
 
 router = APIRouter()
 
@@ -42,27 +42,27 @@ def _count(row: dict) -> tuple[int, int]:
 def list_searches(user=Depends(require_user)):
     """The signed-in user's saved searches with live open & new-since-last-seen counts from cached postings."""
     try:
-        rows = database.list_saved_searches(user['id'])
+        rows = search_store.list_saved_searches(user['id'])
         items = []
         for row in rows:
             open_count, new_count = _count(row)
             items.append(_format_search(row, open_count, new_count))
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
-    return {'items': items, 'limit': database.MAX_SAVED_SEARCHES}
+    return {'items': items, 'limit': search_store.MAX_SAVED_SEARCHES}
 
 
 @router.post('/account/searches', status_code=201)
 def create_search(payload: SavedSearchCreate, user=Depends(require_user)):
     filters = payload.filters.model_dump(mode='json', exclude_none=True, exclude_defaults=True)
     try:
-        row, err = database.create_saved_search(
+        row, err = search_store.create_saved_search(
             user['id'], payload.name, filters, notify_telegram=payload.notify_telegram,
         )
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if err == 'limit':
-        raise HTTPException(409, f'You can save up to {database.MAX_SAVED_SEARCHES} searches. Delete an old one first.')
+        raise HTTPException(409, f'You can save up to {search_store.MAX_SAVED_SEARCHES} searches. Delete an old one first.')
     if err == 'duplicate':
         raise HTTPException(409, 'A saved search with this name already exists.')
     if row is None:
@@ -82,7 +82,7 @@ def update_search(search_id: str, payload: SavedSearchUpdate, user=Depends(requi
     if changes.get('notify_telegram') is None:
         changes.pop('notify_telegram', None)
     try:
-        row, err = database.update_saved_search(search_id, user['id'], changes)
+        row, err = search_store.update_saved_search(search_id, user['id'], changes)
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if err == 'not_found' or row is None:
@@ -99,7 +99,7 @@ def update_search(search_id: str, payload: SavedSearchUpdate, user=Depends(requi
 @router.delete('/account/searches/{search_id}')
 def delete_search(search_id: str, user=Depends(require_user)):
     try:
-        deleted = database.delete_saved_search(search_id, user['id'])
+        deleted = search_store.delete_saved_search(search_id, user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if not deleted:
@@ -110,7 +110,7 @@ def delete_search(search_id: str, user=Depends(require_user)):
 @router.post('/account/searches/{search_id}/seen')
 def mark_search_seen(search_id: str, user=Depends(require_user)):
     try:
-        row = database.mark_saved_search_seen(search_id, user['id'])
+        row = search_store.mark_saved_search_seen(search_id, user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if row is None:

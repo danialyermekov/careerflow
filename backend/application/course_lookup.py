@@ -6,7 +6,7 @@ only if it is already in memory, otherwise the courses are found in the backgrou
 """
 from typing import Any
 
-from infrastructure import database
+from infrastructure import content_store
 
 OTHER_LANGUAGES = {'en': ('ru',), 'ru': ('en',), 'kk': ('ru', 'en')}
 
@@ -16,13 +16,13 @@ class StoredCourses:
         self.runtime = runtime
 
     def find_courses(self, skill: str, lang: str = 'en') -> list[dict]:
-        stored = database.get_skill_courses([skill], lang)
+        stored = content_store.get_skill_courses([skill], lang)
         if stored and skill in stored:
             if stored[skill]:
                 return stored[skill]
             # No course in the reader's language: one in another language beats none.
             for other in OTHER_LANGUAGES.get(lang, ()):
-                found = database.get_skill_courses([skill], other) or {}
+                found = content_store.get_skill_courses([skill], other) or {}
                 if found.get(skill):
                     return found[skill]
             return []

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, Mock
 import httpx
 import pytest
 
-from infrastructure import database
+from infrastructure import database, tables
 from infrastructure import guest_sessions
 from hashlib import sha256
 import sqlalchemy as sa
@@ -193,7 +193,7 @@ def test_non_ai_requests_and_serialized_history_exclude_key(client, monkeypatch,
     assert client.put(f"/recommendation/{session}/course-filters", json={"filters": {}}).status_code == 200
     assert client.post("/parse-resume", content=b"Python and SQL", headers={"X-Filename": "resume.txt"}).status_code == 200
     with database.get_connection() as connection:
-        assert connection.scalar(sa.select(sa.func.count()).select_from(database.sessions)) == 0
+        assert connection.scalar(sa.select(sa.func.count()).select_from(tables.sessions)) == 0
     assert KEY not in repr(guest_sessions.sessions)
 
 

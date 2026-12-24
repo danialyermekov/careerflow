@@ -10,7 +10,7 @@ import pytest
 from api.routes import recommendations, site, vacancies
 from application.market_vacancies import CACHE_SECONDS, MarketVacancies
 from core import security
-from infrastructure import database, guest_sessions, resume_parser
+from infrastructure import guest_sessions, market_store, resume_parser
 
 
 def test_health_does_not_wait_for_the_thread_pool():
@@ -59,7 +59,7 @@ def test_an_endless_pdf_is_read_only_to_the_limit(monkeypatch):
 def test_matches_and_the_learning_path_use_the_postings_already_in_memory(client, monkeypatch):
     asked = []
     monkeypatch.setattr(vacancies.market_vacancies, 'open_postings', lambda profession: asked.append(profession) or [])
-    monkeypatch.setattr(database, 'list_recent_vacancies', lambda *args: pytest.fail('read from the database again'))
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda *args: pytest.fail('read from the database again'))
     assert client.post('/vacancies/matches', json={'profession': 'Data Analyst', 'skills': ['SQL']}).status_code == 200
     assert client.app.state.runtime.open_postings('QA Engineer', 'KZ') == []
     assert asked == ['Data Analyst', 'QA Engineer']

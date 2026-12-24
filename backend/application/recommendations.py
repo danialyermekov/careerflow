@@ -15,7 +15,7 @@ from domain.ranking import (
     DEMAND_MARKET_SHARE_COEF, DEMAND_TREND_COEF, LIVE_MARKET_COEF, LIVE_SKILL_COEF, SKILL_MATCHER_COEF,
     get_top_profession,
 )
-from infrastructure import database
+from infrastructure import content_store, database, market_store
 
 
 def rank_live_profiles(
@@ -54,7 +54,7 @@ class RecommendationService:
     def _open_postings(self, profession: str, country: str) -> list[Any]:
         if self.runtime.open_postings is not None:
             return self.runtime.open_postings(profession, country)
-        return database.list_recent_vacancies(
+        return market_store.list_recent_vacancies(
             profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS))
 
     def recommend(self, profile: dict[str, Any]) -> dict[str, Any]:
@@ -142,7 +142,7 @@ class RecommendationService:
             rows = self._open_postings(profession, country)
         except (SQLAlchemyError, RuntimeError):
             rows = []
-        stored = database.get_skill_courses([skill for _, skill in steps], lang) or {}
+        stored = content_store.get_skill_courses([skill for _, skill in steps], lang) or {}
 
         def main_course(skill: str) -> dict | None:
             return next((course for course in stored.get(skill) or [] if course.get('price_type') != 'paid'), None)
@@ -263,7 +263,7 @@ class RecommendationService:
 
         now_mono = monotonic()
         retry_at = getattr(self.runtime, 'skill_courses_retry_at', 0.0)
-        stored = database.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
+        stored = content_store.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
         if stored is None and now_mono >= retry_at:
             self.runtime.skill_courses_retry_at = now_mono + 60.0
         found = dict(stored or {})
@@ -276,7 +276,7 @@ class RecommendationService:
                 computed = {skill: finder.find_courses(skill, lang) for skill in unmatched}
                 found.update(computed)
                 if stored is not None:
-                    database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched], keep_existing=True)
+                    content_store.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched], keep_existing=True)
             else:
                 self.runtime.fill_courses_in_background(unmatched, lang, store=stored is not None)
 

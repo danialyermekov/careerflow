@@ -14,14 +14,14 @@ import httpx
 
 from application.usage import funnel
 from core.settings import get_settings
-from infrastructure import database
+from infrastructure import community_store, database
 from ingestion.telegram_digest import Telegram
 
 MAX_BODY = 3900  # leaves room for the header and <pre> tags under Telegram's 4096-character limit
 
 
 def report(days: int) -> str:
-    result = funnel(database.list_usage_events(database.now() - timedelta(days=days)))
+    result = funnel(community_store.list_usage_events(database.now() - timedelta(days=days)))
     lines = [f'Last {days} days, unique visitors per step '
              f"({result['excluded']} with no page view left out):"]
     first = result['steps'][0][1] or 1

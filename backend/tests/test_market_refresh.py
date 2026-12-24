@@ -121,7 +121,7 @@ def test_the_version_is_read_once_a_minute_and_is_none_when_it_cannot_be_read():
 
 def test_open_by_place_counts_each_posting_of_both_markets_once_and_keeps_earlier_days(isolated_db):
     from api.routes.vacancies import _open_by_place
-    from infrastructure import database
+    from infrastructure import database, tables
     from ingestion.history import record_places
 
     def add(number, location, countries=(), first=DAY - timedelta(days=1), **extra):
@@ -137,13 +137,13 @@ def test_open_by_place_counts_each_posting_of_both_markets_once_and_keeps_earlie
             add(5, None, ['PL'])]  # open to neither
     with database.get_connection() as conn:
         for row in rows:
-            conn.execute(database.vacancies.insert().values(row))
+            conn.execute(tables.vacancies.insert().values(row))
     before, today = ({'day': DAY - timedelta(days=1), 'kazakhstan': 1, 'russia': 0, 'remote': 1, 'reconstructed': True},
                      {'day': DAY, 'kazakhstan': 1, 'russia': 2, 'remote': 1, 'reconstructed': False})
     assert _open_by_place(DAY - timedelta(days=29), DAY) == [before, today]  # counted from the postings
     with database.get_connection() as conn:
         assert record_places(conn, now) == 6
-        conn.execute(database.vacancies.delete().where(database.vacancies.c.source_id == '1'))  # closed and deleted
+        conn.execute(tables.vacancies.delete().where(tables.vacancies.c.source_id == '1'))  # closed and deleted
         assert record_places(conn, now) == 3  # today again; the day before keeps its counts
     assert _open_by_place(DAY - timedelta(days=29), DAY) == [before, {**today, 'kazakhstan': 0}]
     assert _open_by_place(DAY, DAY) == [{**today, 'kazakhstan': 0}]

@@ -16,7 +16,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
-from infrastructure.database import PLACE_CODES, _open_to, list_place_postings, vacancies, vacancy_daily
+from infrastructure.market_store import _open_to, list_place_postings
+from infrastructure.tables import PLACE_CODES, vacancies, vacancy_daily
 
 TOTAL = ''  # the skill value of a profession's own row
 Key = tuple[str, str]  # (profession, skill)

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from api.routes import usage as usage_routes
 from application import usage
-from infrastructure import database
+from infrastructure import community_store, database
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
 
@@ -60,23 +60,23 @@ def test_a_failing_database_does_not_raise():
 
 
 def test_endpoint_stores_client_events_but_not_server_ones(client, isolated_db, monkeypatch):
-    tracker = usage.Tracker(database.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
+    tracker = usage.Tracker(community_store.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
     monkeypatch.setattr(usage_routes, 'tracker', tracker)
     assert client.post('/events', json={'name': 'page_view', 'page': 'market'}).status_code == 204
     assert client.post('/events', json={'name': 'recommendation', 'detail': 'Fake'}).status_code == 204
     assert client.post('/events', json={'name': 'nope'}).status_code == 204
     assert client.post('/events', json={'name': 'page_view'}, headers={'X-Guest-Token': ''}).status_code == 204
     assert client.post('/events', json={'name': 'x' * 41}).status_code == 422
-    rows = database.list_usage_events(database.now() - timedelta(minutes=5))
+    rows = community_store.list_usage_events(database.now() - timedelta(minutes=5))
     assert [(row['name'], row['page']) for row in rows] == [('page_view', 'market')]
 
 
 def test_recommendation_is_recorded_by_the_server(client, isolated_db, monkeypatch):
-    tracker = usage.Tracker(database.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
+    tracker = usage.Tracker(community_store.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
     monkeypatch.setattr(usage_routes, 'tracker', tracker)
     response = client.post('/recommend', json={'skills': ['Python', 'SQL'], 'lang': 'en'})
     assert response.status_code == 200, response.text
-    rows = database.list_usage_events(database.now() - timedelta(minutes=5))
+    rows = community_store.list_usage_events(database.now() - timedelta(minutes=5))
     assert [(row['name'], row['detail']) for row in rows] == [('recommendation', response.json()['top_profession'])]
 
 
@@ -93,12 +93,12 @@ def test_funnel_counts_unique_visitors_per_step():
 
 
 def test_purge_removes_old_events(isolated_db):
-    database.insert_usage_events([
+    community_store.insert_usage_events([
         {'name': 'page_view', 'visitor': 'v', 'page': None, 'detail': None, 'created_at': NOW - timedelta(days=200)},
         {'name': 'page_view', 'visitor': 'v', 'page': None, 'detail': None, 'created_at': NOW}])
     with isolated_db.begin() as connection:
-        assert database.purge_usage_events(NOW - usage.RETENTION, connection) == 1
-    assert len(database.list_usage_events(NOW - timedelta(days=365))) == 1
+        assert community_store.purge_usage_events(NOW - usage.RETENTION, connection) == 1
+    assert len(community_store.list_usage_events(NOW - timedelta(days=365))) == 1
 
 
 def test_browser_code_counts_one_visitor_across_tabs():
@@ -109,12 +109,12 @@ def test_browser_code_counts_one_visitor_across_tabs():
 
 
 def test_local_requests_and_the_demo_are_not_counted_as_recommendations(client, isolated_db, monkeypatch):
-    tracker = usage.Tracker(database.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
+    tracker = usage.Tracker(community_store.insert_usage_events, database.now, executor=InlineExecutor())  # type: ignore[arg-type]
     monkeypatch.setattr(usage_routes, 'tracker', tracker)
     body = {'skills': ['Python', 'SQL'], 'lang': 'en'}
     assert client.post('/recommend', json=body, headers={'Origin': 'http://localhost:3000'}).status_code == 200
     assert client.post('/recommend', json=body, headers={'X-Demo-Session': 'true'}).status_code == 200
-    rows = database.list_usage_events(database.now() - timedelta(minutes=5))
+    rows = community_store.list_usage_events(database.now() - timedelta(minutes=5))
     assert [row['name'] for row in rows] == ['demo_opened']
 
 
@@ -131,7 +131,7 @@ def test_usage_report_has_only_aggregates_and_no_visitor_ids(isolated_db, monkey
     import usage_report
 
     monkeypatch.setattr(database, 'now', lambda: NOW)
-    database.insert_usage_events([
+    community_store.insert_usage_events([
         {'name': 'page_view', 'visitor': 'secret_visitor_01', 'page': 'juniors', 'detail': None, 'created_at': NOW},
         {'name': 'recommendation', 'visitor': 'secret_visitor_01', 'page': None, 'detail': 'Data Analyst', 'created_at': NOW},
     ])
@@ -161,7 +161,7 @@ def test_usage_report_telegram_sends_aggregates_and_handles_errors(isolated_db, 
     import usage_report
 
     monkeypatch.setattr(database, 'now', lambda: NOW)
-    database.insert_usage_events([
+    community_store.insert_usage_events([
         {'name': 'page_view', 'visitor': 'hash_abc123456789', 'page': 'market', 'detail': None, 'created_at': NOW},
     ])
     sent = []
@@ -188,7 +188,7 @@ def test_reported_broken_course_links_are_kept_and_listed_first(isolated_db, mon
     assert make_tracker(written).track('v1', 'course_broken', 'results', 'stepik.org/course/123/promo')
     assert written[0]['detail'] == 'stepik.org/course/123/promo'
     monkeypatch.setattr(database, 'now', lambda: NOW)
-    database.insert_usage_events([
+    community_store.insert_usage_events([
         {'name': 'page_view', 'visitor': 'visitor_a', 'page': 'results', 'detail': None, 'created_at': NOW},
         {'name': 'recommendation', 'visitor': 'visitor_a', 'page': None, 'detail': 'Data Analyst', 'created_at': NOW},
         {'name': 'course_broken', 'visitor': 'visitor_a', 'page': 'results', 'detail': 'stepik.org/course/123/promo', 'created_at': NOW},

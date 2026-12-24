@@ -9,7 +9,7 @@ from datetime import timedelta
 from application.vacancy_matches import match_vacancies
 from domain.postings import shareable
 from core.logging import log_failure
-from infrastructure import database
+from infrastructure import database, market_store
 
 COUNTRY = 'KZ'
 WINDOW_DAYS = 30
@@ -29,7 +29,7 @@ def market_context(result: dict) -> str:
     if not profession:
         return ''
     try:
-        rows = database.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
+        rows = market_store.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
     except Exception as error:
         log_failure('Assistant market context', error)
         return ''

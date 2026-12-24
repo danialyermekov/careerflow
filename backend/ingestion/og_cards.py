@@ -260,20 +260,20 @@ def render_all(pages: list[tuple[str, str]]) -> list[tuple[str, bytes]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from infrastructure import database
+    from infrastructure import content_store, market_store
 
     parser = argparse.ArgumentParser(description='Generate and store 1200x630 Open Graph preview PNGs.')
     parser.add_argument('--dry-run', action='store_true', help='render PNGs without writing to the database')
     args = parser.parse_args(argv)
 
     now = datetime.now(timezone.utc)
-    rows = database.list_recent_vacancies(None, COUNTRY, now - OPEN_WINDOW)
+    rows = market_store.list_recent_vacancies(None, COUNTRY, now - OPEN_WINDOW)
     pages = build_cards(rows, COUNTRY)
     rendered = render_all(pages)
     if args.dry_run:
         print(f'og cards: rendered {len(rendered)} PNGs (dry run, nothing written)')
         return 0
-    written = database.upsert_og_images(rendered, updated_at=now)
+    written = content_store.upsert_og_images(rendered, updated_at=now)
     print(f'og cards: stored {written} PNGs')
     return 0
 

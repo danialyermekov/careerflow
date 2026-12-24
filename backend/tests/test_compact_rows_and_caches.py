@@ -7,7 +7,7 @@ from application import market_history as mh_module
 from application import market_vacancies as mv_module
 from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
-from infrastructure.database import MarketPostingRow, VacancyRow
+from infrastructure.market_rows import MarketPostingRow, VacancyRow
 
 
 def _sample_vacancy(idx: int) -> dict:

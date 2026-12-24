@@ -4,7 +4,7 @@ import httpx
 
 from application import plan_reminders
 from application.telegram_bot import plan_reminder_message
-from infrastructure import database
+from infrastructure import account_store
 from ingestion import telegram_digest, telegram_reminders
 from conftest import TEST_PROFILE
 from test_public_beta import A, identities  # noqa: F401  (fixture)
@@ -80,18 +80,18 @@ def test_weekly_plans_come_from_the_latest_analysis_that_asks_for_them(client, i
     profession = session['top_profession']
     progress = {'doneSkills': [], 'categoryOrder': [], 'skillOrders': {}, 'selectedProfession': profession}
     assert client.put(f"/recommendation/{session['session_id']}/progress", json=progress, headers=a).status_code == 200
-    assert database.list_weekly_plans([A]) == []
+    assert account_store.list_weekly_plans([A]) == []
     response = client.put(f"/recommendation/{session['session_id']}/progress",
                           json={**progress, 'weeklyHours': 5, 'remindWeekly': True, 'priority': ['sql']}, headers=a)
     assert response.json()['progress']['remindWeekly'] is True
-    [found] = database.list_weekly_plans([A])
+    [found] = account_store.list_weekly_plans([A])
     assert found['session_id'] == session['session_id'] and found['profession'] == profession
     assert found['weekly_hours'] == 5 and found['priority'] == ['sql'] and found['steps']
-    database.mark_plan_reminded(session['session_id'], MONDAY)
+    account_store.mark_plan_reminded(session['session_id'], MONDAY)
     # Saving progress from the page keeps the time of the last reminder.
     client.put(f"/recommendation/{session['session_id']}/progress",
                json={**progress, 'weeklyHours': 3, 'remindWeekly': True}, headers=a)
-    [found] = database.list_weekly_plans([A])
+    [found] = account_store.list_weekly_plans([A])
     assert found['reminded_at'] == MONDAY.isoformat() and found['weekly_hours'] == 3
 
 
@@ -101,10 +101,10 @@ def test_weekly_plan_follows_the_picked_profession_its_order_and_what_is_done():
               'roadmaps_by_profession': {'Data Engineer': {'roadmap_with_courses': plan}}}
     progress = {'doneSkills': ['libraries::pandas'], 'categoryOrder': ['libraries', 'databases', 'cloud'],
                 'skillOrders': {'databases': ['postgresql', 'sql']}}
-    steps = database._plan_steps(result, 'Data Engineer', progress)
+    steps = account_store._plan_steps(result, 'Data Engineer', progress)
     assert [(step['skill'], step['is_done']) for step in steps] == [('pandas', True), ('postgresql', False), ('sql', False), ('aws', False)]
-    assert [step['skill'] for step in database._plan_steps(result, 'Data Analyst', {})] == ['gcp']
-    assert database._plan_steps(result, 'QA Engineer', {}) == []
+    assert [step['skill'] for step in account_store._plan_steps(result, 'Data Analyst', {})] == ['gcp']
+    assert account_store._plan_steps(result, 'QA Engineer', {}) == []
 
 
 def test_a_client_that_omits_plan_settings_keeps_them(client, identities):  # noqa: F811

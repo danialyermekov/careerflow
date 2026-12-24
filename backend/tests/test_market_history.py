@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from api.routes import vacancies as vacancy_routes
 from application.market_history import MarketHistory, build
-from infrastructure import database
+from infrastructure import database, market_store, tables
 
 D1, D2, D3 = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)
 
@@ -88,7 +88,7 @@ def test_history_is_cached_per_profession_and_window():
 
 @pytest.fixture
 def fresh_history(monkeypatch):
-    history = MarketHistory(lambda profession, since: database.list_market('KZ', profession, since),
+    history = MarketHistory(lambda profession, since: market_store.list_market('KZ', profession, since),
                             lambda: database.now().date())
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
     # These tests count yesterday and today; the day the counting rules changed must not fall between them.
@@ -97,7 +97,7 @@ def fresh_history(monkeypatch):
 
 def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancy_daily), {
+        connection.execute(sa.insert(tables.vacancy_daily), {
             'day': day, 'country': country, 'profession': profession, 'skill': skill_name,
             'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False})
 
@@ -108,7 +108,7 @@ def add_vacancy(engine, source_id, last_seen, **extra):
            'is_remote': True, 'worldwide': True, 'eligible_countries': [], 'first_seen_at': last_seen,
            'last_seen_at': last_seen, **extra}
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), row)
+        connection.execute(sa.insert(tables.vacancies), row)
 
 
 def test_market_endpoint(client, isolated_db, fresh_history):
@@ -149,9 +149,9 @@ def test_market_endpoint_validates_and_reports_outage(client, monkeypatch):
 
 def test_market_filters_by_place_and_junior_level(client, isolated_db, monkeypatch):
     history = MarketHistory(
-        lambda profession, since: database.list_market('KZ', profession, since),
+        lambda profession, since: market_store.list_market('KZ', profession, since),
         lambda: database.now().date(),
-        load_postings=lambda since: database.list_market_postings(
+        load_postings=lambda since: market_store.list_market_postings(
             'KZ', datetime.combine(since, datetime.min.time(), timezone.utc)),
         country='KZ')
     monkeypatch.setattr(vacancy_routes, 'market_history', history)

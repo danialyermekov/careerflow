@@ -12,7 +12,10 @@ from typing import Any
 import sqlalchemy as sa
 
 from application.market_profiles import WINDOW_DAYS, build_profiles
-from infrastructure.database import _fresh, _open_to, get_connection, skill_courses, upsert_skill_courses, vacancies
+from infrastructure.content_store import upsert_skill_courses
+from infrastructure.database import get_connection
+from infrastructure.market_store import _fresh, _open_to
+from infrastructure.tables import skill_courses, vacancies
 
 LANGUAGES = ('en', 'ru', 'kk')
 

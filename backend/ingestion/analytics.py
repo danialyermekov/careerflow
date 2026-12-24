@@ -30,13 +30,8 @@ from domain.postings import (
     normalize_city,
     posted_at,
 )
-from infrastructure.database import (
-    company_weekly,
-    list_analytics_postings,
-    market_breakdown_daily,
-    profession_metrics_daily,
-    salary_daily,
-)
+from infrastructure.market_store import list_analytics_postings
+from infrastructure.tables import company_weekly, market_breakdown_daily, profession_metrics_daily, salary_daily
 from ingestion.history import open_on
 
 ALL_MARKET = ''

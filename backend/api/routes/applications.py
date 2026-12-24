@@ -8,7 +8,7 @@ from api.schemas.requests import JobApplicationCreate, JobApplicationUpdate, Vac
 from application import job_applications, vacancy_import
 from core.logging import log_failure
 from core.settings import get_settings
-from infrastructure import database, web_page
+from infrastructure import account_store, application_store, market_store, web_page
 
 router = APIRouter()
 
@@ -22,8 +22,8 @@ def _unavailable(error: Exception) -> HTTPException:
 def list_applications(user=Depends(require_user)):
     """The user's applications, newest change first, with counts and the skills their rejections asked for."""
     try:
-        items = database.list_job_applications(user['id'])
-        skills = database.latest_profile_skills(user['id'])
+        items = application_store.list_job_applications(user['id'])
+        skills = account_store.latest_profile_skills(user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     return {'items': items, 'summary': job_applications.summary(items, skills)}
@@ -32,7 +32,7 @@ def list_applications(user=Depends(require_user)):
 def _with_summary(body: dict, user: dict) -> dict:
     """A change's answer with the new summary, so the page does not load every application again to refresh it."""
     try:
-        outcomes, skills = database.list_application_outcomes(user['id']), database.latest_profile_skills(user['id'])
+        outcomes, skills = application_store.list_application_outcomes(user['id']), account_store.latest_profile_skills(user['id'])
     except (SQLAlchemyError, RuntimeError) as error:  # the change itself is saved
         log_failure('Application summary', error)
         return body
@@ -58,7 +58,7 @@ def hh_vacancy(vacancy_id: str) -> dict | None:
 def import_vacancy(payload: VacancyImport, user=Depends(require_user)):
     """What the vacancy at the link says, for the user to check before adding it; nothing is saved."""
     try:
-        found = vacancy_import.read(payload.url, stored=database.find_vacancy, hh=hh_vacancy, page=web_page.fetch)
+        found = vacancy_import.read(payload.url, stored=market_store.find_vacancy, hh=hh_vacancy, page=web_page.fetch)
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if not found or not found['title']:
@@ -72,7 +72,7 @@ def add_application(payload: JobApplicationCreate, response: Response, user=Depe
         if payload.source or payload.source_id:
             if not (payload.source and payload.source_id):
                 raise HTTPException(422, 'Give both source and source_id.')
-            vacancy = database.get_vacancy(payload.source, payload.source_id)
+            vacancy = market_store.get_vacancy(payload.source, payload.source_id)
             if not vacancy:
                 raise HTTPException(404, 'This vacancy is no longer listed. Add it by its title and link instead.')
             description = (payload.description or '').strip() or (vacancy.get('description') or '').strip() or None
@@ -86,12 +86,12 @@ def add_application(payload: JobApplicationCreate, response: Response, user=Depe
                                                     payload.skills or ()), 'published_at': payload.published_at}
         else:
             raise HTTPException(422, 'Give a vacancy (source and source_id) or a title.')
-        item, created = database.create_job_application(
+        item, created = application_store.create_job_application(
             user['id'], {**values, 'status': payload.status, 'note': payload.note or None})
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if item is None:
-        raise HTTPException(409, f'You can track up to {database.MAX_APPLICATIONS} applications. Delete old ones first.')
+        raise HTTPException(409, f'You can track up to {application_store.MAX_APPLICATIONS} applications. Delete old ones first.')
     if not created:
         response.status_code = 200
     return _with_summary(item, user)
@@ -105,7 +105,7 @@ def update_application(application_id: str, payload: JobApplicationUpdate, user=
     if 'note' in changes:
         changes['note'] = (changes['note'] or '').strip() or None
     try:
-        item = database.update_job_application(application_id, user['id'], changes)
+        item = application_store.update_job_application(application_id, user['id'], changes)
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if item is None:
@@ -116,7 +116,7 @@ def update_application(application_id: str, payload: JobApplicationUpdate, user=
 @router.delete('/applications/{application_id}')
 def delete_application(application_id: str, user=Depends(require_user)):
     try:
-        deleted = database.delete_job_application(application_id, user['id'])
+        deleted = application_store.delete_job_application(application_id, user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if not deleted:
