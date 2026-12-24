@@ -68,7 +68,7 @@ def list_recommendation_history(user_id, limit=12):
 
 
 def latest_profile(user_id) -> dict | None:
-    """Profession and skills of the user's most recently updated result: form skills plus roadmap skills marked done."""
+    """Profession, market and skills of the user's most recently updated result: form skills plus roadmap skills marked done."""
     with database.get_connection() as conn:
         row = conn.execute(sa.select(sessions.c.top_profession, sessions.c.profile_json, sessions.c.progress_json)
                            .where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(1)).mappings().first()
@@ -77,7 +77,7 @@ def latest_profile(user_id) -> dict | None:
     progress = row['progress_json'] or {}
     skills = [*((row['profile_json'] or {}).get('skills') or []), *(progress.get('doneSkills') or [])]
     return {'profession': progress.get('selectedProfession') or row['top_profession'],
-            'skills': [str(skill) for skill in dict.fromkeys(skills)]}
+            'country': (row['profile_json'] or {}).get('country') or 'KZ', 'skills': [str(skill) for skill in dict.fromkeys(skills)]}
 
 
 def get_recommendation_state(session_id, user_id):
@@ -174,7 +174,7 @@ def _plan_steps(result: dict, profession: str, progress: dict) -> list[dict]:
 
 def list_weekly_plans(user_ids: list[str]) -> list[dict]:
     """For each of `user_ids`, the latest saved analysis whose plan asks for a weekly Telegram reminder: the profession
-    picked in it, the profile's skills, the plan's steps for that profession and the progress saved with it."""
+    picked in it, the profile's skills and market, the plan's steps for that profession and the progress saved with it."""
     if not user_ids:
         return []
     plans = {}
@@ -192,7 +192,7 @@ def list_weekly_plans(user_ids: list[str]) -> list[dict]:
             result = conn.scalar(sa.select(sessions.c.result_json).where(sessions.c.id == row['id'])) or {}
             plans[user_id] = {
                 'user_id': user_id, 'session_id': str(row['id']), 'profession': profession,
-                'skills': list((row['profile_json'] or {}).get('skills') or []),
+                'skills': list((row['profile_json'] or {}).get('skills') or []), 'country': (row['profile_json'] or {}).get('country') or 'KZ',
                 'steps': _plan_steps(result, profession, progress), 'priority': list(progress.get('priority') or []),
                 'weekly_hours': progress.get('weeklyHours'), 'reminded_at': progress.get(PLAN_REMINDED_KEY),
             }

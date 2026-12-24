@@ -12,7 +12,7 @@ from api.routes.usage import track
 from api.schemas.requests import ChatRequest, TrialRequest
 from api.schemas.responses import ChatResponse, PreviewChatResponse, PreviewStatusResponse, TranscriptionResponse
 from application import ai_trial
-from application.assistant_context import market_context
+from application.assistant_context import market_context, result_country
 from application.assistant_tools import GUIDE, REPLY_LANGUAGE, AssistantTools, Tracker
 from application.course_lookup import StoredCourses
 from domain.chat_policy import is_career_chat_allowed, off_topic_response
@@ -26,7 +26,7 @@ router = APIRouter()
 def assistant_tools(request: Request, results: dict, lang: str, user=None) -> AssistantTools:
     """Tools for one answer. A signed-in user's own application tracker comes with them."""
     runtime = get_runtime(request)
-    market = runtime.get('market')
+    market = runtime.profiles(result_country(results))
     return AssistantTools(results, market.get() if market is not None else None, StoredCourses(runtime), lang,
                           tracker=Tracker(user['id']) if user else None)
 

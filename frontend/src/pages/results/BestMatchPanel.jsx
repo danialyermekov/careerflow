@@ -5,7 +5,7 @@ import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../components/VacancyMatches'
 import styles from './Overview.module.css'
-import { SOURCE_NAMES } from '../../data/marketText'
+import { placeLabels, sourceName } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
 
@@ -19,7 +19,7 @@ function nextStep(matches, missingSkills, text, formatSkill) {
   return text.nextDone
 }
 
-function Breakdown({ breakdown, total, text, lang }) {
+function Breakdown({ breakdown, total, text, lang, country }) {
   if (!breakdown || !total) return null
   const share = count => Math.round(count / total * 100)
   const seniority = SENIORITY.filter(key => breakdown.seniority?.[key])
@@ -36,12 +36,12 @@ function Breakdown({ breakdown, total, text, lang }) {
         {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
       </div>
       <dl className={styles.pairs}>
-        {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
+        {['country', 'remote'].map(key => <div key={key}><dt>{placeLabels(text, country)[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
       </dl>
       {!!sources.length && <div className={styles.breakdownSources}>
         <span className={styles.sourcesLabel}>{text.sources}</span>
         <ul>{sources.map(([source, count]) => <li key={source}>
-          <span>{SOURCE_NAMES[source] || source}</span>
+          <span>{sourceName(source, country)}</span>
           <span className={styles.num}>{formatNumber(count, lang)}</span>
         </li>)}</ul>
       </div>}
@@ -139,7 +139,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
   missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
-  progressImpact, hasMarkedSkills = false, previousVisit = null }) {
+  progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
   const { lang, link } = useApp()
   const text = t.shell
   const [formulaOpen, setFormulaOpen] = useState(false)
@@ -201,7 +201,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <span>{text.rankPlace(total)}</span>
       </div>
       <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} />
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} country={country} />
       </div>
     </section>
 
@@ -249,7 +249,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         </section>}
       </aside>
     </div>
-    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
+    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} country={country} />
     {vacancies}
   </div>
 }

@@ -2,6 +2,12 @@
 export default {
   title: 'Дағдыларыңызға сай бос орындар',
   summary: (total, profession, days) => `Қазақстаннан қолжетімді «${profession}» бос орындары (қашықтан немесе кеңседе), қазір ашық: ${total}.`,
+  // Russia's market (data/marketText.js, vacanciesText).
+  russia: {
+    summary: (total, profession, days) => `Ресейден қолжетімді «${profession}» бос орындары (қашықтан немесе кеңседе), қазір ашық: ${total}.`,
+    country: 'Ресей', onsiteKz: 'Ресейдегі кеңсе', kzListed: 'Қашықтан · Ресей елдер тізімінде',
+    sourceNote: 'Бос орындар hh.ru және freehire.me сайттарынан, ал кез келген елге ашық қашықтан бос орындар Himalayas пен Remote OK сайттарынан да күн сайын жиналады. Дағдылар бос орын мәтінінен автоматты түрде анықталады және толық болмауы мүмкін; түпнұсқа хабарландыруды оқыңыз.',
+  },
   allMatched: count => `Барлығы 0–3 (${count})`,
   exact: count => `Толық сәйкес (${count})`,
   oneAway: count => `1 дағды (${count})`,

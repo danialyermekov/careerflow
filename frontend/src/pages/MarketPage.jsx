@@ -11,7 +11,7 @@ import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionFromLink, professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText, setCountryInAddress } from '../data/marketText'
+import { MARKET_COUNTRIES, initialCountry, marketText, profileRoute, setCountryInAddress } from '../data/marketText'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -198,7 +198,7 @@ export default function MarketPage() {
     {profession && <TelegramFollow profession={profession} country={country} />}
     <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
-      <a className={styles.ctaButton} href={link('/#profile')}>{text.ctaButton}</a>
+      <a className={styles.ctaButton} href={link(profileRoute(country))}>{text.ctaButton}</a>
     </section>
     <p className={styles.muted}>{text.sourcesNote} <a href={link('/about#methodology')}>{text.methodLink}</a></p>
   </main>

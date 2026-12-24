@@ -197,6 +197,7 @@ export default {
     subtitle: 'Add your technical skills or upload a CV to explore your career recommendations.',
     step: 'Profile → Recommendation',
     addSkill: '+ Add', reset: 'Reset form', selected: 'selected', average: 'Avg',
+    country: { label: 'Where you look for work', hint: 'Professions, vacancies and the learning plan are taken from this market, remote jobs included.' },
     target: { label: 'Aiming for', none: 'Any profession', addAll: '+ Add all', loading: 'Loading the skills its vacancies ask for…', hint: 'Skills its open vacancies ask for most. Add the ones you have.' },
     skillsDescription: 'Specific tools, languages and frameworks. They are matched against each career’s skill profile and drive your learning roadmap.',
     importReview: 'Imported skills were added to Your skills. Review those chips before you submit.',

@@ -12,6 +12,12 @@ export function marketText(text, country) {
   }
 }
 
+// The results' wording for a market: locales/*/vacancies.js with its `russia` overrides, and the places of locales/*/shell.js.
+export function vacanciesText(text, country) {
+  return country === 'RU' && text.russia ? { ...text, ...text.russia, filters: { ...text.filters, country: text.russia.country } } : text
+}
+export const placeLabels = (shell, country) => ({ ...shell.place, ...(country === 'RU' ? shell.marketPage?.russia?.places : null) })
+
 export const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 // A source as a market knows it: hh is hh.ru in Russia.
 export const sourceName = (source, country) => source === 'hh' && country === 'RU' ? 'hh.ru' : SOURCE_NAMES[source] || source
@@ -35,6 +41,9 @@ export function initialCountry() {
   const value = (new URLSearchParams(window.location.search).get('country') || '').toUpperCase()
   return MARKET_COUNTRIES.includes(value) ? value : 'KZ'
 }
+
+// The profile form, opened from a page that shows Russia's market, starts with it.
+export const profileRoute = country => (country === 'RU' ? '/?country=ru#profile' : '/#profile')
 
 // Request parameters for a market: nothing for Kazakhstan, so the API's default (and older servers) keep working.
 export const countryParam = country => (country && country !== 'KZ' ? { country } : {})

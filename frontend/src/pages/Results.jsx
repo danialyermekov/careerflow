@@ -26,6 +26,7 @@ import { planDocument } from './results/planDocument'
 import VacancyMatches from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
 import { professionPath } from '../data/professionPages'
+import { countryParam } from '../data/marketText'
 import { portfolioProject } from '../data/portfolioProjects'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
@@ -830,6 +831,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       : null)
   const missingSkills = gapData ? flattenRoadmapSkills(gapData) : null
   const profile = results._formData || formData || {}
+  const country = profile.country === 'RU' ? 'RU' : 'KZ' // results saved before the choice are Kazakhstan's
   const profileSkillsKey = JSON.stringify(profile.skills || [])
   const doneSkillsKey = JSON.stringify(Array.from(doneSkills).sort())
 
@@ -844,26 +846,26 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const controller = new AbortController()
     setProgressImpact(prev => ({ loading: true, data: prev.data?.profession === activeProfName ? prev.data : null }))
     const timer = setTimeout(() => {
-      Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { signal: controller.signal }))
+      Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { ...countryParam(country), signal: controller.signal }))
         .then(data => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: data || null }) })
         .catch(() => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: null }) })
     }, 400)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [activeProfName, profileSkillsKey, doneSkillsKey, tab])
+  }, [activeProfName, profileSkillsKey, doneSkillsKey, tab, country])
 
-  const matches = useVacancyMatches(activeProfName, profile.skills || [])
+  const matches = useVacancyMatches(activeProfName, profile.skills || [], country)
   // The plan as one ordered path, for the plan and the overview's next step.
   const [learningPath, setLearningPath] = useState({ loading: false, data: null, error: false })
   useEffect(() => {
     if (!activeProfName || (tab !== 'best' && tab !== 'roadmap')) return undefined
-    if (learningPath.data?.profession === activeProfName && learningPath.key === `${profileSkillsKey}${lang}`) return undefined
+    if (learningPath.data?.profession === activeProfName && learningPath.key === `${profileSkillsKey}${lang}${country}`) return undefined
     const controller = new AbortController()
     setLearningPath(prev => ({ ...prev, loading: true, error: false }))
-    Promise.resolve(getLearningPath(activeProfName, profile.skills || [], lang, { signal: controller.signal }))
-      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: `${profileSkillsKey}${lang}` }) })
+    Promise.resolve(getLearningPath(activeProfName, profile.skills || [], lang, { ...countryParam(country), signal: controller.signal }))
+      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: `${profileSkillsKey}${lang}${country}` }) })
       .catch(() => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: null, error: true }) })
     return () => controller.abort()
-  }, [activeProfName, profileSkillsKey, lang, tab])
+  }, [activeProfName, profileSkillsKey, lang, tab, country])
   const planNextEntry = orderSteps(orderedRoadmapEntries, learningPath.data?.profession === activeProfName ? learningPath.data.steps : null, priority)
     .find(entry => !doneSkills.has(`${entry.cat}::${entry.item.skill}`))
   const planNext = planNextEntry ? {
@@ -875,14 +877,15 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setTab('best')
     setTimeout(() => document.getElementById('vacancy-matches-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
-  const market = useMarket(activeProfName)
+  const market = useMarket(activeProfName, 30, { country })
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
-  // A result from the same day says nothing about progress; compare with one at least a day old.
+  // A result from the same day, or of another market, says nothing about progress; compare with one at least a day old.
   const previousItem = useMemo(() => (user && history.find(item => item.results?.session_id
     && item.results.session_id !== results.session_id
-    && Date.now() - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id])
+    && (item.results._formData?.country === 'RU' ? 'RU' : 'KZ') === country
+    && Date.now() - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id, country])
   const previousId = previousItem?.results.session_id
   const [previousResult, setPreviousResult] = useState(null)
   useEffect(() => {
@@ -923,9 +926,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
         links={[...(user ? [{ href: '/#applications', label: t.applications.nav }] : []),
-          { href: '/market', label: t.shell.nav.market },
-          { href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
-          { href: '/juniors', label: t.shell.juniorsPage.nav },
+          { href: country === 'RU' ? '/market?country=ru' : '/market', label: t.shell.nav.market },
+          { href: `/market?profession=${encodeURIComponent(activeProfName)}${country === 'RU' ? '&country=ru' : ''}`, label: t.shell.marketFor(profLabel(activeProfName)) },
+          { href: country === 'RU' ? '/juniors?country=ru' : '/juniors', label: t.shell.juniorsPage.nav },
           { href: '/learn', label: t.shell.practiceSql },
           { href: '/learn/python', label: t.shell.practicePython }]}
         crumbs={shellCrumbs}
@@ -975,7 +978,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           </div>
         </>}
         profile={<>
-          <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}</p>
+          <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}{country === 'RU' && ` · ${t.shell.marketPage.countries.RU}`}</p>
           <button type="button" className={styles.profileEdit} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.shell.editSkills}</button>
         </>}>
       <div className={styles.main}>
@@ -998,11 +1001,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
               isTop={activeProf.name === top_profession} byDemand={noSkills} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
-              matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
+              country={country} matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} />}
+              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} country={country} />}
             />
           )}
 

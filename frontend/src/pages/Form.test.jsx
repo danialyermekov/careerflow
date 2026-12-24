@@ -77,3 +77,28 @@ test('the skill still in the field is sent with the profile', async () => {
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(onSubmit.mock.calls[0][0].skills).toEqual(['Python', 'Excel'])
 })
+
+test('the market is Kazakhstan until another is chosen, and the profile carries the choice', async () => {
+  api.getMarket.mockResolvedValue({ series: [], skills: [] })
+  const onSubmit = vi.fn()
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))
+  await type('Python')
+  const submit = () => act(async () => Simulate.submit(container.querySelector('form')))
+  await submit()
+  expect(onSubmit.mock.calls[0][0]).toEqual({ skills: ['Python'], lang: 'en' })
+  await act(async () => Simulate.change(container.querySelector('#search-country'), { target: { value: 'RU' } }))
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Analyst' } }))
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: '', country: 'RU' })
+  await submit()
+  expect(onSubmit.mock.calls[1][0]).toEqual({ skills: ['Python'], lang: 'en', country: 'RU' })
+})
+
+test('the form keeps the market of the profile being edited and of the page it was opened from', async () => {
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={vi.fn()} initialProfile={{ skills: ['Go'], country: 'RU' }} /></AppProvider>))
+  expect(container.querySelector('#search-country').value).toBe('RU')
+  act(() => root.unmount()); root = createRoot(container)
+  window.history.replaceState({}, '', '/?country=ru#profile')
+  await render()
+  expect(container.querySelector('#search-country').value).toBe('RU')
+  window.history.replaceState({}, '', '/')
+})

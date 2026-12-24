@@ -21,7 +21,7 @@ export const localizedPath = (route, lang) => lang === 'en' || !lang ? route : /
 // open without loading it again, whatever language its address has, since a load would drop what is kept in memory only.
 export function pageLink(route, lang) {
   const pathname = typeof window === 'undefined' ? '' : window.location.pathname // none while the pages are built
-  return route.startsWith('/#') && pathname && splitLangPath(pathname).route === '/' ? pathname + route.slice(1) : localizedPath(route, lang)
+  return /^\/(\?[^#]*)?#/.test(route) && pathname && splitLangPath(pathname).route === '/' ? pathname + route.slice(1) : localizedPath(route, lang)
 }
 
 const BRAND = ' | CareerFlow'

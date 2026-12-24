@@ -120,7 +120,7 @@ class VacancyMatch(BaseModel):
     worldwide: bool
     is_remote: bool = True
     location_country: str | None = None
-    eligibility: Literal['kz', 'worldwide', 'kz_listed'] | None = None  # why a resident of Kazakhstan can apply
+    eligibility: Literal['kz', 'ru', 'worldwide', 'kz_listed', 'ru_listed'] | None = None  # why a resident of the market's country can apply
     published_at: datetime | None = None
     matched_skills: list[str]
     missing_skills: list[str]
@@ -161,6 +161,7 @@ class WeeklyLearn(BaseModel):
 class WeeklySummaryResponse(BaseModel):
     profile: bool  # false: the user has no saved result yet, and nothing else is returned
     profession: str | None = None
+    country: str | None = None
     days: int | None = None
     since: date | None = None
     new: int = 0  # the profession's open vacancies first seen this week

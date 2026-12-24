@@ -262,11 +262,11 @@ export async function sendTrialMessage(sessionId, history, message, lang) {
   return response.json()
 }
 
-export async function getVacancyMatches(profession, skills) {
+export async function getVacancyMatches(profession, skills, country = 'KZ') {
   const res = await fetch(`${BASE}/vacancies/matches`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profession, skills }),
+    body: JSON.stringify({ profession, skills, ...(country !== 'KZ' ? { country } : {}) }),
   })
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()

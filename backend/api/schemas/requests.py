@@ -1,6 +1,6 @@
 import json
 
-from pydantic import AfterValidator, BaseModel, Field, ConfigDict, field_validator, model_validator
+from pydantic import AfterValidator, BeforeValidator, BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Optional, Literal, Annotated, Any
 from datetime import datetime
 from uuid import UUID
@@ -26,6 +26,10 @@ def parse_exclude_terms(raw: str | None) -> list[str]:
     return terms
 
 
+# A market's code in any case.
+Market = Annotated[Literal['KZ', 'RU'], BeforeValidator(lambda value: value.upper() if isinstance(value, str) else value)]
+
+
 class MarketVacancyFilters(BaseModel):
     profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
     place: Optional[Literal['country', 'remote']] = None
@@ -42,12 +46,7 @@ class MarketVacancyFilters(BaseModel):
     source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
     sort: Optional[Literal['newest', 'salary', 'fit']] = None
     # The market: Kazakhstan's (default) or Russia's. Saved searches keep it among their filters.
-    country: Literal['KZ', 'RU'] = 'KZ'
-
-    @field_validator('country', mode='before')
-    @classmethod
-    def upper_country(cls, value):
-        return value.upper() if isinstance(value, str) else value
+    country: Market = 'KZ'
 
     @model_validator(mode='after')
     def eligibility_of_the_market(self):
@@ -81,6 +80,7 @@ class StudentProfile(BaseModel):
     # send (GPA, study field, self-ratings) are ignored.
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
+    country: Market = 'KZ'  # the market the professions, the plan and the vacancies are taken from
 
 class UsageEventRequest(BaseModel):
     name: str = Field(min_length=1, max_length=40)
@@ -90,7 +90,7 @@ class UsageEventRequest(BaseModel):
 class VacancyMatchRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class MarketVacancyMatchRequest(MarketVacancyFilters):
@@ -188,14 +188,14 @@ class ProgressImpactRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     done_skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class LearningPathRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class CourseFilterPreferencesRequest(BaseModel):

@@ -15,7 +15,7 @@ ROWS = [{'skills': ['sql', 'excel', 'tableau', 'python']}] * 3 + [{'skills': ['s
 
 
 def plan(**changes):
-    base = {'user_id': 'u1', 'session_id': 's1', 'profession': 'Data Analyst', 'skills': ['SQL', 'Excel'],
+    base = {'user_id': 'u1', 'session_id': 's1', 'profession': 'Data Analyst', 'country': 'KZ', 'skills': ['SQL', 'Excel'],
             'steps': [{'category': 'programming', 'skill': 'python', 'is_done': False},
                       {'category': 'analyst_tools', 'skill': 'tableau', 'is_done': False},
                       {'category': 'libraries', 'skill': 'pandas', 'is_done': True}],
@@ -61,14 +61,14 @@ def test_send_plan_reminders_marks_what_was_sent_and_unlinks_blocked_chats():
              {'user_id': 'u3', 'chat_id': 3, 'lang': 'ru'}]
     plans = [plan(), plan(user_id='u2', session_id='s2'), plan(user_id='u3', session_id='s3', reminded_at=MONDAY.isoformat())]
 
-    def vacancies(profession):
-        asked.append(profession)
+    def vacancies(profession, country):
+        asked.append((profession, country))
         return ROWS
     counts = telegram_reminders.send_plan_reminders(telegram, links, lambda users: plans, vacancies,
                                                     lambda session, at: marked.append(session), unlinked.append,
                                                     MONDAY, 'https://careerflow.live', sleep=lambda _: None)
     assert counts == {'sent': 1, 'unlinked': 1, 'failed': 0}
-    assert sent == [1, 2] and marked == ['s1'] and unlinked == [2] and asked == ['Data Analyst']
+    assert sent == [1, 2] and marked == ['s1'] and unlinked == [2] and asked == [('Data Analyst', 'KZ')]
     nothing = telegram_reminders.send_plan_reminders(telegram, links, lambda users: plans, vacancies, marked.append,
                                                      unlinked.append, TUESDAY, '', sleep=lambda _: None)
     assert nothing['sent'] == 0 and sent == [1, 2]

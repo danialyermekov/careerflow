@@ -219,6 +219,7 @@ export default function Account() {
                   </div>
                   <span className="accountHistoryMeta">
                     {skillsCount != null && <span>{t.shell.skillsCount(skillsCount)}</span>}
+                    {item.results?._formData?.country === 'RU' && <span>{t.shell.marketPage.countries.RU}</span>}
                     {typeof score === 'number' && <strong>{formatMatchScore(score, lang)}</strong>}
                     <span>{doneCount} {t.beta.savedProgress}</span>
                     <button

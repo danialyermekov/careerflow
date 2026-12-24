@@ -198,3 +198,17 @@ test.each(['en', 'ru', 'kk'])('renders column headers, nothing-to-learn label, v
   expect(companyEl).not.toBeNull()
   expect(companyEl.textContent).toBe(longCompany)
 })
+
+test.each(['en', 'ru', 'kk'])('the Russian market has its own wording and places in %s', async lang => {
+  const text = translations[lang].vacancies
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 2, days: 30, almost: [],
+    ready: [job('office', { source: 'hh', url: 'https://hh.ru/vacancy/1', is_remote: false, location_country: 'RU', eligibility: 'ru' }),
+      job('listed', { is_remote: true, eligibility: 'ru_listed' })] })
+  await act(async () => root.render(<AppProvider initialLanguage={lang}>
+    <VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['SQL']} country="RU" /></AppProvider>))
+  expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['SQL'], 'RU')
+  for (const part of [text.russia.summary(2, 'Data Engineer', 30), text.russia.onsiteKz, text.russia.kzListed, text.russia.sourceNote, 'hh.ru']) {
+    expect(container.textContent).toContain(part)
+  }
+  expect(container.textContent).not.toMatch(/Kazakhstan|Казахстан|Қазақстан|hh\.kz/)
+})

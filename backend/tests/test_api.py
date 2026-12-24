@@ -120,7 +120,7 @@ def test_recommend_ignores_legacy_profile_fields(client):
     response = client.post("/recommend", json=legacy)
 
     assert response.status_code == 200
-    assert response.json()["_formData"] == TEST_PROFILE
+    assert response.json()["_formData"] == {**TEST_PROFILE, "country": "KZ"}
 
 
 def test_resume_parser_avoids_short_token_false_positives(client):

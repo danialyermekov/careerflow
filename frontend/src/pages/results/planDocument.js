@@ -3,6 +3,7 @@ import { formatCoursePrice, getCourseProviderUrl } from '../../utils/courses'
 import { getProfessionRoadmapSummary, sumSkillCount } from '../../utils/roadmapSummary'
 import { formatDate, formatMatchScore, formatNumber } from '../../utils/scoring'
 import { cap } from '../../utils/skillName'
+import { placeLabels } from '../../data/marketText'
 
 // Practice pages linked from the learning plan and the PDF.
 export const PRACTICE_PAGES = { sql: '/learn', python: '/learn/python' }
@@ -89,7 +90,7 @@ export function planDocument({
   const breakdown = jobData?.breakdown
   const marketRows = jobData?.total ? [
     [t.results.pdfOpen30, formatNumber(jobData.total, lang)],
-    ...(breakdown?.place ? ['country', 'remote'].map(key => [t.shell.place[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
+    ...(breakdown?.place ? ['country', 'remote'].map(key => [placeLabels(t.shell, results._formData?.country)[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
     ...['junior', 'middle', 'senior', 'lead', 'unknown'].filter(key => breakdown?.seniority?.[key])
       .map(key => [t.shell.seniority[key], formatNumber(breakdown.seniority[key], lang)]),
   ] : []

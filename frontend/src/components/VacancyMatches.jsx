@@ -9,7 +9,7 @@ import ApplyButton from './ApplyButton'
 import { useAuth } from '../context/AuthContext'
 import { rememberReturn } from '../utils/authReturn'
 import styles from './VacancyMatches.module.css'
-import { SOURCE_NAMES, sourceSite } from '../data/marketText'
+import { SOURCE_NAMES, sourceName, sourceSite, vacanciesText } from '../data/marketText'
 
 export const PAGE_SIZE = 10
 const PHONE_PAGE_SIZE = 5
@@ -34,7 +34,7 @@ const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
 const LEVELS = ['junior', 'middle', 'senior', 'lead', 'unknown']
 const SENIORITY_GROUP = { intern: 'junior', 'entry-level': 'junior', 'mid-level': 'middle', senior: 'senior', manager: 'lead', director: 'lead' }
 const jobLevel = job => SENIORITY_GROUP[String(job.seniority || '').toLowerCase()] || 'unknown'
-const jobPlace = job => (job.location_country === 'KZ' ? 'country' : 'remote')
+const jobPlace = (job, country) => (job.location_country === country ? 'country' : 'remote')
 const SKILL_LABELS = {
   sql: 'SQL', aws: 'AWS', gcp: 'GCP', llm: 'LLM', dbt: 'dbt', vba: 'VBA', sas: 'SAS', php: 'PHP', 'c#': 'C#', 'c++': 'C++',
   powerbi: 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'angular.js': 'Angular', 'next.js': 'Next.js', 'node.js': 'Node.js',
@@ -70,14 +70,15 @@ export function salaryText(job, lang, t) {
   return `${range}${period}`
 }
 
-function workplace(job, t) {
-  if (job.eligibility === 'kz_listed') return t.kzListed
+function workplace(job, t, country) {
+  if (job.eligibility === 'kz_listed' || job.eligibility === 'ru_listed') return t.kzListed
   if (job.worldwide) return t.worldwide
-  if (job.is_remote === false) return job.location_country === 'KZ' ? t.onsiteKz : null
+  if (job.is_remote === false) return job.location_country === country ? t.onsiteKz : null
   return t.remote
 }
 
-function VacancyCard({ job, lang, t }) {
+function VacancyCard({ job, lang, t, country }) {
+  const place = workplace(job, t, country)
   const source = sourceSite(job, SOURCE_NAMES)
   const seniority = t.seniority[job.seniority] || job.seniority
   const salary = salaryText(job, lang, t)
@@ -98,7 +99,7 @@ function VacancyCard({ job, lang, t }) {
       {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
       {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
     </div>
-    <span className={styles.place} data-empty={!workplace(job, t) || undefined}>{workplace(job, t) || '—'}</span>
+    <span className={styles.place} data-empty={!place || undefined}>{place || '—'}</span>
     <div className={styles.gaps} data-empty={!job.missing_skills.length || undefined}>{job.missing_skills.length
       ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
       : <span className={styles.none}>{t.nothingToLearn}</span>}</div>
@@ -117,13 +118,13 @@ function pageItems(current, total) {
 }
 
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
-export default function VacancyMatches({ profession, professionLabel, skills, matches }) {
+export default function VacancyMatches({ profession, professionLabel, skills, matches, country = 'KZ' }) {
   const { lang, t, link } = useApp()
   const { user } = useAuth()
-  const text = t.vacancies
+  const text = vacanciesText(t.vacancies, country)
   const ftext = text.filters
   const pagText = t.shell.vacanciesPagination
-  const own = useVacancyMatches(matches ? null : profession, skills)
+  const own = useVacancyMatches(matches ? null : profession, skills, country)
   const state = matches || own
   const [view, setView] = useState('matched')
   const [level, setLevel] = useState('')
@@ -171,7 +172,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
   const hasFilters = Boolean(level || place || source || qNorm || hasSalary)
   const scopedJobs = allJobs.filter(job => {
     if (level && jobLevel(job) !== level) return false
-    if (place && jobPlace(job) !== place) return false
+    if (place && jobPlace(job, country) !== place) return false
     if (source && job.source !== source) return false
     if (hasSalary && !(job.salary_min > 0 || job.salary_max > 0)) return false
     if (qNorm && !`${job.title || ''} ${job.company || ''}`.toLowerCase().includes(qNorm)) return false
@@ -250,7 +251,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
         </select>
         <select className={styles.filterSelect} aria-label={ftext.source} value={source} onChange={event => updateFilter(setSource)(event.target.value)}>
           <option value="">{ftext.allSources}</option>
-          {SOURCES.map(key => <option key={key} value={key}>{SOURCE_NAMES[key]}</option>)}
+          {SOURCES.map(key => <option key={key} value={key}>{sourceName(key, country)}</option>)}
         </select>
         <label className={styles.filterCheck}>
           <input type="checkbox" checked={hasSalary} onChange={event => updateFilter(setHasSalary)(event.target.checked)} />
@@ -268,7 +269,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
               <span className={styles.actionsHead}>{t.shell.columns.source}</span>
             </div>
             <ul ref={listRef} tabIndex={-1} className={styles.list}>
-              {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} />)}
+              {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} country={country} />)}
             </ul>
           </div>
           {totalPages > 1 && <div className={styles.paginationBar}>

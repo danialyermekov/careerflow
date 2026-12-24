@@ -64,7 +64,8 @@ class RecommendationService:
     def recommend_timed(self, profile: dict[str, Any]) -> tuple[dict[str, Any], dict[str, float]]:
         t_warmup = perf_counter()
         llm = self.runtime.get('llm')
-        market = self.runtime.get('market')
+        country = profile.get('country') or market_profiles.COUNTRY
+        market = self.runtime.profiles(country)
         warmup_ms = (perf_counter() - t_warmup) * 1000.0
 
         skills = profile['skills']
@@ -110,7 +111,7 @@ class RecommendationService:
         t_context = perf_counter()
         context = llm.build_context(skills=skills, top_profession=top, alternative_profession=top_2[1],
                                    final_scores=final_scores, skill_scores=skill_scores,
-                                   demand_scores=demand_scores, roadmap_with_courses=roadmap)
+                                   demand_scores=demand_scores, roadmap_with_courses=roadmap, country=country)
         ranking_ms += (perf_counter() - t_context) * 1000.0
 
         result = {
@@ -133,7 +134,7 @@ class RecommendationService:
                       country: str = market_profiles.COUNTRY) -> dict[str, Any]:
         """The profession's missing skills as one ordered path (application.learning_path)."""
         empty = {'profession': profession, 'total': 0, 'ready_before': 0, 'steps': []}
-        profiles = self.runtime.get('market').get()
+        profiles = self.runtime.profiles(country).get()
         if not profiles or profession not in profiles:
             return empty
         gap = market_profiles.roadmap(profiles[profession], canonical_skills(skills))['gap']
@@ -165,7 +166,7 @@ class RecommendationService:
             {name.lower() for name in done_names} - {s.strip().lower() for s in skills}
         )
 
-        profiles = self.runtime.get('market').get()
+        profiles = self.runtime.profiles(country).get()
         if profiles and len(profiles) >= 2 and profession in profiles:
             _, scores_before, _, _, _ = rank_live_profiles(profiles, base_known)
             _, scores_after, _, _, _ = rank_live_profiles(profiles, combined_known)
