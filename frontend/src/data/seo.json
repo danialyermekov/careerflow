@@ -170,6 +170,10 @@
       "title": "SQL Practice with Free Lessons | CareerFlow",
       "description": "Learn SQL topic by topic with free lessons and practice tasks checked right in your browser on a small online shop database."
     },
+    "/tools": {
+      "title": "IT Job Market Data in Claude, ChatGPT and Your Terminal | CareerFlow",
+      "description": "Ask Claude, ChatGPT or Cursor about open IT vacancies, salaries and skills in Kazakhstan and Russia, or read them in a terminal. Free, with no key and no account."
+    },
     "/learn/python": {
       "title": "Python Practice with Free Lessons | CareerFlow",
       "description": "Learn Python from core types and collections to files, classes and pandas with free lessons and 20 coding tasks checked right in your browser."

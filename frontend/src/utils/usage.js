@@ -19,6 +19,6 @@ export function pageName(page) {
   if (page.startsWith('professions')) return 'professions'
   if (page.startsWith('skills')) return 'skills'
   if (page.startsWith('cities')) return 'cities'
-  if (page === 'salaries') return 'salaries'
+  if (page === 'salaries' || page === 'tools') return page
   return ['form', 'results', 'account', 'login', 'market', 'juniors', 'learn', 'feedback', 'about', 'applications'].includes(page) ? page : 'other'
 }

@@ -28,7 +28,7 @@ import { localizedPath, splitLangPath } from './data/seoLocalized'
 // The server answered and does not have it. A session it does not accept, too many requests or an error on its side
 // says nothing about the result.
 const isRefusal = error => error?.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status)
-const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES, 'skills', ...SKILL_ROUTES, 'cities', ...CITY_ROUTES, 'salaries']
+const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES, 'skills', ...SKILL_ROUTES, 'cities', ...CITY_ROUTES, 'salaries', 'tools']
 const resolvePathPage = pathname => {
   const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
   if (!path || path === 'auth/callback') return 'hero'
@@ -48,7 +48,7 @@ export const firstPage = () => {
 }
 // Loaded while the visitor reads this page: what the main button leads to.
 const NEXT_PAGE = { hero: 'form', form: 'results' }
-const { hero: Hero, form: Form, results: Results, market: MarketPage, juniors: JuniorsPage, professions: ProfessionPage, skills: SkillPage, cities: CityPage, salaries: SalariesPage, learn: LearnPage,
+const { hero: Hero, form: Form, results: Results, market: MarketPage, juniors: JuniorsPage, professions: ProfessionPage, skills: SkillPage, cities: CityPage, salaries: SalariesPage, tools: ToolsPage, learn: LearnPage,
   login: Login, account: Account, applications: Applications, cli: CliLogin, about: About, changelog: Changelog,
   roadmap: ProductRoadmap, feedback: FeedbackPage, contact: PublicPage } = PAGES
 
@@ -279,6 +279,7 @@ function AppInner() {
       {(page === 'skills' || page.startsWith('skills/')) && <SkillPage page={page} />}
       {(page === 'cities' || page.startsWith('cities/')) && <CityPage page={page} />}
       {page === 'salaries' && <SalariesPage />}
+      {page === 'tools' && <ToolsPage />}
       {(page === 'learn' || page === 'learn/python') && <LearnPage page={page} skill={page === 'learn/python' ? 'python' : 'sql'} />}
       {page === 'login' && <Login />}
       {page === 'cli' && <CliLogin />}

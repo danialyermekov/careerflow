@@ -226,6 +226,30 @@ const professionPage = {
   },
 }
 
+const toolsPage = {
+  title: 'CareerFlow in your AI assistant and terminal',
+  nav: 'AI assistant and terminal',
+  intro: 'The same vacancies, salaries and skills as on the site, where you already work. Free, with no key and no account.',
+  aiTitle: 'In Claude, ChatGPT and Cursor',
+  aiIntro: 'Connect the market once, and the assistant answers from open vacancies instead of memory. It only reads market data: your account and applications are not visible to it.',
+  address: 'In the settings, open connectors and add a custom server with this address, without sign-in. Whether the section is there depends on your plan.',
+  addressLabel: 'Server address',
+  run: 'Run in a terminal:', file: name => `Add to the file ${name}:`,
+  askTitle: 'What to ask',
+  questions: ['Compare Data Analyst, Data Scientist and Data Engineer in Kazakhstan: vacancies, salaries, skills.',
+    'Find remote backend jobs with a stated salary that hire from Kazakhstan.',
+    'I know Python, SQL and Git. What am I missing for ML vacancies in Moscow?'],
+  aiMore: 'Other programs, the list of tools and the skill for agents:', aiDocs: 'the guide on GitHub',
+  cliTitle: 'In the terminal',
+  cliIntro: 'The market, a match for your skills and your applications in a full-screen window or as single commands, in English, Russian and Kazakh.',
+  tryTitle: 'Try it without installing', tryNote: 'It needs uv, which downloads Python itself.', uv: 'How to install uv',
+  installTitle: 'Install', installNote: 'After that the program starts with the word careerflow.',
+  commandsTitle: 'Where to start',
+  commands: ['The full-screen window: market, vacancies, match, applications', 'Data Analyst vacancies and what you lack for each', 'Developers in three languages side by side', 'Three cities side by side, even from two countries', 'Which professions these skills fit'],
+  cliMore: 'More:', installDocs: 'installing with Scoop and pipx', commandDocs: 'all commands',
+  copy: 'Copy', copied: 'Copied',
+}
+
 const salariesPage = {
   russia: {
     title: 'IT salaries in Russia',
@@ -444,5 +468,5 @@ export default {
     vacancies: 'Open vacancies',
     unchanged: 'unchanged',
   },
-  landing, marketPage, professionPage, skillPage, cityPage, salariesPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, cityPage, salariesPage, toolsPage, telegram, juniorsPage,
 }

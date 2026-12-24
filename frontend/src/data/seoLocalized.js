@@ -101,8 +101,8 @@ export function pageMetadata(route, lang, t) {
   } else if (page.startsWith('cities/')) {
     pair = text.city(inCity(cityFromPage(page), lang))
   } else {
-    const titles = { learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
-    const descriptions = { learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }
+    const titles = { tools: t.shell.toolsPage.title, learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
+    const descriptions = { tools: t.shell.toolsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }
     const title = titles[page] || t.product[page] || t.beta[page] || page
     // Legal and contact pages have no intro of their own; their title keeps the description unique.
     pair = [title, descriptions[page] || `${title}. ${t.product.whatText}`]

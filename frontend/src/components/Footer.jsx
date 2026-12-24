@@ -20,6 +20,7 @@ export default function Footer() {
           <li><a href={link(inMarket('/salaries'))}>{t.shell.salariesPage.nav}</a></li>
           <li><a href={link('/learn')}>{t.learn.title}</a></li>
           <li><a href={link('/learn/python')}>{t.learn.python.title}</a></li>
+          <li><a href={link('/tools')}>{t.shell.toolsPage.nav}</a></li>
           <li><a href={link('/changelog')}>{t.product.changelog}</a></li>
           <li><a href={link('/roadmap')}>{t.product.roadmap}</a></li>
         </ul></section>

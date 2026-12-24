@@ -280,7 +280,7 @@ def test_the_exported_file_has_every_vacancy_of_the_filter(page):
     assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
 
 
-PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'salaries', 'learn', 'about', 'feedback')
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'salaries', 'tools', 'learn', 'about', 'feedback')
 
 
 @pytest.mark.parametrize('path', PAGES)
