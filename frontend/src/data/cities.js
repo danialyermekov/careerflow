@@ -35,3 +35,5 @@ const NAMES = {
 }
 const INDEX = { en: 0, ru: 1, kk: 2 }
 export const cityName = (slug, lang) => NAMES[slug]?.[INDEX[lang] ?? 0] || slug.charAt(0).toUpperCase() + slug.slice(1)
+// Where a vacancy is open: its city and, for the same job posted in several, the others (backend `other_cities`).
+export const vacancyCities = (job, lang) => [job.location_city, ...(job.other_cities || [])].filter(Boolean).map(slug => cityName(slug, lang))

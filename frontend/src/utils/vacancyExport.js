@@ -1,4 +1,4 @@
-import { cityName } from '../data/cities'
+import { vacancyCities } from '../data/cities'
 import { skillLabel } from '../data/skillLabels'
 import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
@@ -29,7 +29,7 @@ export function exportFilename(format, now = new Date()) {
 
 function buildRow(job, { lang, marketText, professionsMap, skillMatch }) {
   const skills = Array.isArray(job.skills) ? job.skills.map(skillLabel).join(', ') : ''
-  const city = job.location_city ? cityName(job.location_city, lang) : ''
+  const city = vacancyCities(job, lang).join(', ')
   const format = job.work_format ? (marketText?.formats?.[job.work_format] || job.work_format) : ''
   const eligibility = job.eligibility ? (marketText?.eligibility?.[job.eligibility] || job.eligibility) : ''
   const profession = professionsMap?.[job.profession] || job.profession || ''

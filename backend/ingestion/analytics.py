@@ -24,6 +24,7 @@ from domain.postings import (
     distinct_postings,
     effective_work_format,
     eligibility,
+    every_city,
     is_junior,
     is_lead,
     is_middle,
@@ -178,22 +179,22 @@ def _breakdown_rows_for_slice(
 
     for row in rows:
         is_new = market_day(row['first_seen_at']) == day
-        city = normalize_city(row.get('location_city'), country)
-        if not city:
-            raw_city = (row.get('location_city') or '').strip().lower()
-            city = raw_city[:60] if raw_city else 'unspecified'
         values = {
             'level': _primary_level(row),
             'experience': ((row.get('experience') or '').strip()[:60] or 'unspecified'),
             'work_format': effective_work_format(row) or 'unspecified',
             'eligibility': eligibility(row, country) or 'other',
-            'city': city,
             'source': ((row.get('source') or 'unknown').strip().lower()[:60] or 'unknown'),
         }
         for dim, val in values.items():
             open_counts[dim][val] += 1
             if is_new:
                 new_counts[dim][val] += 1
+        for posting in every_city(row):  # a job open in several cities counts in each, so these add up to more than the jobs
+            city = normalize_city(posting.get('location_city'), country) or (posting.get('location_city') or '').strip().lower()[:60] or 'unspecified'
+            open_counts['city'][city] += 1
+            if is_new:
+                new_counts['city'][city] += 1
 
     out: list[dict] = []
     for place, level in SEGMENTS:

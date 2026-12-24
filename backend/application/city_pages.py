@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 
 from application.profession_pages import newly_posted, profession_slug, salaries_by_level, salary_summary
-from domain.postings import MARKET_CURRENCY, distinct_postings, effective_work_format, is_junior, normalize_city
+from domain.postings import MARKET_CURRENCY, distinct_postings, effective_work_format, every_city, in_city, is_junior, normalize_city
 
 # slug: its name in English, Russian and Kazakh
 CITY_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
@@ -55,7 +55,12 @@ def city_name(slug: str, lang: str) -> str:
 
 
 def _local(rows: Iterable[dict], country: str) -> list[dict]:
-    return [row for row in distinct_postings(rows) if row.get('location_country') == country]
+    return [row for row in rows if row.get('location_country') == country]
+
+
+def city_postings(rows: Iterable[dict], city: str) -> list[dict]:
+    """The postings located in a city with a page, out of its market's."""
+    return _local(in_city(distinct_postings(rows), city), MARKET_OF_CITY[city])
 
 
 def _share(part: int, whole: int) -> float | None:
@@ -64,8 +69,9 @@ def _share(part: int, whole: int) -> float | None:
 
 def cities_overview(rows: Iterable[dict], country: str) -> dict:
     """Every city with a page and how many of the country's open postings are there, the largest first."""
-    local = _local(rows, country)
-    counts = Counter(row.get('location_city') for row in local)
+    postings = distinct_postings(rows)
+    local = _local(postings, country)
+    counts = Counter(posting.get('location_city') for row in postings for posting in _local(every_city(row), country))
     items = [{'city': slug, 'open': counts[slug], 'share': _share(counts[slug], len(local))} for slug in CITY_PAGES[country]]
     return {'total': len(local), 'items': sorted(items, key=lambda item: (-item['open'], item['city']))}
 
@@ -74,8 +80,7 @@ def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) 
     """The open postings located in `city`. Shares of professions and skills are of the city's own postings; `country_salary` is
     the same median over the whole country, to compare with. Reposts count once, as in the daily history."""
     country = MARKET_OF_CITY[city]
-    local = _local(rows, country)
-    mine = [row for row in local if row.get('location_city') == city]
+    local, mine = _local(distinct_postings(rows), country), city_postings(rows, city)
     latest = now or max((row['last_seen_at'] for row in local), default=datetime.now(timezone.utc))
     formats = Counter(effective_work_format(row) for row in mine)
     professions = Counter(row['profession'] for row in mine)

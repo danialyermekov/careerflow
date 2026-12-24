@@ -14,6 +14,7 @@ The daily history, the market snapshot and the juniors page use this one rule, s
 """
 import re
 from collections.abc import Iterable
+from copy import copy
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 
@@ -314,19 +315,51 @@ class DistinctPostings(list):
 def distinct_postings(rows: Iterable[dict]) -> list[dict]:
     """One row per (profession, company, title), the most recently published; order of first appearance kept.
 
-    Rows without a company are never merged: their titles alone cannot tell two employers apart.
+    Rows without a company are never merged: their titles alone cannot tell two employers apart. A job open in several cities is
+    one job, but every one of them has it: the newest posting of each other city stays with the row as `elsewhere` (`in_city`).
     """
     if isinstance(rows, DistinctPostings):
         return rows
     kept: dict[tuple, dict] = {}
+    by_city: dict[tuple, dict[str, dict]] = {}  # of the merged ones
     for index, row in enumerate(rows):
         key = posting_key(row)
         if not key[1]:
             key = ('', '', str(index))
         current = kept.get(key)
+        if current is not None:
+            cities = by_city.setdefault(key, {})
+            for posting in (current, row):
+                city = posting.get('location_city')
+                if city and (city not in cities or _published(posting) > _published(cities[city])):
+                    cities[city] = posting
         if current is None or _published(row) > _published(current):
             kept[key] = row
+    for key, cities in by_city.items():
+        others = tuple(cities[city] for city in sorted(cities) if city != kept[key].get('location_city'))
+        if others:
+            kept[key] = _with_elsewhere(kept[key], others)
     return DistinctPostings(kept.values())
+
+
+def _with_elsewhere(row: dict, others: tuple[dict, ...]) -> dict:
+    """A copy: the same row is merged with other postings when another day is counted."""
+    if isinstance(row, dict):
+        return {**row, 'elsewhere': others}
+    twin = copy(row)
+    twin.elsewhere = others
+    return twin
+
+
+def every_city(row: dict) -> tuple[dict, ...]:
+    """The posting and, for a job open in several cities, its postings in the others."""
+    return (row, *(row.get('elsewhere') or ()))
+
+
+def in_city(rows: Iterable[dict], city: str) -> list[dict]:
+    """The postings of `rows` in one city, a job open in several cities by its posting there; newest first."""
+    found = [posting for row in rows for posting in every_city(row) if posting.get('location_city') == city]
+    return sorted(found, key=_published, reverse=True)
 
 
 def _published(row: dict) -> datetime:

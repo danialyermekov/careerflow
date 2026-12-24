@@ -5,8 +5,9 @@ from conftest import store_daily
 import sqlalchemy as sa
 
 from application.market_vacancies import MarketVacancies
-from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
+from domain.postings import STALE_AFTER, distinct_postings, every_city, in_city, is_fresh, market_day
 from infrastructure import database, market_store, tables
+from infrastructure.market_rows import VacancyRow
 from ingestion import history
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
@@ -126,3 +127,20 @@ def test_reposts_are_looked_for_once_however_many_pages_ask():
     assert len(kept) == 1 and distinct_postings(kept) is kept and distinct_postings([*kept, *rows]) == kept
     market = MarketVacancies(load=lambda _: distinct_postings(rows))
     assert market.cached_view('same', lambda found: distinct_postings(found) is found)
+
+
+def test_a_job_open_in_two_cities_is_one_job_and_each_city_has_it():
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    job = {'profession': 'DevOps / Cloud Engineer', 'company': 'Kaspi', 'title': 'DevOps', 'first_seen_at': now, 'last_seen_at': now}
+    rows = [{**job, 'source_id': 'old', 'location_city': 'almaty', 'published_at': now - timedelta(days=9)},
+            {**job, 'source_id': 'almaty', 'location_city': 'almaty', 'published_at': now - timedelta(days=2)},
+            {**job, 'source_id': 'astana', 'location_city': 'astana', 'published_at': now},
+            {**job, 'source_id': 'nowhere', 'location_city': None, 'published_at': now - timedelta(days=1)}]
+    for given in (rows, rows[::-1], [VacancyRow({**dict.fromkeys(VacancyRow._FIELDS), **row}) for row in rows]):
+        listed = distinct_postings(given)
+        assert [row['source_id'] for row in listed] == ['astana']
+        assert [row['source_id'] for row in in_city(listed, 'almaty')] == ['almaty']
+        assert [row['source_id'] for row in in_city(listed, 'astana')] == ['astana'] and in_city(listed, 'oral') == []
+        assert [row['source_id'] for row in every_city(listed[0])] == ['astana', 'almaty']
+    assert 'elsewhere' not in rows[2]  # counted again for another day
+    assert 'elsewhere' not in distinct_postings(rows[:2])[0]

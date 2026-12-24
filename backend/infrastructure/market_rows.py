@@ -59,10 +59,11 @@ class VacancyRow(_SlotRow):
         'seniority', 'experience', 'salary_min', 'salary_max',
         'salary_currency', 'salary_period', 'published_at', 'first_seen_at', 'last_seen_at',
     )
-    _FIELD_SET = frozenset(_FIELDS)
-    __slots__ = _FIELDS
+    _FIELD_SET = frozenset((*_FIELDS, 'elsewhere'))
+    __slots__ = (*_FIELDS, 'elsewhere')
 
     def __init__(self, mapping: Mapping[str, Any]) -> None:
+        self.elsewhere: tuple[VacancyRow, ...] = ()  # the same job in other cities (domain.postings.distinct_postings)
         self.source = _intern_str(mapping['source'])
         self.source_id = mapping['source_id']
         self.title = mapping['title']

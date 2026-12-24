@@ -15,7 +15,7 @@ from application.market_history import segment
 from application.skill_pages import resolve_skill
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
 from domain.languages import is_counted_as
-from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, normalize_city
+from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, normalize_city
 
 T = TypeVar('T')
 log = logging.getLogger(__name__)
@@ -226,6 +226,8 @@ class MarketVacancies:
         skill: str | None = None,
     ) -> list[dict]:
         rows = segment(self.open_postings(profession), self.country, profession, place, level)
+        if city:  # first: the filters below look at the job's posting in this city
+            rows = in_city(rows, normalize_city(city, self.country) or city.strip().lower())
         query = (q or '').strip().lower()
         if query:
             rows = [row for row in rows
@@ -245,9 +247,6 @@ class MarketVacancies:
             rows = [row for row in rows if _states_salary(row)]
         if source:
             rows = [row for row in rows if row.get('source') == source]
-        if city:
-            target_city = normalize_city(city, self.country) or city.strip().lower()
-            rows = [row for row in rows if (row.get('location_city') or '').lower() == target_city]
         if work_format:
             rows = [row for row in rows if effective_work_format(row) == work_format]
         if eligibility_filter:
@@ -367,7 +366,7 @@ class MarketVacancies:
         cities = _count_cities(rows) if not city else self.cities(profession, place, level, has_salary=has_salary, **filters)
         new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
-            {**{field: row.get(field) for field in PUBLIC_FIELDS},
+            {**{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
              'experience': row.get('experience'),
@@ -488,7 +487,7 @@ class MarketVacancies:
             nice = [skill for skill in dict.fromkeys(row.get('nice_skills') or ())
                     if skill not in job_skills and skill not in known]
             items.append({
-                **{field: row.get(field) for field in PUBLIC_FIELDS},
+                **{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
                 'work_format': effective_work_format(row),
                 'eligibility': eligibility(row, self.country),
                 'experience': row.get('experience'),
@@ -530,8 +529,14 @@ def _facts(rows: Iterable[dict]) -> dict:
     return {'sources': dict(sources.most_common()), 'with_salary': with_salary}
 
 
+def _other_cities(row: dict) -> dict:
+    """`other_cities` of a job open in several, when the list is not of one city."""
+    cities = [posting['location_city'] for posting in row.get('elsewhere') or ()]
+    return {'other_cities': cities} if cities else {}
+
+
 def _count_cities(rows: Iterable[dict]) -> list[dict]:
-    counts = Counter(row.get('location_city') for row in rows)
+    counts = Counter(posting.get('location_city') for row in rows for posting in every_city(row))
     counts.pop(None, None)
     counts.pop('', None)
     return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
