@@ -27,7 +27,7 @@ Profiles are rebuilt at most once an hour from vacancies of the last 30 days. Ev
 
 ## Vacancy collection
 
-`ingestion/` collects current vacancies once a day into `careerflow.vacancies` and the daily counts into `careerflow.vacancy_daily`.
+`ingestion/` collects current vacancies once a day into `careerflow.vacancies` and the daily counts into `careerflow.vacancy_days`.
 
 - **Sources** (`ingestion/sources/`): `hh` (IT vacancies in Kazakhstan from the hh.kz API, with CareerFlow's approved application; needs `HH_ACCESS_TOKEN` and `HH_CONTACT_EMAIL`, otherwise skipped), `freehire` (tech postings for Kazakhstan, remote and on-site, shown with the maintainer's permission), `himalayas` and `remoteok` (remote jobs open to Kazakhstan). The last three need no key. hh's terms: every posting links to hh.kz, postings closed on hh are deleted on the next full run, and single hh postings are never sent to the AI assistant's model or to Telegram (`domain.postings.RESTRICTED_SOURCES`); counts include them. Himalayas and Remote OK require a visible credit and a link back to the job wherever it is shown; Himalayas also forbids passing jobs to other boards.
 - **Classification** (`ingestion/classify.py`): the title decides the profession or drops the posting. Skills are matched in the title, tags and description; lines under "Nice to have" / «Будет плюсом» go to `nice_skills`, which never count as missing.

@@ -1,6 +1,7 @@
 """Stale postings and reposts are left out of demand counts, the market snapshot and vacancy lists."""
 from datetime import date, datetime, timedelta, timezone
 
+from conftest import store_daily
 import sqlalchemy as sa
 
 from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
@@ -71,14 +72,14 @@ def test_rebuild_recounts_stored_days(isolated_db):
             row('a', published=now - timedelta(days=2), first_seen_at=now - timedelta(days=1), last_seen_at=now),
             row('b', company='Evergreen', published=now - timedelta(days=300),
                 first_seen_at=now - timedelta(days=1), last_seen_at=now)])
-        connection.execute(sa.insert(tables.vacancy_daily), {
+        store_daily(connection, [{
             'day': yesterday, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
-            'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False})
+            'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False}])
 
     def stored():
         with isolated_db.connect() as connection:
-            return connection.scalar(sa.select(tables.vacancy_daily.c.open_vacancies).where(
-                tables.vacancy_daily.c.day == yesterday, tables.vacancy_daily.c.skill == ''))
+            return connection.scalar(sa.select(tables.vacancy_days.c.open_vacancies).where(
+                tables.vacancy_days.c.day == yesterday))
 
     with isolated_db.begin() as connection:
         history.record(connection, ['KZ'], now)
