@@ -9,6 +9,7 @@ import { claimGuestResult, getRecommendation, getRecommendationState, saveRoadma
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
+import './fonts.css'
 import './index.css'
 import './beta.css'
 import { AuthProvider, useAuth } from './context/AuthContext'

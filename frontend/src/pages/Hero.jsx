@@ -4,7 +4,7 @@ import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
-import { ButtonSpinner } from '../components/Skeleton'
+import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { professionPath } from '../data/professionPages'
 import styles from './Hero.module.css'
 
@@ -74,7 +74,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       </div>
       <aside className={styles.preview} id="interactive-preview" aria-label={text.previewTitle}>
         <p className={styles.previewHead}><strong>{t.professions[PREVIEW_PROFESSION]}</strong>
-          {previewOpen != null && <span>{count(previewOpen)} {t.shell.openVacancies}</span>}</p>
+          {previewOpen != null ? <span>{count(previewOpen)} {t.shell.openVacancies}</span>
+            : market.status === 'loading' && <span className={styles.awaited} aria-hidden="true">000 {t.shell.openVacancies}</span>}</p>
         <p className={styles.previewSkills}>{text.previewProfile}: {DEMO_PROFILE.skills.join(', ')}</p>
         <SkillDemand matches={preview} visible={5} compact />
       </aside>
@@ -82,16 +83,16 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
       <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      {latest ? <dl className={styles.marketStats}>
-        <div><dt>{text.bothMarkets}</dt><dd>{count(latest.open)}</dd></div>
-        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{count(latest[part.key])}</dd></div>)}
+      {latest || market.status === 'loading' ? <dl className={styles.marketStats}>
+        <div><dt>{text.bothMarkets}</dt><dd>{latest ? count(latest.open) : '—'}</dd></div>
+        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{latest ? count(latest[part.key]) : '—'}</dd></div>)}
       </dl> : snapshot && <dl className={styles.marketStats}>
         <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
         <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
         <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
         <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
       </dl>}
-      <div className={styles.marketChart}>{everywhere
+      <div className={styles.marketChart} aria-busy={market.status === 'loading' || undefined}>{market.status === 'loading' ? <SkeletonLines lines={4} label={t.shell.loading} /> : everywhere
         ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />

@@ -8,7 +8,7 @@ const landing = {
   eyebrowFallback: 'Daily market of IT vacancies →',
   subtitle: open => `Pick your skills and CareerFlow compares them with ${open} vacancies you can apply to from Kazakhstan.`,
   bothMarkets: 'Open in Kazakhstan and Russia',
-  subtitleFallback: 'Add your skills and CareerFlow compares them with open IT vacancies in Kazakhstan and remote ones open to Kazakhstan.',
+  subtitleFallback: 'Pick your skills and CareerFlow compares them with open IT vacancies you can apply to from Kazakhstan.',
   ctaNote: 'No sign-up · 2 minutes',
   previewTitle: 'What the result looks like',
   previewProfile: 'Demo profile',
