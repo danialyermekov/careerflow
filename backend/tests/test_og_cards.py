@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 import main
 from api.routes import site
-from application.profession_pages import PROFESSIONS_BY_SLUG
+from application.profession_pages import PAGES_BY_SLUG
 from infrastructure import content_store
 from ingestion import og_cards
 
@@ -45,7 +45,7 @@ def sample_rows():
 
 def test_build_cards_covers_juniors_and_every_profession():
     cards = dict(og_cards.build_cards(sample_rows(), 'KZ'))
-    pages = {'home', 'juniors', *PROFESSIONS_BY_SLUG}
+    pages = {'home', 'juniors', *PAGES_BY_SLUG}
     assert set(cards) == {prefix + page for page in pages for prefix in ('', 'ru-', 'kk-')}
     juniors = cards['juniors']
     assert 'IT vacancies for juniors' in juniors
@@ -128,5 +128,5 @@ def test_seo_json_points_juniors_and_professions_at_valid_og_slugs():
     seo = json.loads((Path(__file__).parents[2] / 'frontend/src/data/seo.json').read_text(encoding='utf8'))
     assert seo['pages']['/']['image'] == f"{seo['origin']}/og/home.png"
     assert seo['pages']['/juniors']['image'] == f"{seo['origin']}/og/juniors.png"
-    for slug in PROFESSIONS_BY_SLUG:
+    for slug in PAGES_BY_SLUG:
         assert seo['pages'][f'/professions/{slug}']['image'] == f"{seo['origin']}/og/{slug}.png"

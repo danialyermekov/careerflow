@@ -14,7 +14,8 @@ from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
 from application.mcp_catalog import SERVER_INSTRUCTIONS, TOOL_NAMES
 from application.mcp_tools import TOOLS
-from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
+from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
+from domain.languages import LANGUAGES
 from core import security
 from infrastructure import community_store, database, market_store, tables
 from ingestion.classify import RULES_SINCE
@@ -187,7 +188,7 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
         assert t['annotations']['readOnlyHint'] is True
         assert t['annotations']['destructiveHint'] is False
         assert t['inputSchema']['type'] == 'object'
-    assert by_name['salary_stats']['inputSchema']['properties']['profession']['enum'] == list(PROFESSIONS)
+    assert by_name['salary_stats']['inputSchema']['properties']['profession']['enum'] == [*PROFESSIONS, *LANGUAGES]
     assert 'KZT for KZ' in by_name['search_vacancies']['inputSchema']['properties']['min_salary']['description']
     assert RULES_SINCE.isoformat() in by_name['profession_trend']['description']
 
@@ -425,10 +426,13 @@ def test_every_tool_of_the_catalog_has_its_function():
 
 def test_every_alias_and_every_profession_named_in_the_instructions_exists():
     assert set(PROFESSION_ALIASES.values()) <= set(PROFESSIONS)
-    named = SERVER_INSTRUCTIONS.split('live counts): ', 1)[1].split('. Skills', 1)[0]
+    assert set(LANGUAGE_ALIASES.values()) == set(LANGUAGES)
+    assert not set(LANGUAGE_ALIASES) & set(PROFESSION_ALIASES)
+    named = SERVER_INSTRUCTIONS.split('live counts): ', 1)[1].split('. The last six', 1)[0]
+    assert named.count('), ') == len(PROFESSIONS + LANGUAGES) - 1
     for part in named.split('), '):
         name, _, aliases = part.rstrip(')').partition(' (')
-        assert name in PROFESSIONS, name
+        assert name in PROFESSIONS + LANGUAGES, name
         assert {resolve_profession(alias) for alias in aliases.split('/')} == {name}
 
 

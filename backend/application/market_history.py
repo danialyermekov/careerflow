@@ -19,6 +19,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock, Thread
 
+from domain.languages import is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
 )
@@ -42,10 +43,10 @@ PLACES = ('country', 'remote')
 LEVELS = VACANCY_LEVELS
 
 
-def segment(rows: list[dict], country: str, profession: str | None, place: str | None, level: str | None) -> list[dict]:
-    """Postings of one profession (or all), place and level; None keeps every posting for that filter."""
+def segment(rows: list[dict], country: str, profession: str | tuple[str, ...] | None, place: str | None, level: str | None) -> list[dict]:
+    """Postings of one profession or language (or all), place and level; None keeps every posting for that filter."""
     return [row for row in rows
-            if (profession is None or row['profession'] == profession)
+            if (profession is None or is_counted_as(row, profession))
             and (place is None or (row['location_country'] == country) == (place == 'country'))
             and (level is None or matches_level(row, level))]
 

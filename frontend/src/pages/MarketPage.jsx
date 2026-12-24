@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
-import { useMarket } from '../utils/useMarketData'
+import { useMarket, useMarketProfessions } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import MarketVacancyList from '../components/MarketVacancyList'
@@ -81,6 +81,8 @@ export default function MarketPage() {
     track('market_filtered', 'market', `${name}:${value || 'all'}`)
   }
   const setProfession = value => setFilter('profession', value)
+  const overview = useMarketProfessions(country)
+  const languages = overview.status === 'done' ? overview.data.languages || [] : []
   const professions = overall.status === 'done' ? overall.data.professions : []
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
@@ -113,8 +115,11 @@ export default function MarketPage() {
       <label>{text.profession}
         <select value={profession} onChange={event => setProfession(event.target.value)}>
           <option value="">{text.allProfessions}</option>
-          {profession && !professions.some(row => row.profession === profession) && <option value={profession}>{name(profession)}</option>}
+          {profession && ![...professions, ...languages].some(row => row.profession === profession) && <option value={profession}>{name(profession)}</option>}
           {professions.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
+          {languages.length > 0 && <optgroup label={t.shell.professionPage.languagesTitle}>
+            {languages.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
+          </optgroup>}
         </select>
       </label>
       <div className={styles.filter}><span>{text.place}</span>

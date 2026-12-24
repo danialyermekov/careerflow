@@ -7,6 +7,10 @@ the table existed are reconstructed once from the vacancies still stored: a vaca
 every day from its first to its last sighting. Those rows are marked `reconstructed` and undercount
 vacancies already purged. A stored day is never rewritten, except today's; a day the job missed is
 reconstructed by the next run.
+
+Developers of one language (domain.languages) have rows of their own next to the professions', so the rows of all
+professions are summed without them. Their history starts with the first run that counts them: hh.kz postings go as soon
+as they close, so earlier days counted now would show growth that never was.
 """
 from collections import Counter
 from collections.abc import Iterable
@@ -15,6 +19,7 @@ from datetime import date, datetime, timedelta
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
+from domain.languages import counted_as
 from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
 from infrastructure.market_store import _open_to, list_place_postings
 from infrastructure.tables import PLACE_CODES, vacancies, vacancy_daily
@@ -63,12 +68,12 @@ def record_places(connection: sa.Connection, now: datetime, rebuild: bool = Fals
 
 
 def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
-    """(open, new) per (profession, skill) and per (profession, TOTAL) for one day."""
+    """(open, new) per (profession, skill) and per (profession, TOTAL) for one day, languages included."""
     open_count: Counter = Counter()
     new_count: Counter = Counter()
     for row in open_on(rows, day):
         first = market_day(row['first_seen_at'])
-        keys = [(row['profession'], TOTAL)] + [(row['profession'], skill) for skill in dict.fromkeys(row['skills'] or ())]
+        keys = [(name, skill) for name in counted_as(row) for skill in dict.fromkeys((TOTAL, *(row['skills'] or ())))]
         open_count.update(keys)
         if first == day:
             new_count.update(keys)

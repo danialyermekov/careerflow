@@ -12,7 +12,7 @@ from api.routes import usage as usage_routes
 from api.schemas.responses import StatusResponse
 from application import ai_trial
 from application import seo_summary
-from application.profession_pages import PROFESSIONS_BY_SLUG
+from application.profession_pages import PAGES_BY_SLUG
 from application.usage import daily_ip_visitor
 from core.settings import get_settings
 from domain.postings import market_day
@@ -22,7 +22,7 @@ FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 ENGLISH_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
     'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors',
-} | {f'professions/{slug}' for slug in PROFESSIONS_BY_SLUG}
+} | {f'professions/{slug}' for slug in PAGES_BY_SLUG}
 # Every public page also exists in Russian and Kazakh under /ru and /kk (frontend/src/data/seoLocalized.js).
 PUBLIC_PAGES = ENGLISH_PAGES | {f'{lang}/{page}'.rstrip('/') for lang in ('ru', 'kk') for page in ENGLISH_PAGES}
 NOINDEX_SPA_PAGES = frozenset({'auth/callback', 'professions/compare', 'ru/professions/compare', 'kk/professions/compare'})
@@ -33,7 +33,7 @@ PUBLIC_ASSETS = {
 }
 # sqljs/, sql/ and python/ hold the browser practice engines and their Web Workers.
 ASSET_PREFIXES = ('static/', 'branding/', 'sqljs/', 'sql/', 'python/')
-OG_PAGES = frozenset({'home', 'juniors', *PROFESSIONS_BY_SLUG})
+OG_PAGES = frozenset({'home', 'juniors', *PAGES_BY_SLUG})
 health_router = APIRouter()
 frontend_router = APIRouter()
 

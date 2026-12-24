@@ -2,6 +2,7 @@
 // searching in those languages find a page written in theirs. seo.json holds the English titles; this file builds the
 // Russian and Kazakh ones from the app's own translations, for the prerendered HTML and for the running app alike.
 import seo from './seo.json'
+import { professionFromPage } from './professionPages'
 
 export const PAGE_LANGS = ['ru', 'kk']
 export const ALL_LANGS = ['en', ...PAGE_LANGS]
@@ -63,8 +64,8 @@ export function pageMetadata(route, lang, t) {
   if (route === '/') pair = text.home
   else if (text[page] && typeof text[page] !== 'function') pair = text[page]
   else if (page.startsWith('professions/')) {
-    const name = Object.keys(t.professions || {}).find(key => `professions/${key.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}` === page)
-    pair = text.profession((name && t.professions[name]) || name || page)
+    const name = professionFromPage(page)
+    pair = text.profession(t.professions?.[name] || name || page)
   } else {
     const titles = { learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
     const descriptions = { learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }

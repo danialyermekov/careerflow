@@ -136,6 +136,36 @@
       "description": "Open Software Engineer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
       "image": "https://careerflow.live/og/software-engineer.png"
     },
+    "/professions/java-developer": {
+      "title": "Java Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Java developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/java-developer.png"
+    },
+    "/professions/python-developer": {
+      "title": "Python Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Python developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/python-developer.png"
+    },
+    "/professions/go-developer": {
+      "title": "Go Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Go developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/go-developer.png"
+    },
+    "/professions/csharp-developer": {
+      "title": "C# Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open C# developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/csharp-developer.png"
+    },
+    "/professions/php-developer": {
+      "title": "PHP Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open PHP developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/php-developer.png"
+    },
+    "/professions/cpp-developer": {
+      "title": "C++ Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open C++ developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/cpp-developer.png"
+    },
     "/learn": {
       "title": "SQL Practice with Free Lessons | CareerFlow",
       "description": "Learn SQL topic by topic with free lessons and practice tasks checked right in your browser on a small online shop database."

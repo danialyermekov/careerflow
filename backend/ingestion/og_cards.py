@@ -14,8 +14,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from application.junior_market import junior_market
-from application.profession_pages import PROFESSIONS_BY_SLUG, salary_summary
+from application.profession_pages import PAGES_BY_SLUG, salary_summary
 from application.telegram_bot import local_name
+from domain.languages import is_counted_as
 from domain.postings import distinct_postings, is_fresh
 from domain.skill_labels import skill_label
 
@@ -220,8 +221,8 @@ def build_cards(open_rows: list[dict], country: str = COUNTRY) -> list[tuple[str
     home = {**figures(current), 'professions': Counter(row['profession'] for row in current if row.get('profession')).most_common()}
     juniors = junior_market(rows, country)
     professions = []
-    for slug, profession in sorted(PROFESSIONS_BY_SLUG.items()):
-        postings = [row for row in current if row.get('profession') == profession]
+    for slug, profession in sorted(PAGES_BY_SLUG.items()):
+        postings = [row for row in current if is_counted_as(row, profession)]
         professions.append((slug, profession, {**figures(postings), 'salary': salary_summary(postings)}))
 
     cards: list[tuple[str, str]] = []

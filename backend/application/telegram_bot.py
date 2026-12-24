@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 
 from application.application_reminders import NEXT
 
-from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
+from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug
 from domain.postings import shareable, week_change
 from domain.skill_labels import skill_label
 
@@ -56,6 +56,8 @@ LOCAL_NAMES = {
         'System Administrator': 'Системный администратор', 'IT Support Specialist': 'Специалист техподдержки',
         'Solutions Architect': 'Архитектор решений', 'Product Manager': 'Продакт-менеджер', 'Project Manager': 'Проджект-менеджер',
         'UI/UX Designer': 'UI/UX-дизайнер',
+        'Java Developer': 'Java-разработчик', 'Python Developer': 'Python-разработчик', 'Go Developer': 'Go-разработчик',
+        'C# Developer': 'C#-разработчик', 'PHP Developer': 'PHP-разработчик', 'C++ Developer': 'C++-разработчик',
     },
     'kk': {
         JUNIORS: 'Джуниорларға арналған бос орындар',
@@ -67,6 +69,8 @@ LOCAL_NAMES = {
         'System Administrator': 'Жүйелік әкімші', 'IT Support Specialist': 'Техникалық қолдау маманы',
         'Solutions Architect': 'Шешімдер сәулетшісі', 'Product Manager': 'Өнім менеджері', 'Project Manager': 'Жоба менеджері',
         'UI/UX Designer': 'UI/UX дизайнері',
+        'Java Developer': 'Java әзірлеушісі', 'Python Developer': 'Python әзірлеушісі', 'Go Developer': 'Go әзірлеушісі',
+        'C# Developer': 'C# әзірлеушісі', 'PHP Developer': 'PHP әзірлеушісі', 'C++ Developer': 'C++ әзірлеушісі',
     },
 }
 
@@ -244,11 +248,11 @@ def market_text(lang: str, country: str) -> dict:
 
 
 def keyboard(lang: str, country: str = COUNTRY) -> dict:
-    """The professions of one market, juniors first, under a row that switches the market."""
+    """The professions of one market, juniors first and developers by language last, under a row that switches the market."""
     prefix = RUSSIA_SLUG if country == 'RU' else ''
     markets = [{'text': f'{"✓ " if code == country else ""}{name}', 'callback_data': f'market:{code}'}
                for code, name in TEXT[lang]['markets'].items()]
-    names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang))
+    names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang)) + list(LANGUAGES_BY_SLUG.items())
     buttons = [{'text': local_name(name, lang), 'callback_data': f'follow:{prefix}{slug}'} for slug, name in names]
     juniors = [{'text': local_name(JUNIORS, lang), 'callback_data': f'follow:{prefix}{JUNIORS_SLUG}'}]
     return {'inline_keyboard': [markets, juniors, *(buttons[index:index + 2] for index in range(0, len(buttons), 2))]}
@@ -259,7 +263,7 @@ def followable(slug: str) -> str | None:
     slug = slug.strip().lower()
     prefix = RUSSIA if slug.startswith(RUSSIA_SLUG) else ''
     slug = slug.removeprefix(RUSSIA_SLUG)
-    name = JUNIORS if slug == JUNIORS_SLUG else PROFESSIONS_BY_SLUG.get(slug)
+    name = JUNIORS if slug == JUNIORS_SLUG else PAGES_BY_SLUG.get(slug)
     return prefix + name if name else None
 
 

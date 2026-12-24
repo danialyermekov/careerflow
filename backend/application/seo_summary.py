@@ -10,8 +10,9 @@ from collections import Counter
 from collections.abc import Iterable
 
 from application.junior_market import junior_market
-from application.profession_pages import PROFESSIONS_BY_SLUG, professions_overview, salary_summary
+from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
 from application.telegram_bot import local_name
+from domain.languages import is_counted_as
 from domain.postings import distinct_postings, is_junior
 from domain.skill_labels import skill_label
 
@@ -168,7 +169,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         lines = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                         + html.escape(text['professions_line'].format(open=item['open']))
                         + (f'; {html.escape(text["professions_skills"].format(skills=", ".join(skill_label(s) for s in item["top_skills"])))}'
-                           if item['top_skills'] else '') + '</li>' for item in professions_overview(rows))
+                           if item['top_skills'] else '') + '</li>' for item in professions_overview(rows) + languages_overview(rows))
         body = f'<p>{html.escape(text["professions"].format(day=day))}</p><ul>{lines}</ul>'
         title = text['names']['professions']
     elif base == 'juniors':
@@ -182,9 +183,9 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
                 + (f'<h2>{html.escape(text["juniors_by_profession"])}</h2><ul>{top}</ul>' if top else '')
                 + _skill_list(junior_rows, text['juniors_skills'], text) + _vacancies(junior_rows, text))
         title = text['names']['juniors']
-    elif base.startswith('professions/') and base.split('/', 1)[1] in PROFESSIONS_BY_SLUG:
-        profession = PROFESSIONS_BY_SLUG[base.split('/', 1)[1]]
-        mine = [row for row in rows if row.get('profession') == profession]
+    elif base.startswith('professions/') and base.split('/', 1)[1] in PAGES_BY_SLUG:
+        profession = PAGES_BY_SLUG[base.split('/', 1)[1]]
+        mine = [row for row in rows if is_counted_as(row, profession)]
         local = name(profession)
         body = (f'<p>{html.escape(text["profession"].format(day=day, open=len(mine), name=local, junior=sum(is_junior(row) for row in mine)))}'
                 + salary((salary_summary(mine)['groups'] or [None])[0]) + '</p>'

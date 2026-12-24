@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from api.routes import site
-from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, profession_slug, professions_overview, salary_summary
+from application.profession_pages import MIN_SAMPLE, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug, professions_overview, salary_summary
+from domain.languages import LANGUAGE_PROFESSIONS, LANGUAGES
 from ingestion.classify import PROFESSION_RULES
 
 NOW = datetime(2026, 12, 16, 6, tzinfo=timezone.utc)
@@ -22,12 +23,15 @@ def test_slugs_are_readable_and_unique():
     assert profession_slug('1C Developer') == '1c-developer'
     assert profession_slug('Full-stack Developer') == 'full-stack-developer'
     assert len(PROFESSIONS_BY_SLUG) == len(PROFESSION_RULES)
-    assert all(f'professions/{slug}' in site.PUBLIC_PAGES for slug in PROFESSIONS_BY_SLUG)
+    assert all(f'professions/{slug}' in site.PUBLIC_PAGES for slug in PAGES_BY_SLUG)
 
 
 def test_frontend_lists_the_same_professions():
-    names = re.findall(r"^\s*'([^']+)',$", FRONTEND_LIST.read_text(encoding='utf8'), re.MULTILINE)
-    assert sorted(names) == sorted(name for name, _ in PROFESSION_RULES)
+    source = FRONTEND_LIST.read_text(encoding='utf8')
+    lists = {name: re.findall(r"'([^']+)'", body) for name, body in re.findall(r'export const (\w+) = \[([^]]*)]', source)}
+    assert sorted(lists['PROFESSION_NAMES']) == sorted(name for name, _ in PROFESSION_RULES)
+    assert lists['LANGUAGE_NAMES'] == list(LANGUAGES)
+    assert lists['LANGUAGE_PROFESSIONS'] == list(LANGUAGE_PROFESSIONS)
 
 
 def test_salary_summary_converts_to_monthly_and_needs_enough_postings():

@@ -52,6 +52,12 @@ const professions = {
   'Product Manager': 'Өнім менеджері',
   'Project Manager': 'Жоба менеджері',
   'UI/UX Designer': 'UI/UX дизайнері',
+  'Java Developer': 'Java әзірлеушісі',
+  'Python Developer': 'Python әзірлеушісі',
+  'Go Developer': 'Go әзірлеушісі',
+  'C# Developer': 'C# әзірлеушісі',
+  'PHP Developer': 'PHP әзірлеушісі',
+  'C++ Developer': 'C++ әзірлеушісі',
 }
 
 export default {
