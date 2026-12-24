@@ -568,3 +568,24 @@ def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> boo
     if profession not in IT_CONTEXT_PROFESSIONS and not (profession == 'System Administrator' and _BARE_ADMINISTRATOR.search(title)):
         return True
     return bool(IT_TITLE.search(title)) or any(skill not in GENERIC_SKILLS for skill in skills)
+
+
+# The level a title states wins over the source's own label and over one read from required experience: hh files a
+# "Senior Data Analyst" asking for 3-6 years under the same experience as a middle one.
+TITLE_LEVELS = (
+    ('Senior', re.compile(r'(?<!\w)(?:senior|sr\.?|lead|team\s*lead|tech\s*lead|principal|(?<!technical )staff|head|chief|'
+                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид)(?!\w)', re.IGNORECASE)),
+    ('Mid-level', re.compile(r'(?<!\w)(?:middle|mid)(?!\w)', re.IGNORECASE)),
+    ('Entry-level', re.compile(r'(?<!\w)(?:junior|jr\.?|intern(?:ship)?|trainee|младш\w*|стаж[её]р\w*|джун\w*)(?!\w)',
+                               re.IGNORECASE)),
+)
+
+
+def level_in_title(title: str) -> str | None:
+    """The level a title names: the first of TITLE_LEVELS that matches."""
+    return next((label for label, pattern in TITLE_LEVELS if pattern.search(title)), None)
+
+
+def stated_level(title: str, label: str | None) -> str | None:
+    """The level of a posting whose source labels it `label`. "Manager" and "Director" say more than a title's "Senior"."""
+    return label if label in ('Manager', 'Director') else level_in_title(title) or label

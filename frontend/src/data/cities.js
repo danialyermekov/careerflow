@@ -8,6 +8,9 @@ const NAMES = {
   kyzylorda: ['Kyzylorda', 'Кызылорда', 'Қызылорда'], taldykorgan: ['Taldykorgan', 'Талдыкорган', 'Талдықорған'],
   turkestan: ['Turkestan', 'Туркестан', 'Түркістан'], zhezkazgan: ['Zhezkazgan', 'Жезказган', 'Жезқазған'],
   ekibastuz: ['Ekibastuz', 'Экибастуз', 'Екібастұз'], temirtau: ['Temirtau', 'Темиртау', 'Теміртау'], konaev: ['Konaev', 'Конаев', 'Қонаев'],
+  rudny: ['Rudny', 'Рудный', 'Рудный'], zhanaozen: ['Zhanaozen', 'Жанаозен', 'Жаңаөзен'], balkhash: ['Balkhash', 'Балхаш', 'Балқаш'],
+  satpayev: ['Satpayev', 'Сатпаев', 'Сәтбаев'], stepnogorsk: ['Stepnogorsk', 'Степногорск', 'Степногорск'],
+  ridder: ['Ridder', 'Риддер', 'Риддер'],
   // Russia (domain/postings.py RU_CITY_ALIASES)
   moscow: ['Moscow', 'Москва', 'Мәскеу'], 'saint-petersburg': ['Saint Petersburg', 'Санкт-Петербург', 'Санкт-Петербор'],
   novosibirsk: ['Novosibirsk', 'Новосибирск', 'Новосібір'], yekaterinburg: ['Yekaterinburg', 'Екатеринбург', 'Екатеринбург'],
@@ -19,6 +22,16 @@ const NAMES = {
   tyumen: ['Tyumen', 'Тюмень', 'Түмен'], tomsk: ['Tomsk', 'Томск', 'Томск'], innopolis: ['Innopolis', 'Иннополис', 'Иннополис'],
   kaliningrad: ['Kaliningrad', 'Калининград', 'Калининград'], izhevsk: ['Izhevsk', 'Ижевск', 'Ижевск'], irkutsk: ['Irkutsk', 'Иркутск', 'Иркутск'],
   vladivostok: ['Vladivostok', 'Владивосток', 'Владивосток'], khabarovsk: ['Khabarovsk', 'Хабаровск', 'Хабаровск'],
+  yaroslavl: ['Yaroslavl', 'Ярославль', 'Ярославль'], tula: ['Tula', 'Тула', 'Тула'], ryazan: ['Ryazan', 'Рязань', 'Рязань'],
+  penza: ['Penza', 'Пенза', 'Пенза'], ulyanovsk: ['Ulyanovsk', 'Ульяновск', 'Ульяновск'], barnaul: ['Barnaul', 'Барнаул', 'Барнаул'],
+  taganrog: ['Taganrog', 'Таганрог', 'Таганрог'], belgorod: ['Belgorod', 'Белгород', 'Белгород'], kaluga: ['Kaluga', 'Калуга', 'Калуга'],
+  tver: ['Tver', 'Тверь', 'Тверь'], ivanovo: ['Ivanovo', 'Иваново', 'Иваново'], zelenograd: ['Zelenograd', 'Зеленоград', 'Зеленоград'],
+  orenburg: ['Orenburg', 'Оренбург', 'Оренбург'], lipetsk: ['Lipetsk', 'Липецк', 'Липецк'], tolyatti: ['Tolyatti', 'Тольятти', 'Тольятти'],
+  'naberezhnye-chelny': ['Naberezhnye Chelny', 'Набережные Челны', 'Набережные Челны'],
+  cheboksary: ['Cheboksary', 'Чебоксары', 'Чебоксары'], kemerovo: ['Kemerovo', 'Кемерово', 'Кемерово'], sochi: ['Sochi', 'Сочи', 'Сочи'],
+  stavropol: ['Stavropol', 'Ставрополь', 'Ставрополь'], astrakhan: ['Astrakhan', 'Астрахань', 'Астрахань'],
+  vladimir: ['Vladimir', 'Владимир', 'Владимир'], smolensk: ['Smolensk', 'Смоленск', 'Смоленск'], kirov: ['Kirov', 'Киров', 'Киров'],
+  obninsk: ['Obninsk', 'Обнинск', 'Обнинск'],
 }
 const INDEX = { en: 0, ru: 1, kk: 2 }
 export const cityName = (slug, lang) => NAMES[slug]?.[INDEX[lang] ?? 0] || slug.charAt(0).toUpperCase() + slug.slice(1)

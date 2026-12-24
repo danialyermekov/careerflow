@@ -73,6 +73,13 @@ CITY_ALIASES: dict[str, str] = {
     'ekibastuz': 'ekibastuz', 'экибастуз': 'ekibastuz', 'екібастұз': 'ekibastuz',
     'temirtau': 'temirtau', 'темиртау': 'temirtau', 'теміртау': 'temirtau',
     'konaev': 'konaev', 'конаев': 'konaev', 'қонаев': 'konaev',
+    'kapchagay': 'konaev', 'капчагай': 'konaev', 'капшагай': 'konaev', 'қапшағай': 'konaev',
+    'rudny': 'rudny', 'rudnyi': 'rudny', 'рудный': 'rudny',
+    'zhanaozen': 'zhanaozen', 'janaozen': 'zhanaozen', 'жанаозен': 'zhanaozen', 'жаңаөзен': 'zhanaozen',
+    'balkhash': 'balkhash', 'balqash': 'balkhash', 'балхаш': 'balkhash', 'балқаш': 'balkhash',
+    'satpayev': 'satpayev', 'satpaev': 'satpayev', 'сатпаев': 'satpayev', 'сәтбаев': 'satpayev',
+    'stepnogorsk': 'stepnogorsk', 'степногорск': 'stepnogorsk',
+    'ridder': 'ridder', 'риддер': 'ridder',
 }
 # Russia's largest IT cities (EN and RU names), for the Russian market collected from hh.ru and freehire.
 RU_CITY_ALIASES: dict[str, str] = {
@@ -103,6 +110,31 @@ RU_CITY_ALIASES: dict[str, str] = {
     'irkutsk': 'irkutsk', 'иркутск': 'irkutsk',
     'vladivostok': 'vladivostok', 'владивосток': 'vladivostok',
     'khabarovsk': 'khabarovsk', 'хабаровск': 'khabarovsk',
+    'yaroslavl': 'yaroslavl', 'ярославль': 'yaroslavl',
+    'tula': 'tula', 'тула': 'tula',
+    'ryazan': 'ryazan', 'рязань': 'ryazan',
+    'penza': 'penza', 'пенза': 'penza',
+    'ulyanovsk': 'ulyanovsk', 'ульяновск': 'ulyanovsk',
+    'barnaul': 'barnaul', 'барнаул': 'barnaul',
+    'taganrog': 'taganrog', 'таганрог': 'taganrog',
+    'belgorod': 'belgorod', 'белгород': 'belgorod',
+    'kaluga': 'kaluga', 'калуга': 'kaluga',
+    'tver': 'tver', 'тверь': 'tver',
+    'ivanovo': 'ivanovo', 'иваново': 'ivanovo',
+    'zelenograd': 'zelenograd', 'зеленоград': 'zelenograd',
+    'orenburg': 'orenburg', 'оренбург': 'orenburg',
+    'lipetsk': 'lipetsk', 'липецк': 'lipetsk',
+    'tolyatti': 'tolyatti', 'togliatti': 'tolyatti', 'тольятти': 'tolyatti',
+    'naberezhnye chelny': 'naberezhnye-chelny', 'набережные челны': 'naberezhnye-chelny',
+    'cheboksary': 'cheboksary', 'чебоксары': 'cheboksary',
+    'kemerovo': 'kemerovo', 'кемерово': 'kemerovo',
+    'sochi': 'sochi', 'сочи': 'sochi',
+    'stavropol': 'stavropol', 'ставрополь': 'stavropol',
+    'astrakhan': 'astrakhan', 'астрахань': 'astrakhan',
+    'vladimir': 'vladimir', 'владимир': 'vladimir',
+    'smolensk': 'smolensk', 'смоленск': 'smolensk',
+    'kirov': 'kirov', 'киров': 'kirov',
+    'obninsk': 'obninsk', 'обнинск': 'obninsk',
 }
 CITY_TABLES = {'KZ': CITY_ALIASES, 'RU': RU_CITY_ALIASES}
 _COUNTRY_NAMES = {'kazakhstan', 'казахстан', 'қазақстан', 'kz', 'russia', 'россия', 'рф', 'ru', 'remote', 'удалённо',
@@ -120,8 +152,8 @@ def normalize_city(raw: str | None, country: str = 'KZ') -> str | None:
         return None
     if cleaned in aliases:
         return aliases[cleaned]
-    # Handle strings like "Астана, Казахстан" or "Almaty, KZ".
-    first = cleaned.split(',', 1)[0].strip()
+    # Handle strings like "Астана, Казахстан", "Almaty, KZ" or hh's "Киров (Кировская область)".
+    first = re.split(r'[,(]', cleaned, maxsplit=1)[0].strip()
     if first in aliases:
         return aliases[first]
     return None

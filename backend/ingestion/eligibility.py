@@ -25,3 +25,22 @@ CLOSED = re.compile(
 def open_to_kazakhstan(text: str | None) -> bool:
     text = text or ''
     return bool(OPEN.search(text)) and not CLOSED.search(text)
+
+
+# Countries that remote postings on English sites are often limited to. Regions (EMEA, Europe, APAC) are not here: some
+# employers count Kazakhstan among them.
+_OTHER_COUNTRIES = (
+    'Argentina|Australia|Austria|Bangladesh|Brazil|Bulgaria|Canada|Chile|China|Colombia|Costa Rica|Croatia|Czech(?: Republic|ia)|Egypt|'
+    'France|Germany|Ghana|Greece|Hungary|India|Indonesia|Ireland|Israel|Italy|Japan|Kenya|Malaysia|Mexico|Morocco|Netherlands|'
+    'New Zealand|Nigeria|Pakistan|Peru|Philippines|Poland|Portugal|Romania|Saudi Arabia|Serbia|Singapore|South Africa|South Korea|'
+    'Spain|Sri Lanka|Sweden|Switzerland|Taiwan|Thailand|Turkey|UAE|UK|Ukraine|United Kingdom|United States|USA?|Vietnam')
+_ELSEWHERE_IN_TITLE = re.compile(
+    # "Engineer - India (Remote)", "Manager (US-based)", "Developer, Remote Pakistan", "... - UKRAINE ONLY"
+    rf'[-–—(|,/\[]\s*(?:(?:100%\s+)?remote[\s:–—-]*)?(?:(?:in|within|from)\s+)?(?:the\s+)?(?:{_OTHER_COUNTRIES})'
+    r'(?=\s*(?:$|[)\],|(]|[-–—]\s*(?:remote|based|only)|\s(?:only|based|remote)(?!\w)))'
+    rf'|(?<![\w-])(?:{_OTHER_COUNTRIES})[\s-]+(?:only|based(?:\s+(?:candidates|only))?)(?!\w)', re.IGNORECASE)
+
+
+def title_names_elsewhere(title: str) -> bool:
+    """Whether the title of a remote posting limits it to another country, whatever the source lists it under."""
+    return bool(_ELSEWHERE_IN_TITLE.search(title)) and not re.search(r'kazakhstan|russia|worldwide|anywhere|(?<!\w)cis(?!\w)', title, re.IGNORECASE)
