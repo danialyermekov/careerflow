@@ -20,6 +20,20 @@
     "build": "node scripts/build.cjs && node scripts/check-auth-config.cjs --built && node scripts/prerender.cjs && node scripts/check-seo.cjs && node scripts/check-size.cjs && node scripts/compress.cjs",
     "test": "react-scripts test --watchAll=false"
   },
+  "eslintConfig": {
+    "extends": "react-app/base",
+    "rules": {
+      "no-console": [
+        "error",
+        {
+          "allow": [
+            "warn",
+            "error"
+          ]
+        }
+      ]
+    }
+  },
   "browserslist": {
     "production": [
       ">0.2%",
