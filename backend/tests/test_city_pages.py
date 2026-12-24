@@ -1,0 +1,118 @@
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from api.routes import site, vacancies
+from application.city_pages import CITY_PAGES, MARKET_OF_CITY, city_overview, resolve_page_city
+from application.seo_summary import THIN, summary, thin_pages
+from domain.postings import CITY_TABLES
+
+NOW = datetime(2026, 12, 24, 6, tzinfo=timezone.utc)
+FRONTEND = Path(__file__).resolve().parents[2] / 'frontend/src'
+
+
+def posting(number, city, country='KZ', **extra):
+    return {'title': f'Job {number}', 'company': f'Company {number}', 'url': f'https://example.org/{number}', 'source': 'freehire', 'source_id': str(number),
+            'profession': 'Data Analyst', 'skills': ['sql'], 'nice_skills': [], 'location_country': country, 'location_city': city, 'seniority': None,
+            'experience': None, 'work_format': 'office', 'is_remote': False, 'worldwide': False, 'eligible_countries': [country],
+            'published_at': NOW, 'first_seen_at': NOW, 'last_seen_at': NOW,
+            'salary_min': None, 'salary_max': None, 'salary_currency': None, 'salary_period': None, **extra}
+
+
+PAY = {'salary_min': 500_000, 'salary_max': 500_000, 'salary_currency': 'KZT', 'salary_period': 'month'}
+ROWS = [posting(1, 'almaty', seniority='Entry-level', work_format='hybrid'), posting(2, 'almaty', skills=['python', 'sql'], first_seen_at=NOW - timedelta(days=20)),
+        posting(3, 'astana', profession='QA Engineer'), posting(4, None),
+        posting(5, None, 'US', is_remote=True, work_format='remote', worldwide=True), *(posting(10 + i, 'astana', **PAY) for i in range(5))]
+
+
+@pytest.fixture
+def postings(monkeypatch):
+    for service, rows in ((vacancies.market_vacancies, ROWS), (vacancies.MARKETS['RU'][1], [posting(50, 'moscow', 'RU')])):
+        monkeypatch.setattr(service, 'load', lambda profession, rows=rows: [row for row in rows if profession in (None, row['profession'])])
+        monkeypatch.setattr(service, '_cache', {})
+
+
+def test_the_site_and_the_server_have_pages_for_the_same_cities():
+    source = (FRONTEND / 'data/cityPages.js').read_text(encoding='utf8')
+    listed = {country: re.findall(r"^ +'?([a-z-]+)'?: \[", block, re.M)
+              for country, block in re.findall(r'^  (KZ|RU): \{\n(.*?)^  \},', source, re.M | re.S)}
+    assert listed == {country: list(cities) for country, cities in CITY_PAGES.items()}
+    assert all(set(cities) <= set(CITY_TABLES[country].values()) for country, cities in CITY_PAGES.items())
+    assert {f'{lang}cities/{slug}' for slug in MARKET_OF_CITY for lang in ('', 'ru/', 'kk/')} <= site.PUBLIC_PAGES
+
+
+def test_the_site_writes_the_name_of_every_city_as_the_server_does():
+    source = (FRONTEND / 'data/cities.js').read_text(encoding='utf8')
+    names = {slug: (en, ru, kk) for slug, en, ru, kk in re.findall(r"'?([\w-]+)'?: \['([^']+)', '([^']+)', '([^']+)'\]", source)}
+    for cities in CITY_PAGES.values():
+        assert {slug: names[slug] for slug in cities} == cities
+
+
+def test_a_city_is_found_by_its_name_in_any_language_and_by_its_address():
+    assert {resolve_page_city(raw) for raw in ('Алматы', 'almaty', ' Almaty ', 'алма-ата')} == {'almaty'}
+    assert resolve_page_city('saint-petersburg') == resolve_page_city('СПб') == 'saint-petersburg'
+    assert resolve_page_city('Paris') is None and resolve_page_city('Ridder') is None  # Ridder is known but has no page
+
+
+def test_overview_counts_what_is_located_in_the_city():
+    found = city_overview([*ROWS, {**ROWS[0], 'source_id': '99'}], 'almaty')  # the last is a repost of the first
+    assert (found['open'], found['total'], found['share']) == (2, 9, 0.2222)
+    assert found['new_7d'] == 1 and found['junior'] == 1
+    assert [(row['format'], row['open']) for row in found['formats']] == [('office', 1), ('hybrid', 1), ('remote', 0)]
+    assert found['skills'] == [{'skill': 'sql', 'open': 2, 'share': 1.0}, {'skill': 'python', 'open': 1, 'share': 0.5}]
+    assert found['groups'] == [] and found['country_salary']['median'] == 500_000
+    empty = city_overview([], 'almaty')
+    assert empty['open'] == 0 and empty['share'] is None and empty['country_salary'] is None
+
+
+def test_city_endpoints(client, postings, monkeypatch):
+    listed = client.get('/market/cities').json()
+    assert [(row['city'], row['open']) for row in listed['items'][:2]] == [('astana', 6), ('almaty', 2)] and len(listed['items']) == 20
+    day = NOW.date()
+    monkeypatch.setattr(vacancies.market_analytics, '_load_breakdown_daily', lambda dimension, profession, since: [
+        {'day': day - timedelta(days=ago), 'value': 'astana', 'open_vacancies': 6 - ago, 'new_vacancies': 0, 'reconstructed': bool(ago)} for ago in (1, 0)])
+    monkeypatch.setattr(vacancies.market_analytics, '_load_sources', None)
+    monkeypatch.setattr(vacancies.market_analytics, '_cache', {})
+    body = client.get('/market/city', params={'city': 'Астана'}).json()
+    assert (body['country'], body['city'], body['open'], len(body['levels'])) == ('KZ', 'astana', 6, 5)
+    assert body['history']['series'][0] == {'day': str(day - timedelta(days=1)), 'open': 5, 'reconstructed': True}
+    assert body['history']['counted_since'] == str(day) and isinstance(body['history']['notes'], list)
+    assert client.get('/market/city', params={'city': 'almaty'}).json()['history'] is None
+    assert client.get('/market/city', params={'city': 'Paris'}).status_code == 404
+    assert client.get('/market/city').status_code == 422
+
+
+@pytest.mark.parametrize('lang', ['', 'ru/', 'kk/'])
+def test_pages_hold_the_numbers_for_search_engines(lang):
+    block, dataset = summary(f'{lang}cities/almaty', ROWS)
+    assert f'href="{f"/{lang}".rstrip("/")}/professions/data-analyst"' in block and 'Job 1' in block and 'Job 3' not in block
+    assert '{' not in block and dataset['spatialCoverage'] == 'Kazakhstan' and '{' not in dataset['name']
+    index, _ = summary(f'{lang}cities', ROWS)
+    assert '/cities/almaty">' in index and '/cities/semey' not in index and '{' not in index
+    moscow = summary(f'{lang}cities/moscow', [posting(50, 'moscow', 'RU')], 'RU')
+    assert moscow and moscow[1]['spatialCoverage'] == 'Russia'
+    assert summary(f'{lang}cities/moscow', ROWS) is None
+
+
+def test_pages_with_almost_nothing_stay_out_of_the_search_results(client, postings, tmp_path, monkeypatch):
+    many = [posting(100 + i, 'almaty') for i in range(THIN)]
+    thin = thin_pages(many, 'KZ')
+    assert {'cities/almaty', 'skills/sql'}.isdisjoint(thin) and {'cities/astana', 'skills/figma', 'professions/java-developer'} <= thin
+    assert thin_pages([], 'KZ') == frozenset() and not any(page.startswith('skills/') for page in thin_pages(many, 'RU'))
+
+    monkeypatch.setattr(site, 'FRONTEND_BUILD_DIR', tmp_path)
+    monkeypatch.setattr(site, '_figures', {})
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: many)
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+    for page in ('cities/almaty', 'ru/cities/astana'):
+        (tmp_path / page).mkdir(parents=True)
+        (tmp_path / page / 'index.html').write_text('<html><head></head><body><header></header></body></html>', encoding='utf8')
+    (tmp_path / 'sitemap.xml').write_text('<urlset>' + ''.join(
+        f'\n  <url><loc>https://careerflow.live{page}</loc><link/></url>' for page in ('/', '/cities', '/cities/almaty', '/ru/cities/astana', '/skills/sql')) + '\n</urlset>')
+    assert 'x-robots-tag' not in client.get('/cities/almaty').headers
+    assert client.get('/ru/cities/astana').headers['x-robots-tag'] == 'noindex, follow'
+    sitemap = client.get('/sitemap.xml')
+    assert sitemap.headers['content-type'].startswith('application/xml')
+    assert re.findall(r'<loc>https://careerflow.live([^<]*)<', sitemap.text) == ['/', '/cities', '/cities/almaty', '/skills/sql']

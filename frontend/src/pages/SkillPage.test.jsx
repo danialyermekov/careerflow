@@ -7,7 +7,7 @@ import SkillPage from './SkillPage'
 import MarketVacancyList from '../components/MarketVacancyList'
 import { savedSearchHref } from '../components/SavedSearches'
 import { SKILL_PAGES, SKILL_ROUTES, skillFromPage, skillPath } from '../data/skillPages'
-import seo from '../data/seo.json'
+import seo from '../data/seo'
 
 vi.mock('../utils/api')
 

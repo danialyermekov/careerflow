@@ -393,6 +393,19 @@ export async function getMarketSkills(country = 'KZ') {
   return res.json()
 }
 
+export async function getMarketCities(country = 'KZ') {
+  const res = await publicFetch(`${BASE}/market/cities${country !== 'KZ' ? `?country=${country}` : ''}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+// One city: { open, share, formats, professions, skills, country_salary, groups, levels, history }. Its market follows from it.
+export async function getMarketCity(city) {
+  const res = await publicFetch(`${BASE}/market/city?${new URLSearchParams({ city })}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 export async function getMarketCompanies({ profession, skill, place, level, city, workFormat, source, eligibility, country, limit = 30 } = {}) {
   const query = new URLSearchParams({ limit: String(limit) })
   if (skill) query.set('skill', skill)

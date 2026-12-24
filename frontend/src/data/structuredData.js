@@ -1,4 +1,4 @@
-import seo from './seo.json'
+import seo from './seo'
 
 export const structuredData = { '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebSite', '@id': seo.origin + '/#website', name: 'CareerFlow', url: seo.origin + '/', description: seo.pages['/'].description, inLanguage: 'en' },

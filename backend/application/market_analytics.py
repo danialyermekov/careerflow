@@ -13,7 +13,7 @@ from threading import Lock
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from application.data_version import DataVersion
-from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, comparable_day, enough_history
+from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, chart_notes, comparable_day, enough_history
 from application.profession_pages import MIN_SAMPLE
 from domain.postings import market_day
 from ingestion.analytics import (
@@ -260,6 +260,7 @@ def build_breakdown_history(
         'profession': profession,
         'days': days,
         **meta,
+        'notes': chart_notes(ordered_days, sources_since or {}),
         'dates': [d.isoformat() for d in ordered_days],
         'totals': [day_totals[d] for d in ordered_days],
         'reconstructed': [day_reconstructed[d] for d in ordered_days],

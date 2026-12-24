@@ -3,12 +3,11 @@ import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import MarketVacancyList from '../components/MarketVacancyList'
-import { CountrySwitch, LevelsTable, SalaryCards, useCountry } from '../components/MarketParts'
-import ShareBar, { ShareScale, percentOf } from '../components/ShareBar'
+import { CountrySwitch, LevelsTable, SalaryCards, ShareTable, useCountry } from '../components/MarketParts'
+import { percentOf } from '../components/ShareBar'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { useMarketSkill, useMarketSkills } from '../utils/useMarketData'
-import { shareLimit } from '../utils/chartScale'
 import { LANGUAGE_NAMES, professionPath } from '../data/professionPages'
 import { SKILL_PAGES, skillFromPage, skillPath } from '../data/skillPages'
 import { skillLabel } from '../data/skillLabels'
@@ -42,24 +41,6 @@ function SkillIndex() {
     <p className={styles.muted}>{text.elsewhere} {elsewhere.map((name, index) => <span key={name}>{index > 0 && ', '}<a href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}</a></span>)}.</p>
     <p className={styles.muted}>{textFor(t.shell.marketPage, country).sourcesNote}</p>
   </main>
-}
-
-function ShareTable({ id, title, note, head, rows }) {
-  const { t, lang } = useApp()
-  const limit = shareLimit(rows.map(row => row.share))
-  if (!rows.length) return null
-  return <section className={styles.card} aria-labelledby={id}>
-    <h2 id={id}>{title}</h2>
-    <table className={styles.table}>
-      <thead><tr><th scope="col">{head[0]}</th><th scope="col">{t.shell.marketPage.columns.open}</th><th scope="col">{head[1]} <ShareScale limit={limit} /></th></tr></thead>
-      <tbody>{rows.map(row => <tr key={row.name}>
-        <th scope="row">{row.href ? <a className={styles.rowLink} href={row.href}>{row.name}</a> : row.name}</th>
-        <td>{formatCount(row.open, lang)}</td>
-        <td><ShareBar share={row.share} limit={limit} /></td>
-      </tr>)}</tbody>
-    </table>
-    <p className={styles.muted}>{note}</p>
-  </section>
 }
 
 // One skill: who asks for it, together with what, what those vacancies pay, and the vacancies themselves.

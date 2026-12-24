@@ -1,0 +1,94 @@
+"""Public pages of cities: how many IT vacancies a city has, who is wanted there, what they pay and how they work.
+
+Only postings located in the city are counted: remote work for a company elsewhere is on the market page. A city belongs to one
+market. The list is fixed, because the site's pages are built before any vacancy is read (frontend/src/data/cityPages.js holds
+the same one; tests/test_city_pages.py compares them): the regional centres of Kazakhstan and the largest IT cities of Russia.
+"""
+from collections import Counter
+from collections.abc import Iterable
+from datetime import datetime, timezone
+
+from application.profession_pages import newly_posted, profession_slug, salaries_by_level, salary_summary
+from domain.postings import MARKET_CURRENCY, distinct_postings, effective_work_format, is_junior, normalize_city
+
+# slug: its name in English, Russian and Kazakh
+CITY_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
+    'KZ': {
+        'almaty': ('Almaty', 'Алматы', 'Алматы'), 'astana': ('Astana', 'Астана', 'Астана'),
+        'shymkent': ('Shymkent', 'Шымкент', 'Шымкент'), 'karaganda': ('Karaganda', 'Караганда', 'Қарағанды'),
+        'aktobe': ('Aktobe', 'Актобе', 'Ақтөбе'), 'atyrau': ('Atyrau', 'Атырау', 'Атырау'), 'aktau': ('Aktau', 'Актау', 'Ақтау'),
+        'pavlodar': ('Pavlodar', 'Павлодар', 'Павлодар'), 'oskemen': ('Oskemen', 'Усть-Каменогорск', 'Өскемен'),
+        'kostanay': ('Kostanay', 'Костанай', 'Қостанай'), 'semey': ('Semey', 'Семей', 'Семей'), 'oral': ('Oral', 'Уральск', 'Орал'),
+        'taraz': ('Taraz', 'Тараз', 'Тараз'), 'petropavl': ('Petropavl', 'Петропавловск', 'Петропавл'),
+        'kokshetau': ('Kokshetau', 'Кокшетау', 'Көкшетау'), 'kyzylorda': ('Kyzylorda', 'Кызылорда', 'Қызылорда'),
+        'taldykorgan': ('Taldykorgan', 'Талдыкорган', 'Талдықорған'), 'turkestan': ('Turkestan', 'Туркестан', 'Түркістан'),
+        'zhezkazgan': ('Zhezkazgan', 'Жезказган', 'Жезқазған'), 'konaev': ('Konaev', 'Конаев', 'Қонаев'),
+    },
+    'RU': {
+        'moscow': ('Moscow', 'Москва', 'Мәскеу'), 'saint-petersburg': ('Saint Petersburg', 'Санкт-Петербург', 'Санкт-Петербор'),
+        'novosibirsk': ('Novosibirsk', 'Новосибирск', 'Новосібір'), 'yekaterinburg': ('Yekaterinburg', 'Екатеринбург', 'Екатеринбург'),
+        'kazan': ('Kazan', 'Казань', 'Қазан'), 'nizhny-novgorod': ('Nizhny Novgorod', 'Нижний Новгород', 'Төменгі Новгород'),
+        'krasnodar': ('Krasnodar', 'Краснодар', 'Краснодар'), 'samara': ('Samara', 'Самара', 'Самара'),
+        'rostov-on-don': ('Rostov-on-Don', 'Ростов-на-Дону', 'Дондағы Ростов'), 'chelyabinsk': ('Chelyabinsk', 'Челябинск', 'Челябі'),
+        'ufa': ('Ufa', 'Уфа', 'Уфа'), 'perm': ('Perm', 'Пермь', 'Пермь'), 'voronezh': ('Voronezh', 'Воронеж', 'Воронеж'),
+        'krasnoyarsk': ('Krasnoyarsk', 'Красноярск', 'Красноярск'), 'omsk': ('Omsk', 'Омск', 'Омбы'),
+        'tomsk': ('Tomsk', 'Томск', 'Томск'), 'tyumen': ('Tyumen', 'Тюмень', 'Түмен'), 'saratov': ('Saratov', 'Саратов', 'Саратов'),
+        'volgograd': ('Volgograd', 'Волгоград', 'Волгоград'), 'innopolis': ('Innopolis', 'Иннополис', 'Иннополис'),
+        'kaliningrad': ('Kaliningrad', 'Калининград', 'Калининград'),
+    },
+}
+MARKET_OF_CITY = {slug: country for country, cities in CITY_PAGES.items() for slug in cities}
+FORMATS = ('office', 'hybrid', 'remote')
+LISTED = 12
+
+
+def resolve_page_city(raw: str) -> str | None:
+    """The slug of a city that has a page, by its name in any of the languages or by the slug itself."""
+    slug = raw.strip().lower()
+    if slug in MARKET_OF_CITY:
+        return slug
+    return next((found for country in CITY_PAGES if (found := normalize_city(raw, country)) in CITY_PAGES[country]), None)
+
+
+def city_name(slug: str, lang: str) -> str:
+    return CITY_PAGES[MARKET_OF_CITY[slug]][slug][{'en': 0, 'ru': 1, 'kk': 2}[lang]]
+
+
+def _local(rows: Iterable[dict], country: str) -> list[dict]:
+    return [row for row in distinct_postings(rows) if row.get('location_country') == country]
+
+
+def _share(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def cities_overview(rows: Iterable[dict], country: str) -> dict:
+    """Every city with a page and how many of the country's open postings are there, the largest first."""
+    local = _local(rows, country)
+    counts = Counter(row.get('location_city') for row in local)
+    items = [{'city': slug, 'open': counts[slug], 'share': _share(counts[slug], len(local))} for slug in CITY_PAGES[country]]
+    return {'total': len(local), 'items': sorted(items, key=lambda item: (-item['open'], item['city']))}
+
+
+def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) -> dict:
+    """The open postings located in `city`. Shares of professions and skills are of the city's own postings; `country_salary` is
+    the same median over the whole country, to compare with. Reposts count once, as in the daily history."""
+    country = MARKET_OF_CITY[city]
+    local = _local(rows, country)
+    mine = [row for row in local if row.get('location_city') == city]
+    latest = now or max((row['last_seen_at'] for row in local), default=datetime.now(timezone.utc))
+    formats = Counter(effective_work_format(row) for row in mine)
+    professions = Counter(row['profession'] for row in mine)
+    skills = Counter(skill for row in mine for skill in set(row.get('skills') or ()))
+    return {
+        'city': city, 'total': len(local), 'share': _share(len(mine), len(local)),
+        'new_7d': newly_posted(mine, latest), 'junior': sum(map(is_junior, mine)),
+        'formats': [{'format': name, 'open': formats[name], 'share': _share(formats[name], len(mine))} for name in FORMATS],
+        'professions': [{'profession': name, 'slug': profession_slug(name), 'open': count, 'share': _share(count, len(mine))}
+                        for name, count in sorted(professions.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED]],
+        'skills': [{'skill': name, 'open': count, 'share': _share(count, len(mine))}
+                   for name, count in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED]],
+        'country_salary': next((group for group in salary_summary(local)['groups']
+                                if group['currency'] == MARKET_CURRENCY[country]), None),
+        **salary_summary(mine), 'levels': salaries_by_level(mine),
+    }

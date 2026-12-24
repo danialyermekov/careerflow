@@ -1,9 +1,10 @@
 // Public pages also exist in Russian and Kazakh at /ru/... and /kk/... (English stays without a prefix), so people
-// searching in those languages find a page written in theirs. seo.json holds the English titles; this file builds the
+// searching in those languages find a page written in theirs. seo.js holds the English titles; this file builds the
 // Russian and Kazakh ones from the app's own translations, for the prerendered HTML and for the running app alike.
-import seo from './seo.json'
+import seo from './seo'
 import { professionFromPage } from './professionPages'
 import { skillFromPage } from './skillPages'
+import { cityFromPage, inCity } from './cityPages'
 import { skillLabel } from './skillLabels'
 
 export const PAGE_LANGS = ['ru', 'kk']
@@ -44,6 +45,10 @@ const TEXT = {
       'Сколько открытых IT-вакансий в Казахстане и удалённо требуют каждый навык, от SQL и Python до Kubernetes и Figma. Считаем каждый день.'],
     skill: name => [`Вакансии с ${name} в Казахстане: профессии и зарплаты`,
       `Сколько открытых вакансий в Казахстане и удалённо требуют ${name}, в каких профессиях, вместе с какими навыками и какие зарплаты указывают. Обновляется каждый день.`],
+    cities: ['IT-вакансии по городам Казахстана и России: где нанимают',
+      'Сколько IT-вакансий открыто в Алматы, Астане и других городах Казахстана и России, какие нужны профессии и навыки и какие зарплаты указывают. Считаем каждый день.'],
+    city: inside => [`IT-вакансии ${inside}: профессии, навыки и зарплаты`,
+      `Сколько IT-вакансий открыто ${inside}, кто нужен, какие навыки требуют, в офисе или удалённо и сколько платят. Обновляется каждый день.`],
     about: ['О CareerFlow: как считается рынок IT-вакансий',
       'Как CareerFlow сравнивает ваши навыки с ежедневными IT-вакансиями, откуда берутся вакансии и как считаются цифры рынка.'],
   },
@@ -62,6 +67,10 @@ const TEXT = {
       'SQL мен Python-нан Kubernetes пен Figma-ға дейін: Қазақстанда және қашықтан қанша ашық IT бос орны әр дағдыны талап етеді. Күн сайын саналады.'],
     skill: name => [`${name} талап етілетін Қазақстандағы бос орындар: мамандықтар мен жалақы`,
       `Қазақстанда және қашықтан қанша ашық бос орын ${name} талап етеді, қай мамандықтарда, қандай дағдылармен бірге және қандай жалақы көрсетіледі. Күн сайын жаңартылады.`],
+    cities: ['Қазақстан мен Ресей қалаларындағы IT бос орындары: қай жерде жұмысқа алады',
+      'Алматыда, Астанада және Қазақстан мен Ресейдің басқа қалаларында қанша IT бос орны ашық, қандай мамандықтар мен дағдылар керек және қандай жалақы көрсетіледі. Күн сайын саналады.'],
+    city: inside => [`${inside} IT бос орындары: мамандықтар, дағдылар мен жалақылар`,
+      `${inside} ашық IT бос орындары: қаншасы ашық, кімдер керек, қандай дағдылар талап етіледі, кеңседе ме, қашықтан ба және қанша төленеді. Күн сайын жаңартылады.`],
     about: ['CareerFlow туралы: IT бос орындар нарығы қалай есептеледі',
       'CareerFlow дағдыларыңызды күнделікті IT бос орындарымен қалай салыстырады, бос орындар қайдан алынады және нарық сандары қалай есептеледі.'],
   },
@@ -70,7 +79,7 @@ const TEXT = {
 // The link preview of a route in a language: '/og/juniors.png' is English, '/og/ru-juniors.png' its Russian version.
 const localizedImage = (image, lang) => image && lang !== 'en' ? image.replace('/og/', `/og/${lang}-`) : image
 
-// { title, description, image } of a public route (from seo.json) in `lang`; `t` is that language's translations.
+// { title, description, image } of a public route (from seo.js) in `lang`; `t` is that language's translations.
 export function pageMetadata(route, lang, t) {
   const english = seo.pages[route]
   if (!english) return null
@@ -85,6 +94,8 @@ export function pageMetadata(route, lang, t) {
     pair = text.profession(t.professions?.[name] || name || page)
   } else if (page.startsWith('skills/')) {
     pair = text.skill(skillLabel(skillFromPage(page)))
+  } else if (page.startsWith('cities/')) {
+    pair = text.city(inCity(cityFromPage(page), lang))
   } else {
     const titles = { learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
     const descriptions = { learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }

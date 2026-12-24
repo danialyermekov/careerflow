@@ -141,6 +141,25 @@ def test_a_skill_leads_from_the_market_to_its_vacancies(page):
     expect(page.locator('[aria-labelledby=market-vacancies]').get_by_role('button', name=re.compile('SQL'))).to_be_visible()
 
 
+def test_a_city_leads_from_the_market_to_its_vacancies(page):
+    page.goto('/ru/market')
+    page.get_by_role('link', name='IT-вакансии по городам').click()
+    page.wait_for_url(re.compile(r'/ru/cities$'))
+    row = page.locator('[aria-labelledby=cities-list] li').first
+    expect(row.locator('span').first).to_have_text(re.compile(r'\d'))
+    row.get_by_role('link').click()
+    page.wait_for_url(re.compile(r'/ru/cities/[a-z]+$'))
+    slug = page.url.rsplit('/', 1)[1]
+    count = page.locator('dd').first
+    expect(count).to_be_visible()
+    here = int(re.sub(r'\D', '', count.inner_text()))
+    assert here > 0
+    with page.expect_response(re.compile(rf'/market/vacancies\?(?=.*city={slug})(?=.*profession=)')) as listing:
+        page.locator('[aria-labelledby=city-professions]').get_by_role('link').first.click()
+    found = listing.value.json()
+    assert 0 < found['total'] <= here and {row['location_city'] for row in found['items']} == {slug}
+
+
 def test_a_strangers_script_in_a_page_does_not_run(browser, server):
     context = browser.new_context(base_url=server)
     page = context.new_page()
@@ -238,7 +257,7 @@ def test_the_exported_file_has_every_vacancy_of_the_filter(page):
     assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
 
 
-PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'learn', 'about', 'feedback')
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'learn', 'about', 'feedback')
 
 
 @pytest.mark.parametrize('path', PAGES)

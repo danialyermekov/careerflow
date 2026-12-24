@@ -70,7 +70,7 @@ const marketPage = {
   ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
   vacanciesTitle: 'Открытые вакансии', vacanciesCount: n => `${n} открыто сейчас · сначала новые`, showMore: n => `Показать ещё ${n}`, showLess: 'Свернуть',
   searchLabel: 'Поиск по вакансиям', searchPlaceholder: 'Название или компания', withSalary: 'С зарплатой', sourceLabel: 'Источник', allSources: 'Все источники',
-  cityLabel: 'Город', allCities: 'Все города', formatLabel: 'Формат работы', anyFormat: 'Любой формат', formats: { office: 'Офис', hybrid: 'Гибрид', remote: 'Удалённо' },
+  byCity: 'IT-вакансии по городам', cityLabel: 'Город', allCities: 'Все города', formatLabel: 'Формат работы', anyFormat: 'Любой формат', formats: { office: 'Офис', hybrid: 'Гибрид', remote: 'Удалённо' },
   filtersBtn: n => (n ? `Фильтры (${n})` : 'Фильтры'),
   moreFiltersBtn: n => (n ? `Ещё фильтры (${n})` : 'Ещё фильтры'),
   resetFilters: 'Сбросить всё',
@@ -213,6 +213,34 @@ const professionPage = {
       commonSkills: 'Общие навыки (есть во всех выбранных)',
     },
   },
+}
+
+const cityPage = {
+  russia: {
+    indexTitle: 'IT-вакансии по городам России',
+    indexNote: 'Процент считается от всех открытых вакансий, которые находятся в России.',
+    elsewhere: 'Города Казахстана:',
+  },
+  indexTitle: 'IT-вакансии по городам Казахстана',
+  indexIntro: 'Где сейчас открыты IT-вакансии, кто там нужен и сколько платят. Считаем каждый день.',
+  indexNote: 'Процент считается от всех открытых вакансий, которые находятся в Казахстане.',
+  elsewhere: 'Города России:',
+  remoteNote: 'Удалённая работа на компании из других мест ни в один город не входит:',
+  remoteLink: 'удалённые вакансии',
+  breadcrumb: 'Города',
+  allCities: 'Все города',
+  title: inside => `IT-вакансии ${inside}`,
+  intro: inside => `Кто нужен ${inside}, какие навыки требуют, как работают и сколько платят. Считаем каждый день по вакансиям за последние 30 дней.`,
+  none: inside => `Сейчас ${inside} нет открытых IT-вакансий.`,
+  open: 'открытых вакансий', share: 'IT-вакансий страны', fresh: 'новых за 7 дней', junior: 'открыто для джуниоров',
+  trend: inside => `Открытые вакансии ${inside}`,
+  professionsTitle: inside => `Кто нужен ${inside}`,
+  skillsTitle: inside => `Какие навыки требуют ${inside}`,
+  formatsTitle: inside => `Как работают ${inside}`,
+  shareColumn: 'Доля',
+  shareNote: 'Доля считается от вакансий города.',
+  salaryTitle: inside => `Сколько платят ${inside}`,
+  countrySalary: (median, count) => `Медиана по всей стране: ${median} в месяц (вакансий: ${count}).`,
 }
 
 const skillPage = {
@@ -368,5 +396,5 @@ export default {
     vacancies: 'Открытые вакансии',
     unchanged: 'без изменений',
   },
-  landing, marketPage, professionPage, skillPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, cityPage, telegram, juniorsPage,
 }

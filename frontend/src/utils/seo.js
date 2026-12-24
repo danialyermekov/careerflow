@@ -1,4 +1,4 @@
-import seo from '../data/seo.json'
+import seo from '../data/seo'
 import { structuredData } from '../data/structuredData'
 import { initialCountry } from '../data/marketText'
 import { professionFromPage } from '../data/professionPages'
@@ -19,7 +19,7 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const localized = publicPage && pageMetadata(path, lang, t)
   const russian = publicPage && initialCountry() === 'RU' && {
     market: t.shell.marketPage.russia.title, juniors: t.shell.juniorsPage.russia.title, professions: professionText.russia.indexTitle,
-    skills: t.shell.skillPage.russia.indexTitle,
+    skills: t.shell.skillPage.russia.indexTitle, cities: t.shell.cityPage.russia.indexTitle,
     [profession ? page : '']: professionText.russia.title(professionName),
     [skill ? page : '']: skill && t.shell.skillPage.russia.title(skillLabel(skill)) }[page]
   document.title = russian ? `${russian} | CareerFlow` : localized ? localized.title : `${title} — CareerFlow`

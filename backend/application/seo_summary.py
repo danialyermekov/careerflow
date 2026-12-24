@@ -9,12 +9,13 @@ import html
 from collections import Counter
 from collections.abc import Iterable
 
+from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_name, city_overview
 from application.junior_market import junior_market
-from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
+from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
 from application.skill_pages import SKILLS_BY_SLUG, skill_overview, skills_overview
 from application.telegram_bot import local_name
 from domain.languages import is_counted_as
-from domain.postings import distinct_postings, is_junior, market_day
+from domain.postings import COUNTRY_NAMES, distinct_postings, is_junior, market_day
 from domain.skill_labels import skill_label
 
 LISTED = 10  # latest vacancies and top skills shown per page
@@ -51,10 +52,16 @@ TEXT = {
         'one_skill': 'On {day}, {open} of {total} IT vacancies open to residents of Kazakhstan asked for {name}: {country} in Kazakhstan and {remote} remote; {junior} of them were open to juniors.',
         'one_skill_professions': 'Who is asked for {name}',
         'one_skill_with': 'Skills asked for along with {name}',
+        'cities': 'Open IT vacancies by city of {place} on {day}: {open} in the whole country.',
+        'places': {'KZ': 'Kazakhstan', 'RU': 'Russia'},
+        'one_city': '{name}: {open} open IT vacancies on {day}, {share}% of those located in {place}. Open to juniors: {junior}, hybrid: {hybrid}, remote: {remote}.',
+        'city_professions': '{name}: open IT vacancies by profession',
+        'city_skills': '{name}: skills IT vacancies ask for',
         'salary': 'Salary: {money}.',
         'names': {'market': 'IT vacancies open to Kazakhstan', 'professions': 'IT professions in Kazakhstan',
                   'juniors': 'Junior IT vacancies in Kazakhstan', 'profession': '{name} vacancies in Kazakhstan',
-                  'skills': 'IT skills in vacancies open to Kazakhstan', 'skill': 'vacancies in Kazakhstan that ask for {name}'},
+                  'skills': 'IT skills in vacancies open to Kazakhstan', 'skill': 'vacancies in Kazakhstan that ask for {name}',
+                  'cities': 'IT vacancies by city of {place}', 'city': 'IT vacancies in {name}'},
         'dataset': 'Daily count of {name}, with requested skills and stated salaries, from hh.kz, freehire.me, Himalayas and Remote OK.',
     },
     'ru': {
@@ -80,10 +87,16 @@ TEXT = {
         'one_skill': '{name} требуют {open} из {total} IT-вакансий, открытых для жителей Казахстана на {day}: в Казахстане {country}, удалённых {remote}; джуниорам открыто {junior}.',
         'one_skill_professions': 'У кого просят {name}',
         'one_skill_with': 'Что просят вместе с {name}',
+        'cities': 'Открытые IT-вакансии по городам {place} на {day}, всего в стране: {open}.',
+        'places': {'KZ': 'Казахстана', 'RU': 'России'},
+        'one_city': '{name}: открытых IT-вакансий на {day} {open}, это {share}% всех вакансий в городах и регионах {place}. Для джуниоров: {junior}, гибридных: {hybrid}, удалённых: {remote}.',
+        'city_professions': '{name}: открытые IT-вакансии по профессиям',
+        'city_skills': '{name}: какие навыки требуют в IT-вакансиях',
         'salary': 'Зарплата: {money}.',
         'names': {'market': 'IT-вакансии, доступные из Казахстана', 'professions': 'IT-профессии в Казахстане',
                   'juniors': 'IT-вакансии для джуниоров в Казахстане', 'profession': '{name}: вакансии в Казахстане',
-                  'skills': 'IT-навыки в вакансиях, доступных из Казахстана', 'skill': 'вакансии в Казахстане, где требуют {name}'},
+                  'skills': 'IT-навыки в вакансиях, доступных из Казахстана', 'skill': 'вакансии в Казахстане, где требуют {name}',
+                  'cities': 'IT-вакансии по городам {place}', 'city': '{name}: IT-вакансии'},
         'dataset': 'Ежедневный подсчёт: {name}, с требуемыми навыками и указанными зарплатами, по данным hh.kz, freehire.me, Himalayas и Remote OK.',
     },
     'kk': {
@@ -109,10 +122,16 @@ TEXT = {
         'one_skill': '{day} Қазақстан тұрғындарына ашық {total} IT бос орнының {open} {name} білуді талап етті: Қазақстанда {country}, қашықтан {remote}; оның {junior} джуниорларға ашық.',
         'one_skill_professions': '{name} кімнен талап етіледі',
         'one_skill_with': '{name} қатар талап етілетін дағдылар',
+        'cities': '{day} {place} қалалары бойынша ашық IT бос орындары, бүкіл ел бойынша: {open}.',
+        'places': {'KZ': 'Қазақстан', 'RU': 'Ресей'},
+        'one_city': '{name}: {day} {open} IT бос орны ашық, бұл {place} бойынша барлық бос орындардың {share}%. Джуниорларға: {junior}, гибридті: {hybrid}, қашықтан: {remote}.',
+        'city_professions': '{name}: мамандықтар бойынша ашық IT бос орындары',
+        'city_skills': '{name}: IT бос орындарында талап етілетін дағдылар',
         'salary': 'Жалақы: {money}.',
         'names': {'market': 'Қазақстаннан қолжетімді IT бос орындары', 'professions': 'Қазақстандағы IT мамандықтары',
                   'juniors': 'Қазақстандағы джуниорларға арналған IT бос орындары', 'profession': '{name}: Қазақстандағы бос орындар',
-                  'skills': 'Қазақстаннан қолжетімді бос орындардағы IT дағдылары', 'skill': 'Қазақстандағы {name} талап етілетін бос орындар'},
+                  'skills': 'Қазақстаннан қолжетімді бос орындардағы IT дағдылары', 'skill': 'Қазақстандағы {name} талап етілетін бос орындар',
+                  'cities': '{place} қалаларындағы IT бос орындары', 'city': '{name}: IT бос орындары'},
         'dataset': 'Күнделікті есеп: {name}, талап етілетін дағдылар мен көрсетілген жалақылар, hh.kz, freehire.me, Himalayas және Remote OK деректері бойынша.',
     },
 }
@@ -151,6 +170,28 @@ def _vacancies(rows: list[dict], text: dict) -> str:
         items.append(f'<li><a href="{html.escape(row["url"], quote=True)}" rel="nofollow noopener">'
                      f'{html.escape(row["title"])}</a>{company}</li>')
     return f'<h2>{html.escape(text["latest"])}</h2><ul>{"".join(items)}</ul>' if items else ''
+
+
+def market_of(page: str) -> str:
+    """The market a page counts: a city's own, Kazakhstan's for the others."""
+    kind, _, slug = split_language(page)[1].partition('/')
+    return MARKET_OF_CITY.get(slug, 'KZ') if kind == 'cities' else 'KZ'
+
+
+THIN = 10  # a page about fewer open postings than this says too little to be worth a search result
+
+
+def thin_pages(rows: list[dict], country: str) -> frozenset[str]:
+    """The addresses, without the language, of the skill, language and city pages that hold almost nothing today.
+    None of them when there are no postings at all: that is a failed collection, not a small market."""
+    if not rows:
+        return frozenset()
+    pages = {f'cities/{item["city"]}': item['open'] for item in cities_overview(rows, country)['items']}
+    if country == 'KZ':  # the only market these pages show to a search engine
+        pages |= {f'skills/{item["slug"]}': item['open'] for item in skills_overview(rows)['items']}
+        languages = {item['slug']: item['open'] for item in languages_overview(rows)}
+        pages |= {f'professions/{slug}': languages.get(slug, 0) for slug in LANGUAGES_BY_SLUG}
+    return frozenset(page for page, count in pages.items() if count < THIN)
 
 
 def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[str, dict] | None:
@@ -233,13 +274,32 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
                 + (f'<h2>{html.escape(text["one_skill_with"].format(name=label))}</h2><ul>{others}</ul>' if others else '')
                 + _vacancies([row for row in rows if skill in (row.get('skills') or ())], text))
         title = text['names']['skill'].format(name=label)
+    elif base == 'cities':
+        found, place = cities_overview(rows, country), text['places'][country]
+        lines = ''.join(f'<li><a href="{prefix}/cities/{item["city"]}">{html.escape(city_name(item["city"], lang))}</a>: '
+                        + html.escape(text['skills_line'].format(open=count(item['open']), share=round(100 * item['share']))) + '</li>'
+                        for item in found['items'] if item['open'])
+        body = f'<p>{html.escape(text["cities"].format(day=day, place=place, open=count(found["total"])))}</p><ul>{lines}</ul>'
+        title = text['names']['cities'].format(place=place)
+    elif base.startswith('cities/') and base.split('/', 1)[1] in CITY_PAGES[country]:
+        city = base.split('/', 1)[1]
+        local, found = city_name(city, lang), city_overview(rows, city)
+        mine = [row for row in rows if row.get('location_city') == city and row.get('location_country') == country]
+        formats = {item['format']: count(item['open']) for item in found['formats']}
+        by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
+                                + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])
+        body = (f'<p>{html.escape(text["one_city"].format(name=local, day=day, open=count(found["open"]), share=round(100 * (found["share"] or 0)), place=text["places"][country], junior=count(found["junior"]), hybrid=formats["hybrid"], remote=formats["remote"]))}'
+                + salary((found['groups'] or [None])[0]) + '</p>'
+                + (f'<h2>{html.escape(text["city_professions"].format(name=local))}</h2><ul>{by_profession}</ul>' if by_profession else '')
+                + _skill_list(mine, text['city_skills'].format(name=local), text) + _vacancies(mine, text))
+        title = text['names']['city'].format(name=local)
     else:
         return None
     block = f'<section class="marketSummary" aria-label="{html.escape(text["label"], quote=True)}">{body}</section>'
     dataset = {
         '@context': 'https://schema.org', '@type': 'Dataset', 'name': title, 'inLanguage': lang,
         'description': text['dataset'].format(name=title),
-        'url': f'{ORIGIN}/{page}', 'isAccessibleForFree': True, 'spatialCoverage': 'Kazakhstan',
+        'url': f'{ORIGIN}/{page}', 'isAccessibleForFree': True, 'spatialCoverage': COUNTRY_NAMES[country],
         'temporalCoverage': latest.isoformat() if latest else None,
         'creator': {'@type': 'Organization', 'name': 'CareerFlow', 'url': ORIGIN},
         'license': f'{ORIGIN}/terms',
