@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketNav from '../components/MarketNav'
 import MarketChart, { formatCount } from '../components/MarketChart'
@@ -71,22 +71,37 @@ function ComparePicker({ slugs, onChange, bySlug, languages }) {
   const label = slug => t.professions[bySlug[slug]] || bySlug[slug]
   const options = names => names.map(professionSlug).filter(slug => !slugs.includes(slug)).sort((a, b) => label(a).localeCompare(label(b)))
     .map(slug => <option key={slug} value={slug}>{label(slug)}</option>)
+  // The arrows on a closed list choose at once, so a choice made with the keyboard waits for Enter or the button.
+  const [waiting, setWaiting] = useState('')
+  const byKey = useRef(false)
+  const select = useRef(null)
+  const chosen = useRef(null)
+  const moved = useRef(false)
+  const change = next => { moved.current = true; setWaiting(''); onChange(next) }
+  const add = slug => change([...slugs, slug])
+  useEffect(() => { // the control that was pressed may be gone, and the focus with it
+    if (moved.current && !document.activeElement?.closest('main')) (select.current || chosen.current?.querySelector('li:last-child button'))?.focus()
+    moved.current = false
+  }, [slugs])
   const pairs = COMPARE_PAIRS.filter(pair => pair.every(slug => !LANGUAGE_NAMES.includes(bySlug[slug]) || languages.includes(bySlug[slug])))
   return <section className={own.picker} aria-label={cmp.hint}>
-    {slugs.length > 0 && <ul className={own.pickerChosen}>{slugs.map(slug => <li key={slug}>
+    {slugs.length > 0 && <ul ref={chosen} className={own.pickerChosen}>{slugs.map(slug => <li key={slug}>
       {label(slug)}
-      <button type="button" aria-label={cmp.remove(label(slug))} onClick={() => onChange(slugs.filter(item => item !== slug))}>×</button>
+      <button type="button" aria-label={cmp.remove(label(slug))} onClick={() => change(slugs.filter(item => item !== slug))}>×</button>
     </li>)}</ul>}
     {slugs.length < MAX_COMPARE
       ? <div className={styles.controls}><label><span>{cmp.add}</span>
-        <select value="" onChange={event => { if (event.target.value) onChange([...slugs, event.target.value]) }}>
+        <select ref={select} value={waiting} onPointerDown={() => { byKey.current = false }}
+          onKeyDown={event => { byKey.current = true; if (event.key === 'Enter' && waiting) { event.preventDefault(); add(waiting) } }}
+          onChange={event => { if (byKey.current) setWaiting(event.target.value); else if (event.target.value) add(event.target.value) }}>
           <option value="">{cmp.choose}</option>
           <optgroup label={cmp.professions}>{options(PROFESSION_NAMES)}</optgroup>
           {languages.length > 0 && <optgroup label={t.shell.professionPage.languagesTitle}>{options(languages)}</optgroup>}
-        </select></label></div>
+        </select></label>
+        {waiting && <button type="button" className={own.pickerAdd} onClick={() => add(waiting)}>{cmp.addChosen}</button>}</div>
       : <p className={styles.muted}>{cmp.full(MAX_COMPARE)}</p>}
     {slugs.length === 0 && <div className={own.pickerPairs}><span>{cmp.pairs}</span>
-      {pairs.map(pair => <button key={pair.join()} type="button" onClick={() => onChange(pair)}>{pair.map(label).join(cmp.versus)}</button>)}
+      {pairs.map(pair => <button key={pair.join()} type="button" onClick={() => change(pair)}>{pair.map(label).join(cmp.versus)}</button>)}
     </div>}
     {slugs.length === 1 && <p className={styles.muted}>{cmp.oneMore}</p>}
   </section>

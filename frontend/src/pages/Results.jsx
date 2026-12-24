@@ -209,7 +209,10 @@ const tabInHistory = () => TABS.includes(window.history.state?.resultsTab) ? win
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider, link } = useApp()
   const { user } = useAuth()
-  const [stateLoaded, setStateLoaded] = useState(false)
+  const [results,      setResults]      = useState(initialResults)
+  // Whose state is loaded: on opening another result the one on the screen must not be sent as its own, not even once.
+  const [stateOf, setStateOf] = useState(null)
+  const stateLoaded = stateOf !== null && stateOf.id === results.session_id
   const [persistenceError, setPersistenceError] = useState('') // '', or what failed: 'load' the progress, 'save' it, 'open' another result
   const [loadAttempt, setLoadAttempt] = useState(0)
   const loadedFor = useRef(null)
@@ -218,7 +221,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const savedProgress = useRef(null)
   const savedFilters = useRef(null)
 
-  const [results,      setResults]      = useState(initialResults)
   // Each section is a step of the browser's history: Back from the plan returns to the overview, a refresh stays on it.
   const [tab, showTab] = useState(tabInHistory)
   const setTab = useCallback((key, { replace = false } = {}) => {
@@ -515,7 +517,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setRemindWeekly(false)
     setCourseFilters(COURSE_FILTER_DEFAULTS)
     let cancelled = false
-    setStateLoaded(false)
+    setStateOf(null)
     setPersistenceError('')
     if (results.session_id) {
       getRecommendationState(results.session_id)
@@ -539,11 +541,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
           // Nothing to send until something differs from what was loaded; progress kept by this tab is not on the server yet.
           savedProgress.current = progress === serverProgress && !madeHere.size ? { profession: progress.selectedProfession } : 'unsaved'
           savedFilters.current = null
-          setStateLoaded(true)
+          setStateOf({ id: results.session_id })
         })
         .catch(() => { if (!cancelled) setPersistenceError('load') })
     } else {
-      setStateLoaded(true)
+      setStateOf({ id: results.session_id })
     }
     return () => { cancelled = true }
   }, [resultStorageKey, loadAttempt])

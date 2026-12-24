@@ -70,7 +70,7 @@ export default {
   ],
   practiceRelease: 'SQL and Python practice in the browser',
   practiceChanges: [
-    'Python practice (/learn/python) covers 12 ordered topics from core types and collections to files, classes and pandas, with curated free lessons and 20 coding tasks.',
+    'Python practice (/learn/python) covers 12 ordered topics from core types and collections to files, classes and pandas, with curated free lessons and 24 coding tasks.',
     'Python solutions run locally in your browser via Pyodide in a time-limited Web Worker, checking functions against multiple inputs and showing print() output.',
     'SQL practice (/learn) runs queries in the browser on a training online shop database, with progress stored separately per skill.',
     'Career overviews and learning plans link straight to SQL and Python practice whenever those skills are among your gaps.',

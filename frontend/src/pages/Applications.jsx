@@ -148,28 +148,36 @@ function useNote(item, userId) {
   const base = useRef(saved)
   const draft = useRef(null)
   draft.current = { note, dirty: note.trim() !== base.current.trim() }
+  const sending = useRef(null)
   useEffect(() => {
     if (saved === base.current) return
+    if (sending.current !== null && saved.trim() === sending.current.trim()) { base.current = saved; return } // the answer to our own
     const mine = draft.current.note.trim()
     if (!draft.current.dirty || mine === saved.trim()) setNote(saved)
     else { setOther(saved); setStatus('conflict') }
     base.current = saved
   }, [saved])
-  const sending = useRef(null)
+  const waiting = useRef(false)
   const save = (options, confirmed = false) => {
-    const { note: value, dirty } = draft.current
+    const { note: value } = draft.current
     // A note changed elsewhere is replaced only by the button, once the person has seen it.
-    if (!dirty || sending.current === value || (other !== null && !confirmed)) return
+    if (value.trim() === (sending.current ?? base.current).trim() || (other !== null && !confirmed)) return
+    // What was typed while the previous text is on its way goes after it, unless the page is closing.
+    if (sending.current !== null && !options?.keepalive) { waiting.current = true; return }
+    const was = sending.current ?? base.current
     sending.current = value
     setStatus('saving')
-    changeApplication(item.id, { note: value, note_was: base.current }, options)
-      .then(() => { setOther(null); setStatus('saved') })
+    changeApplication(item.id, { note: value, note_was: was }, options)
+      .then(answer => { base.current = answer.note || ''; setOther(null); setStatus('saved') })
       .catch(error => {
         if (error?.status !== 409) { setStatus('error'); return undefined }
         setStatus('conflict')
         return loadApplications(userId, { force: true })
       })
-      .finally(() => { sending.current = null })
+      .finally(() => {
+        sending.current = null
+        if (waiting.current) { waiting.current = false; leave.current() }
+      })
   }
   const leave = useRef(save)
   leave.current = save

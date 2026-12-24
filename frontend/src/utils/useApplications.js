@@ -6,6 +6,7 @@ import { addApplication, deleteApplication, getApplications, updateApplication }
 const EMPTY = { status: 'idle', items: [], summary: null, user: null }
 let state = EMPTY
 const listeners = new Set()
+let changes = 0 // made here; a list asked for before one of them does not know it
 const emit = next => { state = next; listeners.forEach(listener => listener()) }
 
 export function loadApplications(userId, { force = false } = {}) {
@@ -13,13 +14,14 @@ export function loadApplications(userId, { force = false } = {}) {
   if (!force && state.user === userId && state.status !== 'error') return Promise.resolve()
   // A list already shown stays as it is while it is refreshed.
   if (state.user !== userId || !state.items.length) emit({ ...state, status: 'loading', user: userId, items: [] })
+  const before = changes
   return Promise.resolve().then(getApplications)
-    .then(data => state.user === userId && emit({ status: 'ready', items: data.items, summary: data.summary, user: userId }))
+    .then(data => state.user !== userId ? undefined : changes !== before ? loadApplications(userId, { force: true }) : emit({ status: 'ready', items: data.items, summary: data.summary, user: userId }))
     .catch(() => state.user === userId && emit({ ...state, status: 'error' }))
 }
 
 // The server sends the new summary with the answer to each change; without it the previous one stays.
-const applyChange = (items, summary) => emit({ ...state, items, summary: summary || state.summary })
+const applyChange = (items, summary) => { changes += 1; emit({ ...state, items, summary: summary || state.summary }) }
 
 export async function trackApplication(entry) {
   const { summary, ...item } = await addApplication(entry)
