@@ -1,0 +1,14 @@
+.list { display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+.list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 24px; padding: 14px 0; border-top: 1px solid var(--border-subtle); }
+.list li:last-child { padding-bottom: 0; }
+.list h3 { display: grid; align-content: start; gap: 2px; margin: 0; font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-ui); letter-spacing: 0; }
+.list h3 a { justify-self: start; padding: 2px 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
+.list h3 a:hover { text-decoration-color: currentColor; }
+.list h3 span { color: var(--text-3); font-size: var(--text-caption); font-weight: 400; }
+.list dl { display: grid; gap: 6px; margin: 0; font-size: var(--text-ui); line-height: var(--leading-ui); }
+.list dl div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0 12px; }
+.list dt { color: var(--text-3); font-size: var(--text-caption); line-height: inherit; }
+.list dd { margin: 0; color: var(--text); }
+@media (max-width: 640px) {
+  .list li, .list dl div { grid-template-columns: minmax(0, 1fr); }
+}

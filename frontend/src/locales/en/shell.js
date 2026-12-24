@@ -187,6 +187,11 @@ const professionPage = {
   salaryError: 'Salaries could not be loaded right now.',
   marketLink: 'Filter this profession on the market page',
   allProfessions: 'All professions',
+  related: {
+    title: 'Where else these skills fit',
+    note: 'Compared are the skills the vacancies of each profession name most often.',
+    shared: (known, all) => `In common, ${known} of ${all}`, toLearn: 'To learn',
+  },
   languagesTitle: 'Developers by language',
   languagesNote: professions => `These vacancies are already counted in ${professions}. A vacancy naming two languages is in both, so the languages add up to more.`,
   languageNote: professions => `Part of ${professions}: the vacancies that name this language in the title, or ask for it alone among languages.`,

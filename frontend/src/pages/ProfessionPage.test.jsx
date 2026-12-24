@@ -214,6 +214,18 @@ test('the other market starts without the company clicked in this one', async ()
 const summary = (profession, open) => ({ profession, slug: professionSlug(profession), open, new_7d: 1, junior: 0, junior_share: 0, top_skills: ['sql'], skills: ['sql'], salary: null, salary_kzt: null })
 const overview = { country: 'KZ', items: [summary('Backend Developer', 200), summary('Software Engineer', 300)], languages: [summary('Java Developer', 90), summary('C# Developer', 40)] }
 
+test('names the professions close by their skills, with what to learn for each', async () => {
+  const rows = [['Data Analyst', ['sql', 'python', 'excel', 'git']], ['Data Engineer', ['sql', 'python', 'git', 'spark']], ['UI/UX Designer', ['figma']]]
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 2, period: 'month', groups: [] })
+  api.getMarketProfessions.mockResolvedValue({ country: 'KZ', languages: [], items: rows.map(([name, skills]) => ({ ...summary(name, 1200), skills })) })
+  await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
+  const section = container.querySelector('[aria-labelledby="profession-related"]')
+  expect([...section.querySelectorAll('a')].map(node => node.getAttribute('href'))).toEqual(['/ru/professions/data-engineer'])
+  expect([...section.querySelectorAll('dd')].map(node => node.textContent)).toEqual(['SQL, Python, Git', 'Spark'])
+  expect(section.textContent).toContain('1\u00A0200 вакансий')
+})
+
 test('the index offers the languages with enough vacancies, apart from the professions', async () => {
   api.getMarketProfessions.mockResolvedValue(overview)
   await render(<ProfessionPage page="professions" />, 'ru')
