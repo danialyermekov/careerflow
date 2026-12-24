@@ -60,16 +60,19 @@ test('shows every level with its vacancies, its salary in the currency of the ma
   const usd = { currency: 'USD', count: 9, median: 3000, p25: 2000, p75: 4000 }
   const level = (name, open, groups = []) => ({ level: name, open, with_salary: 0, period: 'month', groups })
   api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 0, period: 'month', groups: [], levels: [
-    level('junior', 12), level('junior-1-3', 30, [usd, { currency: 'KZT', count: 5, median: 450000, p25: 1, p75: 2 }]), level('middle', 7, [usd]), level('senior', 0), level('lead', 1)] })
+    level('junior', 12), level('junior-1-3', 30, [usd, { currency: 'KZT', count: 5, median: 450000, p25: 300000, p75: 600000 }]), level('middle', 7, [usd]), level('senior', 0), level('lead', 1)] })
   await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
   const text = translations.ru.shell
   const rows = [...container.querySelectorAll('[aria-labelledby="market-levels"] tbody tr')]
   expect(rows.map(row => row.querySelector('th').textContent)).toEqual(['junior', 'junior-1-3', 'middle', 'senior', 'lead'].map(name => text.marketPage.levels[name]))
   expect(rows.map(row => row.querySelector('a')?.getAttribute('href'))).toEqual(
     ['junior', 'junior-1-3', 'middle', undefined, 'lead'].map(name => name && `/ru/market?profession=Data+Analyst&level=${name}`))
-  expect(rows[0].lastChild.textContent).toBe('—')
-  expect(rows[1].lastChild.textContent).toMatch(/^450\s000\s₸ по 5 вакансиям$/)
-  expect(rows[2].lastChild.textContent).toContain('$')
+  const [none, own, dollars] = rows.map(row => row.children)
+  expect(none[2].textContent).toBe('—')
+  expect(own[2].textContent).toMatch(/^450\s000\s₸ по 5 вакансиям$/)
+  expect(dollars[2].textContent).toContain('$')
+  // The band has one scale, so another currency is not drawn on it.
+  expect([none, own, dollars].map(cells => cells[3].querySelector('span') !== null)).toEqual([false, true, false])
 })
 
 test('says so when too few postings state a salary', async () => {

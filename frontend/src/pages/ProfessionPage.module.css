@@ -266,6 +266,9 @@
   cursor: pointer;
 }
 .pickerChosen button:hover { color: var(--text); }
+.levelBand { width: 38%; padding-left: 32px !important; text-align: left !important; }
+@media (max-width: 767px) { .levelBand { display: none; } }
+.compare { font-size: var(--text-ui); }
 .pickerAdd {
   align-self: end;
   min-height: var(--control-md);

@@ -96,7 +96,7 @@
 .footerBrand > a { width: fit-content; }
 .footerBrand p { max-width: 22.7em; font-size: var(--text-caption); color: var(--text-3); }
 .footerBrand > span { font-size: var(--text-caption); color: var(--text-3); }
-.footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+.footer nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px; }
 .footer h2 { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 600; line-height: var(--leading-heading); margin-bottom: 8px; }
 .footer ul { list-style: none; padding: 0; margin: 0; }
 .footer a, .footer nav a { display: inline-flex; align-items: center; min-height: 30px; overflow-wrap: anywhere; color: var(--text-2); text-decoration: none; transition: color var(--transition); }
