@@ -93,6 +93,8 @@ export function ProfessionIndex() {
         ? market.data.professions.map(row => [row.profession, { profession: row.profession, open: row.open }])
         : []
   )
+  // The cards are in the order of the numbers, so they wait for them. A page built for search engines links every profession at once.
+  const loading = !import.meta.env.SSR && (overview.status === 'loading' || market.status === 'loading')
   const names = [...PROFESSION_NAMES].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
   const toggleCompare = slug => {
     setSelected(prev => {
@@ -144,7 +146,8 @@ export function ProfessionIndex() {
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     {overview.status === 'error' && market.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={() => { overview.retry(); market.retry() }} />}
-    <ul className={own.index}>{names.map(card)}</ul>
+    {loading ? <SkeletonCards count={8} rows={2} label={t.shell.loading} />
+      : <ul className={own.index}>{names.map(card)}</ul>}
     {languages.length > 0 && <section className={own.languages} aria-labelledby="professions-languages">
       <h2 id="professions-languages">{text.languagesTitle}</h2>
       <p className={styles.muted}>{text.languagesNote(languageProfessions(t, text))}</p>

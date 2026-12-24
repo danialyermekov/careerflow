@@ -3,6 +3,7 @@
 .card h2 { font-family: var(--font-sans); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); letter-spacing: -0.01em; color: var(--text); }
 .note { color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .compact { min-width: 0; }
+.compact[aria-busy] { min-height: 251px; } /* five skills */
 .table { width: 100%; border-collapse: collapse; font-size: var(--text-ui); }
 .table th, .table td { padding: 9px 0 9px 16px; border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: middle; }
 .table thead th {
@@ -46,6 +47,7 @@
 }
 .more:hover { background: var(--bg-tertiary); border-color: var(--border-hover); color: var(--text); }
 @media (max-width: 640px) {
+  .compact[aria-busy] { min-height: 271px; }
   .card { padding: 14px; }
   .table th, .table td { padding: 9px 0 9px 10px; }
   .table tbody th { width: 38%; }

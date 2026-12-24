@@ -20,7 +20,7 @@ export default defineConfig({
     // Phones up to about five years old. Vite's own default starts at Safari 16.4 and Chrome 111.
     target: ['chrome80', 'edge80', 'firefox78', 'safari14'],
     cssTarget: ['chrome88', 'edge88', 'firefox78', 'safari14'], // the first ones with :is(); older ones would get a wrong copy of it
-    assetsInlineLimit: 10000,
+    assetsInlineLimit: (file, content) => !file.endsWith('.woff2') && content.length < 10000, // a font is fetched only when a page has its letters
     rolldownOptions: {
       input: { main: 'index.html' },
       output: {

@@ -34,15 +34,15 @@
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 32px 56px; padding-top: 64px; padding-bottom: 72px; }
 .marketFirst { padding-top: 8px; padding-bottom: 8px; scroll-margin-top: 16px; }
-.title { max-width: 18ch; margin: 0 0 16px; font-size: var(--text-display); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
-.subtitle { max-width: 58ch; margin: 0 0 24px; color: var(--text-2); font-size: var(--text-h3); line-height: var(--leading-body); }
+.title { max-width: 11.9em; margin: 0 0 16px; font-size: var(--text-display); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
+.subtitle { max-width: 36.6em; margin: 0 0 24px; color: var(--text-2); font-size: var(--text-h3); line-height: var(--leading-body); }
 .ctaNote { margin-top: 12px; color: var(--text-3); font-size: var(--text-caption); }
 .ctaNote a { color: var(--text-2); font-family: var(--font-sans); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
 .ctaNote a:hover { color: var(--text); text-decoration-color: currentColor; }
 
 .section { padding-top: 80px; padding-bottom: 8px; scroll-margin-top: 16px; }
 .section:focus { outline: none; }
-.sectionHeader { max-width: 62ch; margin-bottom: 24px; }
+.sectionHeader { max-width: 39em; margin-bottom: 24px; }
 .sectionHeader h2 { margin: 0 0 6px; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
 .sectionHeader p { color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
 
@@ -52,6 +52,7 @@
 .previewHead strong { font-size: var(--text-h2); font-weight: 600; letter-spacing: -.02em; }
 .previewHead span, .previewSkills { color: var(--text-3); font-size: var(--text-caption); }
 .previewSkills { margin: 4px 0 14px; }
+.awaited { visibility: hidden; } /* holds the line the number will take */
 .sources { margin-top: 10px; color: var(--text-3); font-size: var(--text-caption); }
 
 .flow, .columns, .trackGrid { display: grid; gap: 32px 40px; margin: 0; padding: 0; list-style: none; }
@@ -77,6 +78,7 @@
 }
 .marketStats div:first-child dd { font-size: var(--text-metric-lg); line-height: 1; }
 .marketChart { margin-bottom: 14px; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
+.marketChart[aria-busy] { min-height: 359px; } /* as tall as the chart, so what is under it stays */
 
 .trackGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 32px; }
 .trackGrid article { position: relative; display: grid; align-content: start; gap: 4px; }
@@ -86,13 +88,13 @@
 
 .closing { display: grid; justify-items: start; gap: 10px; padding-top: 72px; padding-bottom: 64px; }
 .closing h2 { margin: 0; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
-.closing > p { max-width: 58ch; margin-bottom: 10px; color: var(--text-2); }
+.closing > p { max-width: 36.6em; margin-bottom: 10px; color: var(--text-2); }
 
 /* Footer is shared by every route. */
 .footer { padding: 32px 0 28px; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 28px 40px; color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
 .footerBrand { display: grid; gap: 6px; align-content: start; }
 .footerBrand > a { width: fit-content; }
-.footerBrand p { max-width: 36ch; font-size: var(--text-caption); color: var(--text-3); }
+.footerBrand p { max-width: 22.7em; font-size: var(--text-caption); color: var(--text-3); }
 .footerBrand > span { font-size: var(--text-caption); color: var(--text-3); }
 .footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
 .footer h2 { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 600; line-height: var(--leading-heading); margin-bottom: 8px; }
@@ -115,6 +117,7 @@
   .marketStats { gap: 16px 32px; }
   .marketStats div:first-child { flex-basis: 100%; }
   .preview, .marketChart { padding: 16px; }
+  .marketChart[aria-busy] { min-height: 391px; }
   .closing { padding-top: 56px; padding-bottom: 48px; }
   .footer { grid-template-columns: 1fr; }
   .footer a, .footer nav a { min-height: 44px; }
