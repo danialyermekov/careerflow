@@ -345,7 +345,7 @@ const telegram = { title: 'Следить за профессией в Telegram'
 export default {
   nav: { market: 'Рынок', best: 'Обзор', all: 'Профессии', roadmap: 'План обучения', history: 'История' },
   navLabel: 'Разделы результатов',
-  skipToContent: 'К содержанию', siteLinks: 'Ещё на сайте', marketFor: name => `Вакансии: ${name}`, practiceSql: 'Практика по SQL', practicePython: 'Практика по Python', practiceMeta: 'CareerFlow · 20 задач в браузере · бесплатно', practiceOpen: 'Решать',
+  skipToContent: 'К содержанию', siteLinks: 'Ещё на сайте', marketFor: name => `Вакансии: ${name}`, practiceSql: 'Практика по SQL', practicePython: 'Практика по Python', practiceMeta: tasks => `CareerFlow · ${tasks} ${plural('ru', tasks, ['задача', 'задачи', 'задач'])} в браузере · бесплатно`, practiceOpen: 'Решать',
   results: 'Результаты',
   myResults: 'Мои результаты',
   assistant: 'ИИ-ассистент',

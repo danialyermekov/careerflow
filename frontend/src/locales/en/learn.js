@@ -1,4 +1,6 @@
 // Texts of the practice page (/learn). Plan content (topics, materials, tasks) comes from the API.
+import { plural } from '../plural'
+
 export default {
   nav: 'Practice',
   eyebrow: 'Practice',
@@ -26,7 +28,7 @@ export default {
   solved: 'Solved',
   verdict: {
     columns: (got, want) => `Not yet: the result has ${got} column${got === 1 ? '' : 's'}, the task needs ${want}.`,
-    rows: (got, want) => `Not yet: your query returned ${got} rows, the task needs ${want}.`,
+    rows: (got, want) => `Not yet: your query returned ${got} ${plural('en', got, ['row', 'rows'])}, the task needs ${want}.`,
     order: 'The rows are right, but not in the order the task asks for: check ORDER BY.',
     values: 'Not yet: the number of rows is right, but the values differ.',
   },

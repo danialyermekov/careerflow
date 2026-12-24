@@ -64,7 +64,7 @@ function Practice({ skill, done, onMark, t, lang }) {
   return <div className={styles.practiceBlock}>
     <a className={styles.practiceRow} href={pageLink(name === 'sql' ? '/learn' : '/learn/python', lang)} onClick={() => track('course_opened', 'results', 'CareerFlow')}>
       <span className={styles.practiceTitle}>{name === 'sql' ? t.shell.practiceSql : t.shell.practicePython}</span>
-      <span className={styles.courseMeta}>{solved > 0 ? t.plan.practiceSolved(solved, total) : t.shell.practiceMeta}</span>
+      <span className={styles.courseMeta}>{solved > 0 ? t.plan.practiceSolved(solved, total) : t.shell.practiceMeta(total)}</span>
       <span className={styles.courseOpen}>{solved > 0 ? t.plan.practiceContinue : t.shell.practiceOpen} →</span>
     </a>
     {passed && !done && onMark && <p className={styles.practicePassed}>

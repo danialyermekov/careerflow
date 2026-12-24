@@ -944,14 +944,14 @@ describe('editorial Learning Roadmap', () => {
 
   test('a step with practice shows tasks solved in this browser and offers to mark it once most are solved', async () => {
     const python = () => skill('python').querySelector('.practiceBlock')
-    expect(python().textContent).toContain(translations.en.shell.practiceMeta)
+    expect(python().textContent).toContain(translations.en.shell.practiceMeta(24))
     expect(python().querySelector('.practicePassed')).toBeNull()
     localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: ['t1', 't2', 't3'] }))
     act(() => root.unmount()); root = createRoot(container)
     await render({ ...result, session_id: 'practice-some' }); await openRoadmap()
-    expect(python().textContent).toContain(translations.en.plan.practiceSolved(3, 20))
+    expect(python().textContent).toContain(translations.en.plan.practiceSolved(3, 24))
     expect(python().querySelector('.practicePassed')).toBeNull()
-    localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: Array.from({ length: 12 }, (_, i) => `t${i}`) }))
+    localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: Array.from({ length: 15 }, (_, i) => `t${i}`) }))
     act(() => root.unmount()); root = createRoot(container)
     await render({ ...result, session_id: 'practice-most' }); await openRoadmap()
     await click(python().querySelector('.practicePassed button'))

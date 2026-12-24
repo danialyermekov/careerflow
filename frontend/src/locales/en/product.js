@@ -48,6 +48,7 @@ export default {
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
     'The form and the result survive a lost connection and the Back button.',
+    'SQL practice has six tasks of the kind asked at interviews: the top row of each group, a running total, change from the previous month and others.',
   ],
   trackerRelease: 'Application tracker, saved searches and the terminal',
   trackerChanges: [
@@ -117,7 +118,7 @@ export default {
   roadmapDetails: {
     'sql-practice': 'Topics in order, free lessons and tasks you solve right in the browser, checked on a small training database.',
     'market-filters': 'Only vacancies in Kazakhstan or only remote ones, and a view for entry-level roles.',
-    'python-practice': '12 ordered topics from basic types to CSV/JSON, classes and pandas, with free lessons and 20 coding tasks checked right in the browser.',
+    'python-practice': '12 ordered topics from basic types to CSV/JSON, classes and pandas, with free lessons and 24 coding tasks checked right in the browser.',
     'return-visit': 'Shows how marked roadmap skills move your key skill coverage, ready vacancies and rank, and compares signed-in results with the previous visit.',
     'more-sources': 'Add local sources so the market view covers more of the vacancies people actually apply to.',
     'profession-pages': 'Demand, skills, salaries where stated and open vacancies for each profession on its own page.',
