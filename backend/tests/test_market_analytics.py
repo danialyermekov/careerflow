@@ -379,8 +379,9 @@ def test_analytics_endpoints_report_503_on_database_outage(client, monkeypatch):
     assert client.get('/market/companies/weekly').status_code == 503
 
 
-def test_a_missed_collection_does_not_switch_the_monthly_trend_off():
+def test_a_missed_collection_does_not_switch_the_monthly_trend_off(monkeypatch):
     from application.market_analytics import RUSSIA_SINCE, build_metrics_history
+    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
 
     def rows(days, reconstructed=()):
         return [{'day': RUSSIA_SINCE + timedelta(days=offset), 'country': 'KZ', 'profession': '', 'open_vacancies': 100 + offset,

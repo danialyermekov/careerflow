@@ -75,7 +75,7 @@ def test_groups_and_plain_text_are_ignored():
     assert help_reply is not None and '/stop' in help_reply['text']
 
 
-# A week before RULES_SINCE (19 December 2026): a week across it shows no change.
+# A week before RULES_SINCE: a week across it shows no change.
 def week():
     totals = [{'day': date(2026, 12, 8), 'profession': 'Data Analyst', 'open_vacancies': 100, 'new_vacancies': 5, 'reconstructed': False},
               {'day': date(2026, 12, 14), 'profession': 'Data Analyst', 'open_vacancies': 112, 'new_vacancies': 4, 'reconstructed': False}]

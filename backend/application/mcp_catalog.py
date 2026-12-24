@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from application.market_analytics import RUSSIA_SINCE
 from application.profession_names import PROFESSIONS
 from domain.postings import MARKETS as MARKET_CODES, VACANCY_LEVELS, WORK_FORMATS
 from ingestion.analytics import BREAKDOWN_DIMENSIONS
+from ingestion.classify import RULES_SINCE
 
 VACANCY_SOURCES: tuple[str, ...] = ('hh', 'freehire', 'himalayas', 'remoteok')
 PLACE_VALUES: tuple[str, ...] = ('country', 'remote')
@@ -25,7 +27,7 @@ SERVER_INSTRUCTIONS = (
     'Skills are normalized server-side (case-insensitive + common synonyms like PyTorch/k8s/Postgres/Power BI); '
     'for a CV or bio, call extract_skills first, then match_skills_to_vacancies -> what_if_skills. '
     'min_salary defaults to KZT for KZ and RUB for RU when no currency symbol/code is provided. '
-    'Comparable trend history starts 2026-12-20 (after RU expansion); trend tools return insufficient_history=true '
+    f'Comparable trend history starts {RULES_SINCE} (when the counting rules last changed); trend tools return insufficient_history=true '
     'until comparable days cover the period, with at most a tenth of them missing (never extrapolate; use smaller days or report current open). '
     'Raw vacancy descriptions are never returned (hh.kz/hh.ru terms); use get_vacancy(id) for full extracted skills and url.'
 )
@@ -252,7 +254,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'profession_trend',
-        'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Comparable history starts 2026-12-20; returns delta only when comparable days cover the period, else insufficient_history=true (do not extrapolate).',
+        f'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Comparable history starts {RULES_SINCE}; returns delta only when comparable days cover the period, else insufficient_history=true (do not extrapolate).',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90, 'description': 'Window in days (default 30).'},
@@ -264,7 +266,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'skill_trend',
-        'Daily demand share & pp change for skills (days=7..90, optional role). Skills are normalized server-side. Comparable history starts 2026-12-20; returns change_pp only when comparable days cover the period, else insufficient_history=true.',
+        f'Daily demand share & pp change for skills (days=7..90, optional role). Skills are normalized server-side. Comparable history starts {RULES_SINCE}; returns change_pp only when comparable days cover the period, else insufficient_history=true.',
         {
             'skills': _SKILLS_ARRAY_PROP,
             'profession': _PROFESSION_PROP,
@@ -275,7 +277,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'rising_skills',
-        'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5). Comparable history starts 2026-12-20; returns lists only when comparable days cover the period, else insufficient_history=true.',
+        f'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5). Comparable history starts {RULES_SINCE}; returns lists only when comparable days cover the period, else insufficient_history=true.',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90},
@@ -307,7 +309,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'salary_trend',
-        'Daily monthly-salary quantiles (p25/median/p75, min_sample=5) & salary-transparency share over 7-365d. Comparable history starts 2026-12-20; returns change only when comparable days cover the period.',
+        f'Daily monthly-salary quantiles (p25/median/p75, min_sample=5) & salary-transparency share over 7-365d. Comparable history starts {RULES_SINCE}; returns change only when comparable days cover the period.',
         {
             'profession': _PROFESSION_PROP,
             'level': _LEVEL_PROP,
@@ -318,7 +320,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'market_breakdown_trend',
-        'Daily market share trend by level, experience, work_format, eligibility, city, or source (7-365d). Comparable history starts 2026-12-20; returns deltas only when comparable days cover the period.',
+        f'Daily market share trend by level, experience, work_format, eligibility, city, or source (7-365d). Comparable history starts {RULES_SINCE}; returns deltas only when comparable days cover the period.',
         {
             'dimension': _DIMENSION_PROP,
             'profession': _PROFESSION_PROP,
@@ -329,7 +331,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'hiring_velocity',
-        'Daily open, new, closed vacancies, net flow, median days open (min_sample=5), and unique hiring companies (7-365d). Comparable history starts 2026-12-20; returns change only when comparable days cover the period.',
+        f'Daily open, new, closed vacancies, net flow, median days open (min_sample=5), and unique hiring companies (7-365d). Comparable history starts {RULES_SINCE}; returns change only when comparable days cover the period.',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 365},
@@ -338,7 +340,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'top_companies_weekly',
-        'Weekly top hiring companies (1-52w): open count, WoW change (requires completed weeks >= max(2, weeks) since 2026-12-20), salary count, top roles.',
+        f'Weekly top hiring companies (1-52w): open count, WoW change (requires completed weeks >= max(2, weeks) since {RUSSIA_SINCE}), salary count, top roles.',
         {
             'weeks': {'type': 'integer', 'minimum': 1, 'maximum': 52},
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50},
