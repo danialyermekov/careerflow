@@ -514,6 +514,22 @@ def test_wrong_argument_types_are_explained_and_never_break_the_server(client, m
         assert client.post('/mcp', content=body, headers={'content-type': 'application/json'}).status_code == 400
 
 
+def test_nothing_open_in_a_city_is_told_from_a_wrong_question(client, mcp_market_data):
+    def ask(name, **arguments):
+        result = _rpc(client, 'tools/call', {'name': name, 'arguments': arguments}).json()['result']
+        return result['content'][0]['text'] if result.get('isError') else result['structuredContent'].get('note')
+
+    other, unknown = 'City "moscow" belongs to country="RU", not "KZ".', 'Unknown city "almatu". Did you mean: almaty?'
+    for name, more in (('search_vacancies', {}), ('top_companies', {}), ('match_skills_to_vacancies', {'skills': ['sql']}),
+                       ('what_if_skills', {'skills': ['sql'], 'add_skills': ['python']})):
+        assert ask(name, city='moscow', **more) == other
+        assert ask(name, city='almatu', **more) == unknown
+        assert ask(name, city='almaty', **more) is None and ask(name, city='semey', **more) is None
+    assert ask('compare_cities', cities=['almaty', 'almatu', 'moscow'], country='KZ') == f'{unknown} {other}'
+    assert ask('compare_cities', cities=['almaty', 'semey']) is None
+    assert 'Pass country=\\"RU\\"' in ask('search_vacancies', place='ru') and ask('search_vacancies', place='kz') is None
+
+
 def test_new_vacancies_of_the_week_are_the_same_in_every_tool(client, mcp_market_data):
     def call(tool, arguments):
         return _rpc(client, 'tools/call', {'name': tool, 'arguments': arguments}).json()['result']['structuredContent']

@@ -84,10 +84,10 @@ CITY_ALIASES: dict[str, str] = {
 }
 # Russia's largest IT cities (EN and RU names), for the Russian market collected from hh.ru and freehire.
 RU_CITY_ALIASES: dict[str, str] = {
-    'moscow': 'moscow', 'москва': 'moscow',
+    'moscow': 'moscow', 'москва': 'moscow', 'moskva': 'moscow', 'мск': 'moscow', 'мәскеу': 'moscow',
     'saint petersburg': 'saint-petersburg', 'st. petersburg': 'saint-petersburg', 'st petersburg': 'saint-petersburg',
     'saint-petersburg': 'saint-petersburg', 'санкт-петербург': 'saint-petersburg', 'петербург': 'saint-petersburg',
-    'спб': 'saint-petersburg',
+    'спб': 'saint-petersburg', 'spb': 'saint-petersburg', 'питер': 'saint-petersburg',
     'novosibirsk': 'novosibirsk', 'новосибирск': 'novosibirsk',
     'yekaterinburg': 'yekaterinburg', 'ekaterinburg': 'yekaterinburg', 'екатеринбург': 'yekaterinburg',
     'kazan': 'kazan', 'казань': 'kazan',
