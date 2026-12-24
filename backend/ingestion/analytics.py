@@ -13,6 +13,7 @@ from statistics import median
 
 import sqlalchemy as sa
 
+from application.market_history import SEGMENTS, segment, segment_name
 from application.profession_pages import MIN_SAMPLE, _monthly, _quantile
 from domain.languages import counted_as
 from domain.postings import (
@@ -33,12 +34,16 @@ from domain.postings import (
 )
 from infrastructure.market_store import list_analytics_postings
 from infrastructure.tables import company_weekly, market_breakdown_daily, profession_metrics_daily, salary_daily
-from ingestion.history import open_on
+from ingestion.classify import profession_for_title
+from ingestion.history import lock_daily_tables, open_on
 
 ALL_MARKET = ''
 ALL_LEVELS = ''
 ALL_CURRENCIES = ''
 BREAKDOWN_DIMENSIONS = ('level', 'experience', 'work_format', 'eligibility', 'city', 'source')
+# Rows of `market_breakdown_daily` behind the market page's filters. Unlike the dimensions above, the levels overlap
+# ("Senior Lead" is both), so these are not offered as a breakdown.
+SEGMENT_DIMENSION = 'segment'
 HOURLY_PERIODS = frozenset({'hour', 'hourly'})
 CLOSE_GRACE_DAYS = 3
 TOP_CITIES = 15
@@ -189,6 +194,21 @@ def _breakdown_rows_for_slice(
             if is_new:
                 new_counts[dim][val] += 1
 
+    out: list[dict] = []
+    for place, level in SEGMENTS:
+        chosen = segment(rows, country, None, place, level)
+        if chosen:
+            out.append({
+                'day': day,
+                'country': country,
+                'profession': profession,
+                'dimension': SEGMENT_DIMENSION,
+                'value': segment_name(place, level),
+                'open_vacancies': len(chosen),
+                'new_vacancies': sum(1 for row in chosen if market_day(row['first_seen_at']) == day),
+                'reconstructed': reconstructed,
+            })
+
     # Cap city cardinality to TOP_CITIES named cities + 'other' (keeping 'unspecified' separate).
     city_open = open_counts['city']
     city_new = new_counts['city']
@@ -207,7 +227,6 @@ def _breakdown_rows_for_slice(
         open_counts['city'] = folded_open
         new_counts['city'] = folded_new
 
-    out: list[dict] = []
     for dim in BREAKDOWN_DIMENSIONS:
         for val, count in sorted(open_counts[dim].items()):
             out.append({
@@ -248,15 +267,16 @@ def _closed_rows_for_day(
 ) -> list[dict]:
     """Postings considered closed on `day`, deduplicated.
 
-    - Non-hh sources (and historical days): postings whose `last_seen_at` fell `CLOSE_GRACE_DAYS` days before `day`.
-    - Live today with a complete hh sweep: also includes hh postings last seen before `day` (about to be purged).
+    - Other sources: postings whose `last_seen_at` fell `CLOSE_GRACE_DAYS` days before `day`.
+    - hh: only on the day of a complete sweep, the postings it did not list (about to be purged, so each counts once).
+      One whose title the rules no longer take has not closed.
     """
     grace_day = day - timedelta(days=CLOSE_GRACE_DAYS)
     closed: list[dict] = []
     for row in all_rows:
         seen_day = market_day(row['last_seen_at'])
-        if is_today and hh_complete and row.get('source') == 'hh':
-            if seen_day < day:
+        if row.get('source') == 'hh':
+            if is_today and hh_complete and seen_day < day and profession_for_title(row['title']):
                 closed.append(row)
         elif seen_day == grace_day:
             closed.append(row)
@@ -330,6 +350,11 @@ def compute_profession_metrics_daily(
     return out
 
 
+def _company_name(row: dict) -> str:
+    """As `company_weekly` stores it: names that differ only after 200 characters are one employer there."""
+    return (row.get('company') or '').strip()[:200].strip()
+
+
 def compute_company_weekly(
     all_rows: list[dict],
     week_start: date,
@@ -354,16 +379,16 @@ def compute_company_weekly(
 
     by_company: dict[str, list[dict]] = defaultdict(list)
     for row in active:
-        key = company_group_key(row.get('company'))
+        key = company_group_key(_company_name(row))
         if key:
             by_company[key].append(row)
 
     ranked: list[dict] = []
     for postings in by_company.values():
-        names = Counter((row.get('company') or '').strip() for row in postings if (row.get('company') or '').strip())
+        names = Counter(name for row in postings if (name := _company_name(row)))
         if not names:
             continue
-        display_name = sorted(names.items(), key=lambda item: (-item[1], len(item[0]), item[0]))[0][0][:200]
+        display_name = sorted(names.items(), key=lambda item: (-item[1], len(item[0]), item[0]))[0][0]
         professions = Counter(str(row['profession']) for row in postings if row.get('profession'))
         top_profs = [prof for prof, _ in sorted(professions.items(), key=lambda item: (-item[1], item[0]))[:3]]
         with_salary = sum(1 for row in postings if _has_positive_salary(row))
@@ -402,6 +427,29 @@ def _replace_week(connection: sa.Connection, country: str, week_start: date, row
     return len(rows)
 
 
+def _keep_closed(connection: sa.Connection, country: str, day: date, rows: list[dict]) -> list[dict]:
+    """`rows` with the closures an earlier run of the same day counted: it deleted those postings, so this one cannot."""
+    table = profession_metrics_daily
+    earlier = {row.profession: row for row in connection.execute(
+        sa.select(table.c.profession, table.c.closed_vacancies, table.c.median_days_open)
+        .where(table.c.country == country, table.c.day == day))}
+    return [{**row, 'closed_vacancies': before.closed_vacancies, 'median_days_open': before.median_days_open}
+            if (before := earlier.get(row['profession'])) and before.closed_vacancies > row['closed_vacancies'] else row
+            for row in rows]
+
+
+def _keep_week(connection: sa.Connection, country: str, week_start: date, rows: list[dict]) -> list[dict]:
+    """This week's `rows` with the larger numbers of its earlier days: hh postings go as soon as they close."""
+    earlier = [dict(row._mapping) for row in connection.execute(
+        sa.select(company_weekly).where(company_weekly.c.country == country, company_weekly.c.week_start == week_start))]
+    best = {company_group_key(row['company']): row for row in earlier}
+    for row in rows:
+        key = company_group_key(row['company'])
+        if key not in best or row['open_vacancies'] >= best[key]['open_vacancies']:
+            best[key] = row
+    return sorted(best.values(), key=lambda row: (-row['open_vacancies'], row['company']))[:TOP_COMPANIES_WEEKLY]
+
+
 def _stored_days(connection: sa.Connection, table: sa.Table, country: str) -> set[date]:
     result = connection.execute(sa.select(table.c.day).where(table.c.country == country).distinct())
     return {row.day.date() if isinstance(row.day, datetime) else row.day for row in result}
@@ -429,6 +477,7 @@ def record_analytics(
     """
     today = market_day(now)
     current_week = week_monday(today)
+    lock_daily_tables(connection)
     totals = {'salary': 0, 'breakdown': 0, 'metrics': 0, 'companies': 0}
 
     for country in countries:
@@ -462,13 +511,13 @@ def record_analytics(
                     compute_breakdown_daily(open_rows, day, country, reconstructed),
                 )
             if need_metrics:
-                totals['metrics'] += _replace_day(
-                    connection, profession_metrics_daily, country, day,
-                    compute_profession_metrics_daily(
-                        all_rows, open_rows, day, country, reconstructed,
-                        is_today=(day == today), hh_complete=hh_complete,
-                    ),
+                metrics = compute_profession_metrics_daily(
+                    all_rows, open_rows, day, country, reconstructed,
+                    is_today=(day == today), hh_complete=hh_complete,
                 )
+                if day == today:
+                    metrics = _keep_closed(connection, country, day, metrics)
+                totals['metrics'] += _replace_day(connection, profession_metrics_daily, country, day, metrics)
 
         first_week = week_monday(start)
         week = first_week
@@ -476,6 +525,8 @@ def record_analytics(
             if week == current_week or rebuild or week not in stored_weeks:
                 reconstructed_week = week != current_week
                 rows = compute_company_weekly(all_rows, week, country, reconstructed_week, today=today)
+                if week == current_week and not rebuild:
+                    rows = _keep_week(connection, country, week, rows)
                 totals['companies'] += _replace_week(connection, country, week, rows)
             week += timedelta(days=7)
 

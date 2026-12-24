@@ -127,7 +127,7 @@ def test_compute_breakdown_daily_covers_six_dimensions_and_caps_cities():
     out = compute_breakdown_daily(rows, day, 'KZ', reconstructed=False)
     all_rows = [r for r in out if r['profession'] == '']
     dims = {r['dimension'] for r in all_rows}
-    assert dims == {'level', 'experience', 'work_format', 'eligibility', 'city', 'source'}
+    assert dims == {'level', 'experience', 'work_format', 'eligibility', 'city', 'source', 'segment'}
 
     city_vals = {r['value']: r['open_vacancies'] for r in all_rows if r['dimension'] == 'city'}
     assert 'other' in city_vals

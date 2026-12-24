@@ -66,7 +66,7 @@ def test_charts_mark_days_when_a_source_joined_or_the_rules_changed():
 
 
 def test_build_without_history():
-    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None,
+    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None, 'skills_compared_from': None,
                                              'series': [], 'professions': [], 'skills': [], 'snapshot': {'open': 0},
                                              'notes': []}
 

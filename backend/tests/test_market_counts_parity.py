@@ -23,7 +23,7 @@ def _reference_counted_tables(rows: list[dict], country: str, since: date, today
                 continue
             if skill == TOTAL:
                 totals.append({'day': day, 'profession': profession, 'open_vacancies': open_,
-                               'new_vacancies': new, 'reconstructed': False})
+                               'new_vacancies': new, 'reconstructed': day < last_day})
             else:
                 skills[(day, skill)] += open_
         day += timedelta(days=1)

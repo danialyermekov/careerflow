@@ -354,6 +354,7 @@ def test_history_rewrites_today_and_reconstructs_only_missing_days():
         def __init__(self):
             self.written: list[tuple] = []
             self.selects = 0
+            self.dialect = type('Dialect', (), {'name': 'sqlite'})
 
         def execute(self, statement, rows=None):
             sql = str(statement)

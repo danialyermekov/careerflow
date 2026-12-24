@@ -25,7 +25,9 @@ from domain.postings import MARKETS
 from ingestion.classify import RULES_SINCE, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
-from ingestion.store import merge_duplicates, partial_column, purge, purge_unseen, stored_before, stored_skills, upsert
+from ingestion.store import (
+    carry_over, merge_duplicates, partial_column, purge, purge_unseen, read_in_full, stored_before, stored_skills, upsert,
+)
 
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
 SUPPORTED = ('KZ', 'RU')
@@ -60,6 +62,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
         feeds.append((remoteok, remoteok.parse, lambda: remoteok.fetch(client)))
     for module, parse, fetch in feeds:
         counter = stats.setdefault(module.NAME, Counter())
+        before = counter['fetched']
         try:
             for raw in fetch():
                 counter['fetched'] += 1
@@ -74,6 +77,8 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
                 if item:
                     counter[item.profession] += 1
                     jobs.append(item)
+            if counter['fetched'] == before:  # no source is ever empty: it has changed or blocks the collector
+                failures.append(f'{module.NAME}: no postings at all')
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
             # A stub page instead of JSON, or an answer of another shape, is that source's failure and nobody else's.
             failures.append(f'{module.NAME}: {type(error).__name__}: {error}')
@@ -158,9 +163,16 @@ def main(argv: list[str] | None = None) -> int:
         from infrastructure.database import get_connection
         from ingestion import history
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).replace(microsecond=0)  # see store.carry_over
         with get_connection() as connection:
             written = upsert(connection, jobs, now, partial_column=partial)
+            hh_sites = [f'https://{hh.HOSTS[country]}/' for country in countries]
+            if hh_complete and not read_in_full(connection, hh.NAME, now, hh_sites):
+                hh_complete = False
+                failures.append(f'{hh.NAME}: far fewer postings than last time, so none was deleted as closed')
+            for source in sorted({failure.split(':')[0] for failure in failures}):
+                carried = carry_over(connection, source, now, RULES_SINCE if source == hh.NAME and partial else None)
+                print(f'{source}: failed, {carried} postings seen last time are still counted as open')
         if set(MARKETS) <= set(countries):
             with get_connection() as connection:  # before the purge: closed postings still count on their earlier days
                 print(f'open by place: {history.record_places(connection, now, rebuild=args.rebuild_history)} rows written')
@@ -181,8 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         with get_connection() as connection:
             removed = purge(connection, now)
             # hh's terms: postings moved to the archive are deleted. A full read of hh lists every open one.
-            archived = purge_unseen(connection, hh.NAME, now, [f'https://{hh.HOSTS[country]}/' for country in countries]) \
-                if hh_complete else 0
+            archived = purge_unseen(connection, hh.NAME, now, hh_sites) if hh_complete else 0
         print(f'stored {written}, removed {removed} not seen for 90 days, {archived} closed on hh')
         from ingestion import courses as ingestion_courses
 

@@ -85,13 +85,21 @@ def list_vacancy_skills(country: str, since: datetime) -> list[dict]:
 
 
 def list_source_first_seen(country: str) -> dict[str, datetime]:
-    """Earliest first_seen_at per source among postings open to `country`."""
+    """When each source was first collected: the earliest stored posting open to `country`, or the first day the daily
+    breakdown counts the source, since hh's postings are deleted as they close and the earliest one moves on."""
     query = (sa.select(vacancies.c.source, sa.func.min(vacancies.c.first_seen_at).label('first_seen_at'))
              .where(_open_to(country))
              .group_by(vacancies.c.source))
     with database.get_engine().connect() as conn:
-        return {row['source']: database.aware(row['first_seen_at'])
-                for row in conn.execute(query).mappings() if row['first_seen_at'] is not None}
+        first = {row['source']: database.aware(row['first_seen_at'])
+                 for row in conn.execute(query).mappings() if row['first_seen_at'] is not None}
+        table = market_breakdown_daily
+        for source, day in conn.execute(sa.select(table.c.value, sa.func.min(table.c.day)).where(
+                table.c.country == country, table.c.dimension == 'source', table.c.profession == '').group_by(table.c.value)):
+            counted = day_start(_normalize_date(day))
+            if source in first and market_day(first[source]) > market_day(counted):
+                first[source] = counted
+    return first
 
 
 def list_open_by_place(since: date) -> list[dict]:
@@ -248,6 +256,17 @@ def list_market_breakdown_daily(
     for row in rows:
         row['day'] = _normalize_date(row['day'])
     return rows
+
+
+def list_segment_days(country: str, profession: str | None, segment: str, since: date) -> list[dict]:
+    """Daily totals of one filtered view (`application.market_history.segment_name`) from `since`, in the shape
+    `list_market` gives: of one profession or language, or of every profession. Empty when they are not kept yet."""
+    table = market_breakdown_daily
+    names = table.c.profession == profession if profession else table.c.profession.not_in(('', *LANGUAGES))
+    query = sa.select(table.c.day, table.c.profession, table.c.open_vacancies, table.c.new_vacancies, table.c.reconstructed).where(
+        table.c.country == country, table.c.dimension == 'segment', table.c.value == segment, names, table.c.day >= since)
+    with database.get_engine().connect() as conn:
+        return [{**row._mapping, 'day': _normalize_date(row.day)} for row in conn.execute(query)]
 
 
 def list_profession_metrics_daily(country: str, profession: str, since: date) -> list[dict]:

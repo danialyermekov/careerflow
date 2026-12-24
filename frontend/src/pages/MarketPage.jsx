@@ -96,7 +96,9 @@ export default function MarketPage() {
   const shortHistory = !!comparedFrom && !showChange
   const professionChange = row => row.series[row.series.length - 1] - row.series[baseIndex]
   const showProfessionChange = showChange
-  const showSkillChange = showChange
+  // A filtered view keeps no daily skill counts, so the server names a later day, or the last one, for skills.
+  const skillsFrom = data?.skills_compared_from || comparedFrom
+  const showSkillChange = showChange && skillsFrom !== data.series[data.series.length - 1].day
   // With a week of history or less, 7, 14 and 30 days show the same thing.
   const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
 
@@ -179,7 +181,7 @@ export default function MarketPage() {
           collapsedPhone={!opened.has('skills')}
           collapsedDesktop={!opened.has('skills') && data.skills.length > DESKTOP_ROWS}
           moreRows={moreRows('skills', data.skills.length)}
-          changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
+          changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(skillsFrom, lang))}</p>}
         />
       </div>
     </>}

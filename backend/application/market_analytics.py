@@ -106,7 +106,7 @@ def build_salary_history(
     ]
     meta = _history_meta(series_meta_input, days=days, sources_since=sources_since)
     base_day = meta.pop('_base_day', None)
-    meta.pop('_last_day', None)
+    last_day = meta.pop('_last_day', None)
 
     transparency: list[dict] = []
     for day in ordered_days:
@@ -134,6 +134,8 @@ def build_salary_history(
         if wanted_cur and cur != wanted_cur:
             continue
         cur_days = sorted(day_map)
+        if cur_days[-1] != last_day:  # no posting names this currency any more: its last figure is not today's
+            continue
         cur_series = []
         for day in cur_days:
             r = day_map[day]
