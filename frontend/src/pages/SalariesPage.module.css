@@ -2,9 +2,6 @@
 .overall { margin: 0 0 var(--space-4); color: var(--text-2); font-size: var(--text-caption); }
 .overall strong { margin-right: 6px; color: var(--text); font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table .rangeCell { width: 42%; padding-left: 32px; text-align: left; }
-.band { position: relative; display: block; height: 8px; border-radius: var(--radius-xs); background: var(--bg-elevated); }
-.band i { position: absolute; top: 0; height: 100%; border-radius: var(--radius-xs); background: var(--data-bar); opacity: .55; }
-.band b { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
 .range { display: block; margin-top: 6px; color: var(--text-2); font-size: var(--text-micro); white-space: nowrap; }
 .scale { margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
 .phoneCount { display: none; }
