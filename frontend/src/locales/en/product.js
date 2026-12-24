@@ -39,8 +39,9 @@ export default {
   accountChanges: ['Google/GitHub sign-in lets you save private recommendation history and learning progress.', 'A guided demo runs a sample profile through the recommendation flow and explains the results.', 'An optional Gemini preview offers up to three messages after consent, subject to availability and quota.', 'Public feedback supports moderated reviews, feature suggestions and signed-in voting. Bug reports stay private.'],
   languagesRelease: 'Developers by language, and Russia in the form',
   languagesChanges: [
-    'Java, Python, Go, JavaScript, C++ and other developers have pages of their own: open vacancies by day, skills, salaries and who is hiring. These vacancies are still counted in their profession too.',
+    'Java, Python, Go, C#, PHP and C++ developers have pages of their own: open vacancies by day, skills, salaries and who is hiring. These vacancies are still counted in their profession too.',
     'Choose Russia in the form, and the ranking, the learning plan and the vacancies come from its market.',
+    'The page of a profession shows how many vacancies are open to every level and what they pay, and the Market page can be filtered by middle, senior and lead.',
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
   ],

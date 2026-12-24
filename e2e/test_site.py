@@ -115,6 +115,15 @@ def test_a_saved_search_of_the_account_opens_its_market(page, server):
     assert listing.value.json()['total'] == created.json()['open']
 
 
+def test_a_level_of_a_profession_opens_its_vacancies(page):
+    page.goto('/ru/professions/data-analyst')
+    row = page.locator('[aria-labelledby=profession-levels] tbody tr').filter(has=page.get_by_role('link', name='Middle'))
+    count = row.locator('td').first.inner_text()
+    row.get_by_role('link').click()
+    expect(page.get_by_label('Уровень')).to_have_value('middle')
+    expect(page.locator('dd').first).to_have_text(count)
+
+
 def test_a_strangers_script_in_a_page_does_not_run(browser, server):
     context = browser.new_context(base_url=server)
     page = context.new_page()

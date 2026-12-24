@@ -18,7 +18,7 @@ const PERIODS = [7, 14, 30]
 const PHONE_ROWS = 5
 const DESKTOP_ROWS = 10
 const PLACES = ['', 'country', 'remote']
-const LEVELS = ['', 'junior', 'junior-1-3']
+const LEVELS = ['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead']
 
 // Filters live in the address so a filtered view can be shared: /market?place=country&level=junior.
 function initialFilter(name, allowed) {
@@ -134,9 +134,11 @@ export default function MarketPage() {
       <div className={styles.filter}><span>{text.place}</span>
         <Segmented className={styles.periods} label={text.place} options={PLACES} value={place} labels={text.places}
           onChange={value => setFilter('place', value)} /></div>
-      <div className={styles.filter}><span>{text.level}</span>
-        <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
-          onChange={value => setFilter('level', value)} /></div>
+      <label className={styles.short}>{text.level}
+        <select value={level} onChange={event => setFilter('level', event.target.value)}>
+          {LEVELS.map(option => <option key={option} value={option}>{text.levels[option || 'all']}</option>)}
+        </select>
+      </label>
     </div>
     {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={link(juniorsRoute)}>{t.shell.juniorsPage.title} →</a></p>}
 

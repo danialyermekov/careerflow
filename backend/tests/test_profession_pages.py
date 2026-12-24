@@ -3,8 +3,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from api.routes import site
-from application.profession_pages import MIN_SAMPLE, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug, professions_overview, salary_summary
+from application.profession_pages import MIN_SAMPLE, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug, professions_overview, salaries_by_level, salary_summary
 from domain.languages import LANGUAGE_PROFESSIONS, LANGUAGES
+from domain.postings import VACANCY_LEVELS
 from ingestion.classify import PROFESSION_RULES
 
 NOW = datetime(2026, 12, 16, 6, tzinfo=timezone.utc)
@@ -51,12 +52,22 @@ def test_salary_summary_orders_currencies_by_sample_size():
     assert salary_summary([]) == {'open': 0, 'with_salary': 0, 'period': 'month', 'groups': []}
 
 
+def test_salaries_by_level_count_what_the_level_filter_shows():
+    rows = [*[posting(1000, title='Junior/Middle Analyst') for _ in range(MIN_SAMPLE)], posting(9000, seniority='senior'), posting(5000)]
+    levels = {row['level']: row for row in salaries_by_level(rows)}
+    assert list(levels) == list(VACANCY_LEVELS)
+    assert {name: row['open'] for name, row in levels.items()} == {'junior': 5, 'junior-1-3': 5, 'middle': 5, 'senior': 1, 'lead': 0}
+    assert levels['junior']['groups'][0]['median'] == 1000 and levels['senior']['groups'] == []
+
+
 def test_salaries_endpoint(client, monkeypatch):
     from api.routes import vacancies
     monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [posting(2000) for _ in range(MIN_SAMPLE)])
     monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
     body = client.get('/market/salaries', params={'profession': 'Data Analyst'}).json()
     assert body['profession'] == 'Data Analyst' and body['groups'][0]['median'] == 2000
+    assert [row['level'] for row in body['levels']] == list(VACANCY_LEVELS)
+    assert client.get('/market/salaries', params={'profession': 'Data Analyst', 'level': 'senior'}).json()['levels'] == []
     assert client.get('/market/salaries').status_code == 422
 
 
