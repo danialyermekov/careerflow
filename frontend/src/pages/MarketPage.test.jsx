@@ -50,6 +50,9 @@ test('shows today, the daily line and per-skill shares with readable names', asy
   expect(api.getMarket).toHaveBeenCalledWith(null, 30, { place: '', level: '' })
 })
 
+const levelSelect = () => [...container.querySelectorAll('select')].find(node => node.querySelector('option[value="senior"]'))
+const choose = (select, value) => act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+
 test('filters by place and entry level, keeps them in the address and explains the level', async () => {
   window.history.replaceState({}, '', '/market?level=junior')
   api.getMarket.mockImplementation(async (profession, days, filters = {}) => filters.place === 'remote'
@@ -61,12 +64,13 @@ test('filters by place and entry level, keeps them in the address and explains t
   expect(container.textContent).toContain(text.juniorNote)
   expect(container.querySelector('dd').textContent).toBe('33')
   const button = label => [...container.querySelectorAll('button')].find(node => node.textContent === label)
-  expect(button(text.levels.junior).getAttribute('aria-pressed')).toBe('true')
+  expect(levelSelect().value).toBe('junior')
+  expect([...levelSelect().options].map(option => option.value)).toEqual(['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead'])
   await act(async () => button(text.places.remote).click())
   expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: 'remote', level: 'junior' })
   expect(window.location.search).toBe('?level=junior&place=remote')
   expect(container.textContent).toContain(text.emptyFiltered)
-  await act(async () => button(text.levels.all).click())
+  await choose(levelSelect(), '')
   await act(async () => button(text.places.all).click())
   expect(window.location.search).toBe('')
   expect(container.textContent).not.toContain(text.juniorNote)
@@ -265,9 +269,7 @@ test('supports Junior + 1-3 years experience filter on /market and updates URL, 
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 500)]))
   await render(<MarketPage />, 'ru')
   const text = translations.ru.shell.marketPage
-  const btn = [...container.querySelectorAll('button')].find(node => node.textContent === text.levels['junior-1-3'])
-  expect(btn).not.toBeUndefined()
-  await act(async () => btn.click())
+  await choose(levelSelect(), 'junior-1-3')
   expect(window.location.search).toBe('?level=junior-1-3')
   expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: '', level: 'junior-1-3' })
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'junior-1-3' }))

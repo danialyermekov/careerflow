@@ -75,12 +75,38 @@ function CountrySwitch({ country, onChange }) {
     </div></div></div>
 }
 
-function Salaries({ profession, country }) {
+// Every level: how many vacancies are open to it and what they pay, in the market's own currency when enough of them state it.
+function Levels({ profession, country, levels, withCountry }) {
+  const { t, lang, link } = useApp()
+  const text = t.shell.professionPage
+  const names = t.shell.marketPage.levels
+  const currency = country === 'RU' ? 'RUB' : 'KZT'
+  if (!levels?.some(row => row.open > 0)) return null
+  return <section className={styles.card} aria-labelledby="profession-levels">
+    <h2 id="profession-levels">{text.levelsTitle}</h2>
+    <div className={styles.tableWrap}><table className={styles.table}>
+      <thead><tr><th scope="col">{t.shell.marketPage.level}</th><th scope="col">{t.shell.marketPage.columns.open}</th><th scope="col">{text.levelsSalary}</th></tr></thead>
+      <tbody>{levels.map(row => {
+        const salary = row.groups.find(group => group.currency === currency) || row.groups[0]
+        return <tr key={row.level}>
+          <th scope="row">{row.open > 0
+            ? <a className={styles.rowLink} href={withCountry(link(`/market?${new URLSearchParams({ profession, level: row.level })}`))}>{names[row.level]}</a>
+            : names[row.level]}</th>
+          <td>{formatCount(row.open, lang)}</td>
+          <td>{salary ? <>{money(salary.median, salary.currency, lang)} <span className={own.sample}>{text.levelsSample(formatCount(salary.count, lang), salary.count)}</span></> : '—'}</td>
+        </tr>
+      })}</tbody>
+    </table></div>
+    <p className={styles.muted}>{text.levelsNote}</p>
+  </section>
+}
+
+function Salaries({ profession, country, withCountry }) {
   const { t, lang } = useApp()
   const text = t.shell.professionPage
   const salaries = useMarketSalaries(profession, country)
   const data = salaries.status === 'done' ? salaries.data : null
-  return <section className={styles.card} aria-labelledby="profession-salaries">
+  return <><section className={styles.card} aria-labelledby="profession-salaries">
     <h2 id="profession-salaries">{text.salaryTitle}</h2>
     {salaries.status === 'loading' && <SkeletonLines lines={2} label={t.shell.loading} />}
     {salaries.status === 'error' && <p className={styles.muted} role="alert">{text.salaryError}</p>}
@@ -94,6 +120,7 @@ function Salaries({ profession, country }) {
     </div>}
     {data && data.groups.length > 0 && <p className={styles.muted}>{text.salaryNote}</p>}
   </section>
+  {data && <Levels profession={profession} country={country} levels={data.levels} withCountry={withCountry} />}</>
 }
 
 // All professions with links to their pages, enriched with cached market summary (open now, median salary, junior share, top 3 skills).
@@ -394,7 +421,7 @@ export default function ProfessionPage({ page }) {
         <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} country={country} />
       </section>
       <Languages profession={profession} country={country} withCountry={withCountry} />
-      <Salaries profession={profession} country={country} />
+      <Salaries profession={profession} country={country} withCountry={withCountry} />
       <SkillTrendsCard
         id="profession-skills"
         title={text.skillsTitle}

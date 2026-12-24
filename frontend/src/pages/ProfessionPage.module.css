@@ -23,6 +23,8 @@
 }
 .median span { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; }
 
+.sample { color: var(--text-3); white-space: nowrap; }
+
 /* /professions index catalog */
 /* Twenty cards: whole rows with 4, 2 or 1 in each. */
 .index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }

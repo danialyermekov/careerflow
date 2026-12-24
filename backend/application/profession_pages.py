@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from statistics import median
 
 from domain.languages import LANGUAGE_MIN_JOBS, LANGUAGES, counted_as
-from domain.postings import is_junior
+from domain.postings import VACANCY_LEVELS, is_junior, matches_level
 from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
@@ -72,6 +72,12 @@ def salary_summary(rows: list[dict]) -> dict:
     groups.sort(key=lambda group: (-group['count'], group['currency']))
     return {'open': len(rows), 'with_salary': sum(len(amounts) for amounts in by_currency.values()),
             'period': 'month', 'groups': groups}
+
+
+def salaries_by_level(rows: list[dict]) -> list[dict]:
+    """`salary_summary` of every level, picked as the level filter of the vacancies picks it: a posting for "junior/middle"
+    is in both, one that states no level is in none."""
+    return [{'level': level, **salary_summary([row for row in rows if matches_level(row, level)])} for level in VACANCY_LEVELS]
 
 
 def _median_kzt(groups: list[dict]) -> int | None:

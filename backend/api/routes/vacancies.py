@@ -14,7 +14,7 @@ from application.market_analytics import MarketAnalytics
 from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_names import resolve_profession
-from application.profession_pages import languages_overview, professions_overview, salary_summary
+from application.profession_pages import languages_overview, professions_overview, salaries_by_level, salary_summary
 from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
@@ -353,14 +353,16 @@ def market_salaries(
     level: LevelFilter | None = None,
     country: str = Depends(market_country),
 ):
-    """Monthly salaries stated in a profession's open postings, per currency with enough postings to summarise."""
+    """Monthly salaries stated in a profession's open postings, per currency with enough postings to summarise, and
+    the same of every level when no level is asked for."""
     try:
         postings = _postings(country)
         rows = postings.open_postings(profession)
         if place or level:
             rows = segment(rows, country, profession, place, level)
         return {'country': country, 'profession': profession, 'place': place, 'level': level,
-                'updated': postings.updated(profession), **salary_summary(rows)}
+                'updated': postings.updated(profession), **salary_summary(rows),
+                'levels': [] if level else salaries_by_level(rows)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market salaries', error)
         raise HTTPException(503, 'Salaries are unavailable right now.') from None
