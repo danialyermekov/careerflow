@@ -365,6 +365,10 @@ a {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 1rem !important; }
 }
 
+/* The form and the result fade in; the home page is in the HTML already and must not blink. */
+.pageEnter { animation: pageEnter 0.18s ease-out; }
+@keyframes pageEnter { from { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
