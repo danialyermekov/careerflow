@@ -85,3 +85,26 @@ test('the market takes a skill from the address and lets it go with its chip', a
 test('a saved search keeps its skill in the link', () => {
   expect(savedSearchHref({ filters: { skill: 'react.js', level: 'junior' } }, 'ru')).toBe('/ru/market?level=junior&skill=react.js')
 })
+
+test('the other market starts without the company clicked in this one, and loads its lists once', async () => {
+  api.getMarketSkill.mockResolvedValue(react)
+  api.getMarketCompanies.mockResolvedValue({ total: 1, items: [{ company: 'Kaspi', open: 5, junior: 0, professions: [], top_skills: [] }] })
+  await render(<SkillPage page="skills/react" />)
+  const button = name => [...container.querySelectorAll('button')].find(item => item.textContent.includes(name))
+  await act(async () => button('Kaspi').click())
+  await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
+  expect(window.location.search).toContain('q=Kaspi')
+  api.getMarketVacancies.mockClear()
+  api.getMarketCompanies.mockClear()
+  await act(async () => button('Россия').click())
+  await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
+  expect(window.location.search).toBe('?country=ru')
+  expect(api.getMarketCompanies).toHaveBeenCalledTimes(1)
+  expect(api.getMarketVacancies.mock.calls.map(([filters]) => [filters.country, filters.q || ''])).toEqual([['RU', '']])
+})
+
+test('a skill in the address of the market is found by the name people write', async () => {
+  window.history.replaceState({}, '', '/market?skill=React')
+  await render(<MarketVacancyList country="KZ" />)
+  expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ skill: 'react.js' }))
+})

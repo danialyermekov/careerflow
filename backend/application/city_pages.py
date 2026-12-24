@@ -92,3 +92,18 @@ def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) 
                                 if group['currency'] == MARKET_CURRENCY[country]), None),
         **salary_summary(mine), 'levels': salaries_by_level(mine),
     }
+
+
+def city_days(history: dict, city: str) -> dict | None:
+    """The city's daily count out of the history by city (market_analytics.build_breakdown_history); None without a count for the
+    last day. Until 25 December 2026 the collector named only the largest cities of a day and put the rest together as `other`:
+    on such a day a city that is not named is unknown, not empty, so the day is left out."""
+    series = {row['value']: row['series'] for row in history['segments']}
+    if city not in series:
+        return None
+    folded = series.get('other') or [0] * len(history['dates'])
+    days = [{'day': day, 'open': count, 'reconstructed': rebuilt}
+            for day, count, rebuilt, other in zip(history['dates'], series[city], history['reconstructed'], folded, strict=True) if count or not other]
+    if not days or days[-1]['day'] != history['dates'][-1]:
+        return None
+    return {'counted_since': history['counted_since'], 'notes': [note for note in history['notes'] if note['day'] > days[0]['day']], 'series': days}

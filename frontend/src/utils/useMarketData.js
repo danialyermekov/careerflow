@@ -4,7 +4,7 @@ import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarke
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
   const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState({ status: key == null ? 'idle' : 'loading' })
+  const [loaded, setState] = useState({ status: 'loading' })
   useEffect(() => {
     if (key == null) return undefined
     let active = true
@@ -13,12 +13,14 @@ function useLoad(load, key, valid) {
       .then(data => {
         if (!active) return
         if (!valid(data)) throw new Error('Unexpected response')
-        setState({ status: 'done', data })
+        setState({ status: 'done', data, key })
       })
-      .catch(() => active && setState({ status: 'error' }))
+      .catch(() => active && setState({ status: 'error', key }))
     return () => { active = false }
   }, [key, attempt]) // load and valid change with key
-  return { ...state, retry: () => setAttempt(n => n + 1) }
+  // An answer to another question is not shown under this one, not even until the effect above runs.
+  const state = key == null ? { status: 'idle' } : loaded.key === key ? loaded : { status: 'loading' }
+  return { status: state.status, data: state.data, retry: () => setAttempt(n => n + 1) }
 }
 
 // Vacancies of a profession matched against the user's skills. Pass profession null to skip loading.

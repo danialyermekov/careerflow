@@ -60,7 +60,7 @@ export default function SkillPage({ page }) {
   return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/skills'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
-    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value) }} />
+    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />
     {state.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {state.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
     {data && !data.open && <p className={styles.card}>{text.none(name)}</p>}

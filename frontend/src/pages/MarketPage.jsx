@@ -70,7 +70,7 @@ export default function MarketPage() {
   const changingPeriod = current.status === 'loading' && kept.current?.view === view
   const data = current.status === 'done' ? current.data : changingPeriod ? kept.current.data : null
   const chooseCountry = value => {
-    setCountryInAddress(value)
+    setCountryInAddress(value, companySearch?.value)
     setCompanySearch(null) // the list of the other market starts without a company clicked in this one
     setCountry(value)
     track('market_filtered', 'market', `country:${value.toLowerCase()}`)

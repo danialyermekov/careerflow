@@ -77,7 +77,7 @@ function readInitialUrlFilters() {
   const params = new URLSearchParams(window.location.search)
   const q = (params.get('q') || '').trim()
   const rawSkill = (params.get('skill') || '').trim().toLowerCase()
-  const skill = CANONICAL_SKILLS.includes(rawSkill) ? rawSkill : ''
+  const skill = CANONICAL_SKILLS.find(name => name === rawSkill || skillLabel(name).toLowerCase() === rawSkill) || ''
   const city = (params.get('city') || '').trim().toLowerCase()
   const rawFormat = (params.get('work_format') || params.get('format') || '').trim().toLowerCase()
   const workFormat = WORK_FORMATS.includes(rawFormat) ? rawFormat : ''

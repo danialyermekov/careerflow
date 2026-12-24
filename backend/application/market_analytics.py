@@ -260,7 +260,7 @@ def build_breakdown_history(
         'profession': profession,
         'days': days,
         **meta,
-        'notes': chart_notes(ordered_days, sources_since or {}),
+        'notes': [{**note, 'day': note['day'].isoformat()} for note in chart_notes(ordered_days, sources_since or {})],  # MCP sends this as JSON
         'dates': [d.isoformat() for d in ordered_days],
         'totals': [day_totals[d] for d in ordered_days],
         'reconstructed': [day_reconstructed[d] for d in ordered_days],
