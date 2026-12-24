@@ -70,7 +70,7 @@ export default function JuniorsPage() {
     setExperienceState(next)
     track('market_filtered', 'juniors', `experience:${next || 'junior'}`)
   }
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
     <div className={styles.controls}>
       <div className={styles.filter}><span>{text.scope}</span>

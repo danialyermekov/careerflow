@@ -217,7 +217,7 @@ export default function CliLogin() {
 
   if (!user) {
     return (
-      <main className="betaPage productPage">
+      <main id="main" className="betaPage productPage">
         <header className="publicHeading">
           <div>
             <h1>{copy.title}</h1>
@@ -255,7 +255,7 @@ export default function CliLogin() {
   }
 
   return (
-    <main className="betaPage productPage">
+    <main id="main" className="betaPage productPage">
       <header className="publicHeading">
         <div>
           <h1>{copy.title}</h1>

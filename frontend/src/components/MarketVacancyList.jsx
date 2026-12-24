@@ -281,7 +281,10 @@ export default function MarketVacancyList({ profession, place, level, country = 
     setAcIndex(-1)
   }
 
+  const skillField = useRef(null)
+  const exportButton = useRef(null)
   const removeSkill = target => {
+    skillField.current?.focus() // the button goes away with its skill
     updateSkills(skills.filter(s => s.toLowerCase() !== target.toLowerCase()), 'custom')
   }
 
@@ -591,15 +594,23 @@ export default function MarketVacancyList({ profession, place, level, country = 
       setExportState({ status: 'error', error: exp.error })
     }
   }
+  const wasExporting = useRef(false)
+  useEffect(() => {
+    const finished = wasExporting.current && exportState.status !== 'loading'
+    wasExporting.current = exportState.status === 'loading'
+    // The menu item pressed is gone, and the button could not take the focus while it was disabled.
+    if (finished && document.activeElement === document.body) exportButton.current?.focus()
+  }, [exportState.status])
 
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
       <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
       <div className={styles.cardHeadRight}>
-        {status === 'done' || items.length ? <span className={styles.muted}>
+        {/* Always here, so that a screen reader hears how many are left after a filter. */}
+        <span className={styles.muted} role="status">{status === 'done' || items.length ? <>
           {text.vacanciesCount(formatCount(total, lang))}
           {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
-        </span> : null}
+        </> : null}</span>
         <button type="button" className={styles.saveSearchBtn} aria-expanded={saveOpen} onClick={openSaveBox}>
           {ss.saveBtn}
         </button>
@@ -656,7 +667,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
             type="text"
             className={styles.skillInput}
             aria-label={sm.placeholder}
-            placeholder={sm.placeholder}
+            placeholder={sm.placeholder} ref={skillField}
             value={skillInput}
             role="combobox" autoComplete="off" aria-autocomplete="list" aria-controls="market-skill-options"
             aria-expanded={acShown} aria-activedescendant={acShown && acIndex >= 0 ? `market-skill-option-${acIndex}` : undefined}
@@ -885,8 +896,9 @@ export default function MarketVacancyList({ profession, place, level, country = 
     <div className={styles.listFooter}>
       {status !== 'error' && items.length < total && <button type="button" className={styles.more} disabled={status === 'loading'}
         onClick={() => setPaging({ key: filterKey, offset: items.length })}>{status === 'loading' ? t.shell.loading : text.showMore(formatCount(Math.min(PAGE, total - items.length), lang))}</button>}
-      {total > 0 && <div className={styles.exportWrap}>
+      {total > 0 && <div className={styles.exportWrap} onKeyDown={event => { if (event.key === 'Escape' && exportOpen) { setExportOpen(false); exportButton.current?.focus() } }}>
         <button
+          ref={exportButton}
           type="button"
           className={styles.exportBtn}
           aria-expanded={exportOpen}
@@ -895,9 +907,9 @@ export default function MarketVacancyList({ profession, place, level, country = 
         >
           {exportState.status === 'loading' ? exp.loading : exp.button}
         </button>
-        {exportOpen && <div className={styles.exportMenu} role="menu">
-          <button type="button" role="menuitem" onClick={() => runExport('csv')}>{exp.csv}</button>
-          <button type="button" role="menuitem" onClick={() => runExport('md')}>{exp.md}</button>
+        {exportOpen && <div className={styles.exportMenu}>
+          <button type="button" onClick={() => runExport('csv')}>{exp.csv}</button>
+          <button type="button" onClick={() => runExport('md')}>{exp.md}</button>
           <span className={styles.exportNote}>{exp.limitNote}</span>
         </div>}
       </div>}

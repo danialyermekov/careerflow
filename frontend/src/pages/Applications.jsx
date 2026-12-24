@@ -24,7 +24,7 @@ export default function Applications() {
   const { status, items, summary } = useApplications(user?.id)
   if (!user) return <Login />
   const percent = summary?.answer_rate == null ? '—' : `${Math.round(summary.answer_rate * 100)}%`
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <header className={styles.header}>
       <h1>{text.title}</h1>
       <p>{text.intro}</p>

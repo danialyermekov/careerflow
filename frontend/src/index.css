@@ -81,6 +81,8 @@
   --border-subtle: #EFEFF1;
   --border-control: #D4D4D8;
   --border-hover: #A1A1AA;
+  --border-input: #8A8A93;
+  --border-input-hover: #63636B;
   --border-focus: #52525B;
   --orbit-line: #E4E4E7;
 
@@ -132,6 +134,8 @@
   --border-subtle: #1D1D21;
   --border-control: #3F3F46;
   --border-hover: #52525B;
+  --border-input: #6E6E78;
+  --border-input-hover: #A1A1AA;
   --border-focus: #71717A;
   --orbit-line: #27272A;
 
@@ -189,6 +193,7 @@ html {
   text-rendering: optimizeLegibility;
   background: var(--bg);
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--bar-height) + 8px); /* what Tab reaches does not hide under the bar */
 }
 
 body {
@@ -240,6 +245,30 @@ select {
   outline: 1.5px solid var(--border-focus);
   outline-offset: 2px;
 }
+
+/* Focused by the page itself, to be read out; there is nothing to press. */
+main:focus-visible, h1[tabindex="-1"]:focus-visible { outline: none; }
+
+/* A field is recognised by its border alone, so it stands out more than the borders of buttons (WCAG 1.4.11: 3 to 1). */
+input, select, textarea {
+  --border-control: var(--border-input);
+  --border-hover: var(--border-input-hover);
+  --border-focus: var(--text);
+}
+
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-size: var(--text-ui);
+  font-weight: 500;
+}
+.skipLink:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 button:active:not(:disabled) {
   opacity: .88;

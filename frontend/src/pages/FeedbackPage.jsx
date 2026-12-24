@@ -46,7 +46,7 @@ export default function FeedbackPage() {
     } catch { setVoteError(true) }
     finally { setBusy(null) }
   }
-  return <main className="betaPage productPage"><header className="publicHeading">
+  return <main id="main" className="betaPage productPage"><header className="publicHeading">
     <div><h1>{text.feedback}</h1><p>{text.feedbackSubtitle}</p></div>
     <button type="button" className="v3PrimaryBtn" onClick={() => dialog.current.showModal()}>{text.shareFeedback}</button>
   </header>

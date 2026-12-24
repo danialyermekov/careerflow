@@ -1914,11 +1914,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
           <button type="button" className={`${styles.barButton} ${styles.desktopShareBtn}`} onClick={handleShare}>
             {copied === 'share' ? t.results.copied : t.shell.share}
           </button>
+          <span className="visuallyHidden" role="status">{copied || copiedMsg ? t.results.copied : ''}</span>
           <div className={styles.actionsDisclosure} ref={moreMenu}>
-          <button ref={moreTrigger} type="button" className={styles.barButton} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>
+          <button ref={moreTrigger} type="button" className={styles.barButton} aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>
             {t.shell.more}
           </button>
-          {moreOpen && <div className={styles.actionsMenu} role="menu" onClick={event => { if (event.target.closest('button:not(:disabled)')) setMoreOpen(false) }}>
+          {moreOpen && <div className={styles.actionsMenu} onClick={event => { if (event.target.closest('button:not(:disabled)')) { setMoreOpen(false); moreTrigger.current?.focus() } }}>
           <button type="button" className={`${styles.actionBtn} ${styles.mobileShareBtn}`} onClick={handleShare}>{copied === 'share' ? t.results.copied : t.shell.share}</button>
           <button type="button" className={styles.actionBtn} onClick={() => { setTab('history'); setTimeout(() => feedbackSection.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 0) }}>{t.product.shareFeedback}</button>
           <button type="button" className={styles.actionBtn} disabled={!user || results.persistent === false || results._isDemo || !stateLoaded} onClick={saveCurrentResult}>

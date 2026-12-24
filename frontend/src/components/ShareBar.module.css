@@ -9,3 +9,4 @@
   .bar { width: 48px; }
   .scale { display: block; margin-left: 0; }
 }
+@media (max-width: 359px) { .bar { width: 32px; } }

@@ -33,21 +33,21 @@
 .ctaGroup { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 32px 56px; padding-top: 64px; padding-bottom: 72px; }
-.marketFirst { padding-top: 8px; padding-bottom: 8px; scroll-margin-top: 76px; }
+.marketFirst { padding-top: 8px; padding-bottom: 8px; scroll-margin-top: 16px; }
 .title { max-width: 18ch; margin: 0 0 16px; font-size: var(--text-display); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .subtitle { max-width: 58ch; margin: 0 0 24px; color: var(--text-2); font-size: var(--text-h3); line-height: var(--leading-body); }
 .ctaNote { margin-top: 12px; color: var(--text-3); font-size: var(--text-caption); }
 .ctaNote a { color: var(--text-2); font-family: var(--font-sans); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; }
 .ctaNote a:hover { color: var(--text); text-decoration-color: currentColor; }
 
-.section { padding-top: 80px; padding-bottom: 8px; scroll-margin-top: 76px; }
+.section { padding-top: 80px; padding-bottom: 8px; scroll-margin-top: 16px; }
 .section:focus { outline: none; }
 .sectionHeader { max-width: 62ch; margin-bottom: 24px; }
 .sectionHeader h2 { margin: 0 0 6px; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
 .sectionHeader p { color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
 
 /* A live example beside the promise: the skills one profession asks for, against the demo profile. */
-.preview { min-width: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); scroll-margin-top: 76px; }
+.preview { min-width: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); scroll-margin-top: 16px; }
 .previewHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
 .previewHead strong { font-size: var(--text-h2); font-weight: 600; letter-spacing: -.02em; }
 .previewHead span, .previewSkills { color: var(--text-3); font-size: var(--text-caption); }

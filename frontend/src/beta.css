@@ -10,7 +10,7 @@
 .betaCard a:hover, .productPage a:hover { text-decoration-color: currentColor; }
 .betaCard label { display: grid; gap: 6px; margin: 12px 0; font-size: var(--text-caption); font-weight: 600; color: var(--text-3); }
 .betaCard input, .betaCard select, .betaCard textarea { width: 100%; min-height: var(--control-md); padding: 7px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: inherit; font-size: var(--text-ui); line-height: var(--leading-ui); transition: border-color var(--transition); }
-.betaCard input:focus, .betaCard select:focus, .betaCard textarea:focus { border-color: var(--border-focus); outline: none; }
+.betaCard input:not([type="checkbox"]):focus, .betaCard select:focus, .betaCard textarea:focus { border-color: var(--border-focus); outline: none; }
 .betaCard textarea { min-height: 100px; resize: vertical; }
 .betaCard button, .betaActions button, .betaActions a, .productPage button, .dialogHeading button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-md); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); text-decoration: none; cursor: pointer; transition: background var(--transition), border-color var(--transition); }
 .betaCard button:hover:not(:disabled), .betaActions button:hover:not(:disabled), .betaActions a:hover, .productPage button:hover:not(:disabled), .dialogHeading button:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
@@ -90,7 +90,7 @@
 .roadmapGroup[data-group="completed"] h2::before { background: var(--data-positive); }
 .roadmapCount { color: var(--text-3); font-weight: 500; }
 .productPage .roadmapCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.productPage .roadmapCard { margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); scroll-margin-top: 120px; }
+.productPage .roadmapCard { margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); scroll-margin-top: 60px; }
 .roadmapGroup[data-group="inProgress"] .roadmapCard { border-color: var(--border-hover); }
 .roadmapGroup[data-group="exploring"] .roadmapCard { background: transparent; border-style: dashed; }
 .roadmapCard h3 { margin: 0 0 6px; font-size: var(--text-body); font-weight: 600; color: var(--text); }
@@ -189,7 +189,7 @@
   .betaPage { padding-top: 28px; padding-bottom: 44px; }
   .loginPage { min-height: calc(100dvh - 160px); }
   .advisorFlowNote { margin: 20px auto -16px; }
-  .betaPage :is(h1, h2, h3), .loginTitle { scroll-margin-top: 88px; }
+  .betaPage :is(h1, h2, h3), .loginTitle { scroll-margin-top: 28px; }
 }
 
 .legalContent :is(p, li) { max-width: var(--measure); }

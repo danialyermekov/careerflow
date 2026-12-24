@@ -95,7 +95,7 @@ export default function MarketPage() {
   // With a week of history or less, 7, 14 and 30 days show the same thing.
   const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
 
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <header className={styles.header}>
       <h1>{text.title}</h1>
       <p>{text.intro}</p>

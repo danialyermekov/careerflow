@@ -4,8 +4,8 @@
   font-weight: 500;
   margin-bottom: -4px;
 }
-.breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: none; }
-.breadcrumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb a:hover { color: var(--text); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .salaryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-5); }
 .salary { min-width: 0; }
@@ -156,7 +156,7 @@
   vertical-align: top;
 }
 .compareTable th:first-child { padding-left: 0; }
-.compareTable thead th {
+.compareTable thead :is(th, td) {
   border-top: 0;
   border-bottom: 1px solid var(--border);
   color: var(--text);

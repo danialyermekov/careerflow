@@ -122,7 +122,7 @@ export function ProfessionIndex() {
   const bySlug = Object.fromEntries(PROFESSION_NAMES.map(name => [professionSlug(name), name]))
   const compareHref = withCountry(`${localizedPath('/professions/compare', lang)}?p=${selected.join(',')}`)
 
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     <ul className={own.index}>{names.map(name => {
@@ -203,7 +203,7 @@ export function ProfessionCompare() {
   const commonSet = new Set(commonSkills)
   const professionsHref = withCountry(localizedPath('/professions', lang))
 
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}>
       <a href={professionsHref}>{text.breadcrumb}</a> / <span>{cmp.title}</span>
     </nav>
@@ -230,7 +230,7 @@ export function ProfessionCompare() {
           <table className={own.compareTable}>
             <thead>
               <tr>
-                <th scope="col" />
+                <td />
                 {rows.map(row => (
                   <th key={row.slug} scope="col">
                     <a href={withCountry(localizedPath(professionPath(row.name), lang))}>{row.label}</a>
@@ -341,7 +341,7 @@ export default function ProfessionPage({ page }) {
   const marketText = textFor(t.shell.marketPage, country)
   const name = t.professions[profession] || profession
   const data = market.status === 'done' ? market.data : null
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry('/professions')}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />

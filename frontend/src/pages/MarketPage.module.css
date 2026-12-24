@@ -64,7 +64,7 @@
 
 .card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
 .card h2 { margin: 0 0 14px; font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; align-items: start; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; align-items: start; }
 .gridEven { align-items: stretch; }
 
 /* Dense CLI-aligned data tables */
@@ -544,4 +544,10 @@
   .jobSide { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; max-width: none; text-align: left; }
   .jobSide > :last-child { margin-left: auto; }
   .jobSearch, .jobSelect { width: 100%; flex-basis: auto; }
+}
+
+/* 1280 px at 400%: the page does not scroll sideways. */
+@media (max-width: 359px) {
+  .table th, .table td { padding-left: 6px; }
+  .table tbody th { overflow-wrap: anywhere; }
 }

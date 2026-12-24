@@ -496,7 +496,7 @@ test('Download control under vacancy list exports CSV and Markdown via paged exi
     const downloadBtn = [...list.querySelectorAll('button')].find(btn => btn.textContent === exp.button)
     expect(downloadBtn).toBeTruthy()
     await act(async () => downloadBtn.click())
-    const csvItem = [...list.querySelectorAll('[role="menuitem"]')].find(btn => btn.textContent === exp.csv)
+    const csvItem = [...list.querySelectorAll('button')].find(btn => btn.textContent === exp.csv)
     await act(async () => csvItem.click())
     expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, limit: 50 }))
     expect(clickSpy).toHaveBeenCalledTimes(1)

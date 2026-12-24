@@ -18,6 +18,7 @@ import { pageName, track } from './utils/usage'
 import { CLI_RETURN_KEY } from './utils/authReturn'
 import Footer from './components/Footer'
 import { updatePageMetadata } from './utils/seo'
+import { focusMain, focusPage } from './utils/pageFocus'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
@@ -52,7 +53,7 @@ class PageBoundary extends Component {
   render() {
     const { text, children } = this.props
     return this.state.failed
-      ? <main className="betaPage"><ErrorState message={text.beta.pageError} retryLabel={text.product.retry} onRetry={() => window.location.reload()} /></main>
+      ? <main id="main" className="betaPage"><ErrorState message={text.beta.pageError} retryLabel={text.product.retry} onRetry={() => window.location.reload()} /></main>
       : children
   }
 }
@@ -178,6 +179,12 @@ function AppInner() {
   }, [page, results, t, lang, profileDraft])
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
+  const shownPage = useRef(page)
+  useEffect(() => {
+    if (shownPage.current === page) return undefined
+    shownPage.current = page
+    return page === 'results' ? undefined : focusPage(page) // the result moves the focus to its own heading
+  }, [page])
   useEffect(() => { if (NEXT_PAGE[page]) preloadPage(NEXT_PAGE[page]).catch(() => {}) }, [page])
 
   const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
@@ -241,11 +248,11 @@ function AppInner() {
 
   return (
     <div className="appShell">
-
+      <a className="skipLink" href="#main" onClick={event => { event.preventDefault(); focusMain() }}>{t.shell.skipToContent}</a>
       {!isResultsTarget && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
       {showResultsSkeleton && resultsFallback}
-      {showPageSkeleton && <main className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}
-      {!showResultsSkeleton && !showPageSkeleton && <PageBoundary page={page} text={t}><Suspense fallback={isResultsTarget ? resultsFallback : <main className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}>
+      {showPageSkeleton && <main id="main" className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}
+      {!showResultsSkeleton && !showPageSkeleton && <PageBoundary page={page} text={t}><Suspense fallback={isResultsTarget ? resultsFallback : <main id="main" className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}>
       {['contact', 'privacy', 'terms', 'disclaimer'].includes(page) && <PublicPage page={page} />}
       {page === 'about' && <About onExploreAdvisor={exploreAdvisor} />}
       {page === 'feedback' && <FeedbackPage />}
@@ -260,7 +267,7 @@ function AppInner() {
       {page === 'account' && <Account />}
       {page === 'applications' && <Applications />}
 
-      {page === 'notFound' && <main className="betaPage productPage">
+      {page === 'notFound' && <main id="main" className="betaPage productPage">
         <header className="publicHeading">
           <div><p className="publicNote">404</p><h1>{t.beta.notFoundTitle}</h1></div>
         </header>
@@ -273,7 +280,7 @@ function AppInner() {
         </section>
       </main>}
 
-      {page === 'resultUnavailable' && <main className="betaPage productPage">
+      {page === 'resultUnavailable' && <main id="main" className="betaPage productPage">
         <div className="betaPageStack" role="alert">
           <header className="publicHeading"><h1>{t.review.resultUnavailableTitle}</h1></header>
           <section className="betaCard">
@@ -284,8 +291,8 @@ function AppInner() {
       </main>}
       <AnimatePresence mode="wait">
         {page === 'hero' && (
-          <motion.main
-            key="hero"
+          <motion.main id="main"
+            key="hero" data-page="hero"
             variants={pageVariants}
             initial="initial"
             animate="animate"
@@ -297,8 +304,8 @@ function AppInner() {
         )}
 
         {page === 'form' && (
-          <motion.main
-            key="form"
+          <motion.main id="main"
+            key="form" data-page="form"
             variants={pageVariants}
             initial="initial"
             animate="animate"

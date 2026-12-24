@@ -165,6 +165,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   }
 
   const removeSkill = (s) => set('skills', form.skills.filter(x => x !== s))
+  // The button goes away with its skill, so the focus returns to the field.
+  const removeTag = s => { removeSkill(s); inputRef.current?.focus() }
 
   const handleSkillKey = (e) => {
     if (acVisible && acFiltered.length > 0) {
@@ -287,7 +289,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
             {/* ── Custom Skills with Autocomplete ── */}
             <div className={styles.section}>
-              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.skills.label}</h2><span className={styles.badge}>{form.skills.length} {t.form.selected}</span></div>
+              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.skills.label}</h2><span className={styles.badge} role="status">{form.skills.length} {t.form.selected}</span></div>
               <p className={styles.hint}>{t.form.skillsDescription}</p>
               <div className={styles.tagsInputWrap} ref={acRef}>
                 <div
@@ -336,7 +338,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
               <div className={styles.tags}>
                 {form.skills.map(s => <span key={s} className={styles.tag}>{s}
-                  <button type="button" className={styles.tagX} onClick={() => removeSkill(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
+                  <button type="button" className={styles.tagX} onClick={() => removeTag(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                   </button>
                 </span>)}
@@ -362,6 +364,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={already} aria-label={s}
                       className={`${styles.skillQuickBtn} ${already ? styles.skillQuickBtnAdded : ''}`}
                       onClick={() => already ? removeSkill(form.skills.find(x => x.toLowerCase() === s.toLowerCase())) : addSkill(s)}
                     >

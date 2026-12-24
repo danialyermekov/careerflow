@@ -87,7 +87,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             </div>
           </div>
         </header>
-        <main className={styles.content}>{children}</main>
+        <main id="main" className={styles.content}>{children}</main>
       </div>
     </div>
   )

@@ -128,7 +128,7 @@ export default function LearnPage({ skill: skillProp, page }) {
   const subtitle = isPython ? text.python.subtitle : text.subtitle
   const privacy = isPython ? text.python.privacy : text.privacy
 
-  return <main className={styles.page}>
+  return <main id="main" className={styles.page}>
     <header className={styles.header}>
       <p className={styles.eyebrow}>{text.eyebrow}</p>
       <nav className={styles.skillSwitch} aria-label={text.skillNav}>
@@ -191,7 +191,7 @@ export default function LearnPage({ skill: skillProp, page }) {
             </div>
             {schemaOpen && <div className={styles.databaseBody}>
               <p>{data.dataset.description}</p>
-              {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition}><code>{definition}</code></pre>)}
+              {tableDefinitions(data.dataset.schema).map(definition => <pre key={definition} tabIndex={0}><code>{definition}</code></pre>)}
             </div>}
           </section>}
           {data?.dataset?.files && Object.keys(data.dataset.files).length > 0 && <section className={styles.database} aria-label={text.python.sampleFiles}>
@@ -205,7 +205,7 @@ export default function LearnPage({ skill: skillProp, page }) {
               <p>{data.dataset.description}</p>
               {Object.entries(data.dataset.files).map(([filename, content]) => <div key={filename}>
                 <h4>{filename}</h4>
-                <pre><code>{content}</code></pre>
+                <pre tabIndex={0}><code>{content}</code></pre>
               </div>)}
             </div>}
           </section>}
@@ -315,7 +315,7 @@ function SqlTask({ task, number, topicSummary, schema, solved, draft, onDraft, o
       <span className={styles.outputLabel}>{text.solutionTitle}</span>
       {help.solution.status === 'loading' && <p className={styles.muted}>{text.running}</p>}
       {help.solution.status === 'error' && <p className={styles.wrong}>{text.solutionError}</p>}
-      {help.solution.status === 'done' && <pre><code>{help.solution.code}</code></pre>}
+      {help.solution.status === 'done' && <pre tabIndex={0}><code>{help.solution.code}</code></pre>}
     </div>}
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct}</p>}
@@ -406,7 +406,7 @@ function PythonTask({ task, number, topicSummary, datasetFiles, solved, draft, o
       <span className={styles.outputLabel}>{text.solutionTitle}</span>
       {help.solution.status === 'loading' && <p className={styles.muted}>{text.running}</p>}
       {help.solution.status === 'error' && <p className={styles.wrong}>{text.solutionError}</p>}
-      {help.solution.status === 'done' && <pre><code>{help.solution.code}</code></pre>}
+      {help.solution.status === 'done' && <pre tabIndex={0}><code>{help.solution.code}</code></pre>}
     </div>}
     <div aria-live="polite">
       {state.status === 'correct' && <p className={styles.correct}>{text.correct} {pyText.passedAll(state.result.total)}</p>}
@@ -415,7 +415,7 @@ function PythonTask({ task, number, topicSummary, datasetFiles, solved, draft, o
     </div>
     {Boolean(state.stdout) && <div className={styles.output}>
       <span className={styles.outputLabel}>{pyText.stdout}</span>
-      <pre><code>{state.stdout}</code></pre>
+      <pre tabIndex={0}><code>{state.stdout}</code></pre>
     </div>}
   </div>
 }

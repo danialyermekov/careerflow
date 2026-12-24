@@ -29,7 +29,7 @@
   line-height: var(--leading-ui);
 }
 .actionsHead { text-align: right; }
-.list { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; padding: 0; list-style: none; scroll-margin-top: 80px; }
+.list { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0; padding: 0; list-style: none; scroll-margin-top: 20px; }
 .list:focus { outline: none; }
 .row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; padding: 14px 0; border-top: 1px solid var(--border-subtle); transition: background var(--transition); }
 .row:first-child { border-top: 0; }
