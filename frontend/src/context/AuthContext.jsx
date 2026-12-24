@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, completeOAuthCallback, clearPrivateBrowserState, getOAuthRedirectUrl } from '../utils/supabase'
+import { ensureReturn } from '../utils/authReturn'
 import { clearLLMSettings } from '../utils/llmSettings'
 
 const AuthContext = createContext({ user: null, loading: false })
@@ -29,7 +30,7 @@ export function AuthProvider({ children }) {
   const signIn = async provider => {
     setError(false)
     if (!supabase) { setError(true); return }
-    if (!sessionStorage.getItem('careerflow-auth-return')) sessionStorage.setItem('careerflow-auth-return', window.location.hash === '#login' ? '#account' : window.location.hash || window.location.pathname)
+    ensureReturn()
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: {
       redirectTo: getOAuthRedirectUrl(),
       scopes: provider === 'google' ? 'openid email profile' : 'read:user user:email',

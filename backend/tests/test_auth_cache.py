@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
+import sqlalchemy as sa
 from fastapi import HTTPException
 
 from api import auth
@@ -121,3 +122,22 @@ def test_is_deleting_is_checked_on_every_request_even_on_cache_hit(client, monke
     resp2 = client.get('/recommendation/history', headers={'Authorization': 'Bearer cached-tok'})
     assert resp2.status_code == 403
     assert transport.get.call_count == 1
+
+
+def test_a_known_user_is_read_but_not_written_again(client, isolated_db, monkeypatch):
+    transport = Mock()
+    transport.get.return_value = httpx.Response(200, json={'id': USER_ID, 'user_metadata': {'name': 'User'}})
+    _configure_auth(monkeypatch, transport)
+    statements = []
+    sa.event.listen(isolated_db, 'before_cursor_execute', lambda _c, _cur, statement, *_: statement.startswith('BEGIN') or statements.append(statement))
+    headers = {'Authorization': 'Bearer known-tok'}
+    assert client.get('/recommendation/history', headers=headers).status_code == 200
+    assert sum(statement.startswith('INSERT INTO') and 'users' in statement for statement in statements) == 1
+    statements.clear()
+    assert client.get('/recommendation/history', headers=headers).status_code == 200
+    assert len(statements) == 2, statements
+    assert not any(statement.startswith('INSERT') for statement in statements)  # the user, the list
+    # A new name is stored.
+    database.ensure_user({'id': USER_ID, 'display_name': 'Renamed'})
+    with database.get_connection() as conn:
+        assert conn.scalar(sa.select(database.users.c.display_name)) == 'Renamed'

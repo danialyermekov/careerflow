@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import { SkeletonPill } from './Skeleton'
+import { rememberReturn } from '../utils/authReturn'
 import styles from './AppShell.module.css'
 
 const LANGUAGES = [['ru', 'RU'], ['en', 'EN'], ['kk', 'KZ']]
@@ -53,7 +54,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             {profile}
           </section>}
           <a className={styles.footLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
-            if (!user && !['#login', '#account'].includes(window.location.hash)) sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
+            if (!user) rememberReturn()
           }}><UserIcon />{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <div className={styles.settings}>
             <button type="button" className={styles.themeButton} onClick={toggleTheme} aria-pressed={theme === 'dark'}
@@ -86,7 +87,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             </div>
           </div>
         </header>
-        <main className={styles.content}>{children}</main>
+        <main id="main" className={styles.content}>{children}</main>
       </div>
     </div>
   )

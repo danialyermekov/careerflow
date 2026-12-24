@@ -16,7 +16,7 @@ export default function ProductRoadmap() {
     getPublicRoadmap().then(data => { if (active) { setIdeas(data.items); setStatus('ready') } }).catch(() => { if (active) setStatus('error') })
     return () => { active = false }
   }, [])
-  return <main className="betaPage productPage maintenancePage roadmapPage">
+  return <main id="main" className="betaPage productPage maintenancePage roadmapPage">
     <header className="publicHeading"><div><h1>{text.roadmap}</h1><p>{text.roadmapSubtitle}</p></div></header>
     {Object.entries(productRoadmap).filter(([, keys]) => keys.length).map(([group, keys]) =>
       <section className="roadmapGroup" data-group={group} key={group} aria-labelledby={`roadmap-${group}`}>

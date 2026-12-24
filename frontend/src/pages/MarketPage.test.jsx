@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
+import { skillLabel } from '../components/VacancyMatches'
+import { Simulate } from 'react-dom/test-utils'
 import MarketPage from './MarketPage'
 import Hero from './Hero'
 
@@ -149,10 +151,10 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
   const text = translations[lang].shell.landing
   const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
-  expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645), format(553), format(3092)))
+  expect(container.querySelector('p').textContent).toBe(text.subtitle(format(3645)))
   expect(container.textContent).toContain(text.ctaNote)
   expect(container.textContent).toContain(text.sources)
-  expect(container.querySelectorAll('h1 span')).toHaveLength(1)
+  expect(container.querySelector('h1').textContent).toBe(translations[lang].hero.title)
   expect(container.querySelector('a[href="/market"]')).toBeTruthy()
 })
 
@@ -192,7 +194,9 @@ test('lists the open vacancies behind the numbers with links, filters and more p
   expect(api.getMarketVacancies).toHaveBeenCalledWith({ profession: 'Data Analyst', place: null, level: 'junior', offset: 0, limit: 20 })
   const list = container.querySelector('[aria-labelledby="market-vacancies"]')
   expect(list.textContent).toContain(text.vacanciesCount('21'))
-  const link = list.querySelector('a')
+  // Signing in is asked for once above the list, not in every row.
+  expect(list.querySelectorAll('.signIn')).toHaveLength(1)
+  const link = list.querySelector('ul.jobs a')
   expect(link.getAttribute('href')).toBe('https://example.org/Junior Analyst')
   expect(link.getAttribute('target')).toBe('_blank')
   expect(list.textContent).toContain('Co Junior Analyst')
@@ -492,7 +496,7 @@ test('Download control under vacancy list exports CSV and Markdown via paged exi
     const downloadBtn = [...list.querySelectorAll('button')].find(btn => btn.textContent === exp.button)
     expect(downloadBtn).toBeTruthy()
     await act(async () => downloadBtn.click())
-    const csvItem = [...list.querySelectorAll('[role="menuitem"]')].find(btn => btn.textContent === exp.csv)
+    const csvItem = [...list.querySelectorAll('button')].find(btn => btn.textContent === exp.csv)
     await act(async () => csvItem.click())
     expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, limit: 50 }))
     expect(clickSpy).toHaveBeenCalledTimes(1)
@@ -529,4 +533,91 @@ test("the country switch shows Russia's market: its requests, wording, cities, e
   const citySelect = list.querySelector(`select[aria-label="${text.cityLabel}"]`)
   expect([...citySelect.options].map(option => option.textContent)).toContain('Москва (1)')
   expect(api.getMarketCompanies).toHaveBeenLastCalledWith(expect.objectContaining({ country: 'RU' }))
+})
+
+
+test('a link names the profession in any case', async () => {
+  window.history.replaceState({}, '', '/market?profession=data%20analyst')
+  api.getMarket.mockResolvedValue(market([day('2026-12-15', 100), day('2026-12-16', 103)]))
+  await render(<MarketPage />)
+  expect(api.getMarket).toHaveBeenCalledWith('Data Analyst', expect.anything(), expect.anything())
+  window.history.replaceState({}, '', '/')
+})
+
+test('vacancies and companies stay on the page when the daily numbers fail', async () => {
+  api.getMarket.mockRejectedValue(new Error('down'))
+  api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: ['sql'] }] })
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, items: [{ id: 'a', title: 'Data Analyst at Kaspi', company: 'Kaspi', url: 'https://example.com/a', skills: ['sql'] }] })
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  expect(container.textContent).toContain(text.error)
+  expect(container.querySelector('[aria-labelledby="market-companies"]').textContent).toContain('Kaspi')
+  expect(container.textContent).toContain('Data Analyst at Kaspi')
+})
+
+test('a vacancy list that fails to load says so and can be asked for again, also in the middle', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  const text = translations.en.shell.marketPage
+  const row = id => ({ id, title: `Vacancy ${id}`, company: 'Kaspi', url: `https://example.com/${id}`, skills: [] })
+  api.getMarketVacancies.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ total: 2, offset: 0, items: [row('a')] })
+    .mockRejectedValueOnce(new Error('down')).mockResolvedValue({ total: 2, offset: 1, items: [row('b')] })
+  await render(<MarketPage />)
+  const card = () => container.querySelector('[aria-labelledby="market-vacancies"]')
+  const retry = () => card().querySelector('[role="alert"] button')
+  expect(card().textContent).toContain(text.error)
+  expect(card().textContent).not.toContain(text.vacanciesCount('0'))
+  await act(async () => retry().click())
+  expect(card().textContent).toContain('Vacancy a')
+  await act(async () => [...card().querySelectorAll('button')].find(button => button.textContent === text.showMore('1')).click())
+  expect(card().textContent).toContain('Vacancy a')
+  await act(async () => retry().click())
+  expect(card().textContent).toContain('Vacancy b')
+  expect(retry()).toBe(null)
+})
+
+test('the skill field of the vacancy list is chosen with arrows and its chips are named in the reader\'s language', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  await render(<MarketPage />, 'ru')
+  const field = container.querySelector('input[role="combobox"]')
+  await act(async () => { field.focus(); Simulate.change(field, { target: { value: 'pyt' } }) })
+  const options = () => [...container.querySelectorAll('[role="option"]')]
+  expect(options().length).toBeGreaterThan(1)
+  await act(async () => { Simulate.keyDown(field, { key: 'ArrowDown' }) })
+  await act(async () => { Simulate.keyDown(field, { key: 'ArrowDown' }) })
+  const chosen = options()[1]
+  expect(chosen.getAttribute('aria-selected')).toBe('true')
+  expect(field.getAttribute('aria-activedescendant')).toBe(chosen.id)
+  const name = chosen.textContent
+  await act(async () => { Simulate.keyDown(field, { key: 'Enter' }) })
+  expect(container.querySelector(`[aria-label="Удалить навык: ${skillLabel(name)}"]`)).not.toBe(null)
+  expect(options()).toHaveLength(0)
+})
+
+test('companies that fail to load say so and can be asked for again', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketCompanies.mockRejectedValueOnce(new Error('down')).mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: [] }] })
+  await render(<MarketPage />)
+  const card = () => container.querySelector('[aria-labelledby="market-companies"]')
+  expect(card().textContent).toContain(translations.en.shell.marketPage.companiesError)
+  await act(async () => card().querySelector('button').click())
+  expect(card().textContent).toContain('Kaspi')
+})
+
+test('on a phone the vacancies come before the tables, eight rows first', async () => {
+  window.matchMedia = jest.fn(query => ({ matches: query === '(max-width: 640px)', addEventListener() {}, removeEventListener() {} }))
+  try {
+    api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+    const items = Array.from({ length: 20 }, (_, index) => ({ title: `Job ${index}`, url: `https://hh.kz/${index}`, source: 'hh', source_id: `${index}`, skills: [], published_at: '2026-12-16' }))
+    api.getMarketVacancies.mockResolvedValue({ total: 20, offset: 0, items })
+    await render(<MarketPage />)
+    const list = container.querySelector('[aria-labelledby="market-vacancies"]')
+    const tables = container.querySelector('[aria-labelledby="market-professions"]')
+    expect(list.compareDocumentPosition(tables) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(list.querySelectorAll('li')).toHaveLength(8)
+    const calls = api.getMarketVacancies.mock.calls.length
+    const more = [...list.querySelectorAll('button')].find(node => node.textContent === translations.en.shell.marketPage.showMore('12'))
+    await act(async () => more.click())
+    expect(list.querySelectorAll('li')).toHaveLength(20)
+    expect(api.getMarketVacancies.mock.calls).toHaveLength(calls)
+  } finally { delete window.matchMedia }
 })

@@ -2,42 +2,17 @@
 // The rule mirrors backend/application/learning.py `matches`: same rows (in order only for ordered tasks),
 // numbers to two decimals, text trimmed, column names ignored.
 
-let engine = null
-const ENGINE = '/sqljs/'  // copied from the sql.js package by scripts/copy-sqljs.cjs
+import { practiceWorker } from './practiceWorker'
 
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = src
-    script.async = true
-    script.onload = resolve
-    script.onerror = () => reject(new Error('engine'))
-    document.head.appendChild(script)
-  })
-}
+// SQLite loads on the first query, in /sql/worker.js, so it never weighs on other pages.
+const worker = practiceWorker('/sql/worker.js')
 
-// sql.js loads on the first query, so it never weighs on other pages.
-export function loadEngine() {
-  if (!engine) {
-    engine = (window.initSqlJs ? Promise.resolve() : loadScript(`${ENGINE}sql-wasm.js`))
-      .then(() => window.initSqlJs({ locateFile: file => `${ENGINE}${file}` }))
-      .catch(error => { engine = null; throw error })
-  }
-  return engine
-}
+export const setSqlWorkerFactory = worker.setFactory
+export const terminateSqlWorker = worker.terminate
 
-// Every run gets a fresh database, so a DELETE or DROP in one attempt cannot spoil the next.
-export async function runQuery(schema, query) {
-  const SQL = await loadEngine().catch(() => { throw new Error('engine') })
-  const database = new SQL.Database()
-  try {
-    for (const statement of schema) database.run(statement)
-    const results = database.exec(query)
-    const last = results[results.length - 1]
-    return last ? { columns: last.columns, rows: last.values } : { columns: [], rows: [] }
-  } finally {
-    database.close()
-  }
+// { columns, rows, total } of the last statement. Rejects with 'engine', 'timeout' or SQLite's own message.
+export function runQuery(schema, query, options) {
+  return worker.send({ schema, query }, options)
 }
 
 const normal = value => typeof value === 'number' ? Math.round(value * 100) / 100
@@ -48,7 +23,7 @@ const key = row => JSON.stringify(row.map(normal))
 export function checkResult(expected, result, ordered) {
   if (result.rows.length && result.columns.length !== expected.columns) return 'columns'
   if (!result.rows.length && expected.rows.length) return 'rows'
-  if (result.rows.length !== expected.rows.length) return 'rows'
+  if ((result.total ?? result.rows.length) !== expected.rows.length) return 'rows'
   const want = expected.rows.map(key)
   const got = result.rows.map(key)
   const same = (a, b) => a.every((item, index) => item === b[index])

@@ -63,19 +63,27 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <span className="visuallyHidden" role="status">{demoLoading ? t.experience.preparingDemo : ''}</span>
     <div className={styles.landing} aria-busy={demoLoading}>
     <section className={`${styles.container} ${styles.hero}`}>
-      <h1 className={styles.title}>{t.hero.titleStart}<span>{t.hero.titleEnd}</span></h1>
-      <p className={styles.subtitle}>{snapshot ? text.subtitle(count(snapshot.open), count(snapshot.country), count(snapshot.remote)) : text.subtitleFallback}</p>
-      <div className={styles.ctaGroup}>
-        <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
-        {demoButton}
+      <div>
+        <h1 className={styles.title}>{t.hero.title}</h1>
+        <p className={styles.subtitle}>{snapshot ? text.subtitle(count(snapshot.open)) : text.subtitleFallback}</p>
+        <div className={styles.ctaGroup}>
+          <button className={styles.cta} onClick={onStart}>{t.review.start}</button>
+          {demoButton}
+        </div>
+        <p className={styles.ctaNote}>{text.ctaNote} · <a href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a></p>
       </div>
-      <p className={styles.ctaNote}>{text.ctaNote} · <a href="#methodology" onClick={scrollToSection}>{t.hero.methodology}</a></p>
+      <aside className={styles.preview} id="interactive-preview" aria-label={text.previewTitle}>
+        <p className={styles.previewHead}><strong>{t.professions[PREVIEW_PROFESSION]}</strong>
+          {previewOpen != null && <span>{count(previewOpen)} {t.shell.openVacancies}</span>}</p>
+        <p className={styles.previewSkills}>{text.previewProfile}: {DEMO_PROFILE.skills.join(', ')}</p>
+        <SkillDemand matches={preview} visible={5} compact />
+      </aside>
     </section>
 
     <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
       <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
       {latest ? <dl className={styles.marketStats}>
-        <div><dt>{t.shell.marketPage.open}</dt><dd>{count(latest.open)}</dd></div>
+        <div><dt>{text.bothMarkets}</dt><dd>{count(latest.open)}</dd></div>
         {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{count(latest[part.key])}</dd></div>)}
       </dl> : snapshot && <dl className={styles.marketStats}>
         <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
@@ -94,38 +102,9 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
     </section>
 
-    <section className={`${styles.container} ${styles.section} ${styles.previewSection}`} id="interactive-preview" aria-labelledby="preview-title">
-      <header className={styles.sectionHeader}><h2 id="preview-title">{text.previewTitle}</h2><p>{text.previewIntro}</p></header>
-      <div className={styles.preview}>
-        <aside className={styles.previewSide}>
-          <span className={styles.label}>{text.previewProfile}</span>
-          <ul className={styles.chips}>{DEMO_PROFILE.skills.map(skill => <li key={skill}>{skill}</li>)}</ul>
-          <p className={styles.note}>{text.previewNote}</p>
-        </aside>
-        <div className={styles.previewMain}>
-          <div className={styles.previewHead}>
-            <span className={styles.label}>{t.professions[PREVIEW_PROFESSION]}</span>
-            {previewOpen != null && <strong>{count(previewOpen)} <small>{t.shell.openVacancies}</small></strong>}
-          </div>
-          <SkillDemand matches={preview} />
-        </div>
-      </div>
-      <p className={styles.sources}>{text.sources}</p>
-    </section>
-
     <section className={`${styles.container} ${styles.section}`} id="how-it-works">
       <header className={styles.sectionHeader}><h2>{t.review.howTitle}</h2><p>{t.review.howIntro}</p></header>
-      <ol className={styles.flow}>{t.review.steps.map(([title, body], index) => <li key={title}>
-        <span className={styles.stepNumber}>{String(index + 1).padStart(2, '0')}</span><h3>{title}</h3><p>{body}</p>
-      </li>)}</ol>
-    </section>
-
-    <section className={`${styles.container} ${styles.section}`} id="scoring-engine">
-      <header className={styles.sectionHeader}><h2>{t.review.inspectTitle}</h2><p>{t.review.inspectIntro}</p></header>
-      <div className={styles.columns}>{t.review.signals.map(([title, body], index) => <article key={title}>
-        <span className={styles.stepNumber}>0{index + 1}</span><h3>{title}</h3><p>{body}</p>
-      </article>)}</div>
-      <p className={styles.note}>{t.review.inspectNote}</p>
+      <ol className={styles.flow}>{t.review.steps.map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="career-tracks" tabIndex={-1}>
@@ -139,10 +118,13 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <section className={`${styles.container} ${styles.section}`} id="methodology" tabIndex={-1}>
       <header className={styles.sectionHeader}><h2>{t.review.dataTitle}</h2><p>{t.review.sourceNote}</p></header>
       <div className={styles.columns}>
+        {t.review.signals.map(([title, body]) => <article key={title} data-signal><h3>{title}</h3><p>{body}</p></article>)}
         <article><h3>{t.review.jobsTitle}</h3><p>{t.review.jobsText}</p><a className={styles.textLink} href="https://freehire.me" target="_blank" rel="noopener noreferrer">freehire.me ↗</a></article>
         <article><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a className={styles.textLink} href="/privacy">{t.beta.fullPrivacy}</a></article>
         <article><h3>{t.hero.noAiKey}</h3><p>{t.experience.byokText}</p></article>
       </div>
+      <p className={styles.note}>{t.review.inspectNote}</p>
+      <p className={styles.sources}>{text.sources}</p>
     </section>
 
     <section className={`${styles.container} ${styles.closing}`}>

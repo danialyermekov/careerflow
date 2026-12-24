@@ -139,7 +139,11 @@ cd backend && uv run --locked --extra dev python -m ruff check . && uv run --loc
 cd frontend && npm test -- --watchAll=false && npm run build
 ```
 
+`e2e/` runs the built site in Chromium and the released CLI against the server on a throwaway local Postgres; [e2e/conftest.py](e2e/conftest.py) shows how to start it.
+
 `tests/test_recommendations.py` sends requests to a running backend (`CAREERFLOW_TEST_API_URL`, default `http://localhost:8000`). PostgreSQL integration tests run only with `CAREERFLOW_TEST_POSTGRES` set to a disposable database. CI runs all of the above plus a Docker build with a `/health` check.
+
+`cd backend && uv run python -m scripts.db_report` shows table sizes, yearly growth, unused indexes, connections and the slowest queries of the database in `DATABASE_URL`. It only reads.
 
 ## API
 

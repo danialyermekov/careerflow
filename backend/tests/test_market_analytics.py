@@ -377,3 +377,19 @@ def test_analytics_endpoints_report_503_on_database_outage(client, monkeypatch):
     assert client.get('/market/breakdown/history', params={'dimension': 'level'}).status_code == 503
     assert client.get('/market/metrics/history').status_code == 503
     assert client.get('/market/companies/weekly').status_code == 503
+
+
+def test_a_missed_collection_does_not_switch_the_monthly_trend_off():
+    from application.market_analytics import RUSSIA_SINCE, build_metrics_history
+
+    def rows(days, reconstructed=()):
+        return [{'day': RUSSIA_SINCE + timedelta(days=offset), 'country': 'KZ', 'profession': '', 'open_vacancies': 100 + offset,
+                 'new_vacancies': 1, 'closed_vacancies': 0, 'median_days_open': 9.0, 'unique_companies': 50,
+                 'reconstructed': offset in reconstructed} for offset in days]
+    one_missed = build_metrics_history(rows(range(30), {12}), country='KZ', profession=None, days=30)
+    assert one_missed['insufficient_history'] is False and one_missed['comparable_days'] == 29
+    assert one_missed['summary']['change_open'] == 29
+    before_todays_run = build_metrics_history(rows(range(29)), country='KZ', profession=None, days=30)
+    assert before_todays_run['insufficient_history'] is False
+    assert build_metrics_history(rows(range(26)), country='KZ', profession=None, days=30)['insufficient_history'] is True
+    assert build_metrics_history(rows(range(5)), country='KZ', profession=None, days=7)['insufficient_history'] is True

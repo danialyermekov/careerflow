@@ -1,12 +1,18 @@
 import json
 import logging
 from collections.abc import Iterator
-from core.settings import get_settings
+from core.settings import (
+    CLAUDE_MODEL,
+    GEMINI_CHAT_MODEL,
+    GEMINI_DEEP_MODEL,
+    GEMINI_PLAIN_MODEL,
+    GEMINI_VOICE_MODEL,
+    PREVIEW_FALLBACKS,
+    get_settings,
+)
 from infrastructure import llm_agent
 
 PREVIEW_MAX_STEPS = 2  # tool rounds per free-preview answer: it runs on the maintainer's key
-# Asked in turn when the configured preview model is overloaded; all are free-tier flash-lite models.
-PREVIEW_FALLBACKS = ('gemini-2.5-flash-lite', 'gemini-3.1-flash-lite')
 RETRYABLE = {429, 500, 502, 503, 504}
 
 
@@ -104,7 +110,7 @@ class GeminiProvider:
 
         with self._client(api_key) as client:
             response = client.models.generate_content(
-                model="gemini-3.1-flash-lite-preview",
+                model=GEMINI_PLAIN_MODEL,
                 contents=self._contents(history, message),
                 config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=1000),
             )
@@ -120,7 +126,7 @@ class GeminiProvider:
             thinking_config=types.ThinkingConfig(include_thoughts=True) if deep else None,
         )
         with self._client(api_key) as client:
-            rounds = llm_agent.GeminiRounds(client, "gemini-3.8-flash" if deep else "gemini-3.5-flash-lite",
+            rounds = llm_agent.GeminiRounds(client, GEMINI_DEEP_MODEL if deep else GEMINI_CHAT_MODEL,
                                             self._contents(history, message), config, tools)
             yield from llm_agent.run(rounds, tools, max_steps=None)  # the user's own key: no step cap
 
@@ -134,7 +140,7 @@ class GeminiProvider:
         }
         with self._client(api_key) as client:
             response = client.models.generate_content(
-                model="gemini-2.5-flash-lite",
+                model=GEMINI_VOICE_MODEL,
                 contents=[types.Content(role="user", parts=[
                     types.Part.from_text(text=prompts.get(lang, prompts["en"])),
                     types.Part.from_bytes(data=audio, mime_type=mime_type or "audio/wav"),
@@ -156,7 +162,7 @@ class ClaudeProvider:
     def chat(self, api_key: str, system: str, history: list[dict[str, str]], message: str) -> str:
         with self._client(api_key) as client:
             response = client.messages.create(
-                model="claude-sonnet-5-5", system=system, max_tokens=1000,
+                model=CLAUDE_MODEL, system=system, max_tokens=1000,
                 messages=history + [{"role": "user", "content": message}],
                 thinking={"type": "between_tools"},
             )
@@ -166,7 +172,7 @@ class ClaudeProvider:
                     tools: llm_agent.Tools | None = None) -> Iterator[dict]:
         with self._client(api_key) as client:
             rounds = llm_agent.ClaudeRounds(client, {
-                "model": "claude-sonnet-5-5", "system": system, "max_tokens": 8192 if deep else 2000,
+                "model": CLAUDE_MODEL, "system": system, "max_tokens": 8192 if deep else 2000,
                 "messages": history + [{"role": "user", "content": message}],
                 "thinking": {"type": "adaptive", "display": "summarized"} if deep else {"type": "between_tools"},
             }, tools)

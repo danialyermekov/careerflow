@@ -1,4 +1,6 @@
-import { checkResult, tableDefinitions } from './sqlPractice'
+import { checkResult, runQuery, setSqlWorkerFactory, tableDefinitions, terminateSqlWorker } from './sqlPractice'
+
+afterEach(() => { terminateSqlWorker() })
 
 const expected = { columns: 2, rows: [['Almaty', 4], ['Astana', 3]] }
 const result = rows => ({ columns: ['city', 'n'], rows })
@@ -19,4 +21,29 @@ test('shows table definitions without the data', () => {
   expect(tables).toHaveLength(1)
   expect(tables[0]).toContain('id INTEGER PRIMARY KEY,\n  price REAL NOT NULL')
   expect(tables[0]).not.toContain('INSERT')
+})
+
+
+test('a query that never ends stops its worker, and the next query runs in a new one', async () => {
+  const workers = []
+  setSqlWorkerFactory(() => {
+    const worker = { terminate: jest.fn(), postMessage({ id, query }) {
+      Promise.resolve().then(() => {
+        worker.onmessage({ data: { id, type: 'started' } })
+        if (query === 'bad') worker.onmessage({ data: { id, type: 'query_error', message: 'no such table: bad' } })
+        else if (query !== 'endless') worker.onmessage({ data: { id, type: 'result', result: { columns: ['n'], rows: [[1]], total: 1 } } })
+      })
+    } }
+    workers.push(worker)
+    return worker
+  })
+  await expect(runQuery([], 'endless', { timeoutMs: 20 })).rejects.toThrow('timeout')
+  expect(workers[0].terminate).toHaveBeenCalled()
+  await expect(runQuery([], 'SELECT 1')).resolves.toEqual({ columns: ['n'], rows: [[1]], total: 1 })
+  expect(workers).toHaveLength(2)
+  await expect(runQuery([], 'bad')).rejects.toMatchObject({ message: 'no such table: bad', query: true })
+})
+
+test('a result cut for display is still compared by its real size', () => {
+  expect(checkResult({ columns: 1, rows: [[1]] }, { columns: ['n'], rows: [[1]], total: 5000 }, false)).toBe('rows')
 })

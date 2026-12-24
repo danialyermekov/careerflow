@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 import main as app_main
 from infrastructure import database, guest_sessions
+from api.routes import vacancies
 from core import security
 from core.settings import PreviewSettings
 import sqlalchemy as sa
@@ -162,6 +163,8 @@ def mocked_services(monkeypatch):
 
 @pytest.fixture
 def isolated_db(tmp_path, monkeypatch):
+    for _, postings in vacancies.MARKETS.values():  # the lists read from another test's database
+        monkeypatch.setattr(postings, '_cache', {})
     # A file, not one shared in-memory connection: requests start background writes (usage events, course lookups),
     # and on a shared connection a rollback in one thread discarded the other thread's rows. Each thread now gets
     # its own connection, and BEGIN IMMEDIATE makes transactions wait for each other instead of failing.

@@ -43,7 +43,7 @@ export function Login() {
   const { signIn, error, configured, loading } = useAuth()
 
   return (
-    <main className="betaPage loginPage">
+    <main id="main" className="betaPage loginPage">
       <section className="loginCard" aria-label={t.beta.login}>
         <h1 className="loginTitle">{t.beta.welcome}</h1>
         <p className="loginSubtitle">{t.beta.loginSubtitle}</p>
@@ -153,7 +153,7 @@ export default function Account() {
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email
   const provider = authProviderLabel(user, t)
   return (
-    <main className="betaPage productPage">
+    <main id="main" className="betaPage productPage">
       <header className="publicHeading">
         <div>
           <h1>{t.beta.account}</h1>

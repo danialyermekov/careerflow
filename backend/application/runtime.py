@@ -16,6 +16,8 @@ class Runtime:
         self._warm_up_thread: Thread | None = None
         self.skill_courses_retry_at: float = 0.0
         self._pending_courses: set[tuple[str, str]] = set()
+        # (profession, country) -> the open postings the market pages keep in memory; None: read from the database
+        self.open_postings: Callable[[str | None, str], list] | None = None
         self.warm_up_last: Callable[[], None] | None = None  # runs at the end of the warm-up
 
     def get(self, name: str) -> Any:

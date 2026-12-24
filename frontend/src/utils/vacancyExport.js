@@ -8,7 +8,9 @@ export const UTF8_BOM = '\uFEFF'
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 export function escapeCsvCell(value) {
-  const str = value == null ? '' : String(value)
+  let str = value == null ? '' : String(value)
+  // Titles and companies come from other sites: a spreadsheet would run a cell that starts like a formula.
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(str)) str = `'${str}`
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`
   }

@@ -4,6 +4,7 @@ import styles from './Navbar.module.css'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import { SkeletonPill } from './Skeleton'
+import { rememberReturn } from '../utils/authReturn'
 import { getRecommendationHistory } from '../utils/api'
 import { HISTORY_CLEARED_EVENT, LAST_RESULT_EVENT, readLastResult } from '../utils/lastResult'
 
@@ -86,7 +87,7 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
         </a>
         <div className={styles.actions}>
           <a className={styles.accountLink} href={user ? '/#account' : '/#login'} aria-busy={loading || undefined} onClick={() => {
-            if (!user && !['#login', '#account'].includes(window.location.hash)) sessionStorage.setItem('careerflow-auth-return', window.location.hash || window.location.pathname)
+            if (!user) rememberReturn()
           }}>{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
           <button type="button" ref={settingsButton} className={`${styles.iconBtn} ${styles.settingsBtn}`}
             aria-label={t.nav.settings} aria-expanded={settingsOpen} aria-controls={settingsId}

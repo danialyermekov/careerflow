@@ -1,0 +1,10 @@
+# Actions are pinned by commit; this proposes the new commits once a month, in one pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

@@ -18,10 +18,9 @@ import httpx
 
 from application.market_history import MarketHistory, build
 from application.profession_pages import salary_summary
-from application.telegram_bot import JUNIOR_SHOWN, JUNIORS, PROFILE, digest_text, webhook_secret
+from application.telegram_bot import JUNIOR_SHOWN, JUNIORS, PROFILE, digest_text, followed_market, webhook_secret
 from domain.postings import is_junior, market_day, shareable
 
-COUNTRY = 'KZ'
 DAYS = 7
 OPEN_WINDOW = timedelta(days=30)  # the window the site's open postings come from
 API = 'https://api.telegram.org'
@@ -60,37 +59,42 @@ def new_sources(first_seen: dict[str, datetime], series: list[dict], since: date
     return [source for _, source in sorted(added)]
 
 
-def market_week(profession: str, today: datetime) -> tuple[dict, list[dict]]:
+def market_week(profession: str, today: datetime, country: str = 'KZ') -> tuple[dict, list[dict]]:
     """build() over the last DAYS days, with the juniors and salaries of the open postings, and the postings first
     seen in those days, newest first."""
     from infrastructure import database
 
     since = (today - timedelta(days=DAYS - 1)).date()
-    totals, skills, snapshot = database.list_market(COUNTRY, profession, since)
+    totals, skills, snapshot = database.list_market(country, profession, since)
     week = build(totals, skills, snapshot, DAYS)
-    month = build(*database.list_market(COUNTRY, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
+    month = build(*database.list_market(country, profession, (today - OPEN_WINDOW + timedelta(days=1)).date()),
                   OPEN_WINDOW.days)
-    rows = database.list_recent_vacancies(profession, COUNTRY, today - OPEN_WINDOW)
+    rows = database.list_recent_vacancies(profession, country, today - OPEN_WINDOW)
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    added = new_sources(database.list_source_first_seen(COUNTRY), week['series'], since, today.date())
+    added = new_sources(database.list_source_first_seen(country), week['series'], since, today.date())
     return {**week, **extras, 'month': month['series'], 'new_sources': added}, new_postings
 
 
-def junior_week(today: datetime) -> tuple[dict, list[dict]]:
+def junior_week(today: datetime, country: str = 'KZ') -> tuple[dict, list[dict]]:
     """market_week() for JUNIORS: vacancies open to juniors in every profession, counted like /market?level=junior."""
     from infrastructure import database
 
     since = (today - timedelta(days=DAYS - 1)).date()
-    history = MarketHistory(lambda profession, since: database.list_market(COUNTRY, profession, since), lambda: today.date(),
+    history = MarketHistory(lambda profession, since: database.list_market(country, profession, since), lambda: today.date(),
                             load_postings=lambda since: database.list_market_postings(
-                                COUNTRY, datetime.combine(since, datetime.min.time(), timezone.utc)), country=COUNTRY)
+                                country, datetime.combine(since, datetime.min.time(), timezone.utc)), country=country)
     week = history.get(None, DAYS, None, 'junior')
     month = history.get(None, OPEN_WINDOW.days, None, 'junior')
-    rows = [row for row in database.list_recent_vacancies(None, COUNTRY, today - OPEN_WINDOW) if is_junior(row)]
+    rows = [row for row in database.list_recent_vacancies(None, country, today - OPEN_WINDOW) if is_junior(row)]
     extras, new_postings = summarise(rows, today - timedelta(days=DAYS))
-    added = new_sources(database.list_source_first_seen(COUNTRY), week['series'], since, today.date())
+    added = new_sources(database.list_source_first_seen(country), week['series'], since, today.date())
     # Every posting here is open to juniors: no separate junior line or list.
     return {**week, 'salary': extras['salary'], 'month': month['series'], 'new_sources': added}, new_postings
+
+
+def followed_week(followed: str, today: datetime) -> tuple[dict, list[dict]]:
+    country, profession = followed_market(followed)
+    return junior_week(today, country) if profession == JUNIORS else market_week(profession, today, country)
 
 
 def card(profession: str, lang: str, market: dict, new_postings: list[dict]) -> bytes | None:
@@ -220,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         now = datetime.now(timezone.utc)
         counts = send_digests(telegram, database.list_telegram_subscriptions(),
-                              lambda followed: junior_week(now) if followed == JUNIORS else market_week(followed, now),
+                              lambda followed: followed_week(followed, now),
                               settings.canonical_origin, database.delete_telegram_subscription,
                               lambda chat_id: database.mark_telegram_sent(chat_id, now), now=now, picture=card)
     print(f"telegram digest: {counts['sent']} sent, {counts['skipped']} already sent this week, "

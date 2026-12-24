@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from api.errors import register_error_handlers
 from api.schemas.responses import ErrorResponse
@@ -11,6 +12,7 @@ from application.runtime import Runtime
 from core.config import CORS_ORIGINS
 from core.settings import get_settings
 from core.security import PublicRequestLimits
+from infrastructure import database
 
 
 @asynccontextmanager
@@ -24,7 +26,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title='CareerFlow API', lifespan=lifespan, responses={
         status: {'model': ErrorResponse} for status in (400, 401, 403, 404, 413, 422, 429, 500, 503)
     })
+    database.use_web_limits()
     app.state.runtime = Runtime()
+    app.state.runtime.open_postings = vacancies.open_postings
     app.state.runtime.warm_up_last = vacancies.warm_up_markets
     app.middleware('http')(site.indexing_and_canonical_host)
     register_error_handlers(app)
@@ -36,6 +40,9 @@ def create_app() -> FastAPI:
                        'X-Filename', 'X-LLM-Provider', 'X-LLM-API-Key'],
         expose_headers=['Server-Timing'],
     )
+    # Pages and JSON; the built scripts and styles are already compressed (site._file). Level 5 is within a few percent
+    # of 9 and several times faster.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
     app.include_router(site.health_router)
     app.include_router(recommendations.router)
     app.include_router(ai.router)

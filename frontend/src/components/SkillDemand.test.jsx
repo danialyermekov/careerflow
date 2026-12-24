@@ -2,7 +2,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
-import { plural } from '../shellI18n'
+import { plural } from '../locales/plural'
 import SkillDemand from './SkillDemand'
 import MarketChart from './MarketChart'
 
@@ -26,7 +26,7 @@ test.each(['en', 'ru', 'kk'])('lists required skills with shares, owned and miss
     { skill: 'airflow', share: .54, known: false, vacancies: 22, unlocks: 9 },
   ])} />, lang)
   const rows = [...container.querySelectorAll('tbody tr')]
-  expect(rows.map(row => row.querySelector('th').textContent)).toEqual(['SQL', 'Airflow'])
+  expect(rows.map(row => row.querySelector('th').firstChild.textContent)).toEqual(['SQL', 'Airflow'])
   expect(rows.map(row => row.dataset.known)).toEqual(['true', 'false'])
   expect(rows[0].textContent).toContain('82%')
   expect(rows[0].textContent).toContain(text.have)

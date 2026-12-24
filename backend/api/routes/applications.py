@@ -29,6 +29,16 @@ def list_applications(user=Depends(require_user)):
     return {'items': items, 'summary': job_applications.summary(items, skills)}
 
 
+def _with_summary(body: dict, user: dict) -> dict:
+    """A change's answer with the new summary, so the page does not load every application again to refresh it."""
+    try:
+        outcomes, skills = database.list_application_outcomes(user['id']), database.latest_profile_skills(user['id'])
+    except (SQLAlchemyError, RuntimeError) as error:  # the change itself is saved
+        log_failure('Application summary', error)
+        return body
+    return {**body, 'summary': job_applications.summary(outcomes, skills)}
+
+
 def hh_vacancy(vacancy_id: str) -> dict | None:
     """An hh.kz posting from hh's API, or None without the token or when hh does not give it."""
     settings = get_settings()
@@ -84,7 +94,7 @@ def add_application(payload: JobApplicationCreate, response: Response, user=Depe
         raise HTTPException(409, f'You can track up to {database.MAX_APPLICATIONS} applications. Delete old ones first.')
     if not created:
         response.status_code = 200
-    return item
+    return _with_summary(item, user)
 
 
 @router.patch('/applications/{application_id}')
@@ -100,7 +110,7 @@ def update_application(application_id: str, payload: JobApplicationUpdate, user=
         raise _unavailable(error) from None
     if item is None:
         raise HTTPException(404, 'Application not found.')
-    return item
+    return _with_summary(item, user)
 
 
 @router.delete('/applications/{application_id}')
@@ -111,4 +121,4 @@ def delete_application(application_id: str, user=Depends(require_user)):
         raise _unavailable(error) from None
     if not deleted:
         raise HTTPException(404, 'Application not found.')
-    return {'deleted': True}
+    return _with_summary({'deleted': True}, user)

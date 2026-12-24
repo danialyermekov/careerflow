@@ -1,14 +1,11 @@
 .breadcrumb {
   color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
+  font-size: var(--text-caption);
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   margin-bottom: -4px;
 }
-.breadcrumb a { color: var(--text-2); text-decoration: none; }
-.breadcrumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb a:hover { color: var(--text); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .salaryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4) var(--space-5); }
 .salary { min-width: 0; }
@@ -16,10 +13,9 @@
 @media (max-width: 640px) {
   .salary + .salary { padding-left: 0; padding-top: var(--space-4); border-left: 0; border-top: 1px solid var(--border); }
 }
-.salary p { margin: 0 0 6px; color: var(--text-2); font-family: var(--font-mono); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.salary p { margin: 0 0 6px; color: var(--text-2); font-size: var(--text-caption); }
 .median {
-  color: var(--data-positive-ink) !important;
-  font-family: var(--font-mono) !important;
+  color: var(--text) !important;
   font-size: var(--text-metric) !important;
   font-weight: 600;
   line-height: var(--leading-tight);
@@ -28,7 +24,8 @@
 .median span { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; }
 
 /* /professions index catalog */
-.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Twenty cards: whole rows with 4, 2 or 1 in each. */
+.index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .indexCard {
   position: relative;
   display: flex;
@@ -41,51 +38,41 @@
   transition: border-color var(--transition), background var(--transition);
 }
 .indexCard:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
-.indexHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.indexHead { display: grid; gap: 2px; }
 .indexLink { color: var(--text); font-weight: 600; font-size: var(--text-body); text-decoration: none; }
 .indexLink::after { content: ''; position: absolute; inset: 0; }
 .indexCard:hover .indexLink { text-decoration: underline; text-underline-offset: 3px; }
 .indexOpen {
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--data-positive-ink);
-  font-family: var(--font-mono);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .indexStats {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-family: var(--font-mono);
   font-size: var(--text-caption);
   color: var(--text-3);
-  font-variant-numeric: tabular-nums;
 }
 .indexStats strong { color: var(--text); font-weight: 600; }
 .indexSkills { display: flex; flex-wrap: wrap; gap: 5px; margin: auto 0 0; }
 .indexSkills span {
   padding: 2px 7px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-tertiary);
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
-.indexCardSelected { border-color: var(--data-positive); }
+.indexCardSelected { border-color: var(--text); }
 .indexFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
-  padding-top: 8px;
+  padding-top: 4px;
   border-top: 1px solid var(--border-subtle);
 }
 .compareCheck {
@@ -94,6 +81,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
   color: var(--text-2);
   font-size: var(--text-caption);
   cursor: pointer;
@@ -102,7 +90,7 @@
 .compareCheck input {
   width: 16px;
   height: 16px;
-  accent-color: var(--data-positive);
+  accent-color: var(--text);
   cursor: pointer;
 }
 .compareCheck input:disabled { cursor: not-allowed; }
@@ -160,25 +148,21 @@
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-ui);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 .compareTable th, .compareTable td {
   padding: 12px 14px;
   border-top: 1px solid var(--border-subtle);
-  border-left: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: top;
 }
-.compareTable th:first-child, .compareTable td:first-child { border-left: 0; }
-.compareTable thead th {
+.compareTable th:first-child { padding-left: 0; }
+.compareTable thead :is(th, td) {
   border-top: 0;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-tertiary);
   color: var(--text);
   font-weight: 600;
 }
-.compareTable thead th a { color: var(--text); text-decoration: none; }
+.compareTable thead th a { padding: 4px 0; color: var(--text); text-decoration: none; }
 .compareTable thead th a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .compareTable tbody th {
   color: var(--text-3);
@@ -187,7 +171,6 @@
   white-space: nowrap;
 }
 .compareTable tbody td {
-  font-family: var(--font-mono);
   font-size: var(--text-ui);
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -199,29 +182,25 @@
 }
 .compareSkillTag {
   padding: 2px 8px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-tertiary);
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
 .compareSkillCommon {
-  border-color: color-mix(in srgb, var(--data-positive) 45%, var(--border));
-  background: var(--success-surface);
-  color: var(--data-positive-ink);
+  background: var(--text);
+  color: var(--bg);
 }
 .compareCards { display: none; gap: 14px; }
 .compareCard {
   display: grid;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
+.compareCard:first-child { padding-top: 0; border-top: 0; }
 .compareCard h2 { margin: 0; font-size: var(--text-h3); }
-.compareCard h2 a { color: var(--text); text-decoration: none; }
+.compareCard h2 a { padding: 4px 0; color: var(--text); text-decoration: none; }
 .compareDl {
   display: grid;
   gap: 8px;
@@ -235,8 +214,12 @@
   border-top: 1px solid var(--border-subtle);
 }
 .compareDl dt { color: var(--text-3); font-size: var(--text-caption); }
-.compareDl dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
+.compareDl dd { margin: 0; font-size: var(--text-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
+  .index { grid-template-columns: minmax(0, 1fr); }
   .compareTableWrap { display: none; }
   .compareCards { display: grid; }
 }

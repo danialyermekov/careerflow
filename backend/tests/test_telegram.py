@@ -33,8 +33,9 @@ def test_every_profession_has_a_slug_and_local_names():
         assert set(names) - {JUNIORS} == (set(PROFESSIONS_BY_SLUG.values()) if lang != 'en' else set())
         assert JUNIORS in names
     rows = keyboard('ru')['inline_keyboard']
-    assert rows[0] == [{'text': 'Вакансии для джуниоров', 'callback_data': 'follow:juniors'}]
-    buttons = [button for row in rows[1:] for button in row]
+    assert [button['callback_data'] for button in rows[0]] == ['market:KZ', 'market:RU']
+    assert rows[1] == [{'text': 'Вакансии для джуниоров', 'callback_data': 'follow:juniors'}]
+    buttons = [button for row in rows[2:] for button in row]
     assert len(buttons) == len(PROFESSION_RULES) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
 
 
@@ -170,6 +171,7 @@ def test_webhook_is_off_without_a_token_and_checks_the_secret(client, monkeypatc
     assert client.get('/telegram/bot').json() == {'username': 'careerflow_bot'}
     assert client.post('/telegram/webhook', json=message('/start')).status_code == 403
     assert client.post('/telegram/webhook', json=message('/start'), headers={'X-Telegram-Bot-Api-Secret-Token': 'wrong'}).status_code == 403
+    assert client.post('/telegram/webhook', json=message('/start'), headers={b'X-Telegram-Bot-Api-Secret-Token': b'\xe9'}).status_code == 403
 
 
 def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monkeypatch):
@@ -437,3 +439,35 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
     next_prof, _ = telegram_digest.market_week('Data Analyst', later)
     next_junior, _ = telegram_digest.junior_week(later)
     assert next_prof['new_sources'] == [] and next_junior['new_sources'] == []
+
+
+def test_the_russian_market_can_be_chosen_and_followed():
+    chats, store = memory_store()
+    def press(data):
+        return handle_update({'callback_query': {'data': data, 'from': {'language_code': 'ru'},
+                                                 'message': {'message_id': 7, 'chat': {'id': 42, 'type': 'private'}}}}, store)
+    reply = press('market:RU')
+    assert reply['method'] == 'editMessageText' and 'России' in reply['text'] and chats == {}
+    rows = reply['reply_markup']['inline_keyboard']
+    assert rows[0][1]['text'] == '✓ Россия' and rows[1][0]['callback_data'] == 'follow:ru-juniors'
+    assert press('follow:ru-data-analyst')['text'].startswith('Аналитик данных (Россия)')
+    assert chats == {42: ('RU:Data Analyst', 'ru')}
+    assert press('market:KZ')['reply_markup']['inline_keyboard'][1][0]['callback_data'] == 'follow:juniors'
+    handle_update(message('/start ru-juniors'), store)
+    assert chats == {42: (f'RU:{JUNIORS}', 'ru')}
+
+
+def test_the_russian_digest_names_its_market_and_links_to_it(monkeypatch):
+    market = card_market()
+    postings = [{'title': 'Аналитик', 'url': 'https://freehire.me/1', 'source': 'freehire', 'location_country': 'RU'}]
+    text = digest_text('RU:Data Analyst', 'ru', {**market, 'new_sources': ['hh']}, postings, 'https://careerflow.live')
+    assert 'Аналитик данных (Россия)' in text and 'В России:' in text and '· Россия' in text and 'hh.ru' in text
+    assert 'https://careerflow.live/professions/data-analyst?country=ru' in text and 'Казахстан' not in text
+    page = digest_card.card_html('RU:Data Analyst', 'ru', market, 7)
+    assert 'рынок России' in page and 'Казахстан' not in page
+    asked = []
+    monkeypatch.setattr(telegram_digest, 'market_week', lambda profession, today, country: asked.append((profession, country)))
+    monkeypatch.setattr(telegram_digest, 'junior_week', lambda today, country: asked.append((JUNIORS, country)))
+    for followed in ('Data Analyst', 'RU:Data Analyst', JUNIORS, f'RU:{JUNIORS}'):
+        telegram_digest.followed_week(followed, NOW)
+    assert asked == [('Data Analyst', 'KZ'), ('Data Analyst', 'RU'), (JUNIORS, 'KZ'), (JUNIORS, 'RU')]

@@ -1,9 +1,8 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import { translations } from '../i18n'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { getTranslations, initialLanguage as firstLanguage, LANGS, loadTranslations } from '../locales/load'
 import { getLLMSettings, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 
 const AppContext = createContext()
-const LANGS = ['ru', 'en', 'kk']
 
 const safeGet = (key, fallback) => {
   try { return localStorage.getItem(key) || fallback }
@@ -11,6 +10,13 @@ const safeGet = (key, fallback) => {
 }
 const safeSave = (key, val) => {
   try { localStorage.setItem(key, val) } catch {}
+}
+
+// The saved choice, then the system's. public/index.html decides the same way before the first paint.
+const firstTheme = () => {
+  const saved = safeGet('theme', '')
+  if (saved === 'light' || saved === 'dark') return saved
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)')?.matches ? 'light' : 'dark'
 }
 
 export function AppProvider({ children, initialLanguage }) {
@@ -23,20 +29,13 @@ export function AppProvider({ children, initialLanguage }) {
       window.removeEventListener(LLM_SETTINGS_EVENT, refresh)
     }
   }, [])
-  const [theme, setTheme] = useState(() => safeGet('theme', 'dark') === 'light' ? 'light' : 'dark')
-  const [lang,  setLang]  = useState(() => {
-    if (initialLanguage) return initialLanguage
-    // /ru/... and /kk/... are those languages' public pages: the address wins over the saved choice.
-    const fromAddress = typeof window !== 'undefined' && window.location.pathname.match(/^\/(ru|kk)(?=\/|$)/)?.[1]
-    if (fromAddress) return fromAddress
-    const stored = safeGet('lang', 'en')
-    return translations[stored] ? stored : 'en'
-  })
+  const [theme, setTheme] = useState(firstTheme)
+  const [lang,  setLang]  = useState(() => initialLanguage || firstLanguage())
+  const wanted = useRef(lang)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0A0A0B' : '#FAFAFA')
-    safeSave('theme', theme)
   }, [theme])
 
   useEffect(() => {
@@ -44,16 +43,22 @@ export function AppProvider({ children, initialLanguage }) {
     safeSave('lang', lang)
   }, [lang])
 
-  const toggleTheme = () => setTheme(t => t === 'dark' ? 'light' : 'dark')
-  const toggleLang  = () => setLang(l => {
-    const idx = LANGS.indexOf(l)
-    return LANGS[(idx + 1) % LANGS.length] || 'ru'
-  })
-  const setLanguage = nextLang => {
-    if (translations[nextLang]) setLang(nextLang)
+  // Only a choice is saved: until there is one, every visit starts with the system's theme.
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    safeSave('theme', next)
+    setTheme(next)
   }
+  // The page keeps its language until the other one has loaded.
+  const setLanguage = next => {
+    if (!LANGS.includes(next)) return
+    wanted.current = next
+    if (getTranslations(next)) { setLang(next); return }
+    loadTranslations(next).then(() => { if (wanted.current === next) setLang(next) }).catch(() => {})
+  }
+  const toggleLang = () => setLanguage(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])
 
-  const t = translations[lang] || translations.ru
+  const t = getTranslations(lang)
 
   return (
     <AppContext.Provider value={{ theme, toggleTheme, lang, toggleLang, setLanguage, t, llmProvider }}>

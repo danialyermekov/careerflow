@@ -11,7 +11,17 @@ from pydantic_settings.sources.utils import parse_env_vars
 from dotenv.main import DotEnv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PREVIEW_MODELS = {'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'}
+
+# Every model the site asks, in one place: when a provider retires one, this is where to replace it.
+CLAUDE_MODEL = 'claude-sonnet-5-5'
+GEMINI_CHAT_MODEL = 'gemini-3.5-flash-lite'
+GEMINI_DEEP_MODEL = 'gemini-3.8-flash'  # "think longer" in the assistant
+GEMINI_PLAIN_MODEL = 'gemini-3.1-flash-lite-preview'  # the endpoint without streaming
+GEMINI_VOICE_MODEL = 'gemini-2.5-flash-lite'
+# The free preview: GEMINI_DEMO_MODEL picks one, the fallbacks are asked in turn when it is overloaded. All are free-tier.
+PREVIEW_MODEL = 'gemini-3.5-flash-lite'
+PREVIEW_FALLBACKS = ('gemini-2.5-flash-lite', 'gemini-3.1-flash-lite')
+PREVIEW_MODELS = {PREVIEW_MODEL, *PREVIEW_FALLBACKS}
 
 
 class InheritedEnvironmentDotenv(DotEnvSettingsSource):
@@ -108,7 +118,7 @@ class PreviewSettings(EnvironmentSettings):
     gemini_demo_api_key: SecretStr = SecretStr('')
     api_key_fallback: SecretStr = Field(default=SecretStr(''), validation_alias='API_KEY')
     gemini_demo_enabled: bool = False
-    gemini_demo_model: str = 'gemini-3.5-flash-lite'
+    gemini_demo_model: str = PREVIEW_MODEL
     gemini_demo_free_messages: int = 3
     gemini_demo_global_daily_limit: int = 100
 

@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from api import auth
-from api.auth import optional_user, require_user
+from api.auth import optional_user, require_user, require_web_user
 from api.routes.recommendations import recommendation_state
 from api.schemas.requests import FeedbackRequest, FeedbackVoteRequest
 from api.schemas.responses import AccountResponse, DeletedResponse, PublicFeedbackResponse, SubmittedResponse, VoteResponse
@@ -19,7 +19,7 @@ def account(user=Depends(require_user)):
 
 
 @router.delete('/account', response_model=DeletedResponse)
-def delete_account(user=Depends(require_user)):
+def delete_account(user=Depends(require_web_user)):
     if not auth.SUPABASE_SECRET_KEY:
         raise HTTPException(503, 'Account deletion is not configured. Contact contact@careerflow.live.')
     database.begin_account_deletion(user['id'])

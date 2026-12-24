@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
+import { AuthClient } from '@supabase/auth-js'
+import { takeReturn } from './authReturn'
 
 const url = process.env.REACT_APP_SUPABASE_URL
 const key = process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY
@@ -18,9 +19,16 @@ export const authStorage = {
     localStorage.setItem(key, stored)
   },
 }
-export const supabase = url && key ? createClient(url, key, {
-  auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: authStorage },
-}) : null
+// Signing in is all the site asks of Supabase, so it loads that part of its client and not the database, storage and
+// realtime ones. The storage key is the one supabase-js uses: another name would sign everyone out.
+export const supabase = url && key ? {
+  auth: new AuthClient({
+    url: new URL('auth/v1', url.endsWith('/') ? url : `${url}/`).href,
+    headers: { Authorization: `Bearer ${key}`, apikey: key },
+    storageKey: `sb-${new URL(url).hostname.split('.')[0]}-auth-token`,
+    flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: authStorage,
+  }),
+} : null
 
 export function getTrustedOrigin(origin = (typeof window !== 'undefined' ? window.location.origin : '')) {
   if (!origin) return 'https://careerflow.live'
@@ -83,7 +91,7 @@ function visitorHeader() {
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
-      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === VISITOR_KEY))) storage.removeItem(key)
+      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === 'careerflow-profile-skills' || key === 'careerflow-market-skills' || key === VISITOR_KEY))) storage.removeItem(key)
     }
   }
   if (guest) {
@@ -114,11 +122,7 @@ export function completeOAuthCallback() {
         if (error) throw error
         return data.session
       } finally {
-        const intended = sessionStorage.getItem('careerflow-auth-return') || '#account'
-        sessionStorage.removeItem('careerflow-auth-return')
-        const destination = /^#(profile|account|results\/[a-zA-Z0-9-]+)$/.test(intended) ? `/${intended}` :
-          /^\/(feedback|about|changelog|roadmap|privacy|terms|contact|disclaimer)$/.test(intended) ? intended : '/#account'
-        window.history.replaceState({}, '', destination)
+        window.history.replaceState({}, '', takeReturn())
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new PopStateEvent('popstate'))
         }

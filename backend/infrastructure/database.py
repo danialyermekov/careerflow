@@ -27,11 +27,14 @@ sessions = sa.Table('recommendation_sessions', metadata,
     sa.Column('alternative_profession', sa.String(100)),
     sa.Column('profile_json', sa.JSON, nullable=False),
     sa.Column('result_json', sa.JSON, nullable=False),
-    sa.Column('context', sa.Text, nullable=False),
+    sa.Column('context', sa.Text, nullable=False),  # empty since December 2026: `result_json` has it
     sa.Column('progress_json', sa.JSON, nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_sessions_user_updated', sessions.c.user_id, sessions.c.updated_at)
+
+MAX_RECOMMENDATIONS = 50  # kept per user
+
 
 def _session_table(name, *columns, unique):
     return sa.Table(name, metadata,
@@ -39,6 +42,9 @@ def _session_table(name, *columns, unique):
         sa.Column('session_id', uuid_type, sa.ForeignKey(sessions.c.id, ondelete='CASCADE'), nullable=False),
         *columns, sa.UniqueConstraint('session_id', *unique))
 
+# The four tables below are no longer written: all of it is in
+# `result_json` and `progress_json`, and one result took about 200 rows. They stay
+# declared because the first migration creates every table declared here, and old results keep their rows.
 scores = _session_table('specialization_scores', sa.Column('profession', sa.String(100), nullable=False),
     *[sa.Column(name, sa.Float) for name in ('final_score', 'skill_score', 'classification_score', 'trend_score', 'market_share', 'predicted_vacancies')], unique=['profession'])
 gaps = _session_table('skill_gaps', sa.Column('profession', sa.String(100), nullable=False),
@@ -80,6 +86,8 @@ feedback.append_constraint(sa.CheckConstraint("development_status IS NULL OR (ty
 feedback.append_constraint(sa.CheckConstraint("type != 'review' OR rating IS NOT NULL", name='ck_review_rating'))
 feedback.append_constraint(sa.CheckConstraint("type NOT IN ('feature', 'bug') OR title IS NOT NULL", name='ck_feedback_title'))
 sa.Index('ix_feedback_created', feedback.c.created_at)
+sa.Index('ix_feedback_user', feedback.c.user_id)  # these two: deleting a user or a result looks for its feedback
+sa.Index('ix_feedback_session', feedback.c.session_id)
 sa.Index('ix_feedback_public', feedback.c.type, feedback.c.moderation_status, feedback.c.created_at)
 feedback_votes = sa.Table('feedback_votes', metadata,
     sa.Column('id', uuid_type, primary_key=True),
@@ -141,6 +149,10 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('last_seen_at', sa.DateTime(timezone=True), nullable=False))
 sa.Index('ix_vacancies_profession_seen', vacancies.c.profession, vacancies.c.last_seen_at)
 sa.Index('ix_vacancies_last_seen', vacancies.c.last_seen_at.desc())
+# For find_vacancy, by the whole link or its beginning. Longer links do not fit an index entry (2704 bytes).
+INDEXED_URL = 600
+sa.Index('ix_vacancies_url', vacancies.c.url, postgresql_ops={'url': 'text_pattern_ops'},
+         postgresql_where=sa.func.length(vacancies.c.url) <= INDEXED_URL)
 
 # Market history: vacancies open on each day and first seen that day, per profession and required skill.
 # Written by the ingestion job after every run; survives the 90-day purge of the vacancies table.
@@ -153,6 +165,11 @@ vacancy_daily = sa.Table('vacancy_daily', metadata,
     sa.Column('new_vacancies', sa.Integer, nullable=False),
     # True for days filled in from vacancies still stored when history began, not counted on the day itself
     sa.Column('reconstructed', sa.Boolean, nullable=False, server_default=sa.false()))
+# The rows of whole professions and places are 1 in 25 of the table, and the only ones read across all its days. Queries
+# must spell the condition out as NO_SKILL: PostgreSQL does not match this index to a value sent apart from the query.
+NO_SKILL = vacancy_daily.c.skill == sa.literal_column("''")
+sa.Index('ix_vacancy_daily_totals', vacancy_daily.c.country, vacancy_daily.c.day,
+         postgresql_include=['profession', 'open_vacancies', 'new_vacancies', 'reconstructed'], postgresql_where=NO_SKILL)
 
 # Daily salary distributions and salary transparency per country, profession ('' = all), level ('' = all),
 # and currency ('' = segment totals row with open_count/with_salary_count/hourly_count).
@@ -282,6 +299,7 @@ telegram_link_codes = sa.Table('telegram_link_codes', metadata,
     sa.Column('code_hash', sa.String(64), primary_key=True),
     sa.Column('user_id', uuid_type, sa.ForeignKey(users.c.id, ondelete='CASCADE'), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False))
+sa.Index('ix_telegram_link_codes_user', telegram_link_codes.c.user_id)
 
 # Pre-rendered 1200x630 Open Graph preview PNGs for /juniors and /professions/<slug>.
 og_images = sa.Table('og_images', metadata,
@@ -320,6 +338,23 @@ def list_usage_events(since: datetime) -> list[dict]:
 def purge_usage_events(before: datetime, connection: sa.Connection) -> int:
     return connection.execute(sa.delete(usage_events).where(usage_events.c.created_at < before)).rowcount or 0
 
+# Supabase's session pooler gives each connection its own server one, 15 by default. A release runs two servers for a
+# minute and the collector takes one more: 7 + 7 + 1. More does not help: with 5 connections the server's own
+# work, not the database, is the limit.
+POOL_SIZE, POOL_OVERFLOW = 5, 2
+POOL_TIMEOUT = 5  # seconds a request waits for a connection before it answers 503
+# For the site only. Its slowest query takes under a second; a stuck one must not keep a connection, or a lock on a
+# user's row, until the server restarts. The collector and the migrations have no such limits.
+WEB_LIMITS = {'statement_timeout': '15s', 'lock_timeout': '5s', 'idle_in_transaction_session_timeout': '30s'}
+_web_limits = False
+
+
+def use_web_limits() -> None:
+    """Called when the site starts, before its first connection."""
+    global _web_limits
+    _web_limits = True
+
+
 @lru_cache(maxsize=1)
 def get_engine():
     if not DATABASE_URL:
@@ -331,8 +366,17 @@ def get_engine():
     if query.get('sslmode', 'require') not in {'require', 'verify-ca', 'verify-full'}:
         raise RuntimeError('PostgreSQL SSL is required.')
     query.setdefault('sslmode', 'require')
-    return sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=5, max_overflow=5,
-        pool_pre_ping=True, pool_recycle=300, hide_parameters=True, connect_args={'connect_timeout': 10})
+    engine = sa.create_engine(url.set(drivername='postgresql+psycopg', query=query), pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW, pool_timeout=POOL_TIMEOUT, pool_pre_ping=True, pool_recycle=300, hide_parameters=True,
+        connect_args={'connect_timeout': 10, 'keepalives_idle': 30, 'keepalives_interval': 10, 'keepalives_count': 3})
+    if _web_limits:
+        @sa.event.listens_for(engine, 'connect')
+        def limit_connection(connection, _record):
+            with connection.cursor() as cursor:
+                for setting, value in WEB_LIMITS.items():
+                    cursor.execute(f"SET {setting} = '{value}'")
+            connection.commit()
+    return engine
 
 def _open_to(country: str):
     return sa.or_(vacancies.c.worldwide, vacancies.c.location_country == country,
@@ -592,7 +636,7 @@ def list_open_by_place(since: date) -> list[dict]:
     places = {code: place for place, code in PLACE_CODES.items()}
     query = sa.select(vacancy_daily.c.day, vacancy_daily.c.country, vacancy_daily.c.open_vacancies,
                       vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country.in_(places), vacancy_daily.c.day >= since)
+        vacancy_daily.c.country.in_(places), NO_SKILL, vacancy_daily.c.day >= since)
     days: dict[date, dict] = {}
     with get_engine().connect() as conn:
         for row in conn.execute(query):
@@ -618,7 +662,7 @@ def market_data_version(country: str) -> tuple:
     """A value that changes whenever the collector writes or deletes postings of `country`, or writes its daily counts."""
     postings = sa.select(sa.func.max(vacancies.c.last_seen_at), sa.func.count()).where(_open_to(country))
     daily = sa.select(sa.func.max(vacancy_daily.c.day), sa.func.sum(vacancy_daily.c.open_vacancies)).where(
-        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), vacancy_daily.c.skill == '')
+        vacancy_daily.c.country.in_((country, *PLACE_CODES.values())), NO_SKILL)
     with get_engine().connect() as conn:
         return (*conn.execute(postings).one(), *conn.execute(daily).one())
 
@@ -640,7 +684,7 @@ def list_market(country: str, profession: str | None, since) -> tuple[list[dict]
     counts (summed over professions) and a snapshot of the vacancies open on the latest collected day."""
     totals_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.profession, vacancy_daily.c.open_vacancies,
                              vacancy_daily.c.new_vacancies, vacancy_daily.c.reconstructed).where(
-        vacancy_daily.c.country == country, vacancy_daily.c.skill == '', vacancy_daily.c.day >= since)
+        vacancy_daily.c.country == country, NO_SKILL, vacancy_daily.c.day >= since)
     skills_query = sa.select(vacancy_daily.c.day, vacancy_daily.c.skill,
                              sa.func.sum(vacancy_daily.c.open_vacancies).label('open_vacancies')).where(
         vacancy_daily.c.country == country, vacancy_daily.c.skill != '', vacancy_daily.c.day >= since)
@@ -765,101 +809,55 @@ def get_connection():
     with get_engine().begin() as conn:
         yield conn
 
-def ensure_user(identity: dict):
+def ensure_user(identity: dict) -> bool:
+    """Create the user's row or update their name, when needed. Returns whether the account is being deleted."""
     with get_connection() as conn:
+        row = conn.execute(sa.select(users.c.display_name, users.c.deletion_pending).where(users.c.id == identity['id'])).first()
+        if row is not None and row.display_name == identity['display_name']:
+            return bool(row.deletion_pending)
         stmt = insert(users).values(id=identity['id'], display_name=identity['display_name'], created_at=now(), updated_at=now())
         conn.execute(stmt.on_conflict_do_update(index_elements=[users.c.id], set_={'display_name': identity['display_name'], 'updated_at': now()}))
+        return bool(row is not None and row.deletion_pending)
 
 def is_deleting(user_id):
     with get_connection() as conn:
         return bool(conn.scalar(sa.select(users.c.deletion_pending).where(users.c.id == user_id)))
 
 def _owned(conn, session_id, user_id, lock=False):
+    """The user's result; with `lock`, only its id and progress, for a change: the whole of it is 65 KB."""
     try:
         session_id = str(UUID(session_id))
     except ValueError:
         return None
-    query = sa.select(sessions).where(sessions.c.id == session_id, sessions.c.user_id == user_id)
+    columns = (sessions.c.id, sessions.c.progress_json) if lock else (sessions,)
+    query = sa.select(*columns).where(sessions.c.id == session_id, sessions.c.user_id == user_id)
     return conn.execute(query.with_for_update() if lock else query).mappings().first()
 
-def save_recommendation_session(*, session_id, user_id, profile, result_payload, context, roadmaps_by_profession, roadmap_with_courses):
-    top_profession = result_payload['top_profession']
-    demand_by_prof = result_payload.get('demand_scores', {})
-    skills_by_prof = result_payload.get('skill_scores', {})
-    score_rows = [
-        {
-            'session_id': session_id,
-            'profession': profession,
-            'final_score': score,
-            'skill_score': skills_by_prof.get(profession),
-            'classification_score': None,
-            'trend_score': demand.get('trend_score'),
-            'market_share': demand.get('market_share'),
-            'predicted_vacancies': demand.get('vacancies', demand.get('predicted_vacancies')),
-        }
-        for profession, score in result_payload.get('final_scores', {}).items()
-        for demand in (demand_by_prof.get(profession, {}),)
-    ]
-    gap_rows = []
-    for profession, summary in roadmaps_by_profession.items():
-        missing = {(category, skill) for category, skills in summary.get('gap', {}).items() for skill in skills}
-        for category, skills in summary.get('full', {}).items():
-            for skill in dict.fromkeys(skills):
-                gap_rows.append({
-                    'session_id': session_id,
-                    'profession': profession,
-                    'category': category,
-                    'skill': skill,
-                    'is_missing': (category, skill) in missing,
-                })
-    roadmap_rows = []
-    course_rows = []
-    for category_position, (category, skills) in enumerate(roadmap_with_courses.items()):
-        for position, (skill, data) in enumerate(skills.items()):
-            courses = data.get('courses', [])
-            roadmap_rows.append({
-                'session_id': session_id,
-                'profession': top_profession,
-                'category': category,
-                'skill': skill,
-                'category_position': category_position,
-                'position': position,
-                'is_done': False,
-                'courses_json': courses,
-            })
-            seen = set()
-            for course in courses:
-                key = (course.get('title', ''), course.get('platform') or '')
-                if key in seen:
-                    continue
-                seen.add(key)
-                course_rows.append({
-                    'session_id': session_id,
-                    'category': category,
-                    'skill': skill,
-                    'course_title': key[0],
-                    'platform': key[1],
-                    'course_url': course.get('course_url'),
-                    'is_started': False,
-                    'is_completed': False,
-                })
+def save_recommendation_session(*, session_id, user_id, profile, result_payload):
+    """One row: the whole result is in `result_json`. The oldest results of a user over MAX_RECOMMENDATIONS go."""
     stamp = now()
     with get_connection() as conn:
         conn.execute(sessions.insert().values(
-            id=session_id, user_id=user_id, top_profession=top_profession,
+            id=session_id, user_id=user_id, top_profession=result_payload['top_profession'],
             alternative_profession=result_payload.get('alternative_profession'), profile_json=profile,
-            result_json=result_payload, context=context, progress_json={}, created_at=stamp, updated_at=stamp))
-        for table, rows in ((scores, score_rows), (gaps, gap_rows), (roadmap, roadmap_rows), (course_progress, course_rows)):
-            if rows:
-                conn.execute(table.insert(), rows)
+            result_json=result_payload, context='', progress_json={}, created_at=stamp, updated_at=stamp))
+        latest = (sa.select(sessions.c.id).where(sessions.c.user_id == user_id)
+                  .order_by(sessions.c.updated_at.desc()).limit(MAX_RECOMMENDATIONS))
+        conn.execute(sessions.delete().where(sessions.c.user_id == user_id, sessions.c.id.not_in(latest.scalar_subquery())))
 
 def list_recommendation_history(user_id, limit=12):
+    """What a list of results shows. Whole results, 20-30 KB each, are read one at a time (get_recommendation_state)."""
+    columns = [getattr(sessions.c, name) for name in ('id', 'top_profession', 'profile_json', 'progress_json', 'created_at', 'updated_at')]
+    query = (sa.select(*columns, sessions.c.result_json['final_scores'].label('final_scores'))
+             .where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit))
     with get_connection() as conn:
-        rows = conn.execute(sa.select(sessions).where(sessions.c.user_id == user_id).order_by(sessions.c.updated_at.desc()).limit(limit)).mappings().all()
+        rows = conn.execute(query).mappings().all()
     return [{'id': row['id'], 'createdAt': row['created_at'].isoformat(), 'updatedAt': row['updated_at'].isoformat(),
         'top_profession': row['top_profession'], 'selectedProfession': row['progress_json'].get('selectedProfession') or row['top_profession'],
         'skillsCount': len((row['profile_json'] or {}).get('skills') or []),
-        'results': row['result_json'], 'progress': {'done': row['progress_json'].get('doneSkills', []),
+        'results': {'session_id': row['id'], 'top_profession': row['top_profession'], 'final_scores': row['final_scores'] or {},
+                    '_formData': row['profile_json'] or {}},
+        'progress': {'done': row['progress_json'].get('doneSkills', []),
         'categoryOrder': row['progress_json'].get('categoryOrder', []), 'skillOrders': row['progress_json'].get('skillOrders', {})}} for row in rows]
 
 def latest_profile(user_id) -> dict | None:
@@ -901,16 +899,6 @@ def update_recommendation_progress(*, session_id, user_id, done_skills, category
         reminded = previous.get(PLAN_REMINDED_KEY)
         stored = {**progress, PLAN_REMINDED_KEY: reminded} if reminded else progress
         conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=stored, updated_at=now()))
-        conn.execute(roadmap.update().where(roadmap.c.session_id == session_id).values(is_done=False))
-        for key in done_skills:
-            if '::' in key:
-                category, skill = key.split('::', 1)
-                conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category, roadmap.c.skill == skill).values(is_done=True))
-        for position, category in enumerate(category_order):
-            conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category).values(category_position=position))
-        for category, skills in skill_orders.items():
-            for position, skill in enumerate(skills):
-                conn.execute(roadmap.update().where(roadmap.c.session_id == session_id, roadmap.c.category == category, roadmap.c.skill == skill).values(position=position))
     return {'saved': True, 'progress': progress}
 
 def save_course_filter_preferences(*, session_id, user_id, filters):
@@ -1060,7 +1048,8 @@ def get_vacancy(source: str, source_id: str) -> dict | None:
 def find_vacancy(url: str, hh_id: str | None = None) -> dict | None:
     """A collected posting by its link, with or without the query string, or by its hh id."""
     base = url.split('#')[0].split('?')[0]
-    match = sa.or_(vacancies.c.url == url, vacancies.c.url == base, vacancies.c.url.startswith(base + '?', autoescape=True))
+    match = sa.and_(sa.func.length(vacancies.c.url) <= INDEXED_URL,
+                    sa.or_(vacancies.c.url == url, vacancies.c.url == base, vacancies.c.url.startswith(base + '?', autoescape=True)))
     if hh_id:
         match = sa.or_(match, sa.and_(vacancies.c.source == 'hh', vacancies.c.source_id == hh_id))
     with get_connection() as conn:
@@ -1099,6 +1088,20 @@ def list_job_applications(user_id: str) -> list[dict]:
     for event in events:
         by_application.setdefault(event['application_id'], []).append(dict(event))
     return [_application_out(row, by_application.get(row['id'], [])) for row in rows]
+
+
+def list_application_outcomes(user_id: str) -> list[dict]:
+    """What the tracker's summary counts, without titles, links and descriptions."""
+    with get_connection() as conn:
+        rows = conn.execute(sa.select(job_applications.c.id, job_applications.c.status, job_applications.c.reason, job_applications.c.skills)
+                            .where(job_applications.c.user_id == user_id)).mappings().all()
+        events = conn.execute(sa.select(job_application_events.c.application_id, job_application_events.c.status)
+                              .join(job_applications, job_applications.c.id == job_application_events.c.application_id)
+                              .where(job_applications.c.user_id == user_id)).all()
+    history: dict[str, list[dict]] = {}
+    for application_id, status in events:
+        history.setdefault(application_id, []).append({'status': status})
+    return [{**row, 'history': history.get(row['id'], [])} for row in rows]
 
 
 def create_job_application(user_id: str, values: dict) -> tuple[dict | None, bool]:
@@ -1206,6 +1209,21 @@ def delete_telegram_link(user_id: str | None = None, chat_id: int | None = None)
 PLAN_REMINDED_KEY = 'planRemindedAt'
 
 
+def _plan_steps(result: dict, profession: str, progress: dict) -> list[dict]:
+    """The roadmap of `profession` in the order the user gave it, with what they marked as done."""
+    plan = (result.get('roadmaps_by_profession') or {}).get(profession, {}).get('roadmap_with_courses')
+    if plan is None:
+        plan = result.get('roadmap_with_courses') if profession == result.get('top_profession') else None
+    done = set(progress.get('doneSkills') or [])
+
+    def ordered(names, chosen) -> list[str]:
+        names, places = list(names), {name: place for place, name in enumerate(chosen or [])}
+        return sorted(names, key=lambda name: places.get(name, names.index(name)))
+    return [{'category': category, 'skill': skill, 'is_done': f'{category}::{skill}' in done}
+            for category in ordered(plan or {}, progress.get('categoryOrder'))
+            for skill in ordered(plan[category], (progress.get('skillOrders') or {}).get(category))]
+
+
 def list_weekly_plans(user_ids: list[str]) -> list[dict]:
     """For each of `user_ids`, the latest saved analysis whose plan asks for a weekly Telegram reminder: the profession
     picked in it, the profile's skills, the plan's steps for that profession and the progress saved with it."""
@@ -1213,21 +1231,21 @@ def list_weekly_plans(user_ids: list[str]) -> list[dict]:
         return []
     plans = {}
     with get_connection() as conn:
-        rows = conn.execute(sa.select(sessions).where(sessions.c.user_id.in_(user_ids))
-                            .order_by(sessions.c.updated_at.desc())).mappings()
+        rows = conn.execute(sa.select(sessions.c.id, sessions.c.user_id, sessions.c.top_profession, sessions.c.profile_json,
+                                      sessions.c.progress_json).where(
+                                sessions.c.user_id.in_(user_ids), sessions.c.progress_json['remindWeekly'].as_boolean())
+                            .order_by(sessions.c.updated_at.desc())).mappings().all()
         for row in rows:
             progress = row['progress_json'] or {}
             user_id = str(row['user_id'])
-            if user_id in plans or not progress.get('remindWeekly'):
+            if user_id in plans:
                 continue
             profession = progress.get('selectedProfession') or row['top_profession']
-            items = conn.execute(sa.select(roadmap.c.category, roadmap.c.skill, roadmap.c.is_done)
-                                 .where(roadmap.c.session_id == row['id'], roadmap.c.profession == profession)
-                                 .order_by(roadmap.c.category_position, roadmap.c.position)).mappings()
+            result = conn.scalar(sa.select(sessions.c.result_json).where(sessions.c.id == row['id'])) or {}
             plans[user_id] = {
                 'user_id': user_id, 'session_id': str(row['id']), 'profession': profession,
                 'skills': list((row['profile_json'] or {}).get('skills') or []),
-                'steps': [dict(item) for item in items], 'priority': list(progress.get('priority') or []),
+                'steps': _plan_steps(result, profession, progress), 'priority': list(progress.get('priority') or []),
                 'weekly_hours': progress.get('weeklyHours'), 'reminded_at': progress.get(PLAN_REMINDED_KEY),
             }
     return list(plans.values())

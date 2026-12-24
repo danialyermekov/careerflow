@@ -11,8 +11,9 @@ from collections.abc import Iterable
 
 from application.junior_market import junior_market
 from application.profession_pages import PROFESSIONS_BY_SLUG, professions_overview, salary_summary
-from application.telegram_bot import local_name, skill_label
+from application.telegram_bot import local_name
 from domain.postings import distinct_postings, is_junior
+from domain.skill_labels import skill_label
 
 LISTED = 10  # latest vacancies and top skills shown per page
 ORIGIN = 'https://careerflow.live'

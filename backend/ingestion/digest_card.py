@@ -9,8 +9,9 @@ import html
 from datetime import date
 
 from domain.postings import week_change
+from domain.skill_labels import skill_label
 
-from application.telegram_bot import local_name, skill_label, source_label
+from application.telegram_bot import followed_market, local_name, source_label
 
 WIDTH = 720           # CSS pixels; the PNG is twice that
 SKILLS_SHOWN = 6
@@ -20,7 +21,8 @@ CHART_W, CHART_H = 640, 120
 TEXT = {
     'en': {
         'kicker': 'CareerFlow · market this week', 'scope': 'Week to {day} · vacancies open to Kazakhstan',
-        'open': 'Open now', 'country': 'In Kazakhstan', 'remote': 'Remote', 'junior': 'Open to juniors',
+        'open': 'Open now', 'country': 'In Kazakhstan',
+        'russia': {'scope': 'Week to {day} · the Russian market', 'country': 'In Russia'}, 'remote': 'Remote', 'junior': 'Open to juniors',
         'week': '{change} in 7 days', 'new_sources': 'Starting this week we include {sources}',
         'trend': 'Open vacancies by day', 'skills': 'Skills asked for',
         'points': 'pp', 'salary': 'Stated salary', 'per_month': 'a month, median',
@@ -31,7 +33,8 @@ TEXT = {
     },
     'ru': {
         'kicker': 'CareerFlow · рынок за неделю', 'scope': 'Неделя до {day} · вакансии, доступные из Казахстана',
-        'open': 'Открыто сейчас', 'country': 'В Казахстане', 'remote': 'Удалённо', 'junior': 'Для джуниоров',
+        'open': 'Открыто сейчас', 'country': 'В Казахстане',
+        'russia': {'scope': 'Неделя до {day} · рынок России', 'country': 'В России'}, 'remote': 'Удалённо', 'junior': 'Для джуниоров',
         'week': '{change} за 7 дней', 'new_sources': 'С этой недели учитываем {sources}',
         'trend': 'Открытые вакансии по дням', 'skills': 'Какие навыки требуют',
         'points': 'п.п.', 'salary': 'Зарплата в вакансиях', 'per_month': 'в месяц, медиана',
@@ -42,7 +45,8 @@ TEXT = {
     },
     'kk': {
         'kicker': 'CareerFlow · нарықтағы апта', 'scope': '{day} дейінгі апта · Қазақстаннан қолжетімді бос орындар',
-        'open': 'Қазір ашық', 'country': 'Қазақстанда', 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
+        'open': 'Қазір ашық', 'country': 'Қазақстанда',
+        'russia': {'scope': '{day} дейінгі апта · Ресей нарығы', 'country': 'Ресейде'}, 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
         'week': '7 күнде {change}', 'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
         'trend': 'Күн бойынша ашық бос орындар', 'skills': 'Қандай дағдылар талап етіледі',
         'points': 'п.п.', 'salary': 'Бос орындардағы жалақы', 'per_month': 'айына, медиана',
@@ -137,7 +141,8 @@ def _trend(points: list[dict], lang: str) -> str:
 def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     """The card as a standalone HTML page. `market`: what ingestion.telegram_digest.market_week returns (build()
     over 7 days with 'month', 'junior_open' and 'salary')."""
-    text = TEXT[lang]
+    country = followed_market(profession)[0]
+    text = {**TEXT[lang], **TEXT[lang]['russia']} if country == 'RU' else TEXT[lang]
     esc = html.escape
     snapshot = market.get('snapshot') or {}
     updated = market.get('updated')
@@ -189,7 +194,7 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
     scope = esc(text['scope'].format(day=_day(updated, lang))) if updated else ''
     source_note = ''
     if added_sources:
-        names = ', '.join(source_label(source) for source in added_sources)
+        names = ', '.join(source_label(source, country) for source in added_sources)
         source_note = f'<div class="source-note">{esc(text["new_sources"].format(sources=names))}</div>'
     return (f'<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8">'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'

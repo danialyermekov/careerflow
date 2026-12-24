@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 CACHE_SECONDS = 600
 MAX_CACHE_ENTRIES = 64
+MAX_VIEWS = 200  # answers kept until the postings change, a few kilobytes each
 SKILLS_SHOWN = 6
 CURRENCY_TO_KZT: dict[str, float] = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
 _ANNUAL_PERIODS = frozenset({'annual', 'year', 'yearly'})
@@ -103,7 +104,7 @@ class MarketVacancies:
         value = build(rows)
         with self._derived_lock:
             if self._derived_source is rows:
-                while len(self._derived) >= MAX_CACHE_ENTRIES:
+                while len(self._derived) >= MAX_VIEWS:
                     del self._derived[next(iter(self._derived))]
                 self._derived[key] = value
         return value
@@ -283,6 +284,9 @@ class MarketVacancies:
 
     def count_saved_search(self, filters: dict, since: datetime | None = None) -> tuple[int, int]:
         """Return (open_count, new_count) for a saved search using the cached open postings."""
+        published_after = filters.get('published_after')
+        if isinstance(published_after, str):  # filters are stored as JSON, which has no datetime
+            published_after = datetime.fromisoformat(published_after)
         rows = self._filtered(
             filters.get('profession'),
             filters.get('place'),
@@ -292,7 +296,7 @@ class MarketVacancies:
             source=filters.get('source'),
             city=filters.get('city'),
             work_format=filters.get('work_format'),
-            published_after=filters.get('published_after'),
+            published_after=published_after,
             eligibility_filter=filters.get('eligibility'),
             fresh_days=filters.get('fresh_days'),
             exclude=filters.get('exclude'),
@@ -325,26 +329,34 @@ class MarketVacancies:
         new_since: datetime | None = None,
         company: str | None = None,
     ) -> dict:
-        rows = self._filtered(
-            profession, place, level, q=q, has_salary=has_salary, source=source,
-            city=city, work_format=work_format, published_after=published_after,
-            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company,
-        )
+        def build(_: list[dict] | None = None) -> dict:
+            return self._list(
+                profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source, city=city,
+                work_format=work_format, published_after=published_after, eligibility_filter=eligibility_filter,
+                fresh_days=fresh_days, exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since,
+                company=company)
+
+        # The first page of a list picked with the page's menus is the same for everyone. Typed words are rarely
+        # repeated, and dates make the answer depend on the hour. A view needs the whole market in memory; before it is
+        # there, one profession is read faster.
+        if None not in self._cache or offset or q or company or exclude or min_salary is not None or fresh_days is not None or published_after or new_since:
+            return build()
+        return self.cached_view(('list', profession, place, level, limit, has_salary, source, city, work_format,
+                                 eligibility_filter, sort), build)
+
+    def _list(self, profession: str | None, place: str | None, level: str | None, offset: int, limit: int, *,
+              has_salary: bool, city: str | None, sort: str, new_since: datetime | None, **filters) -> dict:
+        rows = self._filtered(profession, place, level, has_salary=has_salary, city=city, **filters)
         if sort == 'salary':
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
-        cities = _count_cities(rows) if not city else self.cities(
-            profession, place, level, q=q, has_salary=has_salary, source=source,
-            work_format=work_format, published_after=published_after,
-            eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company,
-        )
+        cities = _count_cities(rows) if not city else self.cities(profession, place, level, has_salary=has_salary, **filters)
         new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS},
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
+             'experience': row.get('experience'),
              'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
              'published_at': _iso(row.get('published_at') or row['first_seen_at']),
@@ -373,7 +385,10 @@ class MarketVacancies:
         missing_max: int | None = None,
         new_since: datetime | None = None,
         company: str | None = None,
+        unlocked_by: set[str] | None = None,
     ) -> dict:
+        """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
+        `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
@@ -391,13 +406,12 @@ class MarketVacancies:
         one_of_two: Counter = Counter()
         for row in rows:
             unique = dict.fromkeys(row.get('skills') or ())
-            total_skills = len(unique)
-            matched_count = sum(1 for skill in unique if skill in known)
-            gap = total_skills - matched_count
+            missing = [skill for skill in unique if skill not in known]
+            total_skills, gap = len(unique), len(missing)
+            matched_count = total_skills - gap
             matchable = total_skills >= MIN_JOB_SKILLS
             if matchable:
                 if 0 < gap <= ALMOST_MAX_MISSING:
-                    missing = [skill for skill in unique if skill not in known]
                     lacking.update(missing)
                     if gap == 1:
                         only_lacking.update(missing)
@@ -427,19 +441,21 @@ class MarketVacancies:
 
         if missing_max is not None:
             selected = [entry for entry in selected if entry[3] and entry[2] <= missing_max]
+        total, facts = len(selected), _facts(entry[0] for entry in selected)
+        if unlocked_by is not None and missing_max is not None:
+            selected = [entry for entry in selected
+                        if entry[2] + len(unlocked_by.intersection(entry[0].get('skills') or ())) > missing_max]
 
         effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
+        # The rows come newest first and sorting keeps the order of equals, so the newer of two goes first.
         if effective_sort == 'fit':
             selected = sorted(selected, key=lambda entry: (
                 not entry[3],
                 entry[2],
                 -entry[1],
-                -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']),
             ))
         elif effective_sort == 'salary':
             selected = sorted(selected, key=lambda entry: _salary_sort_key(entry[0]))
-        elif effective_sort == 'newest':
-            selected = sorted(selected, key=lambda entry: -_timestamp(entry[0].get('published_at') or entry[0]['first_seen_at']))
 
         page = selected[offset:offset + limit]
         new_cutoff = _aware(new_since) if new_since is not None else None
@@ -447,7 +463,7 @@ class MarketVacancies:
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary,
+            exclude=exclude, min_salary=min_salary, company=company,
         )
         items = []
         for row, _, _, matchable in page:
@@ -460,6 +476,7 @@ class MarketVacancies:
                 **{field: row.get(field) for field in PUBLIC_FIELDS},
                 'work_format': effective_work_format(row),
                 'eligibility': eligibility(row, self.country),
+                'experience': row.get('experience'),
                 'profession': row['profession'],
                 'skills': job_skills[:SKILLS_SHOWN],
                 'matched_skills': matched,
@@ -471,8 +488,8 @@ class MarketVacancies:
             })
         return {
             'updated': self.updated(profession),
-            'total': len(selected),
-            **_facts(entry[0] for entry in selected),
+            'total': total,
+            **facts,
             'offset': offset,
             'counts': counts,
             'top_missing': [{'skill': skill, 'count': count, 'only_missing': only_lacking[skill],

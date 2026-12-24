@@ -24,17 +24,38 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test.each([null, 'invalid'])('new or invalid preference %s starts English and dark and saves a usable light toggle', stored => {
-  jest.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU')
+test.each([null, 'invalid'])('new or invalid preference %s follows the browser and saves a usable theme toggle', stored => {
+  jest.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'ru-RU', 'en-US'])
   if (stored) localStorage.setItem('lang', stored)
   if (stored) localStorage.setItem('theme', stored)
   act(() => root.render(<AppProvider><Preferences /></AppProvider>))
   expect(document.documentElement.dataset.theme).toBe('dark')
-  expect(document.documentElement.lang).toBe('en')
-  expect(localStorage.getItem('theme')).toBe('dark')
+  expect(document.documentElement.lang).toBe('ru')
+  // The system's theme is not a choice: it is not saved as one.
+  expect(localStorage.getItem('theme')).toBe(stored)
   act(() => container.querySelector('button').click())
   expect(document.documentElement.dataset.theme).toBe('light')
   expect(localStorage.getItem('theme')).toBe('light')
+})
+
+test.each([[['kk-KZ', 'ru'], 'kk'], [['de', 'fr'], 'en'], [[], 'en']])('browser languages %p open the site in %s', (languages, lang) => {
+  jest.spyOn(navigator, 'languages', 'get').mockReturnValue(languages)
+  act(() => root.render(<AppProvider><Preferences /></AppProvider>))
+  expect(document.documentElement.lang).toBe(lang)
+})
+
+test('a light system theme is the first theme, and a saved choice wins over it', () => {
+  window.matchMedia = jest.fn(query => ({ matches: query === '(prefers-color-scheme: light)' }))
+  try {
+    act(() => root.render(<AppProvider><Preferences /></AppProvider>))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    act(() => container.querySelector('button').click())
+    expect(localStorage.getItem('theme')).toBe('dark')
+    act(() => root.unmount())
+    root = createRoot(container)
+    act(() => root.render(<AppProvider><Preferences /></AppProvider>))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  } finally { delete window.matchMedia }
 })
 
 test.each(['en', 'ru', 'kk'])('saved dark preference survives %s language changes and remount', lang => {

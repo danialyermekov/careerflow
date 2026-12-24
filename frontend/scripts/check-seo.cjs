@@ -39,8 +39,8 @@ const ico = fs.readFileSync(path.join(build, 'favicon.ico'))
 assert.equal(ico.readUInt16LE(2), 1)
 assert.equal(ico.readUInt16LE(4), 3)
 assert.deepEqual([0, 1, 2].map(index => [ico[6 + index * 16], ico[7 + index * 16]]), [[16, 16], [32, 32], [48, 48]])
-const css = fs.readdirSync(path.join(build, 'static/css')).filter(name => name.endsWith('.css'))
-  .map(name => fs.readFileSync(path.join(build, 'static/css', name), 'utf8')).join('\n')
+const styles = Object.fromEntries(fs.readdirSync(path.join(build, 'static/css')).filter(name => name.endsWith('.css'))
+  .map(name => [`/static/css/${name}`, fs.readFileSync(path.join(build, 'static/css', name), 'utf8')]))
 const written = JSON.parse(fs.readFileSync(path.join(build, 'seo-pages.json'), 'utf8'))
 const langs = ['en', 'ru', 'kk']
 assert.equal(written.length, Object.keys(seo.pages).length * langs.length)
@@ -60,7 +60,8 @@ for (const metadata of written) {
   assert.equal(document.documentElement.dataset.theme, 'dark')
   assert.equal(document.querySelector('meta[name="theme-color"]').content, '#0A0A0B')
   assert.equal(document.querySelector('meta[name="robots"]').content, 'index, follow')
-  const expectedImage = metadata.image || seo.image
+  const card = seo.pages[route].image
+  const expectedImage = !card ? seo.image : lang === 'en' ? card : card.replace('/og/', `/og/${lang}-`)
   for (const [attribute, name, expected] of [
     ['property', 'og:title', metadata.title], ['property', 'og:description', metadata.description], ['property', 'og:url', seo.origin + address],
     ['property', 'og:image', expectedImage], ['property', 'og:site_name', 'CareerFlow'], ['property', 'og:type', 'website'],
@@ -75,6 +76,8 @@ for (const metadata of written) {
   // Every page links every other public page in its own language, except single professions: /professions links those.
   const linked = Object.keys(seo.pages).filter(internal => route === '/professions' || !internal.startsWith('/professions/'))
   for (const internal of linked) assert(document.querySelector(`a[href="${localized(internal, lang)}"]`), `${address}: missing navigation ${localized(internal, lang)}`)
+  // Only the styles this page links: it is shown before scripts bring the rest.
+  const css = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => styles[link.getAttribute('href')] || '').join('\n')
   for (const node of document.querySelectorAll('[class]')) for (const name of node.classList) {
     if (name.includes('__')) assert(css.includes('.' + name.replace(/[+/]/g, '\\$&')), `SSR/CRA CSS module mismatch: ${name}`)
   }

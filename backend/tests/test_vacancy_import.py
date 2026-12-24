@@ -1,6 +1,8 @@
 import socket
+from threading import BoundedSemaphore
 from datetime import datetime, timezone
 
+import gzip
 import httpx
 import pytest
 
@@ -79,7 +81,7 @@ def test_a_redirect_to_a_private_address_is_refused_and_pages_must_be_html():
             return httpx.Response(302, headers={'location': 'http://inside.example/admin'})
         if request.url.path == '/pdf':
             return httpx.Response(200, headers={'content-type': 'application/pdf'}, content=b'%PDF')
-        return httpx.Response(200, headers={'content-type': 'text/html; charset=utf-8'}, content=PAGE.encode())
+        return httpx.Response(200, headers={'content-type': 'text/html; charset=utf-8'}, stream=httpx.ByteStream(PAGE.encode()))
     client = httpx.Client(transport=httpx.MockTransport(handler))
     assert web_page.fetch('https://jobs.example/job', client, resolve) == ('https://jobs.example/job', PAGE)
     for path in ('/moved', '/pdf'):
@@ -115,3 +117,57 @@ def test_a_collected_posting_found_by_its_link_is_tracked_as_that_posting(client
     assert (found['source'], found['source_id'], found['company']) == ('hh', '777', 'Kaspi.kz')
     item = client.post('/applications', headers=a, json={'source': 'hh', 'source_id': '777'}).json()
     assert item['source_id'] == '777' and item['description'] is None
+
+
+def test_a_malformed_link_is_not_a_page():
+    def resolve(host, port, type=0):
+        raise socket.gaierror('unknown name')
+    for url in ('http://[::1', 'http://[bad]/', 'https://exa mple/', 'http://\ud800/'):
+        assert not web_page.public_url(url, resolve), url
+        with pytest.raises(PageError):
+            web_page.fetch(url, httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))), resolve)
+
+
+def test_the_connection_goes_to_the_checked_address():
+    answers = iter(['93.184.216.34', '127.0.0.1'])  # a name that turns private right after the check
+    seen = []
+
+    def resolve(host, port, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (next(answers), port))]
+
+    def handler(request):
+        seen.append((request.url.host, request.headers['host'], request.extensions.get('sni_hostname')))
+        return httpx.Response(200, headers={'content-type': 'text/html'}, stream=httpx.ByteStream(b'<title>x</title>'))
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert web_page.fetch('https://jobs.example/job?id=1', client, resolve)[0] == 'https://jobs.example/job?id=1'
+    assert seen == [('93.184.216.34', 'jobs.example', 'jobs.example')]
+
+
+def page_client(body: bytes, **headers):
+    return httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, headers={'Content-Type': 'text/html', **headers}, stream=httpx.ByteStream(body))))
+
+
+def test_a_small_packed_page_cannot_unpack_to_a_huge_one():
+    page = '<title>Аналитик</title>'
+    packed = {'Content-Encoding': 'gzip'}
+    resolve = resolver({'x.kz': '93.184.216.34'})
+    assert web_page.fetch('https://x.kz/', page_client(gzip.compress(page.encode()), **packed), resolve)[1] == page
+    bomb = gzip.compress(bytes(20 * web_page.MAX_BYTES))
+    assert len(bomb) < web_page.MAX_BYTES
+    assert len(web_page.fetch('https://x.kz/', page_client(bomb, **packed), resolve)[1]) == web_page.MAX_BYTES
+    for body, encoding in ((b'not gzip', 'gzip'), (b'?', 'br')):
+        with pytest.raises(web_page.PageError):
+            web_page.fetch('https://x.kz/', page_client(body, **{'Content-Encoding': encoding}), resolve)
+
+
+def test_slow_pages_end_and_never_take_every_thread(monkeypatch):
+    resolve = resolver({'x.kz': '93.184.216.34'})
+    monkeypatch.setattr(web_page, 'DEADLINE', -1)
+    with pytest.raises(web_page.PageError, match='slow'):
+        web_page.fetch('https://x.kz/', page_client(b'x'), resolve)
+    monkeypatch.setattr(web_page, 'DEADLINE', 15)
+    monkeypatch.setattr(web_page, 'AT_ONCE', BoundedSemaphore(1))
+    with web_page.AT_ONCE, pytest.raises(web_page.PageError, match='Too many'):
+        web_page.fetch('https://x.kz/', page_client(b'x'), resolve)
+    assert web_page.fetch('https://x.kz/', page_client(b'x'), resolve)[1] == 'x'  # each read gives its place back

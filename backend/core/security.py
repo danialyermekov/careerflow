@@ -12,6 +12,13 @@ MARKET_READ_LIMIT = 240
 MCP_LIMIT = 120
 MAX_BUCKETS = 10000
 SWEEP_INTERVAL = 5.0
+MAX_BUFFERED = 48 * 1024 * 1024  # request bodies held at the same time by everyone; the host has 512 MB in all
+# First path segments of the routes that change something. A bucket is named after one of them, or 'other': the client
+# chooses the path, so naming buckets after any segment would let one address fill the table.
+WRITE_GROUPS = frozenset({
+    'account', 'ai', 'api', 'applications', 'chat', 'cli', 'courses', 'events', 'feedback', 'market', 'mcp', 'parse-resume',
+    'recommend', 'recommendation', 'telegram', 'vacancies', 'voice',
+})
 _last_sweep = 0.0
 
 
@@ -23,45 +30,63 @@ def _sweep(current: float) -> None:
     _last_sweep = current
 
 
-def _allowed(key, limit: int) -> bool:
+def _allowed(key, limit: int, cost: int = 1) -> bool:
     current = monotonic()
     with lock:
         if current - _last_sweep >= SWEEP_INTERVAL or current < _last_sweep:
             _sweep(current)
-        times = buckets.get(key)
+        # Re-inserted on every use, so the first key is the least recently used one. A full table drops it: turning
+        # new addresses away instead would let whoever fills the table lock every other visitor out.
+        times = buckets.pop(key, None)
         if times is None:
-            if len(buckets) >= MAX_BUCKETS:
-                _sweep(current)
-                if len(buckets) >= MAX_BUCKETS:
-                    return False
             times = deque()
-            buckets[key] = times
+            while len(buckets) >= MAX_BUCKETS:
+                del buckets[next(iter(buckets))]
+        buckets[key] = times
         cutoff = current - 60
         while times and times[0] < cutoff:
             times.popleft()
-        if len(times) >= limit:
+        if len(times) + cost > limit:
             return False
-        times.append(current)
+        times.extend([current] * cost)
         return True
+
+
+def charge_mcp_batch(client: str, calls: int) -> bool:
+    """A JSON-RPC batch counts as so many requests; the request itself is already counted. False: over the limit."""
+    return calls <= 1 or _allowed((client, "mcp"), MCP_LIMIT, calls - 1)
 
 
 def _too_many():
     return JSONResponse({"detail": "Too many requests. Try again shortly."}, 429, headers={"Retry-After": "60"})
 
+
+def client_address(scope) -> str:
+    """The visitor's address. Cloudflare, in front of Render, sets CF-Connecting-IP. X-Forwarded-For, which uvicorn
+    reads into scope['client'], only gets addresses appended, so its first one is whatever the client sent."""
+    for name, value in scope.get("headers", ()):
+        if name == b"cf-connecting-ip" and value.strip():
+            return value.decode("latin-1").strip()[:64]
+    return (scope.get("client") or ("unknown",))[0]
+
+
 class PublicRequestLimits:
     def __init__(self, app):
         self.app = app
+        self.buffered = 0  # changed only on the event loop
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope["path"]
-        client = scope.get("client", ("unknown",))[0]
+        client = client_address(scope)
+        # Everything after this middleware reads request.client.
+        scope["client"] = (client, (scope.get("client") or ("", 0))[1])
         if scope["method"] in {"GET", "HEAD"} and path.startswith("/market/"):
             if not _allowed((client, "market-read"), MARKET_READ_LIMIT):
                 return await _too_many()(scope, receive, send)
             return await self.app(scope, receive, send)
-        if scope["method"] not in {"POST", "PUT", "DELETE"}:
+        if scope["method"] not in {"POST", "PUT", "PATCH", "DELETE"}:
             return await self.app(scope, receive, send)
         # Telegram delivers every chat's updates from a few addresses; the webhook checks its own secret.
         limit = (
@@ -70,24 +95,40 @@ class PublicRequestLimits:
             else MCP_LIMIT if path == "/mcp"
             else 30
         )
-        if not _allowed((client, path.split('/')[1]), limit):
+        segment = path.split('/')[1]
+        if not _allowed((client, segment if segment in WRITE_GROUPS else 'other'), limit):
             return await _too_many()(scope, receive, send)
         maximum = 8 * 1024 * 1024 if path in {"/parse-resume", "/voice/transcribe"} else 1024 * 1024
-        body = bytearray()
-        while True:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            body.extend(message.get("body", b""))
-            if len(body) > maximum:
-                return await JSONResponse({"detail": "Request too large."}, 413)(scope, receive, send)
-            if not message.get("more_body", False):
-                break
+        held = 0
+        try:
+            chunks = []
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                chunk = message.get("body", b"")
+                held += len(chunk)
+                self.buffered += len(chunk)
+                if held > maximum:
+                    return await JSONResponse({"detail": "Request too large."}, 413)(scope, receive, send)
+                if self.buffered > MAX_BUFFERED:
+                    return await JSONResponse({"detail": "The server is busy. Try again shortly."}, 503,
+                                              headers={"Retry-After": "10"})(scope, receive, send)
+                chunks.append(chunk)
+                if not message.get("more_body", False):
+                    break
+            body = b"".join(chunks)
+            chunks.clear()
+            await self._deliver(body, scope, receive, send)
+        finally:
+            self.buffered -= held
+
+    async def _deliver(self, body: bytes, scope, receive, send):
         delivered = False
         async def replay():
             nonlocal delivered
             if not delivered:
                 delivered = True
-                return {"type": "http.request", "body": bytes(body), "more_body": False}
+                return {"type": "http.request", "body": body, "more_body": False}
             return await receive()
         await self.app(scope, replay, send)

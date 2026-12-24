@@ -3,7 +3,9 @@
 The CLI is released separately and stays installed on people's machines, so renaming or dropping
 one of these fields breaks every copy in use. Add a field here when the CLI starts reading it.
 """
+import json
 from datetime import timedelta
+from pathlib import Path
 
 from api.routes import vacancies as vacancy_routes
 from infrastructure import database
@@ -100,3 +102,19 @@ def test_market_vacancies_keeps_the_fields_and_filters_the_cli_uses(client, monk
 def test_cli_device_login_routes_exist(client):
     paths = {route.path for route in client.app.routes}
     assert {'/cli/auth/start', '/cli/auth/poll', '/cli/auth/tokens', '/cli/auth/logout', '/cli'} <= paths
+
+
+def test_the_rules_shared_with_the_cli_have_not_drifted():
+    """The CLI keeps its own copy of these tables and the same contracts/market_rules.json in its tests.
+
+    A failure here means that a table changed: change the file in both repositories, and the CLI with it."""
+    from application.market_vacancies import CURRENCY_TO_KZT
+    from application.profession_names import PROFESSION_ALIASES, PROFESSIONS
+    from application.profession_pages import _CURRENCY_TO_KZT
+    from domain.postings import CITY_TABLES
+
+    rules = json.loads((Path(__file__).parent / 'contracts' / 'market_rules.json').read_text(encoding='utf-8'))
+    assert rules['professions'] == list(PROFESSIONS)
+    assert rules['profession_aliases'] == PROFESSION_ALIASES
+    assert rules['cities'] == CITY_TABLES
+    assert rules['currency_to_kzt'] == CURRENCY_TO_KZT == _CURRENCY_TO_KZT

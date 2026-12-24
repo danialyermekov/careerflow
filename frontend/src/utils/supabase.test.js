@@ -1,7 +1,7 @@
 const mockAuth = {
   getSession: jest.fn(), exchangeCodeForSession: jest.fn(),
 }
-jest.mock('@supabase/supabase-js', () => ({ createClient: jest.fn(() => ({ auth: mockAuth })) }))
+jest.mock('@supabase/auth-js', () => ({ AuthClient: jest.fn(() => mockAuth) }))
 
 let originalUrl, originalKey
 beforeEach(() => {
@@ -126,4 +126,21 @@ test('guests send one usage visitor code across tabs, renewed after 30 days', ()
   expect(second['X-Visitor']).toBe(first)
   localStorage.setItem('careerflow-visitor', JSON.stringify({ id: first, created: Date.now() - 31 * 864e5 }))
   expect(require('./supabase').getGuestHeaders()['X-Visitor']).not.toBe(first)
+})
+
+
+test('sign-out forgets the skills of the person who signed out', () => {
+  const { clearPrivateBrowserState } = require('./supabase')
+  for (const key of ['careerflow-profile-skills', 'careerflow-market-skills']) localStorage.setItem(key, '["SQL"]')
+  clearPrivateBrowserState({ guest: true })
+  expect(localStorage.getItem('careerflow-profile-skills')).toBeNull()
+  expect(localStorage.getItem('careerflow-market-skills')).toBeNull()
+})
+
+
+test('sessions saved by supabase-js stay valid: same address and storage key', () => {
+  require('./supabase')
+  expect(require('@supabase/auth-js').AuthClient).toHaveBeenCalledWith(expect.objectContaining({
+    url: 'https://test.supabase.co/auth/v1', storageKey: 'sb-test-auth-token', headers: { Authorization: 'Bearer public-key', apikey: 'public-key' },
+  }))
 })

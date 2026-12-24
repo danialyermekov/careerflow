@@ -1,4 +1,4 @@
-// The market page's wording for a country: Kazakhstan's as written in shellI18n, Russia's with its `russia` overrides.
+// The market page's wording for a country: Kazakhstan's as written in locales/*/shell.js, Russia's with its `russia` overrides.
 export const MARKET_COUNTRIES = ['KZ', 'RU']
 
 export function marketText(text, country) {

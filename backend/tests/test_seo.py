@@ -1,3 +1,4 @@
+import gzip
 import pytest
 from fastapi.testclient import TestClient
 import main
@@ -176,3 +177,37 @@ def test_russian_and_kazakh_pages_are_served_with_figures_in_their_language(mark
     kazakh = market_pages.get('/kk/professions/data-analyst').text
     assert '«Деректер аналитигі» бойынша 2 бос орын ашық болды' in kazakh
     assert market_pages.get('/ru/nowhere').status_code == 404
+
+
+def test_built_files_are_served_compressed_cached_and_not_sent_twice(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(site, 'FRONTEND_BUILD_DIR', tmp_path)
+    for folder in ('static/js', 'sqljs', 'python'):
+        (tmp_path / folder).mkdir(parents=True)
+    script = b'console.log(1);' * 200
+    (tmp_path / 'static/js/main.1.js').write_bytes(script)
+    (tmp_path / 'static/js/main.1.js.br').write_bytes(b'brotli bytes')
+    (tmp_path / 'static/js/main.1.js.gz').write_bytes(gzip.compress(script))
+    (tmp_path / 'sqljs/sql-wasm.wasm').write_bytes(b'wasm' * 500)
+    (tmp_path / 'python/worker.js').write_text('x')
+
+    def get(path, **headers):
+        with client.stream('GET', path, headers={'Accept-Encoding': 'identity', **headers}) as response:
+            return response, b''.join(response.iter_raw())
+    plain, body = get('/static/js/main.1.js')
+    assert body == script and 'content-encoding' not in plain.headers and plain.headers['vary'] == 'Accept-Encoding'
+    brotli, body = get('/static/js/main.1.js', **{'Accept-Encoding': 'gzip, deflate, br'})
+    assert body == b'brotli bytes' and brotli.headers['content-encoding'] == 'br'
+    assert 'javascript' in brotli.headers['content-type'] and 'immutable' in brotli.headers['cache-control']
+    gzipped, body = get('/static/js/main.1.js', **{'Accept-Encoding': 'gzip'})
+    assert gzip.decompress(body) == script and gzipped.headers['content-encoding'] == 'gzip'
+
+    # The practice engines stay in the browser's cache; past its age, an unchanged one is not sent again.
+    for path in ('/sqljs/sql-wasm.wasm', '/python/worker.js'):
+        first, _ = get(path)
+        assert first.headers['cache-control'] == 'public, max-age=3600'
+        again, body = get(path, **{'If-None-Match': 'W/' + first.headers['etag']})
+        assert again.status_code == 304 and body == b'' and again.headers['etag'] == first.headers['etag']
+        assert again.headers['cache-control'] == 'public, max-age=3600'
+    # Whatever has no compressed copy is compressed on the way.
+    wasm, body = get('/sqljs/sql-wasm.wasm', **{'Accept-Encoding': 'gzip'})
+    assert wasm.headers['content-type'] == 'application/wasm' and gzip.decompress(body) == b'wasm' * 500

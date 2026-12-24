@@ -143,3 +143,18 @@ test('selecting 2-4 professions on /professions shows compare bar and /professio
   expect(seo.pages['/professions/compare']).toBeUndefined()
   window.history.replaceState({}, '', '/')
 })
+
+
+test("the country switch shows Russia's market on the same page", async () => {
+  window.history.replaceState({}, '', '/professions/data-analyst')
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 2, period: 'month', groups: [] })
+  await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
+  const russia = [...container.querySelectorAll('button')].find(node => node.textContent === translations.ru.shell.marketPage.countries.RU)
+  await act(async () => russia.click())
+  expect(window.location.search).toBe('?country=ru')
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, expect.objectContaining({ country: 'RU' }))
+  expect(api.getMarketSalaries).toHaveBeenLastCalledWith('Data Analyst', 'RU')
+  expect(container.textContent).not.toContain('Казахстане')
+  window.history.replaceState({}, '', '/')
+})

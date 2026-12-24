@@ -7,7 +7,8 @@ import { translations } from '../i18n'
 import { clearLLMSettings, getLLMSettings, saveLLMSettings } from '../utils/llmSettings'
 import * as api from '../utils/api'
 import * as usage from '../utils/usage'
-import Results, { brokenLinkDetail, getCourseProviderUrl } from './Results'
+import Results from './Results'
+import { brokenLinkDetail, getCourseProviderUrl } from '../utils/courses'
 import * as auth from '../context/AuthContext'
 import { portfolioProject } from '../data/portfolioProjects'
 import { formatDay } from '../components/MarketChart'
@@ -313,7 +314,8 @@ describe('editorial results navigation and Best Match', () => {
     expect(note).not.toBeNull()
     expect(note.textContent).toBe(translations[lang].shell.scoring.legacyNote)
     expect(container.textContent).not.toContain('0.123456')
-    expect(container.querySelector('[data-rank-index]').textContent).toContain(lang === 'en' ? '95.0' : '95,0')
+    expect(container.querySelector('[data-rank-index] strong').textContent).toBe('1')
+    expect(container.querySelector('.formulaIndex').textContent).toContain(lang === 'en' ? '95.0' : '95,0')
   })
 
   test('profile summary shows entered skills without GPA or TF-IDF weights', async () => {
@@ -324,6 +326,17 @@ describe('editorial results navigation and Best Match', () => {
     expect(aside.textContent).not.toContain('GPA')
     expect(aside.textContent).toContain(translations.en.shell.editSkills)
     expect(aside.querySelector('.evaluationInputs')).toBeNull()
+  })
+
+  test('skills the server does not know are named, and with none known the ranking is said to be about demand', async () => {
+    const show = extra => act(async () => root.render(<AppProvider><Results key={JSON.stringify(extra)} results={{ ...result, ...extra }} /></AppProvider>))
+    await show({ _formData: { skills: ['sql', 'asdkjhasd'] }, unrecognized_skills: ['asdkjhasd'] })
+    expect(container.textContent).toContain(translations.en.review.unrecognized('asdkjhasd'))
+    expect(container.textContent).not.toContain(translations.en.shell.demandEyebrow(2))
+    await show({ _formData: { skills: ['asdkjhasd'] }, unrecognized_skills: ['asdkjhasd'] })
+    expect(container.textContent).toContain(translations.en.review.unrecognizedAll('asdkjhasd'))
+    expect(container.textContent).toContain(translations.en.shell.demandEyebrow(2))
+    expect(container.textContent).not.toContain(translations.en.results.initialChat('Data Analyst'))
   })
 
   test('Best Match limits alternatives to three while All Professions keeps every career without another comparison', async () => {
@@ -542,8 +555,9 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('.bestName').textContent).toBe(names[1])
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
-    expect(container.querySelector('[data-rank-index]').textContent).toContain('56.0 / 100')
+    expect(container.querySelector('[data-rank-index] strong').textContent).toBe('2')
     await act(async () => container.querySelector('.formulaTrigger').click())
+    expect(container.querySelector('.formulaIndex').textContent).toContain('56.0 / 100')
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)
     await act(async () => container.querySelector('.formulaClose').click())
     expect(container.querySelector('.bestName').parentElement.textContent).toContain('2 of the 3')
@@ -732,9 +746,21 @@ describe('editorial Learning Roadmap', () => {
     expect(closer.textContent).toContain('not a verified skill level')
   })
 
+  // The list is light: a card's full result comes from its own address.
+  const serveHistory = () => {
+    const send = api.getRecommendationHistory.getMockImplementation()
+    const full = {}
+    api.getRecommendationHistory.mockImplementation(async () => {
+      const { items } = await send()
+      for (const item of items) full[item.results.session_id] = item.results
+      return { items: items.map(({ results: { session_id, top_profession, final_scores, _formData }, ...item }) => ({ ...item, results: { session_id, top_profession, final_scores, _formData } })) }
+    })
+    api.getRecommendationState.mockImplementation(async id => full[id] ? { results: full[id], progress: {} } : { progress: {} })
+  }
+
   test('signed-in user sees skill and vacancy diff compared with the previous history entry', async () => {
     jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
-    api.getRecommendationHistory.mockResolvedValueOnce({
+    api.getRecommendationHistory.mockResolvedValue({
       items: [{
         id: 'older-session',
         createdAt: '2026-11-20T10:00:00Z',
@@ -758,6 +784,7 @@ describe('editorial Learning Roadmap', () => {
         progress: {},
       }],
     })
+    serveHistory()
     const currentWithVacancies = {
       ...result,
       session_id: 'current-session',
@@ -790,13 +817,13 @@ describe('editorial Learning Roadmap', () => {
         roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python', 'sql', 'r'] }, gap: { programming: ['python', 'sql', 'r'] }, roadmap_with_courses: {} } } } })
     const current = { ...result, session_id: 'current-same-day', demand_scores: { ...result.demand_scores, 'Data Analyst': { market_share: 0.14, vacancies: 55 } },
       roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python', 'sql', 'r'] }, gap: { programming: ['r'] }, roadmap_with_courses: roadmap } } }
-    api.getRecommendationHistory.mockResolvedValueOnce({ items: [older(new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())] })
+    api.getRecommendationHistory.mockResolvedValue({ items: [older(new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())] }); serveHistory()
     await render(current)
     await click(container.querySelector('#results-tab-best'))
     expect(container.querySelector('[data-previous-visit]')).toBeNull()
 
     act(() => root.unmount()); root = createRoot(container)
-    api.getRecommendationHistory.mockResolvedValueOnce({ items: [older('2026-11-20T10:00:00Z')] })
+    api.getRecommendationHistory.mockResolvedValue({ items: [older('2026-11-20T10:00:00Z')] }); serveHistory()
     await render({ ...current, session_id: 'current-later' })
     await click(container.querySelector('#results-tab-best'))
     expect(container.querySelector('#previous-visit-title').textContent).toContain('November 20')
@@ -1047,9 +1074,17 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 2')
     expect(checkbox('Docker').checked).toBe(true)
     expect(container.querySelectorAll('.courseFilterGrid select')[1].value).toBe('paid')
+    api.saveRoadmapProgress.mockClear(); api.saveCourseFilterPreferences.mockClear()
     await settleWrites()
-    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('restored-roadmap', expect.objectContaining({ doneSkills: ['cloud::docker', 'programming::python'], selectedProfession: 'Cloud Engineer' }))
-    expect(api.saveCourseFilterPreferences).toHaveBeenLastCalledWith('restored-roadmap', { certificate: 'all', price: 'paid', language: 'all', platform: 'all', level: 'all' })
+    // Opening a result writes nothing back; the first change sends the restored state with it.
+    expect(api.saveRoadmapProgress).not.toHaveBeenCalled()
+    expect(api.saveCourseFilterPreferences).not.toHaveBeenCalled()
+    await act(async () => Simulate.change(checkbox('Kubernetes'), { target: { checked: true } }))
+    await act(async () => Simulate.change(container.querySelectorAll('.courseFilterGrid select')[1], { target: { value: 'free' } }))
+    await settleWrites()
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('restored-roadmap', expect.objectContaining({ doneSkills: ['cloud::docker', 'programming::python', 'cloud::kubernetes'], selectedProfession: 'Cloud Engineer' }))
+    expect(api.saveCourseFilterPreferences).toHaveBeenLastCalledWith('restored-roadmap', { certificate: 'all', price: 'free', language: 'all', platform: 'all', level: 'all' })
+    await act(async () => Simulate.change(checkbox('Kubernetes'), { target: { checked: false } }))
     await click(container.querySelector('#results-tab-best'))
     await click(container.querySelector('.alternativeGrid button'))
     await openRoadmap()
@@ -1131,8 +1166,11 @@ describe('editorial History and Feedback', () => {
     jest.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'test-owner' } })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
-    api.getRecommendationHistory.mockResolvedValue({ items: [{ ...previous, id: 'current-record', results: result, selectedProfession: 'Data Analyst' }, previous] })
     api.clearRecommendationHistory.mockResolvedValue({}); api.submitFeedback.mockResolvedValue({ submitted: true })
+    // What a card shows and no more, like the server; opening one loads the rest.
+    const light = ({ session_id, top_profession, final_scores, _formData }) => ({ session_id, top_profession, final_scores, _formData })
+    api.getRecommendationHistory.mockResolvedValue({ items: [{ ...previous, id: 'current-record', results: light(result), selectedProfession: 'Data Analyst' }, { ...previous, results: light(previous.results) }] })
+    api.getRecommendationState.mockImplementation(async id => id === 'previous-history' ? { results: previous.results, progress: {} } : { progress: {} })
     onHistorySelect = jest.fn(); container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
     await act(async () => root.render(<AppProvider><Results results={result} onHistorySelect={onHistorySelect} /></AppProvider>))
     await openHistory()
@@ -1152,6 +1190,14 @@ describe('editorial History and Feedback', () => {
     expect(onHistorySelect).toHaveBeenCalledWith(expect.objectContaining({ session_id: 'previous-history' }))
     expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('.bestName').textContent).toBe('Cloud Engineer')
+  })
+
+  test('an analysis that cannot be loaded leaves the current one on the screen and says so', async () => {
+    api.getRecommendationState.mockRejectedValue(new Error('offline'))
+    await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))
+    expect(onHistorySelect).not.toHaveBeenCalled()
+    expect(container.querySelector('#results-tab-history').getAttribute('aria-selected')).toBe('true')
+    expect(container.textContent).toContain(translations.en.beta.saveError)
   })
 
   test('viewing an alternative preserves the calculation winner in History', async () => {

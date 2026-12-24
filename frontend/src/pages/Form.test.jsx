@@ -4,7 +4,7 @@ import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import Form, { completeSkill } from './Form'
+import Form, { completeSkill, skillsInText } from './Form'
 
 jest.mock('../utils/api')
 
@@ -47,4 +47,33 @@ test('choosing a target profession offers the skills its vacancies ask for most'
   expect(container.textContent).toContain('+ SQL')
   await act(async () => addAll.click())
   expect(chips()).toEqual(['SQL', 'Power BI'])
+})
+
+test.each([[400, 'unreadable'], [503, 'failed']])('a resume the server answers %s to is explained and adds no skills', async (status, key) => {
+  api.parseResume.mockRejectedValue(Object.assign(new Error('API error'), { status }))
+  await render()
+  const file = new File(['%PDF python sql'], 'resume.pdf', { type: 'application/pdf' })
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [file] } }))
+  expect(container.textContent).toContain(translations.en.form.resume[key])
+  expect(chips()).toEqual([])
+})
+
+test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
+  expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
+  expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])
+})
+
+
+test.each([['питон', 'Python'], ['ML', 'Machine learning'], ['k8s', 'Kubernetes'], ['эксель', 'Excel'], ['c', 'c'], ['R', 'R'], ['ruby', 'ruby'], ['SQ', 'SQ']])(
+  'a typed %s becomes %s', (typed, skill) => {
+    expect(completeSkill(typed, ['Python', 'CSS', 'R', 'React', 'Ruby on Rails', 'SQL', 'SQLAlchemy'])).toBe(skill)
+  })
+
+test('the skill still in the field is sent with the profile', async () => {
+  const onSubmit = jest.fn()
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))
+  await type('Python')
+  await act(async () => Simulate.change(container.querySelector('input[role="combobox"]'), { target: { value: 'эксель' } }))
+  await act(async () => Simulate.submit(container.querySelector('form')))
+  expect(onSubmit.mock.calls[0][0].skills).toEqual(['Python', 'Excel'])
 })

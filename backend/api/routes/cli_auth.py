@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 
-from api.auth import require_user
+from api.auth import require_user, require_web_user
 from application import cli_auth
 from core.logging import log_failure
 from core.settings import get_settings
@@ -32,11 +32,6 @@ class CliAuthCodeRequest(BaseModel):
 def _unavailable(error: Exception) -> HTTPException:
     log_failure('CLI auth', error)
     return HTTPException(503, 'CLI authentication is unavailable right now.')
-
-
-def _require_web_session(request: Request) -> None:
-    if getattr(request.state, 'auth_method', None) == 'cli':
-        raise HTTPException(403, 'Approve or deny CLI devices from the web interface.')
 
 
 @router.get('/cli', include_in_schema=False)
@@ -84,9 +79,8 @@ def cli_auth_code_info(user_code: str, user=Depends(require_user)):
 
 
 @router.post('/cli/auth/approve')
-def cli_auth_approve(payload: CliAuthCodeRequest, request: Request, user=Depends(require_user)):
+def cli_auth_approve(payload: CliAuthCodeRequest, user=Depends(require_web_user)):
     """Confirm a pending CLI device code for the currently signed-in web user."""
-    _require_web_session(request)
     try:
         outcome = cli_auth.approve_device_code(payload.user_code, user['id'])
     except (SQLAlchemyError, RuntimeError) as error:
@@ -101,9 +95,8 @@ def cli_auth_approve(payload: CliAuthCodeRequest, request: Request, user=Depends
 
 
 @router.post('/cli/auth/deny')
-def cli_auth_deny(payload: CliAuthCodeRequest, request: Request, user=Depends(require_user)):
+def cli_auth_deny(payload: CliAuthCodeRequest, user=Depends(require_web_user)):
     """Decline a pending CLI device code."""
-    _require_web_session(request)
     try:
         outcome = cli_auth.deny_device_code(payload.user_code)
     except (SQLAlchemyError, RuntimeError) as error:
@@ -127,8 +120,8 @@ def list_cli_tokens(user=Depends(require_user)):
 
 
 @router.delete('/cli/auth/tokens/{token_id}')
-def revoke_cli_token(token_id: str, user=Depends(require_user)):
-    """Disconnect a specific CLI device."""
+def revoke_cli_token(token_id: str, user=Depends(require_web_user)):
+    """Disconnect a specific CLI device. The CLI itself signs out with /cli/auth/logout."""
     try:
         revoked = cli_auth.revoke_token(token_id, user['id'])
     except (SQLAlchemyError, RuntimeError) as error:

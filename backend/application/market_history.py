@@ -28,6 +28,7 @@ from ingestion.history import TOTAL
 log = logging.getLogger(__name__)
 
 SKILLS_TOP = 15
+MISSING_DAYS_SHARE = 0.1  # of a period: a night without a collection must not switch the change over a month off
 SKILL_MIN_SHARE = 0.02  # skills in fewer open vacancies than this are left out of the skill table
 CACHE_SECONDS = 1800
 MAX_CACHE_ENTRIES = 128
@@ -240,6 +241,13 @@ def comparable_day(series: list[dict], sources_since: dict[str, date]) -> date:
         if days[0] < joined <= days[-1]:
             base = max(base, joined)
     return min((day for day in days if day >= base), default=days[-1])
+
+
+def enough_history(comparable_days: int, days: int) -> bool:
+    """Whether `comparable_days` counted days can carry a change over `days`. A tenth of them, and at least one, may
+    be missing: a failed collection is restored later as reconstructed, and until the morning's collection the
+    window ends yesterday. The change itself is always measured from `comparable_day`, never across a break."""
+    return comparable_days >= days - max(1, int(days * MISSING_DAYS_SHARE))
 
 
 def _professions(professions: dict[str, dict[date, int]], days: list[date], base: date) -> list[dict]:

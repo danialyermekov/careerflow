@@ -5,6 +5,7 @@ import { ButtonSpinner } from '../components/Skeleton'
 import styles from './Form.module.css'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { CANONICAL_SKILLS } from '../data/skills'
+import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES } from '../data/professionPages'
 import { skillLabel } from '../components/VacancyMatches'
 import { useMarket } from '../utils/useMarketData'
@@ -12,42 +13,85 @@ import { useMarket } from '../utils/useMarketData'
 const QUICK_SKILLS = ['Python', 'SQL', 'React', 'Git', 'PostgreSQL']
 const PROFESSION_SKILLS_SHOWN = 10
 
-// Every skill the vacancy collector recognises, then common tools it folds into them (Pandas, Keras...).
+// Every skill the vacancy collector recognises, then common tools it folds into them (MySQL, Keras...). A skill it does
+// not know is no suggestion: nothing could match it (backend/tests/test_skill_suggestions.py).
 const EXTRA_SUGGESTIONS = [
   'Python', 'Java', 'JavaScript', 'TypeScript', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'Swift',
   'SQL', 'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Elasticsearch',
   'TensorFlow', 'PyTorch', 'Keras', 'scikit-learn', 'XGBoost', 'LightGBM', 'CatBoost',
-  'Pandas', 'NumPy', 'Matplotlib', 'Seaborn',
-  'Cloud Computing', 'AWS', 'GCP', 'Azure', 'Docker', 'Kubernetes', 'Terraform',
-  'DevOps', 'CI/CD', 'Git', 'Linux', 'Bash', 'Networking', 'Cybersecurity',
-  'Web Development', 'React', 'Vue', 'Angular', 'FastAPI', 'Django', 'Flask', 'Node.js',
+  'Pandas', 'NumPy',
+  'AWS', 'GCP', 'Azure', 'Docker', 'Kubernetes', 'Terraform',
+  'CI/CD', 'Git', 'Linux', 'Bash', 'Networking',
+  'React', 'Vue', 'Angular', 'FastAPI', 'Django', 'Flask', 'Node.js',
   'Spark', 'Hadoop', 'Kafka', 'Airflow', 'dbt', 'Tableau', 'Power BI', 'Excel',
-  'R', 'MATLAB', 'Scala', 'Julia',
-  'API Design', 'REST', 'GraphQL', 'Microservices', 'System Design', 'Agile', 'Scrum',
+  'R', 'Scala',
+  'REST', 'GraphQL', 'Microservices', 'Agile', 'Scrum',
 ]
 const SKILL_SUGGESTIONS = [...new Map([...CANONICAL_SKILLS.map(skillLabel), ...EXTRA_SUGGESTIONS]
   .map(skill => [skill.toLowerCase(), skill])).values()]
 
-// Enter on a half-typed word takes the suggestion it starts ("Statist" -> "Statistics"); a word that is no
-// suggestion's start stays as typed, so skills outside the list can still be added.
+// What Enter adds for a typed word: the skill it is another name for ("ML", "питон"), the suggestion it is an unfinished
+// spelling of ("Statist" -> "Statistics"), or the word itself. A finished word is never replaced by a longer skill
+// ("Test" is not "Test automation"), nor is one that two suggestions continue.
 export const completeSkill = (typed, suggestions) => {
-  const text = typed.trim().toLowerCase()
-  if (!text || suggestions.some(skill => skill.toLowerCase() === text)) return typed
-  return suggestions.find(skill => skill.toLowerCase().startsWith(text)) || typed
+  const text = typed.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (SYNONYMS[text]) return SYNONYMS[text]
+  const exact = suggestions.find(skill => skill.toLowerCase() === text)
+  if (exact) return exact
+  if (text.length < 4) return typed
+  const starts = suggestions.filter(skill => skill.toLowerCase().startsWith(text))
+  return starts.length === 1 && /[\p{L}\d]/u.test(starts[0][text.length]) ? starts[0] : typed
 }
 
-const ROLE_PATTERNS = [
-  'Data Scientist',
-  'Data Analyst',
-  'Data Engineer',
-  'Business Analyst',
-  'Machine Learning Engineer',
-  'Software Engineer',
-  'Cloud Engineer',
-  'Frontend Developer',
-  'Backend Developer',
-  'Full Stack Developer',
+// For a plain-text resume when the server does not answer. The server's parser knows more skills and formats.
+// No lookbehind here: Safari before 16.4 cannot parse it, and the whole bundle would fail to load.
+const FALLBACK_RULES = [
+  ['Python', /\bpython\b/i],
+  ['JavaScript', /\bjavascript\b|(?:^|[^.\w])js\b/i],
+  ['TypeScript', /\btypescript\b|(?:^|[^.\w])ts\b/i],
+  ['Java', /\bjava\b/i],
+  ['C++', /(?:^|[^\w+])c\+\+(?![\w+])|\bcpp\b/i],
+  ['C#', /(?:^|[^\w#])c#(?![\w#])|\bcsharp\b/i],
+  ['Go', /\bgolang\b|\bgo\s+(developer|engineer|language|programming)\b/i],
+  ['R', /\br\s+(programming|language)\b|\brstudio\b|\btidyverse\b|\bggplot2\b|\bdplyr\b/i],
+  ['SQL', /\bsql\b/i],
+  ['PostgreSQL', /\bpostgres(?:ql)?\b/i],
+  ['MongoDB', /\bmongo(?:db)?\b/i],
+  ['Machine learning', /\bmachine\s+learning\b|\bml\b/i],
+  ['Pandas', /\bpandas\b/i],
+  ['NumPy', /\bnumpy\b/i],
+  ['scikit-learn', /\bscikit[-\s]?learn\b|\bsklearn\b/i],
+  ['TensorFlow', /\btensorflow\b/i],
+  ['PyTorch', /\bpytorch\b/i],
+  ['React', /\breact(?:\.js|js)?\b(?!\s+native)/i],
+  ['FastAPI', /\bfastapi\b/i],
+  ['Django', /\bdjango\b/i],
+  ['Flask', /\bflask\b/i],
+  ['Docker', /\bdocker\b/i],
+  ['Kubernetes', /\bkubernetes\b|\bk8s\b/i],
+  ['AWS', /\baws\b|\bamazon\s+web\s+services\b/i],
+  ['Azure', /\bazure\b/i],
+  ['GCP', /\bgcp\b|\bgoogle\s+cloud\b/i],
+  ['CI/CD', /\bci\s*\/\s*cd\b/i],
+  ['Git', /\bgit(?:hub|lab)?\b/i],
+  ['Linux', /\blinux\b/i],
+  ['Tableau', /\btableau\b/i],
+  ['Power BI', /\bpower\s*bi\b/i],
+  ['Excel', /\bexcel\b/i],
+  ['Airflow', /\bairflow\b/i],
+  ['Spark', /\bspark\b|\bpyspark\b/i],
+  ['Kafka', /\bkafka\b/i],
+  ['REST API', /\brest(?:ful)?\s+apis?\b|\brestful\b/i],
+  ['GraphQL', /\bgraphql\b/i],
 ]
+export const skillsInText = text => FALLBACK_RULES.filter(([, rule]) => rule.test(text)).map(([skill]) => skill)
+const readText = file => new Promise(resolve => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result || ''))
+  reader.onerror = () => resolve('')
+  reader.readAsText(file)
+})
+const isTextFile = file => file.type === 'text/plain' || /\.txt$/i.test(file.name || '')
 
 const DEFAULT = { skills: [] }
 
@@ -105,6 +149,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     inputRef.current?.focus()
   }
 
+  const addTyped = () => addSkill(completeSkill(skillInput, SKILL_SUGGESTIONS))
+
   const mergeSkills = (skills) => {
     const current = new Set(form.skills.map(x => x.toLowerCase()))
     const next = [...form.skills]
@@ -119,6 +165,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   }
 
   const removeSkill = (s) => set('skills', form.skills.filter(x => x !== s))
+  // The button goes away with its skill, so the focus returns to the field.
+  const removeTag = s => { removeSkill(s); inputRef.current?.focus() }
 
   const handleSkillKey = (e) => {
     if (acVisible && acFiltered.length > 0) {
@@ -146,7 +194,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     if (['Enter', ',', 'Tab'].includes(e.key)) {
       if (e.key === 'Tab' && !skillInput.trim()) return
       e.preventDefault()
-      if (skillInput.trim()) addSkill(e.key === 'Enter' ? completeSkill(skillInput, acFiltered) : skillInput)
+      if (skillInput.trim()) addTyped()
     }
     if (e.key === 'Backspace' && !skillInput && form.skills.length) {
       set('skills', form.skills.slice(0, -1))
@@ -159,70 +207,28 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     setAcIndex(-1)
   }
 
-  const validate = () => {
+  const validate = skills => {
     const e = {}
-    if (!form.skills.length) e.skills = t.errors.skills
+    if (!skills.length) e.skills = t.errors.skills
     setErrors(e)
     return !Object.keys(e).length
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!validate()) {
+    // A skill still in the field counts: people type the last one and press the button at once.
+    const typed = skillInput.trim() ? completeSkill(skillInput, SKILL_SUGGESTIONS).trim() : ''
+    const skills = !typed || form.skills.some(skill => skill.toLowerCase() === typed.toLowerCase()) ? form.skills : [...form.skills, typed]
+    if (typed) {
+      set('skills', skills)
+      setSkillInput('')
+      setAcVisible(false)
+    }
+    if (!validate(skills)) {
       inputRef.current?.focus()
       return
     }
-    onSubmit({ skills: form.skills, lang }, isDemo)
-  }
-
-  const parseResumeText = (text) => {
-    const normalized = text.replace(/\s+/g, ' ')
-    const safeRules = [
-      ['Python', /\bpython\b/i],
-      ['JavaScript', /\bjavascript\b|\bjs\b/i],
-      ['TypeScript', /\btypescript\b|\bts\b/i],
-      ['Java', /\bjava\b/i],
-      ['C++', /\bc\+\+\b|\bcpp\b/i],
-      ['C#', /\bc#\b|\bcsharp\b/i],
-      ['Go', /\bgolang\b|\bgo\s+(developer|engineer|language|programming)\b/i],
-      ['R', /\br\s+(programming|language)\b|\brstudio\b|\btidyverse\b|\bggplot2\b|\bdplyr\b/i],
-      ['SQL', /\bsql\b/i],
-      ['PostgreSQL', /\bpostgresql\b|\bpostgres\b/i],
-      ['MySQL', /\bmysql\b/i],
-      ['MongoDB', /\bmongodb\b|\bmongo\b/i],
-      ['Machine Learning', /\bmachine\s+learning\b|\bml\b/i],
-      ['Data Analysis', /\bdata\s+analysis\b|\banalytics\b/i],
-      ['Pandas', /\bpandas\b/i],
-      ['NumPy', /\bnumpy\b/i],
-      ['scikit-learn', /\bscikit[-\s]?learn\b|\bsklearn\b/i],
-      ['TensorFlow', /\btensorflow\b/i],
-      ['PyTorch', /\bpytorch\b/i],
-      ['React', /\breact(?:\.js|js)?\b/i],
-      ['FastAPI', /\bfastapi\b/i],
-      ['Django', /\bdjango\b/i],
-      ['Flask', /\bflask\b/i],
-      ['Docker', /\bdocker\b/i],
-      ['Kubernetes', /\bkubernetes\b|\bk8s\b/i],
-      ['AWS', /\baws\b|\bamazon\s+web\s+services\b/i],
-      ['Azure', /\bazure\b/i],
-      ['GCP', /\bgcp\b|\bgoogle\s+cloud\b/i],
-      ['DevOps', /\bdevops\b|\bci\/cd\b|\bci\s*cd\b/i],
-      ['Git', /\bgit\b|\bgithub\b|\bgitlab\b/i],
-      ['Linux', /\blinux\b/i],
-      ['Networking', /\bnetworking\b|\btcp\/ip\b/i],
-      ['Cybersecurity', /\bcybersecurity\b|\binformation\s+security\b/i],
-      ['Tableau', /\btableau\b/i],
-      ['Power BI', /\bpower\s*bi\b/i],
-      ['Excel', /\bexcel\b/i],
-      ['Airflow', /\bairflow\b/i],
-      ['Spark', /\bspark\b|\bpyspark\b/i],
-      ['Kafka', /\bkafka\b/i],
-      ['REST', /\brest(?:ful)?\b/i],
-      ['GraphQL', /\bgraphql\b/i],
-    ]
-    const detectedSkills = safeRules.filter(([, regex]) => regex.test(normalized)).map(([skill]) => skill)
-    const detectedRole = ROLE_PATTERNS.find(role => new RegExp(role.replace(/\s+/g, '\\s+'), 'i').test(normalized)) || ''
-    return { detectedSkills, detectedRole }
+    onSubmit({ skills, lang }, isDemo)
   }
 
   const handleResumeUpload = async (file) => {
@@ -237,20 +243,15 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       if (detectedSkills.length) mergeSkills(detectedSkills)
       if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
     } catch (error) {
-      const reader = new FileReader()
-      reader.onload = () => {
-        const text = String(reader.result || '')
-        const { detectedSkills, detectedRole } = parseResumeText(text)
-        setParsedResume({ skills: detectedSkills, role: detectedRole, fileName: file.name })
-        if (detectedSkills.length) mergeSkills(detectedSkills)
-        if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
-      }
-      reader.onerror = () => setResumeNotice(t.form.resume.unsupported)
-      reader.onloadend = () => setResumeLoading(false)
-      reader.readAsText(file)
-      return
+      const refused = error.status === 400 || error.status === 413
+      const detectedSkills = !refused && isTextFile(file) ? skillsInText(await readText(file)) : []
+      setParsedResume({ skills: detectedSkills, role: '', fileName: detectedSkills.length ? file.name : '' })
+      if (detectedSkills.length) mergeSkills(detectedSkills)
+      else setResumeNotice(refused ? t.form.resume.unreadable : t.form.resume.failed)
+    } finally {
+      setResumeLoading(false)
+      if (resumeRef.current) resumeRef.current.value = '' // so the same file can be chosen again
     }
-    setResumeLoading(false)
   }
 
   const clearParsedResume = () => {
@@ -288,7 +289,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
             {/* ── Custom Skills with Autocomplete ── */}
             <div className={styles.section}>
-              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.skills.label}</h2><span className={styles.badge}>{form.skills.length} {t.form.selected}</span></div>
+              <div className={styles.sectionHeader}><h2 className={styles.sectionLabel}>{t.form.skills.label}</h2><span className={styles.badge} role="status">{form.skills.length} {t.form.selected}</span></div>
               <p className={styles.hint}>{t.form.skillsDescription}</p>
               <div className={styles.tagsInputWrap} ref={acRef}>
                 <div
@@ -310,7 +311,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     placeholder={form.skills.length ? '' : t.form.skills.placeholder}
                     autoComplete="off"
                   />
-                  <button type="button" className={styles.addButton} onClick={() => addSkill(skillInput)}>{t.form.addSkill}</button>
+                  <button type="button" className={styles.addButton} onClick={addTyped}>{t.form.addSkill}</button>
                 </div>
 
                 {/* Autocomplete dropdown */}
@@ -337,7 +338,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
               <div className={styles.tags}>
                 {form.skills.map(s => <span key={s} className={styles.tag}>{s}
-                  <button type="button" className={styles.tagX} onClick={() => removeSkill(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
+                  <button type="button" className={styles.tagX} onClick={() => removeTag(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                   </button>
                 </span>)}
@@ -363,6 +364,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={already} aria-label={s}
                       className={`${styles.skillQuickBtn} ${already ? styles.skillQuickBtnAdded : ''}`}
                       onClick={() => already ? removeSkill(form.skills.find(x => x.toLowerCase() === s.toLowerCase())) : addSkill(s)}
                     >
@@ -377,7 +379,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
               <h2 className={styles.sectionLabel}>{t.form.resume.label}</h2>
               <p className={styles.hint}>{t.form.resume.hint}</p>
               <input ref={resumeRef} className={styles.resumeInput} type="file" aria-label={t.form.resume.upload}
-                accept=".pdf,.txt,.doc,.docx,text/plain,application/pdf" onChange={e => handleResumeUpload(e.target.files?.[0])} />
+                accept=".pdf,.txt,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e => handleResumeUpload(e.target.files?.[0])} />
               <button type="button" className={styles.resumeUploadBtn} disabled={resumeLoading} aria-busy={resumeLoading || undefined} onClick={() => resumeRef.current?.click()}>
                 {resumeLoading && <ButtonSpinner />}
                 {resumeLoading ? t.form.submitting : (parsedResume.fileName || t.form.resume.upload)}

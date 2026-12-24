@@ -173,3 +173,15 @@ def test_deleting_account_cascades_cli_tokens(client, web_identities):
     database.delete_application_user(A)
     with database.get_connection() as conn:
         assert conn.scalar(sa.select(sa.func.count()).select_from(cli_auth.cli_tokens)) == 0
+
+
+def test_cli_token_cannot_delete_the_account_or_disconnect_devices(client, web_identities):
+    a_web, _ = web_identities
+    raw_token, token_id = _issue_cli_token(client, a_web)
+    cli_headers = {'Authorization': f'Bearer {raw_token}'}
+    assert client.delete('/account', headers=cli_headers).status_code == 403
+    assert client.delete(f'/cli/auth/tokens/{token_id}', headers=cli_headers).status_code == 403
+    # The account and the device are intact, and the CLI can still sign itself out.
+    assert client.get('/account', headers=cli_headers).status_code == 200
+    assert client.post('/cli/auth/logout', headers=cli_headers).status_code == 200
+    assert client.get('/account', headers=cli_headers).status_code == 401

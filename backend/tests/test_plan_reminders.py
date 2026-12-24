@@ -95,6 +95,18 @@ def test_weekly_plans_come_from_the_latest_analysis_that_asks_for_them(client, i
     assert found['reminded_at'] == MONDAY.isoformat() and found['weekly_hours'] == 3
 
 
+def test_weekly_plan_follows_the_picked_profession_its_order_and_what_is_done():
+    plan = {'databases': {'sql': {}, 'postgresql': {}}, 'libraries': {'pandas': {}}, 'cloud': {'aws': {}}}
+    result = {'top_profession': 'Data Analyst', 'roadmap_with_courses': {'cloud': {'gcp': {}}},
+              'roadmaps_by_profession': {'Data Engineer': {'roadmap_with_courses': plan}}}
+    progress = {'doneSkills': ['libraries::pandas'], 'categoryOrder': ['libraries', 'databases', 'cloud'],
+                'skillOrders': {'databases': ['postgresql', 'sql']}}
+    steps = database._plan_steps(result, 'Data Engineer', progress)
+    assert [(step['skill'], step['is_done']) for step in steps] == [('pandas', True), ('postgresql', False), ('sql', False), ('aws', False)]
+    assert [step['skill'] for step in database._plan_steps(result, 'Data Analyst', {})] == ['gcp']
+    assert database._plan_steps(result, 'QA Engineer', {}) == []
+
+
 def test_a_client_that_omits_plan_settings_keeps_them(client, identities):  # noqa: F811
     a, _ = identities
     session = client.post("/recommend", json=TEST_PROFILE, headers=a).json()['session_id']

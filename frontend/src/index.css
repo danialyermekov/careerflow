@@ -12,17 +12,19 @@
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
   --transition: 0.12s ease;
 
-  /* Typography scale — dense instrument hierarchy */
-  --text-display: clamp(1.875rem, 3.6vw, 2.75rem);
-  --text-h1: clamp(1.375rem, 2.2vw, 1.75rem);
-  --text-h2: 1.125rem;      /* 18px */
-  --text-h3: 0.9375rem;     /* 15px */
-  --text-body: 0.875rem;    /* 14px */
-  --text-ui: 0.8125rem;     /* 13px */
-  --text-caption: 0.75rem;  /* 12px */
-  --text-micro: 0.6875rem;  /* 11px — uppercase technical labels */
-  --text-metric: 1.375rem;  /* 22px */
-  --text-metric-lg: 1.75rem;/* 28px */
+  /* The only sizes on the site, with weights 400, 500 and 600. Nothing is smaller than 12px. Mono is for code, SQL and
+     commands; numbers in columns are set in Inter with tabular-nums, which must not reach plain text: there it
+     stretches hyphens. */
+  --text-display: clamp(2rem, 4vw, 3.125rem);
+  --text-h1: clamp(1.625rem, 2.6vw, 2.125rem);
+  --text-h2: 1.25rem;       /* 20px */
+  --text-h3: 1.0625rem;     /* 17px */
+  --text-body: 0.9375rem;   /* 15px */
+  --text-ui: 0.875rem;      /* 14px */
+  --text-caption: 0.8125rem;/* 13px */
+  --text-micro: 0.75rem;    /* 12px: badges, footnotes, chart axes */
+  --text-metric: 1.5rem;    /* 24px */
+  --text-metric-lg: clamp(2.375rem, 4vw, 2.75rem); /* 38-44px: the one main number of a page */
 
   --leading-tight: 1.15;
   --leading-heading: 1.28;
@@ -79,6 +81,8 @@
   --border-subtle: #EFEFF1;
   --border-control: #D4D4D8;
   --border-hover: #A1A1AA;
+  --border-input: #8A8A93;
+  --border-input-hover: #63636B;
   --border-focus: #52525B;
   --orbit-line: #E4E4E7;
 
@@ -100,6 +104,9 @@
   --data-positive-ink: #15803D;
   --data-positive-fill: rgba(22, 163, 74, 0.10);
   --data-neutral: #A1A1AA;
+  --data-bar: #71717A;
+  --row-hover: #F4F4F5;
+  --chart-grid: #E4E4E7;
   --signal-amber: #D97706;
   --warning: #B45309;
   --warning-text: #B45309;
@@ -127,6 +134,8 @@
   --border-subtle: #1D1D21;
   --border-control: #3F3F46;
   --border-hover: #52525B;
+  --border-input: #6E6E78;
+  --border-input-hover: #A1A1AA;
   --border-focus: #71717A;
   --orbit-line: #27272A;
 
@@ -149,6 +158,9 @@
   --data-positive-ink: #22C55E;
   --data-positive-fill: rgba(22, 163, 74, 0.11);
   --data-neutral: #52525B;
+  --data-bar: #A1A1AA;
+  --row-hover: #18181B;
+  --chart-grid: #2A2A2E;
   --signal-amber: #D97706;
   --warning: #F59E0B;
   --warning-text: #F59E0B;
@@ -181,6 +193,7 @@ html {
   text-rendering: optimizeLegibility;
   background: var(--bg);
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--bar-height) + 8px); /* what Tab reaches does not hide under the bar */
 }
 
 body {
@@ -193,7 +206,6 @@ body {
   color: var(--text);
   line-height: var(--leading-body);
   font-feature-settings: "cv11", "ss01";
-  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -217,13 +229,46 @@ button, input, select, textarea {
   font-family: var(--font-sans);
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
-  font-variant-numeric: tabular-nums;
+}
+
+/* One arrow for every list, in place of the browser's own. */
+select {
+  appearance: none;
+  padding-right: 32px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2384848F' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 11px center !important;
+  text-overflow: ellipsis;
 }
 
 :focus-visible {
   outline: 1.5px solid var(--border-focus);
   outline-offset: 2px;
 }
+
+/* Focused by the page itself, to be read out; there is nothing to press. */
+main:focus-visible, h1[tabindex="-1"]:focus-visible { outline: none; }
+
+/* A field is recognised by its border alone, so it stands out more than the borders of buttons (WCAG 1.4.11: 3 to 1). */
+input, select, textarea {
+  --border-control: var(--border-input);
+  --border-hover: var(--border-input-hover);
+  --border-focus: var(--text);
+}
+
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-size: var(--text-ui);
+  font-weight: 500;
+}
+.skipLink:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 button:active:not(:disabled) {
   opacity: .88;

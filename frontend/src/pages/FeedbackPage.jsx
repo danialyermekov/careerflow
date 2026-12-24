@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import Feedback from '../components/Feedback'
 import { EmptyState, ErrorState } from '../components/DataState'
 import { ButtonSpinner, SkeletonCards } from '../components/Skeleton'
+import { rememberReturn } from '../utils/authReturn'
 import { getPublicFeedback, voteFeedback } from '../utils/api'
 import { formatDate } from '../utils/scoring'
 
@@ -45,7 +46,7 @@ export default function FeedbackPage() {
     } catch { setVoteError(true) }
     finally { setBusy(null) }
   }
-  return <main className="betaPage productPage"><header className="publicHeading">
+  return <main id="main" className="betaPage productPage"><header className="publicHeading">
     <div><h1>{text.feedback}</h1><p>{text.feedbackSubtitle}</p></div>
     <button type="button" className="v3PrimaryBtn" onClick={() => dialog.current.showModal()}>{text.shareFeedback}</button>
   </header>
@@ -75,7 +76,7 @@ export default function FeedbackPage() {
         {item.type === 'feature' && <div className="featureActions"><span className="statusBadge">{text[item.development_status]}</span>
           <span>{item.votes} {text.votes}</span>
           {user ? <button type="button" disabled={busy !== null} aria-pressed={item.voted} onClick={() => vote(item)}>{item.voted ? text.unvote : text.vote}</button> :
-            <a href="/#login" onClick={() => sessionStorage.setItem('careerflow-auth-return', '/feedback')}>{text.voteLogin}</a>}
+            <a href="/#login" onClick={() => rememberReturn('/feedback')}>{text.voteLogin}</a>}
         </div>}
       </article>)}</div>
       {voteError && <p role="alert">{text.voteError}</p>}

@@ -1,6 +1,6 @@
 """Read-only remote MCP server over Streamable HTTP (JSON-RPC 2.0) backed directly by in-process market services.
 
-Exposes the 12 public KZ/RU market tools without login or local state so ChatGPT (Apps & Connectors),
+Exposes the public KZ/RU market tools without login or local state so ChatGPT (Apps & Connectors),
 Claude.ai (Custom Connectors), Cursor, and Claude Code (`--transport http`) connect directly to
 `https://careerflow.live/mcp` with zero loopback HTTP overhead and zero extra runtime dependencies.
 """
@@ -15,10 +15,11 @@ from typing import Any
 from urllib.parse import urlparse
 
 from application.market_analytics import MarketAnalytics
-from application.market_history import MarketHistory, segment
+from application.market_history import MarketHistory, enough_history, segment
 from application.market_vacancies import MarketVacancies
-from application.profession_pages import MIN_SAMPLE, PROFESSIONS_BY_SLUG, salary_summary
-from application.vacancy_matches import canonical_skills
+from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
+from application.profession_pages import MIN_SAMPLE, salary_summary
+from application.vacancy_matches import canonical_skills, unrecognized_skills
 from domain.postings import (
     MARKETS as MARKET_CODES,
     VACANCY_LEVELS,
@@ -27,24 +28,25 @@ from domain.postings import (
     eligibility,
     eligibility_values,
     is_junior,
+    is_junior_or_early,
     is_lead,
     is_middle,
     is_senior,
     normalize_city,
 )
 from ingestion.analytics import BREAKDOWN_DIMENSIONS
-from ingestion.classify import PROFESSION_RULES, extract_skills as classify_extract_skills
+from ingestion.classify import extract_skills as classify_extract_skills
 
 SUPPORTED_PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
 DEFAULT_PROTOCOL = '2025-03-26'
 SERVER_INFO = {'name': 'careerflow', 'version': '0.5.3'}
-PROFESSIONS: tuple[str, ...] = tuple(name for name, _ in PROFESSION_RULES)
 VACANCY_SOURCES: tuple[str, ...] = ('hh', 'freehire', 'himalayas', 'remoteok')
 PLACE_VALUES: tuple[str, ...] = ('country', 'remote')
 ALL_ELIGIBILITY: tuple[str, ...] = ('kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed')
 RISING_MIN_PP = 0.01
 RUSSIA_SINCE = date(2026, 12, 20)
 MAX_EXTRACT_TEXT_LEN = 20_000
+MAX_SINCE = timedelta(days=90)
 
 SERVER_INSTRUCTIONS = (
     'Daily-updated IT job-market data for Kazakhstan (KZ, default) and Russia (RU) from careerflow.live. '
@@ -53,55 +55,16 @@ SERVER_INSTRUCTIONS = (
     'Data Analyst (da), Data Scientist (ds), Data Engineer (de), Business Analyst (ba), '
     'Machine Learning Engineer (ml), QA Engineer (qa), Product Manager (pm), Project Manager (proj), '
     'UI/UX Designer (ux), Mobile Developer (mobile), Frontend Developer (fe), Full-stack Developer (fs), '
-    'Backend Developer (be), 1C Developer (1c), DevOps / Cloud Engineer (devops/cloud), '
-    'Cybersecurity Engineer (sec), System Administrator (sysadmin), IT Support / Helpdesk (support), '
+    'Backend Developer (be), 1C Developer (1c), Cloud Engineer (devops/cloud), '
+    'Security Engineer (sec), System Administrator (sysadmin), IT Support Specialist (support), '
     'Solutions Architect (architect), Software Engineer (se). '
     'Skills are normalized server-side (case-insensitive + common synonyms like PyTorch/k8s/Postgres/Power BI); '
     'for a CV or bio, call extract_skills first, then match_skills_to_vacancies -> what_if_skills. '
     'min_salary defaults to KZT for KZ and RUB for RU when no currency symbol/code is provided. '
     'Comparable trend history starts 2026-12-20 (after RU expansion); trend tools return insufficient_history=true '
-    'until at least `days` consecutive comparable days exist (never extrapolate; use smaller days or report current open). '
+    'until comparable days cover the period, with at most a tenth of them missing (never extrapolate; use smaller days or report current open). '
     'Raw vacancy descriptions are never returned (hh.kz/hh.ru terms); use get_vacancy(id) for full extracted skills and url.'
 )
-
-_ALIASES: dict[str, str] = {
-    'da': 'Data Analyst',
-    'ds': 'Data Scientist',
-    'de': 'Data Engineer',
-    'ba': 'Business Analyst',
-    'ml': 'Machine Learning Engineer',
-    'mle': 'Machine Learning Engineer',
-    'qa': 'QA Engineer',
-    'pm': 'Product Manager',
-    'proj': 'Project Manager',
-    'ux': 'UI/UX Designer',
-    'ui': 'UI/UX Designer',
-    'mobile': 'Mobile Developer',
-    'fe': 'Frontend Developer',
-    'frontend': 'Frontend Developer',
-    'fs': 'Full-stack Developer',
-    'fullstack': 'Full-stack Developer',
-    'be': 'Backend Developer',
-    'backend': 'Backend Developer',
-    '1c': '1C Developer',
-    '1с': '1C Developer',
-    'cloud': 'DevOps / Cloud Engineer',
-    'devops': 'DevOps / Cloud Engineer',
-    'sec': 'Cybersecurity Engineer',
-    'security': 'Cybersecurity Engineer',
-    'sysadmin': 'System Administrator',
-    'support': 'IT Support / Helpdesk',
-    'architect': 'Solutions Architect',
-    'se': 'Software Engineer',
-    'swe': 'Software Engineer',
-    'аналитик данных': 'Data Analyst',
-    'дата саентист': 'Data Scientist',
-    'дата инженер': 'Data Engineer',
-    'бизнес аналитик': 'Business Analyst',
-    'тестировщик': 'QA Engineer',
-    'бэкенд': 'Backend Developer',
-    'фронтенд': 'Frontend Developer',
-}
 
 _SOURCE_LABELS = {'freehire': 'freehire.me', 'himalayas': 'Himalayas', 'remoteok': 'Remote OK'}
 _SINCE_RE = re.compile(r'^\s*(\d+)\s*([hdw])\s*$', re.IGNORECASE)
@@ -147,21 +110,6 @@ def _resolve_choice(raw: Any, allowed: tuple[str, ...], field: str) -> str | Non
     raise ValueError(f'Invalid {field} "{raw}". Allowed: {", ".join(allowed)}.')
 
 
-def _resolve_profession(raw: Any) -> str | None:
-    if raw is None or not str(raw).strip():
-        return None
-    text = str(raw).strip()
-    low = text.lower()
-    if low in _ALIASES:
-        return _ALIASES[low]
-    if low in PROFESSIONS_BY_SLUG:
-        return PROFESSIONS_BY_SLUG[low]
-    for name in PROFESSIONS:
-        if name.lower() == low:
-            return name
-    raise ValueError(f'Unknown profession "{text}". Valid professions: {", ".join(PROFESSIONS)}.')
-
-
 def _resolve_professions(raw: Any) -> list[str]:
     if raw is None:
         return []
@@ -170,10 +118,16 @@ def _resolve_professions(raw: Any) -> list[str]:
     for chunk in parts:
         for token in str(chunk).replace(';', ',').split(','):
             if token.strip():
-                canon = _resolve_profession(token)
+                canon = resolve_profession(token)
                 if canon and canon not in out:
                     out.append(canon)
     return out
+
+
+def _unrecognized(skills: list[str]) -> dict[str, list[str]]:
+    """The given skills nothing can match, for the answer; {} when every one was recognised."""
+    unknown = unrecognized_skills(skills)
+    return {'unrecognized_skills': unknown} if unknown else {}
 
 
 def _parse_skills_arg(raw: Any) -> list[str]:
@@ -201,8 +155,9 @@ def _parse_since(raw: Any, now: datetime) -> datetime | None:
     unit = m.group(2).lower()
     if amount <= 0:
         raise ValueError('`since` must be positive.')
-    delta = timedelta(hours=amount) if unit == 'h' else timedelta(days=amount * (7 if unit == 'w' else 1))
-    return now - delta
+    hours = amount * {'h': 1, 'd': 24, 'w': 168}[unit]
+    # Nothing older than MAX_SINCE is ever open, so a longer period only means "all of them" (and could overflow).
+    return now - min(timedelta(hours=min(hours, 10**6)), MAX_SINCE)
 
 
 def _parse_min_salary(raw: Any, country: str) -> int | None:
@@ -251,7 +206,7 @@ def _normalize_level(item: dict) -> str | None:
         return 'middle'
     if is_junior(item):
         return 'junior'
-    return None
+    return 'junior-1-3' if is_junior_or_early(item) else None
 
 
 def _format_salary(item: dict) -> str | None:
@@ -340,7 +295,7 @@ def _translate_sources(sources: dict[str, int], country: str) -> dict[str, int]:
     return out
 
 
-# --- Tool catalog (exact 12 public read-only tools matching careerflow-cli/mcp_readonly.py) ---
+# --- Tool catalog: the public read-only tools, the same set as careerflow-cli/mcp_readonly.py ---
 
 def _prop_enum(values: tuple[str, ...], desc: str) -> dict[str, Any]:
     return {'type': 'string', 'enum': list(values), 'description': desc}
@@ -556,7 +511,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'profession_trend',
-        'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Comparable history starts 2026-12-20; returns delta only when comparable_days >= days, else insufficient_history=true (do not extrapolate).',
+        'Daily open-vacancy trend, % change & 7d new for one role (days=7..90). Comparable history starts 2026-12-20; returns delta only when comparable days cover the period, else insufficient_history=true (do not extrapolate).',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90, 'description': 'Window in days (default 30).'},
@@ -568,7 +523,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'skill_trend',
-        'Daily demand share & pp change for skills (days=7..90, optional role). Skills are normalized server-side. Comparable history starts 2026-12-20; returns change_pp only when comparable_days >= days, else insufficient_history=true.',
+        'Daily demand share & pp change for skills (days=7..90, optional role). Skills are normalized server-side. Comparable history starts 2026-12-20; returns change_pp only when comparable days cover the period, else insufficient_history=true.',
         {
             'skills': _SKILLS_ARRAY_PROP,
             'profession': _PROFESSION_PROP,
@@ -579,7 +534,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'rising_skills',
-        'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5). Comparable history starts 2026-12-20; returns lists only when comparable_days >= days, else insufficient_history=true.',
+        'Top rising (>=+1 pp) & falling (<=-1 pp) skills (days=7..90, min_sample=5). Comparable history starts 2026-12-20; returns lists only when comparable days cover the period, else insufficient_history=true.',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 90},
@@ -611,7 +566,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'salary_trend',
-        'Daily monthly-salary quantiles (p25/median/p75, min_sample=5) & salary-transparency share over 7-365d. Comparable history starts 2026-12-20; returns change only when comparable_days >= days.',
+        'Daily monthly-salary quantiles (p25/median/p75, min_sample=5) & salary-transparency share over 7-365d. Comparable history starts 2026-12-20; returns change only when comparable days cover the period.',
         {
             'profession': _PROFESSION_PROP,
             'level': _LEVEL_PROP,
@@ -622,7 +577,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'market_breakdown_trend',
-        'Daily market share trend by level, experience, work_format, eligibility, city, or source (7-365d). Comparable history starts 2026-12-20; returns deltas only when comparable_days >= days.',
+        'Daily market share trend by level, experience, work_format, eligibility, city, or source (7-365d). Comparable history starts 2026-12-20; returns deltas only when comparable days cover the period.',
         {
             'dimension': _DIMENSION_PROP,
             'profession': _PROFESSION_PROP,
@@ -633,7 +588,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'hiring_velocity',
-        'Daily open, new, closed vacancies, net flow, median days open (min_sample=5), and unique hiring companies (7-365d). Comparable history starts 2026-12-20; returns change only when comparable_days >= days.',
+        'Daily open, new, closed vacancies, net flow, median days open (min_sample=5), and unique hiring companies (7-365d). Comparable history starts 2026-12-20; returns change only when comparable days cover the period.',
         {
             'profession': _PROFESSION_PROP,
             'days': {'type': 'integer', 'minimum': 7, 'maximum': 365},
@@ -695,7 +650,7 @@ def execute_tool(
         data = history.get(None, 30)
         open_by_prof = {str(p['profession']): int(p['open']) for p in (data.get('professions') or [])}
         aliases_by_prof: dict[str, list[str]] = {p: [] for p in PROFESSIONS}
-        for alias, canon in _ALIASES.items():
+        for alias, canon in PROFESSION_ALIASES.items():
             if canon in aliases_by_prof and alias.isascii():
                 aliases_by_prof[canon].append(alias)
         updated = data.get('updated')
@@ -771,7 +726,7 @@ def execute_tool(
         return out
 
     if name == 'top_companies':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         place = _resolve_place(args.get('place'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         work_format = _resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
@@ -803,7 +758,7 @@ def execute_tool(
         }
 
     if name == 'market_overview':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         place = _resolve_place(args.get('place'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         data = history.get(prof, 30, place, level)
@@ -889,11 +844,15 @@ def execute_tool(
         }
 
     if name == 'top_skills':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         place = _resolve_place(args.get('place'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         limit = max(1, min(30, int(args.get('limit') or 15)))
         data = history.get(prof, 30, place, level)
+        ranked = data.get('skills') or []
+        if limit > len(ranked):  # the market page's table is cut at 15; the skill history ranks more
+            more = history.skills_history(prof, 30, limit=30, place=place, level=level).get('skills') or []
+            ranked = more if len(more) > len(ranked) else ranked
         updated = data.get('updated')
         return {
             'country': country,
@@ -904,12 +863,12 @@ def execute_tool(
             'open': int((data.get('snapshot') or {}).get('open') or 0),
             'skills': [
                 {'skill': s['skill'], 'open': int(s['open']), 'share_pct': round(float(s['share']) * 100, 1)}
-                for s in (data.get('skills') or [])[:limit]
+                for s in ranked[:limit]
             ],
         }
 
     if name == 'salary_stats':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         if not prof:
             raise ValueError('`profession` is required.')
         place = _resolve_place(args.get('place'))
@@ -1050,11 +1009,12 @@ def execute_tool(
                 'sources': dict(Counter(it['source'] for it in page)),
                 'with_salary': sum(1 for it in page if 'salary' in it),
             },
+            **_unrecognized(skills),
             'items': page,
         }
 
     if name == 'role_brief':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         if not prof:
             raise ValueError('`profession` is required.')
         place = _resolve_place(args.get('place'))
@@ -1095,7 +1055,7 @@ def execute_tool(
         return out
 
     if name == 'get_cities_breakdown':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         source = _resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
         top = max(1, min(30, int(args.get('top') or 15)))
@@ -1175,7 +1135,7 @@ def execute_tool(
                     city_targets.append(pair)
         if len(city_targets) < 2 or len(city_targets) > 6:
             raise ValueError('Pass between 2 and 6 distinct cities to compare (e.g. ["almaty", "astana"] or ["almaty", "moscow"]).')
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
         source = _resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
 
@@ -1235,7 +1195,7 @@ def execute_tool(
         }
 
     if name == 'profession_trend':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         if not prof:
             raise ValueError('`profession` is required.')
         days = max(7, min(90, int(args.get('days') or 30)))
@@ -1269,7 +1229,7 @@ def execute_tool(
         days_counted, comparable_days = _count_comparable(dates, reconstructed, cf_iso)
         open_now = totals[-1] if totals else 0
         open_base = totals[dates.index(cf_iso)] if (cf_iso and cf_iso in dates) else None
-        insufficient = comparable_days < days or open_now < MIN_SAMPLE or open_base is None or open_base < MIN_SAMPLE
+        insufficient = not enough_history(comparable_days, days) or open_now < MIN_SAMPLE or open_base is None or open_base < MIN_SAMPLE
         change_abs = None if insufficient else (open_now - open_base)  # type: ignore[operator]
         change_pct = None if insufficient else round(((open_now - open_base) / open_base) * 100, 1)  # type: ignore[operator]
         recent_real = [pt for pt in hist_series[-7:] if not pt.get('reconstructed')]
@@ -1298,7 +1258,7 @@ def execute_tool(
         skills = _parse_skills_arg(args.get('skills'))
         if not skills:
             raise ValueError('Provide at least one skill (e.g. ["python", "sql"]).')
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         days = max(7, min(90, int(args.get('days') or 30)))
         normalized_filter: list[str] = []
         for raw_skill in skills[:20]:
@@ -1317,7 +1277,7 @@ def execute_tool(
         cf_iso = _effective_compared_from(dates, raw_cf.isoformat() if isinstance(raw_cf, date) else (str(raw_cf) if raw_cf else None))
         days_counted, comparable_days = _count_comparable(dates, reconstructed, cf_iso)
         open_now = totals[-1] if totals else 0
-        insufficient = comparable_days < days or open_now < MIN_SAMPLE
+        insufficient = not enough_history(comparable_days, days) or open_now < MIN_SAMPLE
         returned = list(sh.get('skills') or [])
         returned_low = {str(r['skill']).lower() for r in returned}
         items = []
@@ -1357,7 +1317,7 @@ def execute_tool(
         }
 
     if name == 'rising_skills':
-        prof = _resolve_profession(args.get('profession'))
+        prof = resolve_profession(args.get('profession'))
         days = max(7, min(90, int(args.get('days') or 30)))
         limit = max(1, min(15, int(args.get('limit') or 5)))
         sh = history.skills_history(prof, days=days, limit=20)
@@ -1368,7 +1328,7 @@ def execute_tool(
         cf_iso = _effective_compared_from(dates, raw_cf.isoformat() if isinstance(raw_cf, date) else (str(raw_cf) if raw_cf else None))
         days_counted, comparable_days = _count_comparable(dates, reconstructed, cf_iso)
         open_now = totals[-1] if totals else 0
-        insufficient = comparable_days < days or open_now < MIN_SAMPLE
+        insufficient = not enough_history(comparable_days, days) or open_now < MIN_SAMPLE
         rising: list[dict] = []
         falling: list[dict] = []
         if not insufficient:
@@ -1413,7 +1373,7 @@ def execute_tool(
             raise RuntimeError('Analytics service is not configured.')
         analytics = get_analytics(country)
         if name == 'salary_trend':
-            prof = _resolve_profession(args.get('profession'))
+            prof = resolve_profession(args.get('profession'))
             level = _resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
             raw_cur = args.get('currency')
             cur: str | None = None
@@ -1427,11 +1387,11 @@ def execute_tool(
             dim = _resolve_choice(args.get('dimension'), BREAKDOWN_DIMENSIONS, 'dimension')
             if not dim:
                 raise ValueError(f'`dimension` is required. Allowed: {", ".join(BREAKDOWN_DIMENSIONS)}.')
-            prof = _resolve_profession(args.get('profession'))
+            prof = resolve_profession(args.get('profession'))
             days = max(7, min(365, int(args.get('days') or 30)))
             return analytics.breakdown_history(dimension=dim, profession=prof, days=days)
         if name == 'hiring_velocity':
-            prof = _resolve_profession(args.get('profession'))
+            prof = resolve_profession(args.get('profession'))
             days = max(7, min(365, int(args.get('days') or 30)))
             return analytics.metrics_history(profession=prof, days=days)
         weeks = max(1, min(52, int(args.get('weeks') or 8)))
@@ -1459,20 +1419,20 @@ def execute_tool(
     targets: list[str | None] = list(profs) if profs else [None]
     before = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
     after = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
-    before_urls: set[str] = set()
+    added = canonical_skills(effective_add) - canonical_skills(base_skills)
     after_items: list[dict] = []
     updated = None
 
     for target_prof in targets:
         b = postings.match(
-            base_skills, target_prof, place, level, 0, 50,
+            base_skills, target_prof, place, level, 0, 1,
             city=city, work_format=work_format, eligibility_filter=elig,
             sort='fit', missing_max=missing_max,
         )
         a = postings.match(
-            combined, target_prof, place, level, 0, 50,
+            combined, target_prof, place, level, 0, limit,
             city=city, work_format=work_format, eligibility_filter=elig,
-            sort='fit', missing_max=missing_max,
+            sort='fit', missing_max=missing_max, unlocked_by=added,
         )
         updated = updated or a.get('updated')
         for acc, res in ((before, b), (after, a)):
@@ -1483,12 +1443,10 @@ def execute_tool(
             acc['missing_2_3'] += int(c.get('almost') or 0)
             acc['ready'] += int(c.get('exact') or 0) + int(c.get('one') or 0)
             acc['matched'] += int(res.get('total') or 0)
-        for it in b.get('items') or []:
-            if it.get('url'):
-                before_urls.add(str(it['url']))
         after_items.extend(a.get('items') or [])
 
-    unlocked = [_compact_vacancy(it, country) for it in after_items if str(it.get('url') or '') not in before_urls][:limit]
+    after_items.sort(key=lambda it: (len(it.get('missing_skills') or []), -len(it.get('matched_skills') or [])))
+    unlocked = [_compact_vacancy(it, country) for it in after_items[:limit]]
     return {
         'country': country,
         'updated': updated,
@@ -1496,6 +1454,7 @@ def execute_tool(
         'base_skills': base_skills,
         'added_skills': effective_add,
         'already_have': already_have,
+        **_unrecognized([*base_skills, *effective_add]),
         'missing_max': missing_max,
         'before': before,
         'after': after,

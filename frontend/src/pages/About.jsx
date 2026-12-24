@@ -4,7 +4,7 @@ const technologies = ['Python', 'FastAPI', 'React', 'PostgreSQL', 'Supabase Auth
 export default function About({ onExploreAdvisor }) {
   const { t } = useApp()
   const text = t.product
-  return <main className="betaPage productPage readingPage">
+  return <main id="main" className="betaPage productPage readingPage">
     <header className="publicHeading"><div><h1>{text.about}</h1><p>{text.betaNote}</p></div></header>
     <section className="publicSection"><h2>{text.whatTitle}</h2><p>{text.whatText}</p></section>
     <section className="publicSection"><h2>{text.howTitle}</h2><ol>{text.howSteps.map(step => <li key={step}>{step}</li>)}</ol><p className="publicNote">{text.limitation}</p></section>

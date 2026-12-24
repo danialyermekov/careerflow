@@ -55,6 +55,12 @@ RUN --mount=type=cache,target=/root/.cache/uv UV_CONCURRENT_DOWNLOADS=4 uv sync 
 # Copy built frontend assets from builder stage
 COPY --from=frontend-builder /app/frontend/build /app/frontend/build
 
+# The server only reads its files (plus /tmp), so it needs no rights over them
+RUN useradd --system --uid 10001 --home-dir /tmp --shell /usr/sbin/nologin app
+USER app
+
 EXPOSE 8000
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log"]
+# Connections stay open longer than the 5 seconds uvicorn gives them: a proxy in front that reuses one at the moment
+# it is closed gets a reset instead of an answer.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--no-access-log", "--timeout-keep-alive", "120"]

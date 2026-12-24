@@ -1,54 +1,42 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useMarketSkillsHistory } from '../utils/useMarketData'
+import { shareLimit, spreadLabels } from '../utils/chartScale'
 import { formatDay } from './MarketChart'
+import ShareBar, { ShareScale } from './ShareBar'
 import { skillLabel } from './VacancyMatches'
 import styles from '../pages/MarketPage.module.css'
 import own from './SkillTrendsCard.module.css'
 
 const WIDTH = 360
-const HEIGHT = 128
+const HEIGHT = 200
 const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 const MAX_SELECTED = 5
 const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
-// Fixed accessible palette: each skill keeps the same color regardless of selection order.
-const PALETTE = ['#16A34A', '#38BDF8', '#D97706', '#A78BFA', '#FB7185', '#2DD4BF', '#FACC15', '#60A5FA']
-const FIXED_COLORS = {
-  python: PALETTE[0],
-  sql: PALETTE[1],
-  git: PALETTE[2],
-  docker: PALETTE[3],
-  aws: PALETTE[4],
-  'ci/cd': PALETTE[5],
-  excel: PALETTE[6],
-  'power bi': PALETTE[7],
+// A small change is noise: a skill in 10% of 4,000 vacancies moves by a point from day to day.
+const NOTABLE_POINTS = 2
+const MIN_SPARK_RANGE = 0.05
+
+const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length
+// The first and the last three days together, because a single day is noisy.
+function shareEnds(shares) {
+  const size = Math.max(1, Math.min(3, Math.floor(shares.length / 3)))
+  return [mean(shares.slice(0, size)), mean(shares.slice(-size))]
 }
 
-export function skillColor(skill) {
-  const key = String(skill || '').toLowerCase()
-  if (FIXED_COLORS[key]) return FIXED_COLORS[key]
-  let hash = 0
-  for (let i = 0; i < key.length; i += 1) {
-    hash = ((hash * 31) + key.charCodeAt(i)) >>> 0
-  }
-  return PALETTE[hash % PALETTE.length]
-}
-
-function Sparkline({ shares, skillName, st, onOpen }) {
+// `range` is the height of every line in the column in share points, so a small move looks small.
+function Sparkline({ shares, range, skillName, st, points: pointsText, showChange, onOpen }) {
   if (!Array.isArray(shares) || shares.length < 2) return <span className={styles.muted}>—</span>
-  const min = Math.min(...shares)
-  const max = Math.max(...shares)
-  const span = max - min || 0.01
+  const middle = (Math.min(...shares) + Math.max(...shares)) / 2
   const points = shares.map((val, idx) => {
     const x = 2 + (idx * 60) / (shares.length - 1)
-    const y = 18 - ((val - min) / span) * 14
+    const y = 10 - ((val - middle) / range) * 14
     return `${x.toFixed(1)},${y.toFixed(1)}`
   }).join(' ')
-  const startPct = Math.round(shares[0] * 100)
-  const endPct = Math.round(shares[shares.length - 1] * 100)
+  const [startPct, endPct] = shareEnds(shares).map(value => Math.round(value * 100))
   const delta = endPct - startPct
-  const lineClass = delta > 0 ? own.sparkLine : delta < 0 ? `${own.sparkLine} ${own.sparkLineDown}` : `${own.sparkLine} ${own.sparkLineFlat}`
+  const trend = Math.abs(delta) < NOTABLE_POINTS ? undefined : delta > 0 ? 'up' : 'down'
   const summary = st.sparklineSummary(startPct, endPct)
 
   return (
@@ -59,14 +47,15 @@ function Sparkline({ shares, skillName, st, onOpen }) {
       onClick={onOpen}
     >
       <svg className={own.sparkSvg} viewBox="0 0 64 20" aria-hidden="true" focusable="false">
-        <polyline className={lineClass} points={points} />
+        <polyline className={own.sparkLine} data-trend={trend} points={points} />
       </svg>
+      {showChange && <span className={own.sparkChange} data-trend={trend} aria-hidden="true">{pointsText(delta)}</span>}
       <span className={own.srOnly}>{summary}</span>
     </button>
   )
 }
 
-function MultiSkillChart({ history, selected, lang, t }) {
+function MultiSkillChart({ history, selected, slotOf, lang, t }) {
   const [active, setActive] = useState(null)
   const dates = history?.dates || []
   const bySkill = useMemo(
@@ -80,14 +69,14 @@ function MultiSkillChart({ history, selected, lang, t }) {
   }
 
   const allShares = activeSeries.flatMap(item => item.shares || [])
-  const rawMax = Math.max(...allShares, 0.05)
-  const maxVal = Math.min(1, Math.ceil(rawMax * 20) / 20) // round up to nearest 5%
+  const maxVal = shareLimit(allShares)
   const midVal = maxVal / 2
   const x = index => (dates.length === 1 ? WIDTH / 2 : PAD.left + (index * (WIDTH - PAD.left - PAD.right)) / (dates.length - 1))
   const y = value => PAD.top + (1 - Math.min(value, maxVal) / (maxVal || 1)) * (HEIGHT - PAD.top - PAD.bottom)
   const pathFor = shares => shares.map((val, idx) => `${idx ? 'L' : 'M'}${x(idx).toFixed(1)},${y(val).toFixed(1)}`).join(' ')
 
   const shown = active ?? dates.length - 1
+  const ends = spreadLabels(activeSeries.map(item => y(item.shares[item.shares.length - 1] || 0) / HEIGHT * 100), 9, 4, 96)
   const yTop = PAD.top
   const yMid = (PAD.top + (HEIGHT - PAD.bottom)) / 2
   const yBot = HEIGHT - PAD.bottom
@@ -118,7 +107,7 @@ function MultiSkillChart({ history, selected, lang, t }) {
         <span className={own.readoutDate}>{formatDay(dates[shown], lang, { day: 'numeric', month: 'short' })}</span>
         {activeSeries.map(item => (
           <span key={item.skill} className={own.readoutItem}>
-            <span className={own.swatch} style={{ background: skillColor(item.skill) }} aria-hidden="true" />
+            <span className={own.swatch} data-slot={slotOf(item.skill)} aria-hidden="true" />
             <span>{skillLabel(item.skill)}: {Math.round((item.shares[shown] || 0) * 100)}%</span>
           </span>
         ))}
@@ -163,7 +152,7 @@ function MultiSkillChart({ history, selected, lang, t }) {
                   key={item.skill}
                   className={own.seriesLine}
                   d={pathFor(item.shares)}
-                  stroke={skillColor(item.skill)}
+                  data-slot={slotOf(item.skill)}
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
@@ -174,6 +163,11 @@ function MultiSkillChart({ history, selected, lang, t }) {
             {midDay && <span>{midDay}</span>}
             <span>{lastDay}</span>
           </div>
+        </div>
+        <div className={own.ends} aria-hidden="true">
+          {/* The longest name holds the width of the column. */}
+          <span className={own.widest}>{activeSeries.map(item => skillLabel(item.skill)).sort((a, b) => b.length - a.length)[0]}</span>
+          {activeSeries.map((item, index) => <span key={item.skill} className={own.end} style={{ top: `${ends[index]}%` }}>{skillLabel(item.skill)}</span>)}
         </div>
       </div>
 
@@ -210,7 +204,8 @@ export default function SkillTrendsCard({
   const text = t.shell.marketPage
   const st = text.skillTrends
   const [mode, setMode] = useState('now')
-  const [customSelected, setCustomSelected] = useState(null)
+  // One skill per place; the place is its colour, kept while the skill is on the chart.
+  const [customSlots, setCustomSlots] = useState(null)
 
   const historyState = useMarketSkillsHistory(profession, days, { place, level, ...(country !== 'KZ' ? { country } : {}) }, 15)
   const history = historyState.status === 'done' ? historyState.data : null
@@ -221,30 +216,33 @@ export default function SkillTrendsCard({
   const hasSparklines = Boolean(history && history.dates.length >= 2 && history.skills.length > 0)
   const availableSkills = useMemo(() => (history?.skills || []).map(item => item.skill), [history])
 
-  const selected = useMemo(() => {
-    if (customSelected !== null) {
-      const valid = customSelected.filter(s => historyBySkill[s.toLowerCase()])
-      if (valid.length > 0) return valid.slice(0, MAX_SELECTED)
-    }
-    return availableSkills.slice(0, 3)
-  }, [customSelected, historyBySkill, availableSkills])
+  const same = (left, right) => left?.toLowerCase() === right?.toLowerCase()
+  const slots = useMemo(() => {
+    const valid = (customSlots || []).map(skill => (skill && historyBySkill[skill.toLowerCase()] ? skill : null))
+    const chosen = valid.some(Boolean) ? valid : availableSkills.slice(0, 3)
+    return Array.from({ length: MAX_SELECTED }, (_, slot) => chosen[slot] || null)
+  }, [customSlots, historyBySkill, availableSkills])
+  const selected = slots.filter(Boolean)
+  const slotOf = skill => slots.findIndex(item => same(item, skill))
 
   const toggleSkill = skill => {
-    const key = skill.toLowerCase()
-    const exists = selected.some(item => item.toLowerCase() === key)
-    if (exists) {
-      if (selected.length <= 1) return
-      setCustomSelected(selected.filter(item => item.toLowerCase() !== key))
-    } else if (selected.length < MAX_SELECTED) {
-      setCustomSelected([...selected, skill])
+    const slot = slotOf(skill)
+    if (slot >= 0) {
+      if (selected.length > 1) setCustomSlots(slots.map((item, index) => (index === slot ? null : item)))
+    } else {
+      const free = slots.indexOf(null)
+      if (free >= 0) setCustomSlots(slots.map((item, index) => (index === free ? skill : item)))
     }
   }
 
   const openSkillTrend = skill => {
-    setCustomSelected([skill])
+    setCustomSlots([skill])
     setMode('trend')
   }
 
+  const limit = shareLimit(skills.map(row => row.share))
+  const sparkRange = Math.max(MIN_SPARK_RANGE, ...skills.map(row => historyBySkill[row.skill.toLowerCase()]?.shares)
+    .filter(shares => shares?.length).map(shares => Math.max(...shares) - Math.min(...shares)))
   const pointsOf = value => Math.round(value * 1000) / 10
 
   return (
@@ -267,7 +265,7 @@ export default function SkillTrendsCard({
             <thead>
               <tr>
                 <th scope="col">{text.columns.skill}</th>
-                <th scope="col">{text.columns.share}</th>
+                <th scope="col">{text.columns.share} <ShareScale limit={limit} /></th>
                 {hasSparklines && <th scope="col">{st.colDays(days)}</th>}
                 {showChange && <th scope="col">{text.columns.change}</th>}
               </tr>
@@ -279,17 +277,15 @@ export default function SkillTrendsCard({
                 return (
                   <tr key={row.skill}>
                     <th scope="row">{label}</th>
-                    <td>
-                      <span className={styles.bar} aria-hidden="true">
-                        <i style={{ width: `${Math.round(row.share * 100)}%` }} />
-                      </span>
-                      {Math.round(row.share * 100)}%
-                    </td>
+                    <td><ShareBar share={row.share} limit={limit} /></td>
                     {hasSparklines && (
                       <td className={own.sparkCell}>
                         <Sparkline
                           shares={hist?.shares}
                           skillName={label}
+                          range={sparkRange}
+                          points={text.points}
+                          showChange={!showChange}
                           st={st}
                           onOpen={() => openSkillTrend(row.skill)}
                         />
@@ -310,7 +306,8 @@ export default function SkillTrendsCard({
             <>
               <div className={own.picker} role="group" aria-label={st.selectHint}>
                 {availableSkills.map(skill => {
-                  const active = selected.some(item => item.toLowerCase() === skill.toLowerCase())
+                  const slot = slotOf(skill)
+                  const active = slot >= 0
                   return (
                     <button
                       key={skill}
@@ -320,13 +317,13 @@ export default function SkillTrendsCard({
                       disabled={!active && selected.length >= MAX_SELECTED}
                       onClick={() => toggleSkill(skill)}
                     >
-                      <span className={own.swatch} style={{ background: skillColor(skill) }} aria-hidden="true" />
+                      <span className={own.swatch} data-slot={active ? slot : undefined} aria-hidden="true" />
                       <span>{skillLabel(skill)}</span>
                     </button>
                   )
                 })}
               </div>
-              <MultiSkillChart history={history} selected={selected} lang={lang} t={t} />
+              <MultiSkillChart history={history} selected={selected} slotOf={slotOf} lang={lang} t={t} />
               <p className={styles.muted}>{st.selectHint}</p>
             </>
           ) : (

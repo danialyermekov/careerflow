@@ -1,6 +1,6 @@
 """The Telegram bot: the weekly digest of a profession, and reminders about the user's job applications.
 
-A chat follows one profession. The site's "Follow in Telegram" link opens the bot with /start <slug>; /start alone
+A chat follows one profession of one market, Kazakhstan's or Russia's. The site's "Follow in Telegram" link opens the bot with /start <slug>; /start alone
 shows a keyboard of professions; /stop unfollows. Replies go back in the webhook's own response (Telegram calls
 the method named in it), so answering a command needs no request from the server to Telegram.
 
@@ -24,6 +24,7 @@ from application.application_reminders import NEXT
 
 from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
 from domain.postings import shareable, week_change
+from domain.skill_labels import skill_label
 
 LANGS = ('ru', 'kk', 'en')
 COUNTRY = 'KZ'
@@ -37,6 +38,11 @@ RISING_MIN = 0.01  # a skill counts as rising when its share grew by at least on
 # the site). Stored in place of a profession name; /start juniors follows it.
 JUNIORS = 'Juniors'
 JUNIORS_SLUG = 'juniors'
+
+# A followed profession of Russia's market is stored with this prefix ('RU:Data Analyst') and reached as
+# /start ru-<slug>; without one it is Kazakhstan's, as every subscription made before was.
+RUSSIA = 'RU:'
+RUSSIA_SLUG = 'ru-'
 
 LOCAL_NAMES = {
     'en': {JUNIORS: 'IT vacancies for juniors'},
@@ -64,18 +70,16 @@ LOCAL_NAMES = {
     },
 }
 
-SKILL_LABELS = {
-    'sql': 'SQL', 'aws': 'AWS', 'gcp': 'GCP', 'llm': 'LLM', 'dbt': 'dbt', 'php': 'PHP', 'c#': 'C#', 'c++': 'C++',
-    'powerbi': 'Power BI', 'power bi': 'Power BI', 'react.js': 'React', 'vue.js': 'Vue', 'node.js': 'Node.js',
-    'postgresql': 'PostgreSQL', 'javascript': 'JavaScript', 'typescript': 'TypeScript', 'ci/cd': 'CI/CD', 'ios': 'iOS',
-    'rest api': 'REST API', 'rag': 'RAG', 'numpy': 'NumPy', 'pytorch': 'PyTorch', 'tensorflow': 'TensorFlow', 'scikit-learn': 'scikit-learn', 'fastapi': 'FastAPI', 'graphql': 'GraphQL', 'api': 'API', 'ml': 'ML', 'ai': 'AI', 'nosql': 'NoSQL', 'html': 'HTML', 'css': 'CSS', 'go': 'Go', 'mysql': 'MySQL', 'etl': 'ETL', 'nlp': 'NLP',
-}
-
 SOURCE_NAMES = {'hh': 'hh.kz', 'freehire': 'freehire.me', 'himalayas': 'Himalayas', 'remoteok': 'Remote OK'}
 
 
-def source_label(source: str) -> str:
-    return SOURCE_NAMES.get(source.lower(), source)
+def source_label(source: str, country: str = COUNTRY) -> str:
+    return 'hh.ru' if source.lower() == 'hh' and country == 'RU' else SOURCE_NAMES.get(source.lower(), source)
+
+
+def followed_market(followed: str) -> tuple[str, str]:
+    """('RU', 'Data Analyst') for 'RU:Data Analyst'; Kazakhstan's market without the prefix."""
+    return ('RU', followed.removeprefix(RUSSIA)) if followed.startswith(RUSSIA) else (COUNTRY, followed)
 
 
 TEXT = {
@@ -99,6 +103,9 @@ TEXT = {
         'newest': '<b>Newest</b>',
         'juniors': '<b>Open to juniors</b>',
         'in_country': 'Kazakhstan', 'remote': 'remote',
+        'russia': {'suffix': ' (Russia)', 'in_country': 'Russia', 'split': 'In Russia: {country} · remote: {remote}',
+                   'choose': 'Which profession of the Russian market to follow? Once a week you get its new vacancies and how its demand and skills changed. Just starting out? Follow vacancies for juniors across all professions.'},
+        'markets': {'KZ': 'Kazakhstan', 'RU': 'Russia'},
         'per': {'month': '/mo', 'annual': '/yr', 'hour': '/h'},
         'more': 'All vacancies, skills and salaries: {url}',
         'footer': 'Unfollow: /stop',
@@ -141,6 +148,9 @@ TEXT = {
         'newest': '<b>Самые новые</b>',
         'juniors': '<b>Для джуниоров</b>',
         'in_country': 'Казахстан', 'remote': 'удалённо',
+        'russia': {'suffix': ' (Россия)', 'in_country': 'Россия', 'split': 'В России: {country} · удалённо: {remote}',
+                   'choose': 'За какой профессией на рынке России следить? Раз в неделю придут новые вакансии и как изменились спрос и навыки. Только начинаете? Следите за вакансиями для джуниоров во всех профессиях.'},
+        'markets': {'KZ': 'Казахстан', 'RU': 'Россия'},
         'per': {'month': '/мес', 'annual': '/год', 'hour': '/час'},
         'more': 'Все вакансии, навыки и зарплаты: {url}',
         'footer': 'Отписаться: /stop',
@@ -183,6 +193,9 @@ TEXT = {
         'newest': '<b>Ең жаңалары</b>',
         'juniors': '<b>Джуниорларға</b>',
         'in_country': 'Қазақстан', 'remote': 'қашықтан',
+        'russia': {'suffix': ' (Ресей)', 'in_country': 'Ресей', 'split': 'Ресейде: {country} · қашықтан: {remote}',
+                   'choose': 'Ресей нарығындағы қай мамандықты бақылаймыз? Аптасына бір рет жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді. Енді бастап жүрсіз бе? Барлық мамандықтағы джуниорларға арналған бос орындарды бақылаңыз.'},
+        'markets': {'KZ': 'Қазақстан', 'RU': 'Ресей'},
         'per': {'month': '/ай', 'annual': '/жыл', 'hour': '/сағ'},
         'more': 'Барлық бос орындар, дағдылар және жалақы: {url}',
         'footer': 'Жазылымнан шығу: /stop',
@@ -220,29 +233,40 @@ def language(code: str | None) -> str:
     return code if code in LANGS else 'ru'
 
 
-def local_name(profession: str, lang: str) -> str:
-    return LOCAL_NAMES.get(lang, {}).get(profession, profession)
+def local_name(followed: str, lang: str) -> str:
+    country, profession = followed_market(followed)
+    name = LOCAL_NAMES.get(lang, {}).get(profession, profession)
+    return name + TEXT[lang]['russia']['suffix'] if country == 'RU' else name
 
 
-def skill_label(skill: str) -> str:
-    return SKILL_LABELS.get(skill.lower(), skill[:1].upper() + skill[1:])
+def market_text(lang: str, country: str) -> dict:
+    return {**TEXT[lang], **TEXT[lang]['russia']} if country == 'RU' else TEXT[lang]
 
 
-def keyboard(lang: str) -> dict:
+def keyboard(lang: str, country: str = COUNTRY) -> dict:
+    """The professions of one market, juniors first, under a row that switches the market."""
+    prefix = RUSSIA_SLUG if country == 'RU' else ''
+    markets = [{'text': f'{"✓ " if code == country else ""}{name}', 'callback_data': f'market:{code}'}
+               for code, name in TEXT[lang]['markets'].items()]
     names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang))
-    buttons = [{'text': local_name(name, lang), 'callback_data': f'follow:{slug}'} for slug, name in names]
-    juniors = [{'text': local_name(JUNIORS, lang), 'callback_data': f'follow:{JUNIORS_SLUG}'}]
-    return {'inline_keyboard': [juniors, *(buttons[index:index + 2] for index in range(0, len(buttons), 2))]}
+    buttons = [{'text': local_name(name, lang), 'callback_data': f'follow:{prefix}{slug}'} for slug, name in names]
+    juniors = [{'text': local_name(JUNIORS, lang), 'callback_data': f'follow:{prefix}{JUNIORS_SLUG}'}]
+    return {'inline_keyboard': [markets, juniors, *(buttons[index:index + 2] for index in range(0, len(buttons), 2))]}
 
 
 def followable(slug: str) -> str | None:
-    """The profession (or JUNIORS) a /start argument or keyboard button names."""
+    """The profession (or JUNIORS), with its market, that a /start argument or keyboard button names."""
     slug = slug.strip().lower()
-    return JUNIORS if slug == JUNIORS_SLUG else PROFESSIONS_BY_SLUG.get(slug)
+    prefix = RUSSIA if slug.startswith(RUSSIA_SLUG) else ''
+    slug = slug.removeprefix(RUSSIA_SLUG)
+    name = JUNIORS if slug == JUNIORS_SLUG else PROFESSIONS_BY_SLUG.get(slug)
+    return prefix + name if name else None
 
 
 def page_path(followed: str) -> str:
-    return '/juniors' if followed == JUNIORS else f'/professions/{profession_slug(followed)}'
+    country, profession = followed_market(followed)
+    path = '/juniors' if profession == JUNIORS else f'/professions/{profession_slug(profession)}'
+    return f'{path}?country=ru' if country == 'RU' else path
 
 
 LINK_PREFIX = 'link-'
@@ -278,6 +302,10 @@ def handle_update(update: dict, store: Store) -> dict | None:
             return None
         if data.startswith('app:'):
             return _answer_reminder(chat['id'], message.get('message_id'), data, lang, store)
+        if data.startswith('market:'):
+            country = 'RU' if data == 'market:RU' else COUNTRY
+            return {'method': 'editMessageText', 'chat_id': chat['id'], 'message_id': message.get('message_id'),
+                    'text': market_text(lang, country)['choose'], 'reply_markup': keyboard(lang, country)}
         followed = followable(data.removeprefix('follow:'))
         if followed is None:
             return None
@@ -362,6 +390,8 @@ def saved_search_url(search: dict, lang: str, origin: str, since: datetime | Non
     filters = search.get('filters') or {}
     prefix = f'/{lang}' if lang in ('ru', 'kk') else ''
     query: dict[str, str] = {}
+    if (filters.get('country') or 'KZ') != 'KZ':
+        query['country'] = str(filters['country']).lower()
     if filters.get('profession'):
         query['profession'] = str(filters['profession'])
     for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort'):
@@ -403,7 +433,8 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
     'junior_open' (open postings open to juniors), 'junior_postings' (the newest of them) and 'salary'
     (application.profession_pages.salary_summary() of the open postings); `new_postings`: postings first seen in
     those days, newest first."""
-    text = TEXT[lang]
+    country = followed_market(profession)[0]
+    text = market_text(lang, country)
     name = html.escape(local_name(profession, lang))
     lines = [text['title'].format(name=name), '']
     snapshot = market.get('snapshot') or {}
@@ -418,7 +449,7 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
         else:
             lines.append(text['open_short'].format(open=_count(open_now)))
         if added_sources:
-            names = ', '.join(html.escape(source_label(source)) for source in added_sources)
+            names = ', '.join(html.escape(source_label(source, country)) for source in added_sources)
             lines.append(text['new_sources'].format(sources=names))
         if open_now:
             lines.append(text['split'].format(country=_count(snapshot.get('country', 0)), remote=_count(snapshot.get('remote', 0))))
@@ -446,12 +477,12 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
         # Counts include every source; single postings only from sources that allow passing them on (hh does not).
         newest = [posting for posting in new_postings if shareable(posting)][:NEW_SHOWN]
         if newest:
-            lines += ['', text['newest'], *(_posting(posting, text) for posting in newest)]
+            lines += ['', text['newest'], *(_posting(posting, text, country) for posting in newest)]
         shown_urls = {posting.get('url') for posting in newest}
         juniors = [posting for posting in market.get('junior_postings') or []
                    if posting.get('url') not in shown_urls and shareable(posting)]
         if juniors:
-            lines += ['', text['juniors'], *(_posting(posting, text) for posting in juniors[:JUNIOR_SHOWN])]
+            lines += ['', text['juniors'], *(_posting(posting, text, country) for posting in juniors[:JUNIOR_SHOWN])]
     lines += ['', text['more'].format(url=f'{origin}{page_path(profession)}'), text['footer']]
     return '\n'.join(lines)
 
@@ -460,7 +491,7 @@ def _signed(value: int) -> str:
     return f'{"+" if value > 0 else ""}{_count(value)}'
 
 
-def _posting(posting: dict, text: dict) -> str:
+def _posting(posting: dict, text: dict, country: str = COUNTRY) -> str:
     """One line: linked title, company, where it is and the salary it states."""
     title = html.escape(str(posting.get('title') or '')[:120])
     url = html.escape(str(posting.get('url') or ''), quote=True)
@@ -468,8 +499,8 @@ def _posting(posting: dict, text: dict) -> str:
     parts = [link]
     if posting.get('company'):
         parts.append(html.escape(str(posting['company'])[:80]))
-    # Postings open to Kazakhstan are either located there or remote (application.market_history.segment).
-    parts.append(text['in_country'] if posting.get('location_country') == COUNTRY else text['remote'])
+    # Postings of a market are either located there or remote (application.market_history.segment).
+    parts.append(text['in_country'] if posting.get('location_country') == country else text['remote'])
     salary = _salary(posting, text)
     if salary:
         parts.append(salary)
@@ -498,9 +529,9 @@ PROFILE = {
             '• какие навыки требуют чаще всего и какие растут\n'
             '• зарплаты из вакансий\n'
             '• новые вакансии со ссылками\n\n'
-            'Считаем только вакансии, на которые можно откликнуться из Казахстана. Данные собираются каждый день.\n\n'
+            'Рынок Казахстана или России, на выбор. Данные собираются каждый день.\n\n'
             '/start — выбрать профессию\n/stop — отписаться'),
-        'short': 'Еженедельная карточка IT-рынка Казахстана: вакансии, навыки, зарплаты по вашей профессии. careerflow.live',
+        'short': 'Еженедельная карточка IT-рынка Казахстана или России: вакансии, навыки, зарплаты по вашей профессии. careerflow.live',
         'commands': {'start': 'выбрать профессию', 'stop': 'отписаться от дайджеста'},
     },
     'en': {
@@ -512,9 +543,9 @@ PROFILE = {
             '• the skills asked for most and the ones rising\n'
             '• salaries stated in postings\n'
             '• new vacancies with links\n\n'
-            'Only vacancies you can apply to from Kazakhstan are counted. Collected every day.\n\n'
+            'The market of Kazakhstan or Russia, as you choose. Collected every day.\n\n'
             '/start — choose a profession\n/stop — unsubscribe'),
-        'short': "A weekly card of Kazakhstan's IT job market: vacancies, skills and salaries for your profession. careerflow.live",
+        'short': "A weekly card of the IT job market in Kazakhstan or Russia: vacancies, skills, salaries for your role. careerflow.live",
         'commands': {'start': 'choose a profession', 'stop': 'unsubscribe from the digest'},
     },
     'kk': {
@@ -526,9 +557,9 @@ PROFILE = {
             '• қандай дағдылар жиі талап етіледі және қайсысы өсуде\n'
             '• бос орындардағы жалақы\n'
             '• сілтемелері бар жаңа бос орындар\n\n'
-            'Тек Қазақстаннан өтінім беруге болатын бос орындар саналады. Деректер күн сайын жиналады.\n\n'
+            'Қазақстан немесе Ресей нарығы, таңдауыңызша. Деректер күн сайын жиналады.\n\n'
             '/start — мамандық таңдау\n/stop — жазылымды тоқтату'),
-        'short': 'Қазақстанның IT нарығының апталық карточкасы: мамандығыңыз бойынша бос орындар, дағдылар, жалақы. careerflow.live',
+        'short': 'Қазақстан не Ресей IT нарығының апталық карточкасы: мамандығыңыз бойынша бос орындар, дағдылар, жалақы. careerflow.live',
         'commands': {'start': 'мамандық таңдау', 'stop': 'дайджесттен шығу'},
     },
 }
