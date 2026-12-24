@@ -160,6 +160,21 @@ def test_a_city_leads_from_the_market_to_its_vacancies(page):
     assert 0 < found['total'] <= here and {row['location_city'] for row in found['items']} == {slug}
 
 
+def test_salaries_are_compared_for_a_level(page):
+    page.goto('/ru/market')
+    page.locator('main').get_by_role('link', name='Зарплаты', exact=True).click()
+    page.wait_for_url(re.compile(r'/ru/salaries$'))
+    card = page.locator('[aria-labelledby=salaries-professions]')
+    everyone = card.locator('tbody tr')
+    expect(everyone.first).to_be_visible()
+    before = everyone.count()
+    card.get_by_role('button', name='Middle').click()
+    expect(card.get_by_role('button', name='Middle')).to_have_attribute('aria-pressed', 'true')
+    assert everyone.count() <= before
+    page.locator('[aria-labelledby=salaries-cities]').get_by_role('link').first.click()
+    page.wait_for_url(re.compile(r'/ru/cities/[a-z]+$'))
+
+
 def test_a_strangers_script_in_a_page_does_not_run(browser, server):
     context = browser.new_context(base_url=server)
     page = context.new_page()
@@ -257,7 +272,7 @@ def test_the_exported_file_has_every_vacancy_of_the_filter(page):
     assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
 
 
-PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'learn', 'about', 'feedback')
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'salaries', 'learn', 'about', 'feedback')
 
 
 @pytest.mark.parametrize('path', PAGES)

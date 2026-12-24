@@ -15,6 +15,7 @@ export default function Footer() {
           <li><a href={link('/professions')}>{t.shell.professionPage.breadcrumb}</a></li>
           <li><a href={link('/skills')}>{t.shell.skillPage.breadcrumb}</a></li>
           <li><a href={link('/cities')}>{t.shell.cityPage.breadcrumb}</a></li>
+          <li><a href={link('/salaries')}>{t.shell.salariesPage.nav}</a></li>
           <li><a href={link('/learn')}>{t.learn.title}</a></li>
           <li><a href={link('/learn/python')}>{t.learn.python.title}</a></li>
           <li><a href={link('/changelog')}>{t.product.changelog}</a></li>

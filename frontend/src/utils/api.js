@@ -393,6 +393,12 @@ export async function getMarketSkills(country = 'KZ') {
   return res.json()
 }
 
+export async function getMarketSalariesOverview(country = 'KZ') {
+  const res = await publicFetch(`${BASE}/market/salaries/overview${country !== 'KZ' ? `?country=${country}` : ''}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 export async function getMarketCities(country = 'KZ') {
   const res = await publicFetch(`${BASE}/market/cities${country !== 'KZ' ? `?country=${country}` : ''}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })

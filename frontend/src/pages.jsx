@@ -31,6 +31,7 @@ export const PAGES = {
   professions: page(() => import('./pages/ProfessionPage')),
   skills: page(() => import('./pages/SkillPage')),
   cities: page(() => import('./pages/CityPage')),
+  salaries: page(() => import('./pages/SalariesPage')),
   learn,
   'learn/python': learn,
   login: page(() => import('./pages/Account'), 'Login'),
