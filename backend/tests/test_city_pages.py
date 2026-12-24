@@ -74,6 +74,8 @@ def test_overview_counts_what_is_located_in_the_city():
 def test_city_endpoints(client, postings, monkeypatch):
     listed = client.get('/market/cities').json()
     assert [(row['city'], row['open']) for row in listed['items'][:2]] == [('astana', 6), ('almaty', 2)] and len(listed['items']) == 20
+    assert [(row['junior'], row['profession'], (row['salary'] or {}).get('median')) for row in listed['items'][:3]] == [
+        (0, 'Data Analyst', 500_000), (1, 'Data Analyst', None), (0, None, None)]
     day = NOW.date()
     monkeypatch.setattr(vacancies.market_analytics, '_load_breakdown_daily', lambda dimension, profession, since: [
         {'day': day - timedelta(days=ago), 'value': 'astana', 'open_vacancies': 6 - ago, 'new_vacancies': 0, 'reconstructed': bool(ago)} for ago in (1, 0)])

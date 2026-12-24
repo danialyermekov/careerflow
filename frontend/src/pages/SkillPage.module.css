@@ -7,6 +7,12 @@
 .breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .breadcrumb a:hover { color: var(--text); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cities th, .cities td { padding-left: 12px; }
+.cities th:first-child { padding-left: 0; }
+.cities .top { padding-left: 32px; text-align: left; }
+.cities td.top { color: var(--text-2); }
+@media (max-width: 1023px) { .cities .wide { display: none; } }
+@media (max-width: 640px) { .cities .top { display: none; } }
 /* The most wanted go down the first column, then the next. */
 .index { columns: 3; column-gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
 .index li {

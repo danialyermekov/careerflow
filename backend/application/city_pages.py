@@ -4,7 +4,7 @@ Only postings located in the city are counted: remote work for a company elsewhe
 market. The list is fixed, because the site's pages are built before any vacancy is read (frontend/src/data/cityPages.js holds
 the same one; tests/test_city_pages.py compares them): the regional centres of Kazakhstan and the largest IT cities of Russia.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
@@ -73,12 +73,22 @@ def _share(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None
 
 
+def _own_salary(postings: list[dict], country: str) -> dict | None:
+    """The stated salaries in the currency of the market, when enough postings state one."""
+    return next((group for group in salary_summary(postings)['groups'] if group['currency'] == MARKET_CURRENCY[country]), None)
+
+
 def cities_overview(rows: Iterable[dict], country: str) -> dict:
-    """Every city with a page and how many of the country's open postings are there, the largest first."""
+    """Every city with a page: how many of the country's open postings are there, for whom and for how much, the largest first."""
     postings = distinct_postings(rows)
     local = _local_jobs(postings, country)
-    counts = Counter(posting.get('location_city') for row in postings for posting in _local(every_city(row), country))
-    items = [{'city': slug, 'open': counts[slug], 'share': _share(counts[slug], len(local))} for slug in CITY_PAGES[country]]
+    located: dict[str | None, list[dict]] = defaultdict(list)
+    for row in postings:
+        for posting in _local(every_city(row), country):
+            located[posting.get('location_city')].append(posting)
+    items = [{'city': slug, 'open': len(mine := located[slug]), 'share': _share(len(mine), len(local)), 'junior': sum(map(is_junior, mine)),
+              'profession': min(Counter(row['profession'] for row in mine).items(), key=lambda pair: (-pair[1], pair[0]), default=(None, 0))[0],
+              'salary': _own_salary(mine, country)} for slug in CITY_PAGES[country]]
     return {'total': len(local), 'items': sorted(items, key=lambda item: (-item['open'], item['city']))}
 
 
@@ -99,8 +109,7 @@ def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) 
                         for name, count in sorted(professions.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED]],
         'skills': [{'skill': name, 'open': count, 'share': _share(count, len(mine))}
                    for name, count in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED]],
-        'country_salary': next((group for group in salary_summary(local)['groups']
-                                if group['currency'] == MARKET_CURRENCY[country]), None),
+        'country_salary': _own_salary(local, country),
         **salary_summary(mine), 'levels': salaries_by_level(mine),
     }
 

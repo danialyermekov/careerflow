@@ -152,8 +152,8 @@ def test_a_city_leads_from_the_market_to_its_vacancies(page):
     page.goto('/ru/market')
     page.get_by_role('navigation', name='Разделы рынка').get_by_role('link', name='Города').click()
     page.wait_for_url(re.compile(r'/ru/cities$'))
-    row = page.locator('[aria-labelledby=cities-list] li').first
-    expect(row.locator('span').first).to_have_text(re.compile(r'\d'))
+    row = page.locator('[aria-labelledby=cities-list] tbody tr').first
+    expect(row.locator('td').first).to_have_text(re.compile(r'\d'))
     row.get_by_role('link').click()
     page.wait_for_url(re.compile(r'/ru/cities/[a-z]+$'))
     slug = page.url.rsplit('/', 1)[1]

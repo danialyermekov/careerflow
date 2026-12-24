@@ -9,7 +9,7 @@ export const percentOrLess = share => (share > 0 && share < .005 ? '<1%' : perce
 export default function ShareBar({ share, limit = 1, own = false }) {
   return <span className={styles.share}>
     <span className={styles.bar} aria-hidden="true"><i data-own={own || undefined} style={{ width: percentOf(Math.min(share / limit, 1)) }} /></span>
-    <span className={styles.value}>{percentOf(share)}</span>
+    <span className={styles.value}>{percentOrLess(share)}</span>
   </span>
 }
 

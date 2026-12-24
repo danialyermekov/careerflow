@@ -289,13 +289,13 @@ const salariesPage = {
 const cityPage = {
   russia: {
     indexTitle: 'IT vacancies in Russia by city',
-    indexNote: 'The percentage is of all open vacancies located in Russia.',
+    indexNote: 'The percentage is of all open vacancies located in Russia. The median is shown where at least five vacancies state a salary.',
     elsewhere: 'Cities of Kazakhstan:',
   },
   indexTitle: 'IT vacancies in Kazakhstan by city',
   indexIntro: 'Where IT vacancies are open now, who is wanted there and what they pay. Counted every day.',
-  indexEmpty: 'No open vacancies now:',
-  indexNote: 'The percentage is of all open vacancies located in Kazakhstan.',
+  indexNote: 'The percentage is of all open vacancies located in Kazakhstan. The median is shown where at least five vacancies state a salary.',
+  indexShare: 'Share of the country', indexJunior: 'For juniors', indexTop: 'Wanted most',
   elsewhere: 'Cities of Russia:',
   remoteNote: 'Remote work for companies elsewhere is not counted in any city:',
   remoteLink: 'remote vacancies',
