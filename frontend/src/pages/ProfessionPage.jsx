@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
+import RelatedProfessions from '../components/RelatedProfessions'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import MarketVacancyList from '../components/MarketVacancyList'
 import { CountrySwitch, LevelsTable, SalaryCards, useCountry } from '../components/MarketParts'
@@ -379,6 +380,7 @@ export default function ProfessionPage({ page }) {
         profession={profession}
         country={country}
       />
+      <RelatedProfessions profession={profession} country={country} withCountry={withCountry} />
       <HiringCompanies profession={profession} country={country} onSelectCompany={selectCompany} />
       <MarketVacancyList key={country} country={country} profession={profession} place={null} level={null} externalSearch={companySearch} />
       <TelegramFollow profession={profession} country={country} />

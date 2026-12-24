@@ -123,4 +123,8 @@
   .footer a, .footer nav a { min-height: 44px; }
 }
 @media (max-width: 640px) { .landing { padding-top: 0; } }
-@media (max-width: 480px) { .footer nav { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 480px) {
+  .footer nav { grid-template-columns: 1fr; gap: 20px; }
+  .footer ul { columns: 2; column-gap: 16px; }
+  .footer li { break-inside: avoid; }
+}

@@ -49,6 +49,13 @@ def phone(browser, server):
         yield opened
 
 
+def open_home(page) -> None:
+    """The home page moves itself from / to /ru once its texts are there. Playwright takes that for the arrival of a goto()
+    started meanwhile, and the next step then runs on the old page."""
+    page.goto('/')
+    expect(page).to_have_url(re.compile(r'/ru$'), timeout=15_000)
+
+
 def sign_in(page, token: str) -> None:
     """The session Supabase leaves in the browser after its login page."""
     session = {'access_token': token, 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 9999,
@@ -104,7 +111,7 @@ def test_a_saved_search_of_the_account_opens_its_market(page, server):
     created = httpx.post(f'{server}/account/searches', headers={'Authorization': 'Bearer user-searches'}, json={
         'name': 'Аналитик Москва', 'filters': {'country': 'RU', 'profession': 'Data Analyst', 'city': 'moscow', 'fresh_days': 30}})
     assert created.status_code == 201 and created.json()['open'] > 0
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-searches')
     page.goto('/#account')
     page.reload()
@@ -201,7 +208,7 @@ def test_a_query_that_never_ends_does_not_hang_the_practice(page):
 
 
 def test_an_application_goes_from_the_market_to_the_tracker(page):
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-applications')
     page.goto('/ru/market')
     row = page.locator('[aria-labelledby="market-vacancies"] li').first
@@ -228,7 +235,7 @@ def test_an_application_goes_from_the_market_to_the_tracker(page):
 
 
 def test_a_finished_step_of_the_plan_is_kept_in_the_account(page, browser, server):
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-plan')
     page.reload()
     result = recommend(page)
@@ -241,7 +248,7 @@ def test_a_finished_step_of_the_plan_is_kept_in_the_account(page, browser, serve
     assert saved.value.ok
     # Another computer: nothing in the browser but the sign-in.
     with visitor(browser, server, viewport={'width': 1280, 'height': 900}) as other:
-        other.goto('/')
+        open_home(other)
         sign_in(other, 'user-plan')
         other.goto(result)
         other.reload()
