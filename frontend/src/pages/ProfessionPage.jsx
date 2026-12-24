@@ -353,7 +353,7 @@ export default function ProfessionPage({ page }) {
   return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/professions'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
-    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value) }} />
+    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />
     {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
     {market.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
     {data && <>

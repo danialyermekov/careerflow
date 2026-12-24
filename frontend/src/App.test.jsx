@@ -15,9 +15,6 @@ vi.mock('./context/AuthContext', async () => {
   const actual = await vi.importActual('./context/AuthContext')
   return { ...actual, useAuth: () => mockUser ? { ...actual.useAuth(), user: mockUser } : actual.useAuth() }
 })
-vi.mock('framer-motion', () => {
-  return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main>, div: ({ children }) => <div>{children}</div> }, useReducedMotion: () => false }
-})
 
 const result = {
   session_id: 'review-test-session', top_profession: 'Data Analyst', alternative_profession: 'Data Scientist',

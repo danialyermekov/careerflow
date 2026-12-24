@@ -1,5 +1,4 @@
 import { Component, Suspense, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AppProvider, useApp } from './context/AppContext'
 import Navbar from './components/Navbar'
 import AppShell from './components/AppShell'
@@ -81,7 +80,6 @@ function AppInner() {
   // Changing language updates request errors without restarting routing.
   const requestText = useRef(t)
   requestText.current = t
-  const reducedMotion = useReducedMotion()
   const cancelPendingRequest = () => { pendingRequest.current = null; setLoading(false) }
   useEffect(() => () => { pendingRequest.current = null }, [])
 
@@ -234,12 +232,6 @@ function AppInner() {
     }
   }
 
-  const pageVariants = reducedMotion ? { initial: { opacity: 1 }, animate: { opacity: 1 }, exit: { opacity: 1 } } : {
-    initial: { opacity: 0, scale: 0.975, y: 18, filter: 'blur(10px)' },
-    animate: { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' },
-    exit: { opacity: 0, scale: 1.025, y: -18, filter: 'blur(10px)' },
-  }
-
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
   const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
   const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
@@ -298,55 +290,32 @@ function AppInner() {
           </section>
         </div>
       </main>}
-      <AnimatePresence mode="wait">
-        {page === 'hero' && (
-          <motion.main id="main"
-            key="hero" data-page="hero"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <Hero onStart={handleStart} onDemo={handleDemo} demoLoading={loading} error={error} />
-          </motion.main>
-        )}
+      {page === 'hero' && (
+        <main id="main" data-page="hero">
+          <Hero onStart={handleStart} onDemo={handleDemo} demoLoading={loading} error={error} />
+        </main>
+      )}
 
-        {page === 'form' && (
-          <motion.main id="main"
-            key="form" data-page="form"
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {error && (
-              <div className="appError" role="alert">
-                <p>{error}</p>
-                <button type="button" aria-label={t.product.close} title={t.product.close} onClick={() => setError('')}>
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                </button>
-              </div>
-            )}
-            {advisorRequested && <p className="advisorFlowNote" role="status">{t.product.aiNext}</p>}
-            <Form onSubmit={handleSubmit} loading={loading} initialDemo={demo} initialProfile={profileDraft} />
-          </motion.main>
-        )}
+      {page === 'form' && (
+        <main id="main" data-page="form" className="pageEnter">
+          {error && (
+            <div className="appError" role="alert">
+              <p>{error}</p>
+              <button type="button" aria-label={t.product.close} title={t.product.close} onClick={() => setError('')}>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          )}
+          {advisorRequested && <p className="advisorFlowNote" role="status">{t.product.aiNext}</p>}
+          <Form onSubmit={handleSubmit} loading={loading} initialDemo={demo} initialProfile={profileDraft} />
+        </main>
+      )}
 
-        {page === 'results' && results && (
-          <motion.div
-            key="results"
-            variants={{ initial: { opacity: reducedMotion ? 1 : 0 }, animate: { opacity: 1 }, exit: { opacity: 1 } }}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: reducedMotion ? 0 : 0.18 }}
-          >
-            <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {page === 'results' && results && (
+        <div className="pageEnter">
+          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+        </div>
+      )}
       </Suspense></PageBoundary>}
       {!isResultsTarget && <Footer />}
     </div>

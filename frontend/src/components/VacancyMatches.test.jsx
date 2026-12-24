@@ -129,6 +129,18 @@ test('names freehire and tells remote jobs from office jobs in Kazakhstan', asyn
   expect(container.textContent).toContain('freehire.me')
 })
 
+test('names the city of an office job, and every city of a job open in several', async () => {
+  const office = { source: 'hh', is_remote: false, location_country: 'KZ', location_city: 'almaty', work_format: 'office' }
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 3, days: 30, almost: [],
+    ready: [job('one', office), job('two', { ...office, other_cities: ['astana'], work_format: 'hybrid' }),
+      job('abroad', { is_remote: true, worldwide: true, location_country: 'DE', location_city: 'berlin' })],
+    market: { sample: 3, reliable: false, coverage: null, skills: [] } })
+  await render('ru')
+  const text = translations.ru.vacancies
+  expect([...container.querySelectorAll('.place')].map(place => place.textContent))
+    .toEqual(['Алматы · Офис', 'Алматы, Астана · Гибрид', text.worldwide])
+})
+
 test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab counts, keyboard-accessible controls and focus transfer in %s', async lang => {
   HTMLElement.prototype.scrollIntoView = vi.fn()
   const ready = Array.from({ length: 47 }, (_, index) => job(`ready-${index + 1}`))

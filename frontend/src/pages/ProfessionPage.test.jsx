@@ -192,6 +192,25 @@ test("the country switch shows Russia's market on the same page", async () => {
   window.history.replaceState({}, '', '/')
 })
 
+test('the other market starts without the company clicked in this one', async () => {
+  window.history.replaceState({}, '', '/professions/data-analyst')
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 103, with_salary: 2, period: 'month', groups: [] })
+  api.getMarketCompanies.mockResolvedValue({ total: 1, items: [{ company: 'Kaspi', open: 5, junior: 0, professions: [], top_skills: [] }] })
+  await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
+  const click = async name => act(async () => {
+    [...container.querySelectorAll('button')].find(node => node.textContent.includes(name)).click()
+    await new Promise(resolve => setTimeout(resolve, 400))
+  })
+  await click('Kaspi')
+  expect(window.location.search).toContain('q=Kaspi')
+  api.getMarketVacancies.mockClear()
+  await click(translations.ru.shell.marketPage.countries.RU)
+  expect(window.location.search).toBe('?country=ru')
+  expect(api.getMarketVacancies.mock.calls.map(([filters]) => [filters.country, filters.q || ''])).toEqual([['RU', '']])
+  window.history.replaceState({}, '', '/')
+})
+
 const summary = (profession, open) => ({ profession, slug: professionSlug(profession), open, new_7d: 1, junior: 0, junior_share: 0, top_skills: ['sql'], skills: ['sql'], salary: null, salary_kzt: null })
 const overview = { country: 'KZ', items: [summary('Backend Developer', 200), summary('Software Engineer', 300)], languages: [summary('Java Developer', 90), summary('C# Developer', 40)] }
 

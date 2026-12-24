@@ -13,7 +13,7 @@ from typing import TypeVar
 
 from application.market_history import segment
 from application.skill_pages import resolve_skill
-from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
+from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills, other_cities
 from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, normalize_city
 
@@ -224,10 +224,14 @@ class MarketVacancies:
         min_salary: int | None = None,
         company: str | None = None,
         skill: str | None = None,
+        every_city_of_many: bool = False,
     ) -> list[dict]:
-        rows = segment(self.open_postings(profession), self.country, profession, place, level)
-        if city:  # first: the filters below look at the job's posting in this city
+        rows = self.open_postings(profession)
+        if city:  # first: the filters look at the job's posting in this city
             rows = in_city(rows, normalize_city(city, self.country) or city.strip().lower())
+        elif every_city_of_many:
+            rows = [posting for row in rows if row.get('elsewhere') for posting in every_city(row)]
+        rows = segment(rows, self.country, profession, place, level)
         query = (q or '').strip().lower()
         if query:
             rows = [row for row in rows
@@ -268,8 +272,10 @@ class MarketVacancies:
 
     def cities(self, profession: Names, place: str | None, level: str | None, **filters) -> list[dict]:
         """Cities of the postings matching every filter but the city, most vacancies first: the city picker's
-        options, so it never offers a city with nothing to show."""
-        return _count_cities(self._filtered(profession, place, level, **filters))
+        options, so it never offers a city with nothing to show. A job open in several is asked for its posting in each,
+        as the list does once the city is chosen."""
+        single = (row for row in self._filtered(profession, place, level, **filters) if not row.get('elsewhere'))
+        return _count_cities([*single, *self._filtered(profession, place, level, **filters, every_city_of_many=True)])
 
     def companies(
         self,
@@ -363,10 +369,10 @@ class MarketVacancies:
         if sort == 'salary':
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
-        cities = _count_cities(rows) if not city else self.cities(profession, place, level, has_salary=has_salary, **filters)
+        cities = self.cities(profession, place, level, has_salary=has_salary, **filters)
         new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
-            {**{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
+            {**{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
              'experience': row.get('experience'),
@@ -473,7 +479,7 @@ class MarketVacancies:
 
         page = selected[offset:offset + limit]
         new_cutoff = _aware(new_since) if new_since is not None else None
-        cities = _count_cities(rows) if not city else self.cities(
+        cities = self.cities(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
@@ -487,7 +493,7 @@ class MarketVacancies:
             nice = [skill for skill in dict.fromkeys(row.get('nice_skills') or ())
                     if skill not in job_skills and skill not in known]
             items.append({
-                **{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
+                **{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
                 'work_format': effective_work_format(row),
                 'eligibility': eligibility(row, self.country),
                 'experience': row.get('experience'),
@@ -520,23 +526,19 @@ def _states_salary(row: dict) -> bool:
 
 def _facts(rows: Iterable[dict]) -> dict:
     """Sources and stated salaries of everything `total` counts, not of the returned page. `with_salary` agrees with
-    the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay."""
+    the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay. `no_city`: jobs that
+    name no city, which cannot be told from `cities`, where a job open in several is in each."""
     sources: Counter = Counter()
-    with_salary = 0
+    with_salary = no_city = 0
     for row in rows:
         sources[row.get('source') or 'unknown'] += 1
         with_salary += _states_salary(row)
-    return {'sources': dict(sources.most_common()), 'with_salary': with_salary}
-
-
-def _other_cities(row: dict) -> dict:
-    """`other_cities` of a job open in several, when the list is not of one city."""
-    cities = [posting['location_city'] for posting in row.get('elsewhere') or ()]
-    return {'other_cities': cities} if cities else {}
+        no_city += not any(posting.get('location_city') for posting in every_city(row))
+    return {'sources': dict(sources.most_common()), 'with_salary': with_salary, 'no_city': no_city}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:
-    counts = Counter(posting.get('location_city') for row in rows for posting in every_city(row))
+    counts = Counter(row.get('location_city') for row in rows)
     counts.pop(None, None)
     counts.pop('', None)
     return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]

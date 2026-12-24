@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime
 
-from domain.postings import eligibility
+from domain.postings import effective_work_format, eligibility
 from domain.skill_synonyms import synonym_skills
 from domain.skills_taxonomy import normalize_skill
 from ingestion.classify import SKILL_PATTERNS, extract_skills
@@ -80,7 +80,7 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: s
         if len(missing) > ALMOST_MAX_MISSING:
             continue
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
-        item['eligibility'] = eligibility(row, country)
+        item |= {'eligibility': eligibility(row, country), 'work_format': effective_work_format(row), **other_cities(row)}
         item['matched_skills'] = [skill for skill in job_skills if skill in known]
         item['missing_skills'] = missing
         # Nice-to-have skills the user already has are no news to them.
@@ -110,6 +110,12 @@ def market_profile(mentions: Counter[str], total: int, known: set[str], unlocks:
                     'unlocks': 0 if skill in known else unlocks[skill]}
                    for skill, share in significant[:MARKET_TOP]],
     }
+
+
+def other_cities(row: dict) -> dict:
+    """`other_cities` of a job open in several, when the list is not of one city."""
+    cities = [posting['location_city'] for posting in row.get('elsewhere') or ()]
+    return {'other_cities': cities} if cities else {}
 
 
 def _best(items: list[dict]) -> list[dict]:

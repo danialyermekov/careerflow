@@ -26,7 +26,7 @@ def test_lists_postings_open_on_the_latest_day_newest_first_with_filters():
     assert [item['title'] for item in market.get(None, None, 'junior', 0, 20)['items']] == ['Intern', 'Junior Analyst']
     assert market.get(None, 'remote', 'junior', 0, 20)['total'] == 1
     page = market.get(None, None, None, 2, 1)
-    assert page == {'updated': '2026-12-16', 'total': 4, 'sources': {'freehire': 4}, 'with_salary': 0, 'offset': 2,
+    assert page == {'updated': '2026-12-16', 'total': 4, 'sources': {'freehire': 4}, 'with_salary': 0, 'no_city': 4, 'offset': 2,
                     'cities': [], 'items': [page['items'][0]]} and page['items'][0]['title'] == 'Junior Analyst'
     assert calls == [None]  # cached
 
