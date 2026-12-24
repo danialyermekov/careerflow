@@ -526,13 +526,15 @@ def _states_salary(row: dict) -> bool:
 
 def _facts(rows: Iterable[dict]) -> dict:
     """Sources and stated salaries of everything `total` counts, not of the returned page. `with_salary` agrees with
-    the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay."""
+    the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay. `no_city`: jobs that
+    name no city, which cannot be told from `cities`, where a job open in several is in each."""
     sources: Counter = Counter()
-    with_salary = 0
+    with_salary = no_city = 0
     for row in rows:
         sources[row.get('source') or 'unknown'] += 1
         with_salary += _states_salary(row)
-    return {'sources': dict(sources.most_common()), 'with_salary': with_salary}
+        no_city += not any(posting.get('location_city') for posting in every_city(row))
+    return {'sources': dict(sources.most_common()), 'with_salary': with_salary, 'no_city': no_city}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:

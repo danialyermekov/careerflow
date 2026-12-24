@@ -163,6 +163,7 @@ def test_a_job_open_in_two_cities_is_counted_in_both(client, monkeypatch):
     body = client.get('/market/vacancies').json()
     assert body['total'] == 4 and {row['city']: row['count'] for row in body['cities']} == {'almaty': 4, 'astana': 1}
     assert [row.get('other_cities') for row in body['items']].count(['almaty']) == 1
+    assert body['no_city'] == 0  # though the cities add up to more than the total
     almaty = client.get('/market/vacancies', params={'city': 'almaty'}).json()
     assert almaty['total'] == 4 and almaty['items'][-1]['source_id'] == '2'  # the posting of this city, the oldest here
     assert client.get('/market/vacancies', params={'city': 'almaty', 'has_salary': True}).json()['total'] == 0
