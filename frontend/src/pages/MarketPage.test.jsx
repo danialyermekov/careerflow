@@ -621,3 +621,15 @@ test('on a phone the vacancies come before the tables, eight rows first', async 
     expect(api.getMarketVacancies.mock.calls).toHaveLength(calls)
   } finally { delete window.matchMedia }
 })
+
+test('the profession menu lists the languages apart and filters by one', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketProfessions.mockResolvedValue({ country: 'KZ', items: [], languages: [{ profession: 'Java Developer', open: 90 }] })
+  await render(<MarketPage />, 'ru')
+  const group = container.querySelector('select optgroup')
+  expect(group.label).toBe(translations.ru.shell.professionPage.languagesTitle)
+  expect([...group.children].map(option => option.textContent)).toEqual(['Java-разработчик'])
+  await act(async () => Simulate.change(container.querySelector('select'), { target: { value: 'Java Developer' } }))
+  expect(api.getMarket).toHaveBeenLastCalledWith('Java Developer', 30, { place: '', level: '' })
+  expect(window.location.search).toBe('?profession=Java+Developer')
+})

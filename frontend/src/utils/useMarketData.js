@@ -49,8 +49,9 @@ export function useJuniorMarket(experience = '', country = 'KZ') {
 }
 
 // Per-profession summary for /professions (open count, median salary, junior share, top 3 skills).
+// `languages` in it holds the same for the languages with enough vacancies. Pass country null to skip loading.
 export function useMarketProfessions(country = 'KZ') {
-  return useLoad(() => (country === 'KZ' ? getMarketProfessions() : getMarketProfessions(country)), `market-professions\u0001${country}`,
+  return useLoad(() => (country === 'KZ' ? getMarketProfessions() : getMarketProfessions(country)), country == null ? null : `market-professions\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 

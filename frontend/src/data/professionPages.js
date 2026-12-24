@@ -24,10 +24,22 @@ export const PROFESSION_NAMES = [
   'Software Engineer',
 ]
 
-// 'UI/UX Designer' -> 'ui-ux-designer'; the same rule as application/profession_pages.py.
-export const professionSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+// Developers of one language (backend/domain/languages.py): pages of their own, counted inside LANGUAGE_PROFESSIONS.
+export const LANGUAGE_NAMES = [
+  'Java Developer',
+  'Python Developer',
+  'Go Developer',
+  'C# Developer',
+  'PHP Developer',
+  'C++ Developer',
+]
+export const LANGUAGE_PROFESSIONS = ['Backend Developer', 'Software Engineer']
+export const PAGE_NAMES = [...PROFESSION_NAMES, ...LANGUAGE_NAMES]
+
+// 'UI/UX Designer' -> 'ui-ux-designer', 'C++ Developer' -> 'cpp-developer'; the same rule as application/profession_pages.py.
+export const professionSlug = name => name.toLowerCase().replace(/\+/g, 'p').replace(/#/g, 'sharp').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 // The profession a link names in any case, or as a page's slug; '' for one that is not followed.
-export const professionFromLink = value => PROFESSION_NAMES.find(name => professionSlug(name) === professionSlug(value || '')) || ''
+export const professionFromLink = value => PAGE_NAMES.find(name => professionSlug(name) === professionSlug(value || '')) || ''
 export const professionPath = name => `/professions/${professionSlug(name)}`
-export const PROFESSION_PAGES = PROFESSION_NAMES.map(name => `professions/${professionSlug(name)}`)
-export const professionFromPage = page => PROFESSION_NAMES.find(name => `professions/${professionSlug(name)}` === page) || null
+export const PROFESSION_PAGES = PAGE_NAMES.map(name => `professions/${professionSlug(name)}`)
+export const professionFromPage = page => PAGE_NAMES.find(name => `professions/${professionSlug(name)}` === page) || null

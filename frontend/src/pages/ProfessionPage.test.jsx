@@ -5,7 +5,7 @@ import { translations } from '../i18n'
 import * as api from '../utils/api'
 import ProfessionPage from './ProfessionPage'
 import { forgetTelegramBot } from '../components/TelegramFollow'
-import { PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
+import { LANGUAGE_NAMES, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionSlug } from '../data/professionPages'
 import seo from '../data/seo.json'
 
 vi.mock('../utils/api')
@@ -32,8 +32,10 @@ test('slugs are readable, unique and each page has search metadata', () => {
   expect(professionSlug('1C Developer')).toBe('1c-developer')
   expect(professionFromPage('professions/data-analyst')).toBe('Data Analyst')
   expect(professionFromPage('professions/unknown')).toBeNull()
-  const slugs = PROFESSION_NAMES.map(professionSlug)
-  expect(new Set(slugs).size).toBe(PROFESSION_NAMES.length)
+  expect(professionFromPage('professions/csharp-developer')).toBe('C# Developer')
+  const slugs = PAGE_NAMES.map(professionSlug)
+  expect(new Set(slugs).size).toBe(PAGE_NAMES.length)
+  for (const { professions } of [translations.ru, translations.kk]) for (const name of PAGE_NAMES) expect(professions[name]).toBeTruthy()
   for (const slug of slugs) expect(seo.pages[`/professions/${slug}`].title).toMatch(/CareerFlow$/)
   expect(seo.pages['/professions']).toBeTruthy()
 })
@@ -86,7 +88,7 @@ test('the index falls back to market summary when /market/professions is unavail
   api.getMarket.mockResolvedValue(market)
   await render(<ProfessionPage page="professions" />)
   const links = [...container.querySelectorAll('main ul a')]
-  expect(links).toHaveLength(PROFESSION_NAMES.length)
+  expect(links).toHaveLength(PAGE_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
 })
 
@@ -157,4 +159,36 @@ test("the country switch shows Russia's market on the same page", async () => {
   expect(api.getMarketSalaries).toHaveBeenLastCalledWith('Data Analyst', 'RU')
   expect(container.textContent).not.toContain('Казахстане')
   window.history.replaceState({}, '', '/')
+})
+
+const summary = (profession, open) => ({ profession, slug: professionSlug(profession), open, new_7d: 1, junior: 0, junior_share: 0, top_skills: ['sql'], skills: ['sql'], salary: null, salary_kzt: null })
+const overview = { country: 'KZ', items: [summary('Backend Developer', 200), summary('Software Engineer', 300)], languages: [summary('Java Developer', 90), summary('C# Developer', 40)] }
+
+test('the index offers the languages with enough vacancies, apart from the professions', async () => {
+  api.getMarketProfessions.mockResolvedValue(overview)
+  await render(<ProfessionPage page="professions" />, 'ru')
+  const section = container.querySelector('[aria-labelledby="professions-languages"]')
+  expect([...section.querySelectorAll('ul a')].map(link => link.getAttribute('href'))).toEqual(['/professions/java-developer', '/professions/csharp-developer'])
+  expect(section.textContent).toContain('«Бэкенд-разработчик» и «Инженер-программист»')
+})
+
+test('a market with too few vacancies in any language shows no languages', async () => {
+  api.getMarketProfessions.mockResolvedValue({ ...overview, languages: [] })
+  await render(<ProfessionPage page="professions" />)
+  expect(container.querySelector('[aria-labelledby="professions-languages"]')).toBeNull()
+})
+
+test('Backend Developer links its languages, and a language links back to the professions it is counted in', async () => {
+  api.getMarket.mockResolvedValue(market)
+  api.getMarketSalaries.mockResolvedValue({ open: 0, with_salary: 0, period: 'month', groups: [] })
+  api.getMarketProfessions.mockResolvedValue(overview)
+  const links = () => [...container.querySelectorAll('[aria-labelledby="profession-languages"] a')].map(link => link.getAttribute('href'))
+  await render(<ProfessionPage key="a" page="professions/backend-developer" />)
+  expect(links()).toEqual(['/professions/java-developer', '/professions/csharp-developer'])
+  await render(<ProfessionPage key="b" page="professions/java-developer" />)
+  expect(api.getMarket).toHaveBeenLastCalledWith('Java Developer', 30, { place: '', level: '' })
+  expect(links()).toEqual(['/professions/backend-developer', '/professions/software-engineer', '/professions/csharp-developer'])
+  await render(<ProfessionPage key="c" page="professions/data-analyst" />)
+  expect(links()).toEqual([])
+  expect(LANGUAGE_NAMES).toHaveLength(6)
 })
