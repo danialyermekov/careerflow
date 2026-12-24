@@ -37,3 +37,11 @@ const INDEX = { en: 0, ru: 1, kk: 2 }
 export const cityName = (slug, lang) => NAMES[slug]?.[INDEX[lang] ?? 0] || slug.charAt(0).toUpperCase() + slug.slice(1)
 // Where a vacancy is open: its city and, for the same job posted in several, the others (backend `other_cities`).
 export const vacancyCities = (job, lang) => [job.location_city, ...(job.other_cities || [])].filter(Boolean).map(slug => cityName(slug, lang))
+// "Almaty, Astana +1 · Office"; empty for a posting that names no city.
+export function cityTag(job, lang, formats) {
+  const cities = vacancyCities(job, lang)
+  if (!cities.length) return ''
+  const names = cities.slice(0, 2).join(', ') + (cities.length > 2 ? ` +${cities.length - 2}` : '')
+  const format = job.work_format && job.work_format !== 'remote' ? formats[job.work_format] : ''
+  return format ? `${names} · ${format}` : names
+}

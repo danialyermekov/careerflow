@@ -15,13 +15,13 @@ import {
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from './MarketChart'
-import { salaryText } from './VacancyMatches'
+import { salaryText } from '../utils/salaryText'
 import { skillLabel } from '../data/skillLabels'
 import { SkeletonLines } from './Skeleton'
 import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
-import { cityName, vacancyCities } from '../data/cities'
+import { cityName, cityTag } from '../data/cities'
 import { formatNumber } from '../utils/scoring'
 import {
   exportFilename,
@@ -127,11 +127,8 @@ function formatVacancyDate(publishedAt, lang, text) {
 }
 
 function buildLocationTag(job, lang, text, country = 'KZ') {
-  const cities = vacancyCities(job, lang)
-  const cityText = cities.slice(0, 2).join(', ') + (cities.length > 2 ? ` +${cities.length - 2}` : '')
-  const formatText = job.work_format && job.work_format !== 'remote' ? text.formats[job.work_format] : ''
-  if (cityText && formatText) return `${cityText} · ${formatText}`
-  if (cityText) return cityText
+  const inCity = cityTag(job, lang, text.formats)
+  if (inCity) return inCity
   if (job.location_country && job.location_country === country) return text.places.country
   return text.places.remote
 }

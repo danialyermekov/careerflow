@@ -125,6 +125,14 @@ def test_breakdown_by_seniority_place_and_source():
         'sources': {'himalayas': 4, 'freehire': 1}}
 
 
+def test_endpoint_names_every_city_of_a_job(client, isolated_db):
+    for city in ('almaty', 'astana'):
+        add_vacancy(isolated_db, city, company='Acme', title='Data Engineer', location_country='KZ', location_city=city, is_remote=False, work_format='office')
+    item, = client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': ['Python', 'SQL', 'Airflow']}).json()['ready']
+    assert {item['location_city'], *item['other_cities']} == {'almaty', 'astana'} and len(item['other_cities']) == 1
+    assert item['work_format'] == 'office'
+
+
 def test_endpoint_returns_breakdown(client, isolated_db):
     add_vacancy(isolated_db, 'kz', location_country='KZ', seniority='Mid-level', is_remote=False)
     add_vacancy(isolated_db, 'remote', worldwide=True)

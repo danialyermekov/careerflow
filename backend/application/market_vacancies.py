@@ -13,7 +13,7 @@ from typing import TypeVar
 
 from application.market_history import segment
 from application.skill_pages import resolve_skill
-from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills
+from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills, other_cities
 from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, normalize_city
 
@@ -366,7 +366,7 @@ class MarketVacancies:
         cities = _count_cities(rows) if not city else self.cities(profession, place, level, has_salary=has_salary, **filters)
         new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
-            {**{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
+            {**{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
              'experience': row.get('experience'),
@@ -487,7 +487,7 @@ class MarketVacancies:
             nice = [skill for skill in dict.fromkeys(row.get('nice_skills') or ())
                     if skill not in job_skills and skill not in known]
             items.append({
-                **{field: row.get(field) for field in PUBLIC_FIELDS}, **_other_cities(row),
+                **{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
                 'work_format': effective_work_format(row),
                 'eligibility': eligibility(row, self.country),
                 'experience': row.get('experience'),
@@ -527,12 +527,6 @@ def _facts(rows: Iterable[dict]) -> dict:
         sources[row.get('source') or 'unknown'] += 1
         with_salary += _states_salary(row)
     return {'sources': dict(sources.most_common()), 'with_salary': with_salary}
-
-
-def _other_cities(row: dict) -> dict:
-    """`other_cities` of a job open in several, when the list is not of one city."""
-    cities = [posting['location_city'] for posting in row.get('elsewhere') or ()]
-    return {'other_cities': cities} if cities else {}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:

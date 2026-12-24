@@ -120,6 +120,9 @@ class VacancyMatch(BaseModel):
     worldwide: bool
     is_remote: bool = True
     location_country: str | None = None
+    location_city: str | None = None
+    other_cities: list[str] = []  # of a job open in several
+    work_format: str | None = None
     eligibility: Literal['kz', 'ru', 'worldwide', 'kz_listed', 'ru_listed'] | None = None  # why a resident of the market's country can apply
     published_at: datetime | None = None
     matched_skills: list[str]

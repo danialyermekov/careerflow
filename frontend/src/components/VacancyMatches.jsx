@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatNumber } from '../utils/scoring'
 import { track } from '../utils/usage'
+import { salaryText } from '../utils/salaryText'
 import { useVacancyMatches } from '../utils/useMarketData'
 import { EmptyState, ErrorState } from './DataState'
 import { SkeletonCards } from './Skeleton'
@@ -10,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import { rememberReturn } from '../utils/authReturn'
 import styles from './VacancyMatches.module.css'
 import { SOURCE_NAMES, sourceName, sourceSite, vacanciesText } from '../data/marketText'
+import { cityTag } from '../data/cities'
 import { skillLabel } from '../data/skillLabels'
 
 export const PAGE_SIZE = 10
@@ -37,28 +39,16 @@ const SENIORITY_GROUP = { intern: 'junior', 'entry-level': 'junior', 'mid-level'
 const jobLevel = job => SENIORITY_GROUP[String(job.seniority || '').toLowerCase()] || 'unknown'
 const jobPlace = (job, country) => (job.location_country === country ? 'country' : 'remote')
 
-export function salaryText(job, lang, t) {
-  if (!job.salary_min && !job.salary_max) return null
-  const format = value => {
-    try {
-      return new Intl.NumberFormat(lang === 'kk' ? 'kk-KZ' : lang, { style: 'currency', currency: job.salary_currency || 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(value)
-    } catch { return `${value} ${job.salary_currency || ''}`.trim() }
-  }
-  const range = job.salary_min && job.salary_max && job.salary_min !== job.salary_max
-    ? `${format(job.salary_min)} – ${format(job.salary_max)}` : format(job.salary_min || job.salary_max)
-  const period = { annual: t.perYear, year: t.perYear, month: t.perMonth, monthly: t.perMonth, hour: t.perHour, hourly: t.perHour }[job.salary_period] || ''
-  return `${range}${period}`
-}
-
-function workplace(job, t, country) {
+function workplace(job, t, country, city) {
   if (job.eligibility === 'kz_listed' || job.eligibility === 'ru_listed') return t.kzListed
   if (job.worldwide) return t.worldwide
+  if (city && job.location_country === country) return city
   if (job.is_remote === false) return job.location_country === country ? t.onsiteKz : null
   return t.remote
 }
 
-function VacancyCard({ job, lang, t, country }) {
-  const place = workplace(job, t, country)
+function VacancyCard({ job, lang, t, country, formats }) {
+  const place = workplace(job, t, country, cityTag(job, lang, formats))
   const source = sourceSite(job, SOURCE_NAMES)
   const seniority = t.seniority[job.seniority] || job.seniority
   const salary = salaryText(job, lang, t)
@@ -249,7 +239,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
               <span className={styles.actionsHead}>{t.shell.columns.source}</span>
             </div>
             <ul ref={listRef} tabIndex={-1} className={styles.list}>
-              {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} country={country} />)}
+              {visibleJobs.map((job, index) => <VacancyCard key={`${job.url}-${start + index}`} job={job} lang={lang} t={text} country={country} formats={t.shell.marketPage.formats} />)}
             </ul>
           </div>
           {totalPages > 1 && <div className={styles.paginationBar}>
