@@ -1,3 +1,5 @@
+import ipaddress
+import re
 from collections import deque
 from threading import Lock
 from time import monotonic
@@ -20,6 +22,12 @@ WRITE_GROUPS = frozenset({
     'recommend', 'recommendation', 'telegram', 'vacancies', 'voice',
 })
 _last_sweep = 0.0
+# JSON may spell characters that Postgres cannot store and UTF-8 cannot encode: \u0000 and half of a surrogate pair. Saved in
+# one account, they later break queries that read everyone's rows.
+_UNSTORABLE = re.compile(
+    rb'(?<!\\)(?<!\\u[dD][89abAB][0-9a-fA-F]{2})(?:\\\\)*'
+    rb'\\u(?:0000|[dD][89abAB][0-9a-fA-F]{2}(?!\\u[dD][c-fC-F])|[dD][c-fC-F][0-9a-fA-F]{2})')
+_RAW_BODIES = frozenset({'/parse-resume', '/voice/transcribe', '/telegram/webhook'})  # files, and updates Telegram would send again
 
 
 def _sweep(current: float) -> None:
@@ -64,10 +72,17 @@ def _too_many():
 def client_address(scope) -> str:
     """The visitor's address. Cloudflare, in front of Render, sets CF-Connecting-IP. X-Forwarded-For, which uvicorn
     reads into scope['client'], only gets addresses appended, so its first one is whatever the client sent."""
+    address = (scope.get("client") or ("unknown",))[0]
     for name, value in scope.get("headers", ()):
         if name == b"cf-connecting-ip" and value.strip():
-            return value.decode("latin-1").strip()[:64]
-    return (scope.get("client") or ("unknown",))[0]
+            address = value.decode("latin-1").strip()[:64]
+            break
+    if ":" in address:  # one IPv6 subscriber has at least a /64, and could take a new address for every request
+        try:
+            return str(ipaddress.IPv6Network((address.split("%")[0], 64), strict=False).network_address)
+        except ValueError:
+            pass
+    return address
 
 
 class PublicRequestLimits:
@@ -119,6 +134,8 @@ class PublicRequestLimits:
                     break
             body = b"".join(chunks)
             chunks.clear()
+            if path not in _RAW_BODIES and _UNSTORABLE.search(body):
+                return await JSONResponse({"detail": "Invalid request fields."}, 422)(scope, receive, send)
             await self._deliver(body, scope, receive, send)
         finally:
             self.buffered -= held

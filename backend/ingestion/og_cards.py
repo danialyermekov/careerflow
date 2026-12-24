@@ -17,7 +17,7 @@ from application.junior_market import junior_market
 from application.profession_pages import PAGES_BY_SLUG, salary_summary
 from application.telegram_bot import local_name
 from domain.languages import is_counted_as
-from domain.postings import distinct_postings, is_fresh
+from domain.postings import distinct_postings, is_fresh, market_day
 from domain.skill_labels import skill_label
 
 COUNTRY = 'KZ'
@@ -203,8 +203,8 @@ def latest_open_rows(rows: list[dict]) -> list[dict]:
     """Keep postings seen on the latest collected day, matching MarketVacancies.open_postings()."""
     if not rows:
         return []
-    latest_day = max(row['last_seen_at'].date() for row in rows)
-    return [row for row in rows if row['last_seen_at'].date() == latest_day]
+    latest_day = max(market_day(row['last_seen_at']) for row in rows)
+    return [row for row in rows if market_day(row['last_seen_at']) == latest_day]
 
 
 def build_cards(open_rows: list[dict], country: str = COUNTRY) -> list[tuple[str, str]]:
@@ -212,7 +212,7 @@ def build_cards(open_rows: list[dict], country: str = COUNTRY) -> list[tuple[str
     rows = latest_open_rows(open_rows)
     latest = max((row['last_seen_at'] for row in rows), default=None)
     current = distinct_postings(row for row in rows if latest is not None and is_fresh(row, latest))
-    updated = latest.date().isoformat() if latest else None
+    updated = market_day(latest).isoformat() if latest else None
 
     def figures(postings: list[dict]) -> dict:
         in_country = sum(row.get('location_country') == country for row in postings)

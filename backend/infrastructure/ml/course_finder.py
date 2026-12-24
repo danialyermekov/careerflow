@@ -532,7 +532,7 @@ class CourseFinderService:
         Принимает плоский список навыков (gaps), требующих обучения.
         """
         updated_courses = {}
-        for skill in skills_gaps:
+        for skill in dict.fromkeys(skills_gaps):
             updated_courses[skill] = self._find_courses_for_locale(skill, lang, filters=filters)
         return updated_courses
 

@@ -13,7 +13,7 @@ from application.junior_market import junior_market
 from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
 from application.telegram_bot import local_name
 from domain.languages import is_counted_as
-from domain.postings import distinct_postings, is_junior
+from domain.postings import distinct_postings, is_junior, market_day
 from domain.skill_labels import skill_label
 
 LISTED = 10  # latest vacancies and top skills shown per page
@@ -141,7 +141,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
     text = TEXT[lang]
     prefix = '' if lang == 'en' else f'/{lang}'
     rows = distinct_postings(postings)
-    latest = max((row['last_seen_at'] for row in rows), default=None)
+    latest = market_day(max(row['last_seen_at'] for row in rows)) if rows else None
     month = MONTHS[lang][latest.month - 1] if latest else ''
     day = '' if latest is None else {
         'en': f'{latest.day} {month} {latest.year}', 'ru': f'{latest.day} {month} {latest.year} года',
@@ -201,7 +201,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         '@context': 'https://schema.org', '@type': 'Dataset', 'name': title, 'inLanguage': lang,
         'description': text['dataset'].format(name=title),
         'url': f'{ORIGIN}/{page}', 'isAccessibleForFree': True, 'spatialCoverage': 'Kazakhstan',
-        'temporalCoverage': latest.date().isoformat() if latest else None,
+        'temporalCoverage': latest.isoformat() if latest else None,
         'creator': {'@type': 'Organization', 'name': 'CareerFlow', 'url': ORIGIN},
         'license': f'{ORIGIN}/terms',
     }

@@ -74,7 +74,7 @@ def fresh_analytics(monkeypatch):
         load_postings=lambda: market_store.list_analytics_postings('KZ'),
     )
     monkeypatch.setattr(vacancy_routes, 'market_analytics', service)
-    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
     monkeypatch.setattr('application.market_analytics.RUSSIA_SINCE', date(2026, 1, 1))
     return service
 
@@ -381,7 +381,7 @@ def test_analytics_endpoints_report_503_on_database_outage(client, monkeypatch):
 
 def test_a_missed_collection_does_not_switch_the_monthly_trend_off(monkeypatch):
     from application.market_analytics import RUSSIA_SINCE, build_metrics_history
-    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
 
     def rows(days, reconstructed=()):
         return [{'day': RUSSIA_SINCE + timedelta(days=offset), 'country': 'KZ', 'profession': '', 'open_vacancies': 100 + offset,

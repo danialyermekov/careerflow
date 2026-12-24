@@ -237,3 +237,22 @@ def test_a_russian_search_links_to_the_russian_market():
     assert saved_search_url(search, 'ru', 'https://careerflow.live') == (
         'https://careerflow.live/ru/market?country=ru&profession=Data+Analyst&city=moscow')
     assert 'country' not in saved_search_url({'filters': {'profession': 'Data Analyst'}}, 'ru', 'https://careerflow.live')
+
+
+def test_a_saved_search_names_a_known_profession(client, isolated_searches):
+    main.app.dependency_overrides[require_user] = lambda: USER_A
+    try:
+        saved = client.post('/account/searches', json={'name': 'Analysts', 'filters': {'profession': 'da'}})
+        assert saved.status_code == 201 and saved.json()['filters']['profession'] == 'Data Analyst'
+        assert client.post('/account/searches', json={'name': 'Typo', 'filters': {'profession': 'nope'}}).status_code == 422
+    finally:
+        main.app.dependency_overrides.pop(require_user, None)
+
+
+def test_a_failure_in_one_kind_of_reminder_does_not_stop_the_others(monkeypatch):
+    from ingestion import telegram_reminders
+
+    def broken():
+        raise RuntimeError('unreadable row')
+    assert telegram_reminders._part('Plans', broken) == {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 1, 'broken': True}
+    assert telegram_reminders._part('Plans', lambda: {'sent': 2}) == {'sent': 2}

@@ -5,7 +5,6 @@ import io
 import re
 import zipfile
 import zlib
-from itertools import islice
 
 from domain.skill_labels import skill_label
 from domain.skill_synonyms import synonym_skills
@@ -14,10 +13,9 @@ from ingestion.classify import SKILL_PATTERNS, extract_skills
 
 MAX_DOCX_XML = 5 * 1024 * 1024
 MAX_TEXT = 200_000  # characters, about 60 full pages: the rest is not a resume, and searching it takes minutes
-MAX_PDF_PAGES = 100
 _OLE_MAGIC = b'\xd0\xcf\x11\xe0'  # the container of the old binary .doc
-_DOCX_BREAK = re.compile(r'</w:p>|<w:(?:br|tab|cr)\b[^>]*>')
-_XML_TAG = re.compile(r'<[^>]+>')
+_DOCX_BREAK = re.compile(r'</w:p>|<w:(?:br|tab|cr)\b[^<>]*>')
+_XML_TAG = re.compile(r'<[^<>]+>')
 
 ROLE_RULES: tuple[tuple[str, str], ...] = (
     ("Data Scientist", r"\bdata\s+scientist\b"),
@@ -49,22 +47,11 @@ def _docx_text(content: bytes) -> str:
 
 
 def _pdf_text(content: bytes) -> str:
+    from infrastructure import pdf_text
     try:
-        import fitz
-    except ImportError as exc:
-        raise RuntimeError("PDF parsing requires pymupdf. Install backend dependencies with `pip install .` or run Docker build.") from exc
-
-    try:
-        with fitz.open(stream=content, filetype="pdf") as doc:
-            pages, length = [], 0
-            for page in islice(doc, MAX_PDF_PAGES):
-                pages.append(page.get_text("text"))
-                length += len(pages[-1])
-                if length > MAX_TEXT:
-                    break
-            return "\n".join(pages)
-    except (RuntimeError, ValueError) as error:  # pymupdf reports a damaged file as a RuntimeError
-        raise UnreadableResume('damaged or encrypted PDF') from error
+        return pdf_text.read(content)
+    except ValueError as error:
+        raise UnreadableResume(str(error)) from error
 
 
 def extract_text_from_upload(filename: str, content: bytes) -> str:

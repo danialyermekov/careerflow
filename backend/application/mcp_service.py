@@ -16,6 +16,7 @@ from application.market_history import MarketHistory
 from application.market_vacancies import MarketVacancies
 from application.mcp_catalog import MCP_TOOLS, SERVER_INSTRUCTIONS, TOOL_NAMES
 from application.mcp_tools import execute_tool
+from core.logging import log_failure
 
 SUPPORTED_PROTOCOLS = ('2025-06-18', '2025-03-26', '2024-11-05')
 DEFAULT_PROTOCOL = '2025-03-26'
@@ -96,8 +97,12 @@ def handle_jsonrpc_message(
                 'structuredContent': payload,
                 'isError': False,
             })
-        except ValueError as err:
-            err_payload = {'error': str(err)}
+        except (ValueError, TypeError, OverflowError) as err:
+            # A tool explains a value it refuses; the rest is Python's own words about a wrong type.
+            explained = type(err) is ValueError and not str(err).startswith(('invalid literal', 'cannot convert'))
+            if not explained:
+                log_failure('MCP tool arguments', err)
+            err_payload = {'error': str(err) if explained else 'Invalid argument type. See the tool\'s inputSchema.'}
             return _rpc_result(req_id, {
                 'content': [{'type': 'text', 'text': json.dumps(err_payload, ensure_ascii=False)}],
                 'structuredContent': err_payload,

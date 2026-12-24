@@ -64,7 +64,7 @@ async def mcp_post(request: Request) -> Response:
     raw_body = await request.body()
     try:
         payload = json.loads(raw_body.decode('utf-8')) if raw_body else None
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (ValueError, RecursionError):  # not UTF-8, not JSON, a number of 5,000 digits, or endless nesting
         return JSONResponse(
             {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error: invalid JSON.'}},
             status_code=400,

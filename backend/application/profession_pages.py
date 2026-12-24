@@ -85,6 +85,12 @@ def _median_kzt(groups: list[dict]) -> int | None:
     return None
 
 
+def newly_posted(rows: Iterable[dict], now: datetime) -> int:
+    """How many of the open postings were first seen in the last seven days."""
+    since = _aware(now) - timedelta(days=7)
+    return sum(isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= since for row in rows)
+
+
 def professions_overview(rows: Iterable[dict], now: datetime | None = None,
                          names: Iterable[str] = tuple(PROFESSIONS_BY_SLUG.values())) -> list[dict]:
     """Per-profession (or per-language, with `names`) summary over already-loaded open postings: open count, new_7d, median monthly salary (if enough
@@ -94,7 +100,6 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None,
         (_aware(row['last_seen_at']) for row in all_rows if isinstance(row.get('last_seen_at'), datetime)),
         default=datetime.now(timezone.utc),
     )
-    cutoff_7d = ref_now - timedelta(days=7)
 
     by_profession: dict[str, list[dict]] = {name: [] for name in names}
     for row in all_rows:
@@ -104,10 +109,6 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None,
     items = []
     for name, prof_rows in by_profession.items():
         open_count = len(prof_rows)
-        new_7d = sum(
-            1 for row in prof_rows
-            if isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= cutoff_7d
-        )
         junior_count = sum(1 for row in prof_rows if is_junior(row))
         skills = Counter(skill for row in prof_rows for skill in set(row.get('skills') or []))
         ranked_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))]
@@ -117,7 +118,7 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None,
             'profession': name,
             'slug': profession_slug(name),
             'open': open_count,
-            'new_7d': new_7d,
+            'new_7d': newly_posted(prof_rows, ref_now),
             'junior': junior_count,
             'junior_share': round(junior_count / open_count, 3) if open_count else None,
             'top_skills': top_skills,
