@@ -26,7 +26,7 @@ One FastAPI process serves the API and the built React app from the same origin.
 ## Where the numbers come from
 
 1. **Collection** (`ingestion/run.py`, nightly). Each source maps its API to one `Vacancy` shape (`record.py`). `classify.py` takes the profession from the title by rules and skills from the text with a pattern dictionary; `eligibility.py` decides whether a posting of another market is open to the reader's country. A vacancy no source lists any more is removed 90 days later.
-2. **Snapshots** (`history.py`, `analytics.py`). Open and new counts per day, profession and skill, salaries, formats and employers go to daily and weekly tables, which outlive the postings.
+2. **Snapshots** (`history.py`, `analytics.py`). Open and new counts per day, profession or language, and skill (`vacancy_days` keeps a row per profession and day, the skills inside), salaries, formats and employers go to daily and weekly tables, which outlive the postings.
 3. **Market views** (`market_history.py`, `market_vacancies.py`, `junior_market.py`, `market_analytics.py`). Built from those tables and cached in memory. `data_version.py` drops the caches when the collector writes something new, not on a timer.
 4. **Ranking** (`recommendations.py`, `domain/ranking.py`). A profession with at least 25 current vacancies is scored by skill fit (0.85) and the square root of its share of vacancies (0.15). The older route through model artifacts in `backend/models` answers only while there is no collected data. [ranking-evaluation.md](ranking-evaluation.md) says how the ranking was checked.
 
@@ -46,7 +46,7 @@ One FastAPI process serves the API and the built React app from the same origin.
 
 ## The contract with the CLI
 
-The CLI is released separately and stays installed on people's machines. `tests/test_cli_contract.py` lists the fields it reads. Tables that both sides keep (professions and their other names, cities, currency rates) are fixed in `tests/contracts/market_rules.json`, the same file in both repositories: change it in both.
+The CLI is released separately and stays installed on people's machines. `tests/test_cli_contract.py` lists the fields it reads. Tables that both sides keep (professions, languages and their other names, cities, currency rates) are fixed in `tests/contracts/market_rules.json`, the same file in both repositories: change it in both.
 
 ## Changing the database
 
