@@ -172,11 +172,12 @@ def account_weekly(user=Depends(require_user)):
         profile = account_store.latest_profile(user['id'])
         if profile is None:
             return {'profile': False}
-        rows = market_vacancies.open_postings(profile['profession'])
+        rows = open_postings(profile['profession'], profile['country'])
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Weekly summary', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None
-    return {'profile': True, **weekly_summary(rows, profile['profession'], profile['skills'], COUNTRY)}
+    return {'profile': True, 'country': profile['country'],
+            **weekly_summary(rows, profile['profession'], profile['skills'], profile['country'])}
 
 
 LevelFilter = Literal['junior', 'junior-1-3', 'middle', 'senior', 'lead']

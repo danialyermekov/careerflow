@@ -174,6 +174,7 @@ def eligibility(row: dict, country: str) -> str | None:
 
 
 MARKETS = ('KZ', 'RU')  # candidate markets the site and the CLI can show
+COUNTRY_NAMES = {'KZ': 'Kazakhstan', 'RU': 'Russia'}
 MARKET_CURRENCY = {'KZ': 'KZT', 'RU': 'RUB'}  # the currency a market's salary threshold is given in
 
 

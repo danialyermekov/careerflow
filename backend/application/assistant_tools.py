@@ -18,10 +18,10 @@ from datetime import timedelta
 from typing import Any
 
 from application import job_applications
-from application.assistant_context import COUNTRY, WINDOW_DAYS, result_skills
+from application.assistant_context import COUNTRY, WINDOW_DAYS, result_country, result_skills
 from application.market_profiles import ProfessionProfile, fit
 from application.vacancy_matches import canonical_skills, match_vacancies
-from domain.postings import effective_work_format, normalize_city, shareable
+from domain.postings import COUNTRY_NAMES, effective_work_format, normalize_city, shareable
 from core.logging import log_failure
 
 MAX_JOBS = 5
@@ -58,8 +58,8 @@ Only propose_action creates that button: never write button text or brackets you
 a button without calling it. Never propose an action the user did not ask for or agree to.
 
 Facts about the user's skills and the market come from the context or from tools, never from memory.
-Vacancies, courses, and application tracking are on topic. Use find_vacancies (with optional city, e.g. "astana",
-"almaty") to find openings, and if the user asks to track or update an application while track_application or
+Vacancies, courses, and application tracking are on topic. Use find_vacancies (with an optional city)
+to find openings, and if the user asks to track or update an application while track_application or
 update_application is not in your tool list, tell them to sign in to their CareerFlow account to use the tracker.
 When find_courses returns none, say CareerFlow's catalog has no course for that skill yet
 and point to where it is usually learned for free: the tool's official documentation or training site (for
@@ -78,7 +78,7 @@ REPLY_LANGUAGE = {
 }
 
 
-def declarations(professions: list[str], tracker: bool = False) -> list[dict[str, Any]]:
+def declarations(professions: list[str], tracker: bool = False, country: str = COUNTRY) -> list[dict[str, Any]]:
     """Tool definitions in a provider-neutral shape: name, description, JSON schema of the arguments. The tracker
     tool and actions are declared only for a signed-in user."""
     profession = {'type': 'string', 'enum': professions} if professions else {'type': 'string'}
@@ -124,12 +124,12 @@ def declarations(professions: list[str], tracker: bool = False) -> list[dict[str
                         "which of them the user has, and the user's skill fit.",
          'parameters': {'type': 'object', 'properties': {'profession': profession}, 'required': ['profession']}},
         {'name': 'find_vacancies',
-         'description': "Current vacancies of a profession open to candidates in Kazakhstan that are closest to the user's "
+         'description': f"Current vacancies of a profession open to candidates in {COUNTRY_NAMES[country]} that are closest to the user's "
                         'skills, with the required skills the user is missing. Optionally filter by city.',
          'parameters': {'type': 'object',
                         'properties': {
                             'profession': profession,
-                            'city': {'type': 'string', 'description': 'Optional city in Kazakhstan, e.g. "astana", "almaty".'},
+                            'city': {'type': 'string', 'description': f'Optional city in {COUNTRY_NAMES[country]}, e.g. ' + ('"moscow", "kazan".' if country == 'RU' else '"astana", "almaty".')},
                         },
                         'required': ['profession']}},
         {'name': 'skill_demand',
@@ -172,7 +172,8 @@ class AssistantTools:
         self.course_finder = course_finder
         self.lang = lang
         self.known = canonical_skills(result_skills(result))
-        self._list_vacancies = list_vacancies or _recent_vacancies
+        self.country = result_country(result)
+        self._list_vacancies = list_vacancies or (lambda profession: _recent_vacancies(profession, self.country))
         self.tracker = tracker
         self.actions: list[dict] = []  # proposed since the last take_actions()
         self.proposed: list[dict] = []  # every proposal of this answer
@@ -182,7 +183,7 @@ class AssistantTools:
         return sorted(self.profiles or self.result.get('final_scores') or {})
 
     def declarations(self) -> list[dict[str, Any]]:
-        return declarations(self.professions, tracker=self.tracker is not None)
+        return declarations(self.professions, tracker=self.tracker is not None, country=self.country)
 
     def run(self, name: str, arguments: dict | None) -> str:
         """Run one tool call and return its JSON result. Errors become results the model can read."""
@@ -215,13 +216,13 @@ class AssistantTools:
         if profession not in self.professions:
             return {'error': 'unknown profession', 'professions': self.professions}
         rows = self._list_vacancies(profession)
-        target_city = (normalize_city(city, COUNTRY) or str(city).strip().lower()) if str(city or '').strip() else None
+        target_city = (normalize_city(city, self.country) or str(city).strip().lower()) if str(city or '').strip() else None
         if target_city:
             rows = [
                 row for row in rows
-                if (normalize_city(row.get('location_city'), COUNTRY) or str(row.get('location_city') or '').strip().lower()) == target_city
+                if (normalize_city(row.get('location_city'), self.country) or str(row.get('location_city') or '').strip().lower()) == target_city
             ]
-        data = match_vacancies(rows, self.known)
+        data = match_vacancies(rows, self.known, self.country)
         jobs = [job for job in data['ready'] + data['almost'] if job['matched_skills'] and shareable(job)][:MAX_JOBS]
         response: dict[str, Any] = {
             'profession': profession,
@@ -346,9 +347,9 @@ _PARAMETERS = {'profession_overview': {'profession'}, 'find_vacancies': {'profes
                                   'source_id', 'application_id', 'status', 'reason', 'note'}}
 
 
-def _recent_vacancies(profession: str) -> list[dict]:
+def _recent_vacancies(profession: str, country: str) -> list[dict]:
     from infrastructure import database, market_store
-    return market_store.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
+    return market_store.list_recent_vacancies(profession, country, database.now() - timedelta(days=WINDOW_DAYS))
 
 
 def _skill(value: Any) -> str:

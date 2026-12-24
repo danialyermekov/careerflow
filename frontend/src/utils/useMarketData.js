@@ -22,10 +22,11 @@ function useLoad(load, key, valid) {
 }
 
 // Vacancies of a profession matched against the user's skills. Pass profession null to skip loading.
-export function useVacancyMatches(profession, skills) {
+export function useVacancyMatches(profession, skills, country = 'KZ') {
   const skillKey = (skills || []).join('\u0000')
-  return useLoad(() => getVacancyMatches(profession, skillKey ? skillKey.split('\u0000') : []),
-    profession == null ? null : `${profession}\u0001${skillKey}`,
+  const list = skillKey ? skillKey.split('\u0000') : []
+  return useLoad(() => (country === 'KZ' ? getVacancyMatches(profession, list) : getVacancyMatches(profession, list, country)),
+    profession == null ? null : `${profession}\u0001${skillKey}\u0001${country}`,
     data => !!data && Array.isArray(data.ready) && Array.isArray(data.almost))
 }
 

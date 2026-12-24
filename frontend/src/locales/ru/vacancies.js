@@ -2,6 +2,12 @@
 export default {
   title: 'Вакансии под ваши навыки',
   summary: (total, profession, days) => `Вакансий «${profession}», доступных из Казахстана (удалённо или в офисе), открыто сейчас: ${total}.`,
+  // Russia's market (data/marketText.js, vacanciesText).
+  russia: {
+    summary: (total, profession, days) => `Вакансий «${profession}», доступных из России (удалённо или в офисе), открыто сейчас: ${total}.`,
+    country: 'Россия', onsiteKz: 'Офис в России', kzListed: 'Удалённо · Россия в списке стран',
+    sourceNote: 'Вакансии с hh.ru и freehire.me, а удалённые, открытые для любой страны, ещё и с Himalayas и Remote OK. Обновляются ежедневно. Навыки определяются автоматически по тексту вакансии и могут быть неполными; читайте оригинал вакансии.',
+  },
   allMatched: count => `Все 0–3 (${count})`,
   exact: count => `Все навыки (${count})`,
   oneAway: count => `1 навык (${count})`,

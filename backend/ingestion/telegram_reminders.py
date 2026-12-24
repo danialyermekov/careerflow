@@ -47,19 +47,20 @@ def send_reminders(telegram: Telegram, links: list[dict], applications: Callable
 
 
 def send_plan_reminders(telegram: Telegram, links: list[dict], plans: Callable[[list[str]], list[dict]],
-                        vacancies: Callable[[str], list[dict]], mark_reminded: Callable[[str, datetime], object],
+                        vacancies: Callable[[str, str], list[dict]], mark_reminded: Callable[[str, datetime], object],
                         unlink: Callable[[int], object], now: datetime, origin: str,
                         sleep: Callable[[float], None] = time.sleep) -> dict:
     """One message per linked chat whose latest plan is due; a plan is marked only after Telegram accepted it."""
     counts = {'sent': 0, 'unlinked': 0, 'failed': 0}
     chats = {link['user_id']: link for link in links}
-    rows: dict[str, list[dict]] = {}
+    rows: dict[tuple[str, str], list[dict]] = {}
     for plan in plans(list(chats)):
         if not plan_reminders.due(plan, now):
             continue
-        if plan['profession'] not in rows:
-            rows[plan['profession']] = vacancies(plan['profession'])
-        progress = plan_reminders.next_step(plan, rows[plan['profession']])
+        market = (plan['profession'], plan['country'])
+        if market not in rows:
+            rows[market] = vacancies(*market)
+        progress = plan_reminders.next_step(plan, rows[market])
         if progress['step'] is None:
             continue
         link = chats[plan['user_id']]
@@ -165,8 +166,8 @@ def main() -> int:
     def unlink(chat_id: int) -> object:
         return telegram_store.delete_telegram_link(chat_id=chat_id)
 
-    def vacancies(profession: str) -> list[dict]:
-        return market_store.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
+    def vacancies(profession: str, country: str) -> list[dict]:
+        return market_store.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS))
 
     def market(country: str) -> MarketVacancies:
         return MarketVacancies(

@@ -10,7 +10,7 @@ import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../components/VacancyMatches'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText as textFor, setCountryInAddress, sourceName } from '../data/marketText'
+import { MARKET_COUNTRIES, initialCountry, marketText as textFor, profileRoute, setCountryInAddress, sourceName } from '../data/marketText'
 import ShareBar, { ShareScale } from '../components/ShareBar'
 import { shareLimit } from '../utils/chartScale'
 import { money } from '../utils/money'
@@ -145,7 +145,7 @@ export default function JuniorsPage() {
       <TelegramFollow juniors country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
-        <a className={styles.ctaButton} href={link('/#profile')}>{marketText.ctaButton}</a>
+        <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
       </section>
     </>}
     <p className={styles.muted}>{text.method}</p>

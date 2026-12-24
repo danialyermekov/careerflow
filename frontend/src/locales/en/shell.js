@@ -279,7 +279,7 @@ export default {
   chartSince: date => `History since ${date}`,
   chartReconstructed: 'dashed: rebuilt from stored vacancies',
   chartNoteSource: source => `${source} added as a source`,
-  chartNoteRules: 'counting rules changed: non-IT jobs and remote jobs closed to Kazakhstan left out',
+  chartNoteRules: 'counting rules changed: non-IT jobs and remote jobs closed to the country’s candidates left out',
   chartEmpty: 'Daily history appears after the next collection.',
   chartPoint: (date, n) => `${date} · ${n}`,
   skillDemand: 'Skill demand',

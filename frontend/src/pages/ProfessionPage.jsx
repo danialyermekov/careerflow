@@ -11,7 +11,7 @@ import { skillLabel } from '../components/VacancyMatches'
 import { track } from '../utils/usage'
 import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
 import { LANGUAGE_NAMES, LANGUAGE_PROFESSIONS, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
-import { MARKET_COUNTRIES, countryParam, initialCountry, marketText as textFor, setCountryInAddress } from '../data/marketText'
+import { MARKET_COUNTRIES, countryParam, initialCountry, marketText as textFor, profileRoute, setCountryInAddress } from '../data/marketText'
 import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -408,7 +408,7 @@ export default function ProfessionPage({ page }) {
       <TelegramFollow profession={profession} country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
-        <a className={styles.ctaButton} href={link('/#profile')}>{marketText.ctaButton}</a>
+        <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
       </section>
     </>}
     <p className={styles.muted}>

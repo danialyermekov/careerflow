@@ -7,11 +7,11 @@ skill names are passed on, and a database problem leaves the assistant working w
 from datetime import timedelta
 
 from application.vacancy_matches import match_vacancies
-from domain.postings import shareable
+from domain.postings import COUNTRY_NAMES, MARKETS, shareable
 from core.logging import log_failure
 from infrastructure import database, market_store
 
-COUNTRY = 'KZ'
+COUNTRY = 'KZ'  # the default market
 WINDOW_DAYS = 30
 MAX_JOBS = 5
 MAX_FIELD = 80
@@ -24,23 +24,30 @@ def result_skills(result: dict) -> list[str]:
     return [item['skill'] for item in result.get('user_skills_ranked') or [] if item.get('skill')]
 
 
+def result_country(result: dict) -> str:
+    """The market a result was calculated for; results saved before the choice have none."""
+    country = (result.get('_formData') or {}).get('country')
+    return country if country in MARKETS else COUNTRY
+
+
 def market_context(result: dict) -> str:
     profession = result.get('top_profession')
     if not profession:
         return ''
+    country = result_country(result)
     try:
-        rows = market_store.list_recent_vacancies(profession, COUNTRY, database.now() - timedelta(days=WINDOW_DAYS))
+        rows = market_store.list_recent_vacancies(profession, country, database.now() - timedelta(days=WINDOW_DAYS))
     except Exception as error:
         log_failure('Assistant market context', error)
         return ''
-    data = match_vacancies(rows, result_skills(result))
+    data = match_vacancies(rows, result_skills(result), country)
     if not data['total']:
         return ''
     market = data['market']
     lines = [
         f'## Live job market for {profession}',
-        f'{data["total"]} vacancies open to candidates in Kazakhstan, remote or on-site, collected over the last {WINDOW_DAYS} days '
-        '(hh.kz, freehire.me, Himalayas and Remote OK).',
+        f'{data["total"]} vacancies open to candidates in {COUNTRY_NAMES[country]}, remote or on-site, collected over the last {WINDOW_DAYS} days '
+        f'({"hh.ru" if country == "RU" else "hh.kz"}, freehire.me, Himalayas and Remote OK).',
     ]
     if not market['reliable']:
         lines.append('The sample is small, so treat the shares as an early signal and say so.')

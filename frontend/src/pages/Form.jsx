@@ -9,6 +9,7 @@ import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES } from '../data/professionPages'
 import { skillLabel } from '../components/VacancyMatches'
 import { useMarket } from '../utils/useMarketData'
+import { MARKET_COUNTRIES, countryParam, initialCountry } from '../data/marketText'
 
 const QUICK_SKILLS = ['Python', 'SQL', 'React', 'Git', 'PostgreSQL']
 const PROFESSION_SKILLS_SHOWN = 10
@@ -106,8 +107,9 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   const [parsedResume, setParsedResume] = useState({ skills: [], role: '', fileName: '' })
   const [resumeNotice, setResumeNotice] = useState('')
   const [resumeLoading, setResumeLoading] = useState(false)
+  const [country, setCountry] = useState(() => initialProfile ? (initialProfile.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
   const [target, setTarget] = useState('')
-  const targetMarket = useMarket(target || null)
+  const targetMarket = useMarket(target || null, 30, { country })
   const targetSkills = targetMarket.status === 'done'
     ? targetMarket.data.skills.slice(0, PROFESSION_SKILLS_SHOWN).map(item => skillLabel(item.skill)) : []
   const quickSkills = target ? targetSkills : QUICK_SKILLS
@@ -228,7 +230,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       inputRef.current?.focus()
       return
     }
-    onSubmit({ skills, lang }, isDemo)
+    onSubmit({ skills, lang, ...countryParam(country) }, isDemo)
   }
 
   const handleResumeUpload = async (file) => {
@@ -286,6 +288,14 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
           </div>
 
           <form id="career-profile" className={styles.form} onSubmit={handleSubmit}>
+
+            <div className={`${styles.section} ${styles.countryRow}`}>
+              <label className={styles.sectionLabel} htmlFor="search-country">{t.form.country.label}</label>
+              <select id="search-country" className={styles.targetSelect} aria-describedby="search-country-hint" value={country} onChange={e => setCountry(e.target.value)}>
+                {MARKET_COUNTRIES.map(code => <option key={code} value={code}>{t.shell.marketPage.countries[code]}</option>)}
+              </select>
+              <p id="search-country-hint" className={styles.hint}>{t.form.country.hint}</p>
+            </div>
 
             {/* ── Custom Skills with Autocomplete ── */}
             <div className={styles.section}>

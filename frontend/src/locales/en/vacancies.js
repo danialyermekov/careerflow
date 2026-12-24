@@ -2,6 +2,12 @@
 export default {
   title: 'Jobs that match your skills',
   summary: (total, profession, days) => `${total} ${profession} ${total === 1 ? 'job is' : 'jobs are'} open now to candidates in Kazakhstan, remote or on-site.`,
+  // Russia's market (data/marketText.js, vacanciesText).
+  russia: {
+    summary: (total, profession, days) => `${total} ${profession} ${total === 1 ? 'job is' : 'jobs are'} open now to candidates in Russia, remote or on-site.`,
+    country: 'Russia', onsiteKz: 'Office in Russia', kzListed: 'Remote · Russia accepted',
+    sourceNote: 'Jobs from hh.ru and freehire.me, plus remote ones open to any country from Himalayas and Remote OK, collected daily. Skills are detected automatically from the posting and may be incomplete; always read the original posting.',
+  },
   allMatched: count => `All 0–3 (${count})`,
   exact: count => `0 missing (${count})`,
   oneAway: count => `1 skill away (${count})`,

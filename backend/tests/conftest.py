@@ -133,6 +133,7 @@ class DummyLLM:
         skill_scores,
         demand_scores,
         roadmap_with_courses,
+        country='KZ',
     ):
         return f"Context for skills: {', '.join(skills)}"
 

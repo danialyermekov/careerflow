@@ -161,6 +161,6 @@ class MarketProfiles:
             return self._profiles
 
 
-def _load_recent() -> list[dict]:
+def _load_recent(country: str = COUNTRY) -> list[dict]:
     from infrastructure.market_store import list_vacancy_skills
-    return list_vacancy_skills(COUNTRY, datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS))
+    return list_vacancy_skills(country, datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS))
