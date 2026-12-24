@@ -468,3 +468,67 @@ def test_a_posting_whose_link_would_run_a_script_is_not_stored():
     for link in ('javascript:alert(1)', ' https://acme.example/jobs/1', 'data:text/html,x', '//acme.example'):
         with pytest.raises(ValueError):
             himalayas.parse({**HIMALAYAS_JOB, 'applicationLink': link})
+
+
+@pytest.mark.parametrize('title, expected', [
+    # 1C names the product, not the job
+    ('Аналитик 1С', 'Business Analyst'),
+    ('1C Analyst', 'Business Analyst'),
+    ('Программист-аналитик 1С', '1C Developer'),
+    ('Консультант 1С', '1C Developer'),
+    ('Администратор 1С', 'System Administrator'),
+    ('Специалист технической поддержки 1С', 'IT Support Specialist'),
+    ('Инженер тестирования 1С (Middle)', 'QA Engineer'),
+    ('Оператор 1С', None),
+    ('Бухгалтер 1С', None),
+    ('Программист 1С (Бухгалтерия)', '1C Developer'),
+    ('технический писатель 1С', None),
+    # the language after the role, and a hyphen
+    ('Разработчик Java', 'Backend Developer'),
+    ('Программист разработчик (Python)', 'Backend Developer'),
+    ('Kotlin-разработчик', 'Backend Developer'),
+    ('Программист JavaScript', 'Frontend Developer'),
+    ('Разработчик мобильных приложений', 'Mobile Developer'),
+    ('C++ Developer', 'Software Engineer'),
+    ('Программист С++', 'Software Engineer'),
+    ('C++ Engineer', 'Software Engineer'),
+    # the broader rule used to come first
+    ('Full-Stack JavaScript Developer', 'Full-stack Developer'),
+    ('Frontend-разработчик с навыками UI/UX-дизайна', 'Frontend Developer'),
+    ('Senior Frontend QA Engineer', 'QA Engineer'),
+    ('ML Product Manager', 'Product Manager'),
+    ('Технический менеджер проектов Big Data', 'Project Manager'),
+    ('Penetration Tester', 'Security Engineer'),
+    ('AQA Java Engineer', 'QA Engineer'),
+    ('Software Development Engineer in Test II', 'QA Engineer'),
+    # administrators
+    ('Администратор ИТ-проектов', 'Project Manager'),
+    ('Ведущий системный администратор / Руководитель IT-отдела', 'System Administrator'),
+    ('ИТ-специалист / Системный администратор в Фитнес-клуб', 'System Administrator'),
+    ('Администратор компьютерного клуба', None),
+    # missed before
+    ('Руководитель ИТ проектов', 'Project Manager'),
+    ('ИТ-специалист', 'IT Support Specialist'),
+    ('Инженер по нагрузочному тестированию', 'QA Engineer'),
+    # not IT
+    ('Инженер-программист станков с ЧПУ', None),
+    ('Инженер‑разработчик ВЧ/СВЧ‑устройств', None),
+    ('Программист ПЛИС (FPGA)', 'Software Engineer'),
+    ('Дизайнер-верстальщик', None),
+    ('Верстальщик', 'Frontend Developer'),
+    ('Специалист клиентской поддержки', None),
+    ('Инженер технической поддержки по насосному оборудованию', None),
+    ('Преподаватель по информационной безопасности', None),
+    ('Developer Advocate', None),
+    ('Ведущий архитектор по фасадам', None),
+    ('Архитектор ПО (Битрикс24)', 'Solutions Architect'),
+])
+def test_titles_from_the_december_export(title, expected):
+    assert profession_for_title(title) == expected
+
+
+def test_a_bare_administrator_needs_a_sign_of_it():
+    from ingestion.classify import is_it_role
+    assert not is_it_role('System Administrator', 'Администратор (г. Галич)', ())
+    assert is_it_role('System Administrator', 'Старший администратор', ('linux', 'docker'))
+    assert is_it_role('System Administrator', 'Системный администратор', ())

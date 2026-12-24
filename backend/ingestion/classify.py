@@ -1,7 +1,7 @@
 """Map a posting to a CareerFlow profession and to canonical skills.
 
 Professions come from the job title only: descriptions mention neighbouring roles too often.
-Rules are checked in order, so the more specific roles come first; "Software Engineer" takes the
+Rules are checked in order, FIRST_RULES and then PROFESSION_RULES, so the more specific roles come first; "Software Engineer" takes the
 developer titles no narrower rule claims. A profession is offered to users only when enough current
 vacancies carry it (see application/market_profiles.py).
 
@@ -15,8 +15,35 @@ import re
 from datetime import date
 
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
-# (Project and Product Managers outside IT, graphic designers as UI/UX), so changes are not measured across it.
-RULES_SINCE = date(2026, 12, 19)
+# (1C analysts and administrators as 1C developers, project administrators as system ones), so changes are not measured across it.
+RULES_SINCE = date(2026, 12, 25)
+
+# The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
+_SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
+
+
+def _with_1c(role: str) -> str:
+    """A title that names 1C and `role`, and no developer."""
+    return rf'^(?!.*(?:программист|разработ|developer))(?=.*(?<![\w-])1[сc](?!\w)).*(?:{role})'
+
+
+# Titles that name their profession plainly but would be claimed by another one's rules below. Checked first.
+FIRST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # "ML Product Manager" and "Менеджер проектов Big Data" manage; with an analyst in the title the rules below decide.
+    ('Product Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproduct\s+(?:manager|owner)\b|прод[ау]кт[\s-]менеджер|'
+                         r'продуктов\w+\s+менеджер|менеджер\s+продукт|владел\w+\s+продукт)',)),
+    ('Project Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproject\s+manager|менеджер\s+проект|'
+                         r'(?:руководител|администратор)\w*\s+(?:(?:ит|it)[\s-]+)?проект)',)),
+    # Testing whether a system can be broken into is security, not QA.
+    ('Security Engineer', (r'\bpenetration\s+test', r'\bred\s+team', r'\bпентестер', r'тестировани\w+\s+на\s+проникновени')),
+    # 1C names the product; the profession is what the title says is done with it. Developers and consultants are below.
+    ('QA Engineer', (r'\baqa\b', _with_1c(r'тестирован|тестировщик|\bqa\b|\bsdet\b'))),
+    ('Business Analyst', (_with_1c(r'аналитик(?!\w)|\banalyst\b'),)),
+    ('System Administrator', (_with_1c(r'администратор(?!\w)'),)),
+    ('IT Support Specialist', (_with_1c(r'поддержк|\bsupport\b'),)),
+    # "Frontend-разработчик с навыками UI/UX"
+    ('Frontend Developer', (r'^(?!.*(?:\bqa\b|тест|\btest|full[\s-]?stack|фул+стек))\W*(?:\w+\s+)?front[\s-]?end[\s-]+(?:developer|engineer|разработчик)',)),
+)
 
 PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Machine Learning Engineer', (
@@ -33,7 +60,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('Business Analyst', (
         r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'\bbusiness\s+process\s+analy', r'\bfunctional\s+analy',
-        r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик',
+        r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик', r'процессн\w+\s+аналитик',
     )),
     ('Data Analyst', (
         r'\bdata\s+analy', r'\b(?:bi|product|reporting|marketing|business\s+intelligence)\s+analy',
@@ -46,7 +73,8 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ('Project Manager', (
         r'\bproject\s+(?:manager|lead|coordinator)', r'\bprogram(?:me)?\s+manager', r'\bdelivery\s+(?:manager|lead)',
-        r'\bscrum\s+master', r'\bagile\s+coach', r'\bpmo\b', r'проджект', r'менеджер\s+проект', r'руководител\w+\s+проект', r'скрам',
+        r'\bscrum\s+master', r'\bagile\s+coach', r'\bpmo\b', r'проджект', r'менеджер\s+проект', r'руководител\w+\s+(?:(?:ит|it)[\s-]+)?проект', r'скрам',
+        r'(?:администратор|координатор)\w*\s+(?:[\w-]+\s+){0,2}проект', r'\bproject\s+administrator',
         r'менеджер\s+по\s+проектам', r'проектн\w+\s+менеджер',
     )),
     ('UI/UX Designer', (
@@ -58,26 +86,31 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'^\W*qa\b', r'\bqa\s+(?:\w+\s+)?(?:engineer|analyst|lead|tester|specialist|automation|manager|architect|trainee|intern(?:ship)?|стаж[её]р)',
         r'\bquality\s+assurance\s+(?:engineer|analyst|specialist|lead|tester|trainee|intern(?:ship)?|automation|manager)',
         r'\btest\s+automation', r'\bautomation\s+(?:test|qa)', r'\btest(?:er|ing)?\s+engineer',
-        r'\btester\b', r'\bsdet\b', r'\b(?:manual|auto)\s*qa\b', r'тестировщик', r'qa[\s-]инженер',
-        r'инженер\s+по\s+тестированию', r'специалист\w*\s+по\s+тестировани', r'стаж[её]р\s+(?:по\s+)?тестировани',
+        r'\btester\b', r'\bsdet\b', r'\bengineer\s+in\s+test\b', r'\b(?:manual|auto)\s*qa\b', r'тестировщик', r'qa[\s-]инженер',
+        r'инженер\s+по\s+(?:\w+\s+)?тестированию', r'специалист\w*\s+по\s+тестировани', r'стаж[её]р\s+(?:по\s+)?тестировани',
         r'команд\w+\s+тестирования', r'\btest\s*ops\b',
     )),
     ('Mobile Developer', (
         r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
-        r'\b(?:developer|engineer)\b.*\b(?:android|ios|flutter)\b', r'\b(?:android|ios)\b', r'мобильн\w+\s+разработ', r'\b(?:android|ios|flutter)[\s-]разработчик',
+        r'\b(?:developer|engineer)\b.*\b(?:android|ios|flutter)\b', r'\b(?:android|ios)\b', r'мобильн\w+\s+разработ', r'разработчик\s+мобильн', r'\b(?:android|ios|flutter)[\s-]разработчик',
     )),
-    ('Frontend Developer', (
+    ('Frontend Developer', tuple(r'^(?!.*(?:full[\s-]?stack|фул+стек)).*(?:' + rule + ')' for rule in (
         r'\bfront[\s-]?end\b',
         r'\b(?:react|vue|angular|javascript|typescript|ui)\s+(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)',
+        r'\b(?:react|vue|angular|javascript|typescript)[\s-](?:разработчик|программист)',
+        r'(?:разработчик|программист)\s+(?:react|vue|angular|javascript|typescript)\b',
         r'(?<!\.)\bjs\s+(?:trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)',
         r'фронтенд', r'верстальщик',
-    )),
+    ))),
     ('Full-stack Developer', (r'\bfull[\s-]?stack\b', r'фул+стек')),
     ('Backend Developer', (
         r'\bback[\s-]?end\b',
         # `(?<![\w.])` rather than `\b`: there is no word boundary before the dot of ".NET".
-        r'(?<![\w.])(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.js)?|rust|scala|kotlin|c\+\+)\s+(?:(?:sustaining|backend)\s+)?(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
-        r'б[эе]кенд', r'(?<![\w.])(?:java|python|go|golang|php|\.net|c#|node\.?js)[\s-](?:разработчик|программист|инженер|стаж[её]р)',
+        r'(?<![\w.])' + _SERVER_LANGUAGE + r'[\s-]+(?:(?:sustaining|backend)\s+)?'
+        r'(?:developer|engineer|trainee|intern(?:ship)?|разработчик|программист|инженер|стаж[её]р)(?!\w)',
+        # The other word order: "Разработчик Java", "Программист-разработчик (Python)".
+        r'(?:разработчик|программист)\w*\s*(?:на\s+)?[(/]?\s*' + _SERVER_LANGUAGE + r'(?![\w-])',
+        r'б[эе]к[\s-]?[эе]нд',
         # A grade and a server language with no role word: "Strong Middle Golang", "Senior .NET".
         r'\b(?:junior|middle|senior|lead|strong\s+(?:junior|middle))\s+(?:java|python|golang|go|\.net|c#|php)(?![\w-])(?!\s*(?:script|android|mobile))',
     )),
@@ -111,19 +144,20 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'внедрени\w+\s+(?:it|ит)[\s-]*продукт', r'специалист\w*\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|crm|erp)',
         r'инженер\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|сетев)',
         r'сервисн\w+\s+инженер(?!\s+(?:по\s+)?(?:кондиционер|холодильн|авто|газ|котельн|лифт|медицин|стоматолог))',
-        r'\bit[\s-]specialist\b', r'\bit[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист',
+        r'\bit[\s-]specialist\b', r'\b(?:it|ит)[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист',
         r'компьютерн\w+\s+мастер', r'\bit[\s-]инженер', r'\bit\s+engineer', r'инженер\s+сопровождени',
     )),
     ('Solutions Architect', (
         r'\bsolutions?\s+(?:architect|engineer|consultant)', r'\b(?:software|enterprise|technical|system|integration|it|principal)\s+architect',
         r'\barchitect\b', r'\bpre[\s-]?sales?\s+(?:engineer|инженер)',
         # A bare "архитектор" is a building or city architect as often as not (Russia's job portal lists hundreds).
-        r'архитектор\w*\s+(?:ит|it|ip|решени|систем|данных|по(?!\w)|программ|приложени|1с|1c|облач|корпоратив|предприят|'
+        r'архитектор\w*\s+(?:ит|it|ip|решени|систем|данных|(?-i:ПО)(?!\w)|по\s+(?:интеграц|данн|решени|облак|ит(?!\w))|программ|приложени|1с|1c|облач|корпоратив|предприят|'
         r'инфраструктур|сет|безопасност|bi|dwh|хранилищ|интеграц|enterprise|solution|software|data|cloud|бизнес-?систем)',
         r'(?:ит|it|solutions?|data|enterprise|software|cloud|системн\w*|облачн\w*|корпоративн\w*|программн\w*|'
         r'технич\w*|технологич\w*|бизнес|интеграцион\w*)[\s-]+архитектор',
     )),
     ('Software Engineer', (
+        r'(?<!\w)[cс]\+\+',
         r'\bsoftware\b', r'\bdeveloper\b', r'\bprogrammer\b', r'\bmobile\s+engineer', r'\bsdk\s+engineer', r'\bintegration\s+engineer',
         r'\bdesarrollador', r'разработчик', r'программист', r'встраиваем\w+\s+систем', r'\bembedded\s+(?:linux|software|systems?|engineer)',
         r'\brpa[\s-]+(?:разработчик|инженер|специалист|developer|engineer)', r'(?:разработчик|инженер|специалист)\s+rpa\b',
@@ -138,6 +172,20 @@ EXCLUDED_TITLE = re.compile(
     r'продаж|менеджер\s+по\s+продажам|рекрутер|строитель\w*|интерьер\w*|мебел\w*|флорист\w*)\b',
     re.IGNORECASE,
 )
+
+# The same for words that need more than a word boundary. Machine-tool programmers and radio or chip engineers write
+# "программист" and "разработчик" too; so do teachers of 1C and shop administrators.
+NOT_IT_TITLE = re.compile('|'.join((
+    r'(?<!\w)чпу(?!\w)', r'станк\w+\s+с\s+пу(?!\w)', r'технолог[\s-]+(?:программист|разработчик)', r'(?<!\w)с?вч(?!\w)', r'антенн', r'фотонн', r'релейн\w+\s+защит',
+    r'микроэлектромеханическ', r'разработчик\w*\s+(?:рэа|электрон\w+)(?!\w)', r'разработчик\s+микросхем', r'(?:дизайнер|коллекци\w+\s+\w*)одежд',
+    r'(?<!\w)(?:доцент|преподавател|педагог|учител|бухгалтер(?!и|ск)|уч[её]тчик)', r'^\W*экономист', r'(?<!\w)оператор\w*\s+1[сc](?!\w)',
+    r'developer\s+advocate', r'\brater\b', r'subject\s+matter\s+expert', r'quality\s+control\s+specialist',
+    r'техническ\w+\s+писател', r'дессинатор',
+    r'верстальщик\w*\s+(?:книг|журнал|газет|карточ)', r'^(?!.*(?:веб|web|ui|ux|html)).*(?:дизайнер[\s-]+верстальщик|верстальщик[\s-]+дизайнер)',
+    r'^(?!.*(?:системн|сетев|сервер|(?<!\w)(?:it|ит)(?!\w))).*администратор.*(?:магазин|клуб|салон|отел(?:ь|я)|помощник\s+руководител)',
+    r'(?:техническ\w+|сервисн\w+|поддержк\w*)\s.*(?:насосн|вентиляц|лазер|дилинг|торгов\w+\s+зал)',
+    r'^(?!.*системн\w+\s+администратор).*клиентск\w+\s+поддержк', r'(?<!техническ\w\w\s)поддержк\w*\s+(?:продавц|партн[её]р|предпринимател)',
+)), re.IGNORECASE)
 
 # Canonical skill -> patterns. Canonical names follow models/profession_profiles.json where it has them.
 SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -297,12 +345,12 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'xml': (r'\bxml\b',),
 }
 _COMPILED_SKILLS = {skill: re.compile('|'.join(patterns), re.IGNORECASE) for skill, patterns in SKILL_PATTERNS.items()}
-_COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in PROFESSION_RULES)
+_COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in FIRST_RULES + PROFESSION_RULES)
 _TAGS = re.compile(r'<[^>]+>')
 
 
 def profession_for_title(title: str) -> str | None:
-    if EXCLUDED_TITLE.search(title):
+    if EXCLUDED_TITLE.search(title) or NOT_IT_TITLE.search(title):
         return None
     for name, pattern in _COMPILED_PROFESSIONS:
         if pattern.search(title):
@@ -412,7 +460,7 @@ def without_company_skills(skills: tuple[str, ...], company: str | None) -> tupl
 IT_CONTEXT_PROFESSIONS = frozenset({'Project Manager', 'Product Manager'})
 IT_TITLE = re.compile(
     r'(?<!\w)(?:it|ит|ai|ии|ml|1[сc]|crm|erp|bi|data|дата|digital|цифров\w*|software|saas|web|веб|mobile|мобильн\w*|app|'
-    r'приложени\w*|platform\w*|платформ\w*|e-?com\w*|fintech|финтех|edtech|govtech|онлайн|online|scrum|agile|'
+    r'приложени\w*|platform\w*|платформ\w*|e-?com\w*|fintech|финтех|edtech|govtech|онлайн|online|scrum|agile|кибер\w*|информационн\w*|компьютерн\w*|'
     r'delivery|технич\w*|technical|автоматизаци\w*|automation|внедрени\w*|'
     r'[a-z0-9-]+\.(?:kz|com|io|ai|app|me))(?!\w)',
     re.IGNORECASE)
@@ -423,8 +471,12 @@ GENERIC_SKILLS = frozenset({
 })
 
 
+# "Администратор", "Старший администратор (г. Галич)": as often a shop or a clinic as a server room.
+_BARE_ADMINISTRATOR = re.compile(r'^\W*(?:(?:старший|главный|дежурный|ведущий)\s+)?администратор\w*\s*(?:$|[(,/]|в\s)(?!.*систем)', re.IGNORECASE)
+
+
 def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> bool:
-    """Whether a posting of `profession` is IT work; always true outside IT_CONTEXT_PROFESSIONS."""
-    if profession not in IT_CONTEXT_PROFESSIONS:
+    """Whether a posting of `profession` is IT work: checked for IT_CONTEXT_PROFESSIONS and bare administrators."""
+    if profession not in IT_CONTEXT_PROFESSIONS and not (profession == 'System Administrator' and _BARE_ADMINISTRATOR.search(title)):
         return True
     return bool(IT_TITLE.search(title)) or any(skill not in GENERIC_SKILLS for skill in skills)

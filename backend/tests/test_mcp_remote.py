@@ -17,6 +17,7 @@ from application.mcp_tools import TOOLS
 from application.profession_names import PROFESSION_ALIASES, PROFESSIONS, resolve_profession
 from core import security
 from infrastructure import community_store, database, market_store, tables
+from ingestion.classify import RULES_SINCE
 
 
 class _InlineExecutor:
@@ -188,7 +189,7 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
         assert t['inputSchema']['type'] == 'object'
     assert by_name['salary_stats']['inputSchema']['properties']['profession']['enum'] == list(PROFESSIONS)
     assert 'KZT for KZ' in by_name['search_vacancies']['inputSchema']['properties']['min_salary']['description']
-    assert '2026-12-20' in by_name['profession_trend']['description']
+    assert RULES_SINCE.isoformat() in by_name['profession_trend']['description']
 
     # Error handling: invalid JSON, unknown method, unknown tool, JSON-RPC batch
     bad_json = client.post('/mcp', content=b'{not-json', headers={'Content-Type': 'application/json'})
