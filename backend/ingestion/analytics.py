@@ -193,7 +193,7 @@ def _breakdown_rows_for_slice(
         for posting in every_city(row):  # a job open in several cities counts in each, so these add up to more than the jobs
             city = normalize_city(posting.get('location_city'), country) or (posting.get('location_city') or '').strip().lower()[:60] or 'unspecified'
             open_counts['city'][city] += 1
-            if is_new:
+            if market_day(posting['first_seen_at']) == day:  # new in this city, wherever the job was open before
                 new_counts['city'][city] += 1
 
     out: list[dict] = []

@@ -167,7 +167,7 @@ def get_vacancy(call: ToolCall) -> dict[str, Any]:
     raw_id = str(args.get('id') or '').strip()
     if not raw_id:
         raise ValueError('`id` is required (pass id from search_vacancies, e.g. "hh:12345", or vacancy url).')
-    rows = [posting for row in postings.open_postings(None) for posting in every_city(row)]
+    rows = [posting for row in postings.open_postings(None) for posting in (row, *(row.get('elsewhere') or ()))]
     matched_row: dict | None = None
     if ':' in raw_id and not raw_id.startswith(('http://', 'https://')):
         src, sid = raw_id.split(':', 1)
@@ -606,6 +606,12 @@ def _percent(share: float | None) -> float | None:
     return None if share is None else round(share * 100, 1)
 
 
+def _of_level_and_source(rows: list[dict], country: str, level: str | None, source: str | None) -> list[dict]:
+    if level:
+        rows = segment(rows, country, None, None, level)
+    return [row for row in rows if not source or (row.get('source') or '').lower() == source]
+
+
 @tool
 def get_cities_breakdown(call: ToolCall) -> dict[str, Any]:
     args, country, postings = call.args, call.country, call.postings
@@ -614,13 +620,9 @@ def get_cities_breakdown(call: ToolCall) -> dict[str, Any]:
     source = resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
     top = max(1, min(30, int(args.get('top') or 15)))
     rows = postings.open_postings(prof)
-    if level:
-        rows = segment(rows, country, prof, None, level)
-    if source:
-        rows = [r for r in rows if (r.get('source') or '').lower() == source]
-    total_open = len(rows)
+    total_open = len(_of_level_and_source(rows, country, level, source))
     by_loc: dict[str, list[dict]] = {}
-    for r in (posting for row in rows for posting in every_city(row)):
+    for r in _of_level_and_source([posting for row in rows for posting in every_city(row)], country, level, source):
         slug = r.get('location_city') or ('remote' if r.get('is_remote') else 'unspecified')
         by_loc.setdefault(str(slug), []).append(r)
     locations = []
@@ -703,15 +705,11 @@ def compare_cities(call: ToolCall) -> dict[str, Any]:
     for c_code in distinct_countries:
         c_postings = call.get_postings(c_code)
         c_rows = c_postings.open_postings(prof)
-        if level:
-            c_rows = segment(c_rows, c_code, prof, None, level)
-        if source:
-            c_rows = [r for r in c_rows if (r.get('source') or '').lower() == source]
-        country_totals[c_code] = len(c_rows)
+        country_totals[c_code] = len(_of_level_and_source(c_rows, c_code, level, source))
         c_upd = c_postings.updated(prof)
         if c_upd and (updated is None or str(c_upd) > str(updated)):
             updated = str(c_upd)
-        for r in (posting for row in c_rows for posting in every_city(row)):
+        for r in _of_level_and_source([posting for row in c_rows for posting in every_city(row)], c_code, level, source):
             c_slug = str(r.get('location_city') or '').strip().lower()
             if (c_slug, c_code) in by_city:
                 by_city[(c_slug, c_code)].append(r)

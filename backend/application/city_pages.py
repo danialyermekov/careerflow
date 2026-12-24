@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from application.profession_pages import newly_posted, profession_slug, salaries_by_level, salary_summary
 from domain.postings import MARKET_CURRENCY, distinct_postings, effective_work_format, every_city, in_city, is_junior, normalize_city
+from ingestion.classify import RULES_SINCE
 
 # slug: its name in English, Russian and Kazakh
 CITY_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
@@ -63,6 +64,11 @@ def city_postings(rows: Iterable[dict], city: str) -> list[dict]:
     return _local(in_city(distinct_postings(rows), city), MARKET_OF_CITY[city])
 
 
+def _local_jobs(postings: Iterable[dict], country: str) -> list[dict]:
+    """Every job open somewhere in the country, once, by its newest posting there."""
+    return [found[0] for row in postings if (found := _local(every_city(row), country))]
+
+
 def _share(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None
 
@@ -70,7 +76,7 @@ def _share(part: int, whole: int) -> float | None:
 def cities_overview(rows: Iterable[dict], country: str) -> dict:
     """Every city with a page and how many of the country's open postings are there, the largest first."""
     postings = distinct_postings(rows)
-    local = _local(postings, country)
+    local = _local_jobs(postings, country)
     counts = Counter(posting.get('location_city') for row in postings for posting in _local(every_city(row), country))
     items = [{'city': slug, 'open': counts[slug], 'share': _share(counts[slug], len(local))} for slug in CITY_PAGES[country]]
     return {'total': len(local), 'items': sorted(items, key=lambda item: (-item['open'], item['city']))}
@@ -80,7 +86,7 @@ def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) 
     """The open postings located in `city`. Shares of professions and skills are of the city's own postings; `country_salary` is
     the same median over the whole country, to compare with. Reposts count once, as in the daily history."""
     country = MARKET_OF_CITY[city]
-    local, mine = _local(distinct_postings(rows), country), city_postings(rows, city)
+    local, mine = _local_jobs(distinct_postings(rows), country), city_postings(rows, city)
     latest = now or max((row['last_seen_at'] for row in local), default=datetime.now(timezone.utc))
     formats = Counter(effective_work_format(row) for row in mine)
     professions = Counter(row['profession'] for row in mine)
@@ -108,7 +114,8 @@ def city_days(history: dict, city: str) -> dict | None:
         return None
     folded = series.get('other') or [0] * len(history['dates'])
     days = [{'day': day, 'open': count, 'reconstructed': rebuilt}
-            for day, count, rebuilt, other in zip(history['dates'], series[city], history['reconstructed'], folded, strict=True) if count or not other]
+            for day, count, rebuilt, other in zip(history['dates'], series[city], history['reconstructed'], folded, strict=True)
+            if count or not other or str(day) >= RULES_SINCE.isoformat()]
     if not days or days[-1]['day'] != history['dates'][-1]:
         return None
     return {'counted_since': history['counted_since'], 'notes': [note for note in history['notes'] if note['day'] > days[0]['day']], 'series': days}

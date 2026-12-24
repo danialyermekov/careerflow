@@ -352,8 +352,10 @@ def _with_elsewhere(row: dict, others: tuple[dict, ...]) -> dict:
 
 
 def every_city(row: dict) -> tuple[dict, ...]:
-    """The posting and, for a job open in several cities, its postings in the others."""
-    return (row, *(row.get('elsewhere') or ()))
+    """The posting and, for a job open in several cities, its postings in the others. When only an older copy names the city,
+    that one alone: the job is not also somewhere unknown."""
+    others = tuple(row.get('elsewhere') or ())
+    return (row, *others) if row.get('location_city') or not others else others
 
 
 def in_city(rows: Iterable[dict], city: str) -> list[dict]:

@@ -1,3 +1,4 @@
+import random
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -6,6 +7,8 @@ import pytest
 
 from api.routes import site, vacancies
 from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_days, city_overview, resolve_page_city
+from application.market_analytics import MarketAnalytics
+from application.market_vacancies import MarketVacancies
 from application.seo_summary import THIN, summary, thin_pages
 from domain.postings import CITY_TABLES, distinct_postings
 from ingestion.analytics import compute_breakdown_daily
@@ -163,3 +166,57 @@ def test_a_job_open_in_two_cities_is_counted_in_both(client, monkeypatch):
     almaty = client.get('/market/vacancies', params={'city': 'almaty'}).json()
     assert almaty['total'] == 4 and almaty['items'][-1]['source_id'] == '2'  # the posting of this city, the oldest here
     assert client.get('/market/vacancies', params={'city': 'almaty', 'has_salary': True}).json()['total'] == 0
+
+
+def test_a_job_is_new_in_the_city_it_came_to_and_known_in_the_other():
+    long_ago = NOW - timedelta(days=20)
+    job = {'title': 'DevOps', 'company': 'Kaspi'}
+    moved = [posting(1, 'astana', **job), posting(2, 'almaty', **job, published_at=long_ago, first_seen_at=long_ago)]
+    unnamed = [posting(3, None, title='Tester', company='Beeline'), posting(4, 'almaty', title='Tester', company='Beeline', published_at=long_ago)]
+    counted = {row['value']: (row['open_vacancies'], row['new_vacancies'])
+               for row in compute_breakdown_daily(distinct_postings(moved + unnamed), NOW.date(), 'KZ', reconstructed=False)
+               if row['dimension'] == 'city' and row['profession'] == ''}
+    assert counted == {'astana': (1, 1), 'almaty': (2, 1)}  # and nobody is `unspecified`
+
+
+def test_the_history_by_city_gives_shares_of_jobs():
+    rows = [row for number in range(4) for city in ('almaty', 'astana', 'shymkent')
+            for row in [posting(f'{number}{city}', city, title=f'Job {number}', company='Kaspi')]]
+    daily = [row for row in compute_breakdown_daily(distinct_postings(rows), NOW.date(), 'KZ', reconstructed=False) if row['profession'] == '']
+    analytics = MarketAnalytics('KZ', today=lambda: NOW.date(), load_salary_daily=None, load_metrics_daily=None, load_company_weekly=None,
+                                load_breakdown_daily=lambda dimension, profession, since: [row for row in daily if row['dimension'] == dimension])
+    history = analytics.breakdown_history(dimension='city', days=7)
+    assert history['totals'] == [4] and [(row['value'], row['latest_share']) for row in history['segments']] == [
+        ('almaty', 1.0), ('astana', 1.0), ('shymkent', 1.0)]
+
+
+def test_a_city_can_have_no_vacancies_once_every_city_is_counted():
+    segments = [{'value': 'taldykorgan', 'series': [0, 2, 0]}, {'value': 'other', 'series': [5, 5, 5]}]
+    history = {'segments': segments, 'dates': ['2026-12-24', '2026-12-25', '2026-12-26'], 'reconstructed': [False] * 3, 'notes': [], 'counted_since': None}
+    found = city_days(history, 'taldykorgan')
+    assert found is not None and [(row['day'], row['open']) for row in found['series']] == [('2026-12-25', 2), ('2026-12-26', 0)]
+
+
+def test_a_job_whose_newest_copy_is_abroad_counts_for_the_country():
+    job = {'title': 'DevOps', 'company': 'Kaspi'}
+    rows = [posting(1, 'moscow', 'RU', **job, eligible_countries=['KZ']), posting(2, 'almaty', **job, published_at=NOW - timedelta(days=3))]
+    page = city_overview(rows, 'almaty')
+    assert (page['open'], page['total'], page['share']) == (1, 1, 1.0) and cities_overview(rows, 'KZ')['total'] == 1
+
+
+def test_the_city_picker_counts_what_the_list_shows():
+    chance = random.Random(7)
+    rows = []
+    for number in range(400):
+        city, country = chance.choice([('almaty', 'KZ'), ('astana', 'KZ'), ('shymkent', 'KZ'), ('moscow', 'RU'), (None, 'KZ'), (None, None)])
+        rows.append(posting(number, city, country, title=f'Job {number % 90}', company='Kaspi', eligible_countries=['KZ'],
+                            source=chance.choice(['hh', 'freehire']), work_format=chance.choice(['office', 'hybrid', 'remote']),
+                            seniority=chance.choice(['Entry-level', 'Senior', None]), skills=chance.choice([['sql'], ['python', 'git']]),
+                            published_at=NOW - timedelta(hours=chance.randrange(300)), **chance.choice([PAY, {}])))
+    market = MarketVacancies(lambda profession: distinct_postings(rows), 'KZ', now=lambda: NOW)
+    for filters in ({}, {'place': 'country'}, {'place': 'remote'}, {'level': 'junior'}, {'source': 'hh'}, {'has_salary': True}, {'work_format': 'remote'},
+                    {'skill': 'python'}, {'fresh_days': 3}, {'source': 'freehire', 'level': 'senior', 'has_salary': True}):
+        asked = {'profession': None, 'place': None, 'level': None, 'offset': 0, 'limit': 5, **filters}
+        shown = {city: market.get(**asked, city=city)['total'] for city in ('almaty', 'astana', 'shymkent', 'moscow')}
+        for answer in (market.get(**asked), market.get(**asked, city='almaty'), market.match(['python'], **asked)):
+            assert {row['city']: row['count'] for row in answer['cities']} == {city: count for city, count in shown.items() if count}, filters

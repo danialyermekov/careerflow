@@ -191,6 +191,9 @@ def build_salary_history(
     }
 
 
+COUNTED_ONCE = 'source'  # a dimension that names every job once
+
+
 def build_breakdown_history(
     rows: list[dict],
     *,
@@ -199,8 +202,10 @@ def build_breakdown_history(
     profession: str | None,
     days: int,
     sources_since: dict[str, date] | None = None,
+    counted_once: list[dict] | None = None,
 ) -> dict:
-    """Build `/market/breakdown/history` payload from `market_breakdown_daily` rows."""
+    """Build `/market/breakdown/history` payload from `market_breakdown_daily` rows. `counted_once`: the rows of a dimension that
+    names every job once, for the totals and shares of cities, where a job open in several is in each."""
     day_totals: dict[date, int] = defaultdict(int)
     day_reconstructed: dict[date, bool] = {}
     by_value: dict[str, dict[date, tuple[int, int]]] = defaultdict(dict)
@@ -213,6 +218,11 @@ def build_breakdown_history(
         day_totals[day] += open_v
         day_reconstructed[day] = day_reconstructed.get(day, False) or bool(row.get('reconstructed'))
         by_value[val][day] = (open_v, new_v)
+
+    jobs: dict[date, int] = defaultdict(int)
+    for row in counted_once or ():
+        jobs[row['day']] += int(row['open_vacancies'])
+    day_totals.update({day: count for day, count in jobs.items() if day in day_totals})
 
     ordered_days = sorted(day_totals)
     series_meta_input = [{'day': day, 'reconstructed': day_reconstructed[day]} for day in ordered_days]
@@ -569,15 +579,16 @@ class MarketAnalytics:
         today = self._today()
         since = today - timedelta(days=days - 1)
         rows = self._safe_load(lambda: self._load_breakdown_daily(dimension, prof_key, since))
+        counted_once = self._safe_load(lambda: self._load_breakdown_daily(COUNTED_ONCE, prof_key, since)) if dimension == 'city' else []
         if not rows and self._load_postings is not None:
             postings = self._load_postings()
             rebuilt: list[dict] = []
             for day in self._fallback_days(postings, since, today):
                 open_rows = open_on(postings, day)
-                for r in compute_breakdown_daily(open_rows, day, self._country, reconstructed=(day != today)):
-                    if r['dimension'] == dimension and r['profession'] == prof_key:
-                        rebuilt.append(r)
-            rows = rebuilt
+                rebuilt += [r for r in compute_breakdown_daily(open_rows, day, self._country, reconstructed=(day != today))
+                            if r['profession'] == prof_key]
+            rows = [r for r in rebuilt if r['dimension'] == dimension]
+            counted_once = [r for r in rebuilt if r['dimension'] == COUNTED_ONCE] if dimension == 'city' else []
         result = build_breakdown_history(
             rows,
             country=self._country,
@@ -585,6 +596,7 @@ class MarketAnalytics:
             profession=profession,
             days=days,
             sources_since=self._sources(),
+            counted_once=counted_once,
         )
         self._store(key, result, version)
         return result
