@@ -172,6 +172,17 @@ test('selecting 2-4 professions on /professions shows compare bar and /professio
   expect(container.textContent).toContain('SQL')
   expect(container.textContent).toContain('Python')
 
+  // The comparison is changed on its own page, and its address follows.
+  await act(async () => container.querySelector(`button[aria-label="${cmp.remove('Аналитик данных')}"]`).click())
+  expect(window.location.search).toBe('?p=data-engineer')
+  expect(container.querySelector('table')).toBeNull()
+  expect(container.textContent).toContain(cmp.oneMore)
+  const select = container.querySelector('select')
+  expect([...select.options].map(option => option.value)).not.toContain('data-engineer')
+  await act(async () => { select.value = 'data-analyst'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(window.location.search).toBe('?p=data-engineer,data-analyst')
+  expect(container.querySelectorAll('thead th')).toHaveLength(2)
+
   // Compare route must stay out of seo.json (and therefore out of sitemap.xml).
   expect(seo.pages['/professions/compare']).toBeUndefined()
   window.history.replaceState({}, '', '/')
@@ -221,7 +232,7 @@ test('names the professions close by their skills, with what to learn for each',
   api.getMarketProfessions.mockResolvedValue({ country: 'KZ', languages: [], items: rows.map(([name, skills]) => ({ ...summary(name, 1200), skills })) })
   await render(<ProfessionPage page="professions/data-analyst" />, 'ru')
   const section = container.querySelector('[aria-labelledby="profession-related"]')
-  expect([...section.querySelectorAll('a')].map(node => node.getAttribute('href'))).toEqual(['/ru/professions/data-engineer'])
+  expect([...section.querySelectorAll('a')].map(node => node.getAttribute('href'))).toEqual(['/ru/professions/data-engineer', '/ru/professions/compare?p=data-analyst,data-engineer'])
   expect([...section.querySelectorAll('dd')].map(node => node.textContent)).toEqual(['SQL, Python, Git', 'Spark'])
   expect(section.textContent).toContain('1\u00A0200 вакансий')
 })
@@ -253,4 +264,16 @@ test('Backend Developer links its languages, and a language links back to the pr
   await render(<ProfessionPage key="c" page="professions/data-analyst" />)
   expect(links()).toEqual([])
   expect(LANGUAGE_NAMES).toHaveLength(6)
+})
+
+test('an empty comparison offers pairs and is never a dead end', async () => {
+  api.getMarketProfessions.mockResolvedValue({ country: 'KZ', items: [], languages: [] })
+  window.history.replaceState({}, '', '/ru/professions/compare')
+  await render(<ProfessionPage page="professions/compare" />, 'ru')
+  const pair = [...container.querySelectorAll('main button')].find(button => button.textContent.includes('Фронтенд'))
+  expect(container.textContent).not.toContain('Java') // no language has vacancies here
+  await act(async () => pair.click())
+  expect(window.location.search).toBe('?p=frontend-developer,backend-developer')
+  expect(container.querySelector('table')).not.toBeNull()
+  window.history.replaceState({}, '', '/')
 })

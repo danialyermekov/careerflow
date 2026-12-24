@@ -47,6 +47,50 @@ function readCompareSlugs() {
   return out
 }
 
+// The chosen professions stay in the address: Back returns to them, and the comparison can be sent as a link.
+function useCompareSlugs() {
+  const [slugs, setSlugs] = useState(readCompareSlugs)
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    if (slugs.length) query.set('p', slugs.join(','))
+    else query.delete('p')
+    const search = query.toString().replaceAll('%2C', ',')
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+  }, [slugs])
+  return [slugs, setSlugs]
+}
+
+// Pairs people hesitate between, offered while nothing is chosen.
+const COMPARE_PAIRS = [['data-analyst', 'data-scientist'], ['frontend-developer', 'backend-developer'], ['business-analyst', 'project-manager'], ['java-developer', 'python-developer']]
+
+// What is compared and one more to add, on the page of the comparison itself.
+function ComparePicker({ slugs, onChange, bySlug, languages }) {
+  const { t } = useApp()
+  const cmp = t.shell.professionPage.compare
+  const label = slug => t.professions[bySlug[slug]] || bySlug[slug]
+  const options = names => names.map(professionSlug).filter(slug => !slugs.includes(slug)).sort((a, b) => label(a).localeCompare(label(b)))
+    .map(slug => <option key={slug} value={slug}>{label(slug)}</option>)
+  const pairs = COMPARE_PAIRS.filter(pair => pair.every(slug => !LANGUAGE_NAMES.includes(bySlug[slug]) || languages.includes(bySlug[slug])))
+  return <section className={own.picker} aria-label={cmp.hint}>
+    {slugs.length > 0 && <ul className={own.pickerChosen}>{slugs.map(slug => <li key={slug}>
+      {label(slug)}
+      <button type="button" aria-label={cmp.remove(label(slug))} onClick={() => onChange(slugs.filter(item => item !== slug))}>×</button>
+    </li>)}</ul>}
+    {slugs.length < MAX_COMPARE
+      ? <div className={styles.controls}><label><span>{cmp.add}</span>
+        <select value="" onChange={event => { if (event.target.value) onChange([...slugs, event.target.value]) }}>
+          <option value="">{cmp.choose}</option>
+          <optgroup label={cmp.professions}>{options(PROFESSION_NAMES)}</optgroup>
+          {languages.length > 0 && <optgroup label={t.shell.professionPage.languagesTitle}>{options(languages)}</optgroup>}
+        </select></label></div>
+      : <p className={styles.muted}>{cmp.full(MAX_COMPARE)}</p>}
+    {slugs.length === 0 && <div className={own.pickerPairs}><span>{cmp.pairs}</span>
+      {pairs.map(pair => <button key={pair.join()} type="button" onClick={() => onChange(pair)}>{pair.map(label).join(cmp.versus)}</button>)}
+    </div>}
+    {slugs.length === 1 && <p className={styles.muted}>{cmp.oneMore}</p>}
+  </section>
+}
+
 // The market of the page, kept in the address (?country=ru) and in the links between the profession pages.
 // The professions of the summary, then its languages: only those with enough vacancies are there.
 const overviewRows = data => [...data.items, ...(data.languages || [])]
@@ -76,15 +120,7 @@ export function ProfessionIndex() {
   const [country, setCountry, withCountry] = useCountry()
   const text = pageText(t, country)
   const cmp = text.compare
-  // The ticked professions stay in the address, so Back from the comparison returns to them.
-  const [selected, setSelected] = useState(readCompareSlugs)
-  useEffect(() => {
-    const query = new URLSearchParams(window.location.search)
-    if (selected.length) query.set('p', selected.join(','))
-    else query.delete('p')
-    const search = query.toString().replaceAll('%2C', ',')
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
-  }, [selected])
+  const [selected, setSelected] = useCompareSlugs()
   const overview = useMarketProfessions(country)
   const market = useMarket(overview.status === 'error' ? '' : null, 30, countryParam(country))
   const byName = Object.fromEntries(
@@ -170,6 +206,7 @@ export function ProfessionIndex() {
 export function ProfessionCompare() {
   const { t, lang, link } = useApp()
   const [country, setCountry, withCountry] = useCountry()
+  const [slugs, setSlugs] = useCompareSlugs()
   const text = pageText(t, country)
   const cmp = { ...text.compare, ...(country === 'RU' ? { intro: text.compareIntro } : {}) }
   const medianLabel = country === 'RU' ? text.medianLabel : cmp.rows.medianKzt
@@ -179,7 +216,6 @@ export function ProfessionCompare() {
     return country === 'RU' ? money(Math.round(kzt / KZT_PER_RUB), 'RUB', lang) : money(kzt, 'KZT', lang)
   }
   const overview = useMarketProfessions(country)
-  const slugs = readCompareSlugs()
   const bySlug = Object.fromEntries(PAGE_NAMES.map(name => [professionSlug(name), name]))
   const itemsBySlug = overview.status === 'done'
     ? Object.fromEntries(overviewRows(overview.data).map(row => [row.slug, row]))
@@ -206,16 +242,10 @@ export function ProfessionCompare() {
       <p>{cmp.intro}</p>
     </header>
     <CountrySwitch country={country} onChange={setCountry} />
+    <ComparePicker slugs={slugs} onChange={setSlugs} bySlug={bySlug} languages={offeredLanguages(overview)} />
 
     {overview.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={overview.retry} />}
     {overview.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
-
-    {overview.status === 'done' && rows.length < 2 && (
-      <section className={styles.card}>
-        <p className={styles.muted}>{cmp.needMore}</p>
-        <p style={{ marginTop: 12 }}><a className={styles.ctaButton} href={professionsHref}>{text.allProfessions}</a></p>
-      </section>
-    )}
 
     {overview.status === 'done' && rows.length >= 2 && <>
       <section className={styles.card} aria-labelledby="compare-table-heading">

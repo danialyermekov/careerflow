@@ -242,3 +242,42 @@
   .compareTableWrap { display: none; }
   .compareCards { display: grid; }
 }
+
+.picker { display: grid; justify-items: start; gap: 12px; margin-bottom: 24px; }
+.pickerChosen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pickerChosen li {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-ui);
+}
+.pickerChosen button {
+  min-width: var(--control-md);
+  min-height: var(--control-md);
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pickerChosen button:hover { color: var(--text); }
+.pickerPairs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-3); font-size: var(--text-ui); }
+.pickerPairs button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border-control);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pickerPairs button:hover { text-decoration-color: currentColor; }
