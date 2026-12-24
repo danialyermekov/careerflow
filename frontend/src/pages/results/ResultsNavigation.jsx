@@ -30,7 +30,7 @@ export default function ResultsNavigation({ tabs, activeTab, onTabChange, label 
     if (event.key === 'End') next = tabs.length - 1
     if (next == null) return
     event.preventDefault()
-    onTabChange(tabs[next].key)
+    onTabChange(tabs[next].key, { replace: true }) // walking the list with arrows is one step for Back
     event.currentTarget.parentElement.children[next].focus()
   }
   return <div className={styles.tabs} role="tablist" aria-label={label} aria-orientation={compact ? 'horizontal' : 'vertical'}>

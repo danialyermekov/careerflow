@@ -51,8 +51,8 @@ function readCompareSlugs() {
 // The professions of the summary, then its languages: only those with enough vacancies are there.
 const overviewRows = data => [...data.items, ...(data.languages || [])]
 const offeredLanguages = overview => overview.status === 'done' ? (overview.data.languages || []).map(row => row.profession) : LANGUAGE_NAMES
-// «Бэкенд-разработчик» и «Инженер-программист»
-const languageProfessions = (t, text) => LANGUAGE_PROFESSIONS.map(name => `«${t.professions[name] || name}»`).join(` ${text.and} `)
+// «Бэкенд-разработчик» и «Инженер-программист», in English “Backend Developer” and “Software Engineer”
+const languageProfessions = (t, text) => LANGUAGE_PROFESSIONS.map(name => text.quoted(t.professions[name] || name)).join(` ${text.and} `)
 
 const pageText = (t, country) => (country === 'RU' ? { ...t.shell.professionPage, ...t.shell.professionPage.russia } : t.shell.professionPage)
 

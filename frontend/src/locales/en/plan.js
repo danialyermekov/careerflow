@@ -17,7 +17,7 @@ export default {
   share: n => `asked in ${n}% of vacancies`,
   hours: (n, estimated) => estimated ? `≈ ${n} h` : `≈ ${n} h, course length`,
   summary: (before, after, total) => `You could apply to ${count(before)} of ${total} now, and to ${after} after the whole plan.`,
-  readyNote: 'Counted like on the overview: vacancies where you miss at most one skill.',
+  readyNote: 'Counted like on the overview: vacancies where you miss at most one skill. Vacancies that name fewer than two skills are not counted.',
   totalHours: hours => `About ${hours} h of study in all.`,
   learned: 'Learned',
   completedTitle: 'Learned',

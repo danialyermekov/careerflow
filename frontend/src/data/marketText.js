@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 export const VACANCIES_ID = 'market-vacancies' // the heading of the list of vacancies, on every page that has one
 // The market page's wording for a country: Kazakhstan's as written in locales/*/shell.js, Russia's with its `russia` overrides.
 export const MARKET_COUNTRIES = ['KZ', 'RU']
@@ -33,7 +35,7 @@ export function setCountryInAddress(country, company) {
   else query.delete('country')
   for (const name of ['city', 'eligibility', 'min_salary']) query.delete(name)
   const search = query.toString()
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`)
   window.dispatchEvent(new Event(COUNTRY_EVENT))
 }
 export const COUNTRY_EVENT = 'careerflow-country' // the page's title names the market (App.jsx)
@@ -43,6 +45,18 @@ export function initialCountry() {
   if (typeof window === 'undefined') return 'KZ'
   const value = (new URLSearchParams(window.location.search).get('country') || '').toUpperCase()
   return MARKET_COUNTRIES.includes(value) ? value : 'KZ'
+}
+
+// The market of the page around: the menu and the footer lead to the same one.
+export function useAddressCountry() {
+  const [country, setCountry] = useState(initialCountry)
+  useEffect(() => {
+    const update = () => setCountry(initialCountry())
+    window.addEventListener(COUNTRY_EVENT, update)
+    window.addEventListener('popstate', update)
+    return () => { window.removeEventListener(COUNTRY_EVENT, update); window.removeEventListener('popstate', update) }
+  }, [])
+  return route => (country === 'RU' ? `${route}?country=ru` : route)
 }
 
 // The profile form, opened from a page that shows Russia's market, starts with it.

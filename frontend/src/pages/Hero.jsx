@@ -74,8 +74,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       </div>
       <aside className={styles.preview} id="interactive-preview" aria-label={text.previewTitle}>
         <p className={styles.previewHead}><strong>{t.professions[PREVIEW_PROFESSION]}</strong>
-          {previewOpen != null ? <span>{count(previewOpen)} {t.shell.openVacancies}</span>
-            : market.status === 'loading' && <span className={styles.awaited} aria-hidden="true">000 {t.shell.openVacancies}</span>}</p>
+          {previewOpen != null ? <span>{count(previewOpen)} {t.shell.openVacancies(previewOpen)}</span>
+            : market.status === 'loading' && <span className={styles.awaited} aria-hidden="true">000 {t.shell.openVacancies(0)}</span>}</p>
         <p className={styles.previewSkills}>{text.previewProfile}: {DEMO_PROFILE.skills.join(', ')}</p>
         <SkillDemand matches={preview} visible={5} compact />
       </aside>
@@ -96,7 +96,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
-        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
+        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
       <p className={styles.marketLinks}><a className={styles.textLink} href={link('/market')}>{text.marketLink} →</a>
         <a className={styles.textLink} href={link('/salaries')}>{t.shell.salariesPage.title} →</a>
         <a className={styles.textLink} href={link('/cities')}>{t.shell.marketPage.byCity} →</a>

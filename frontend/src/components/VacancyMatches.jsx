@@ -88,14 +88,16 @@ function pageItems(current, total) {
 }
 
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
-export default function VacancyMatches({ profession, professionLabel, skills, matches, country = 'KZ' }) {
+// `learned`: steps of the plan marked as done; the vacancies are matched with them too.
+export default function VacancyMatches({ profession, professionLabel, skills, learned = [], matches, country = 'KZ' }) {
   const { lang, t, link } = useApp()
   const { user } = useAuth()
   const text = vacanciesText(t.vacancies, country)
   const ftext = text.filters
   const pagText = t.shell.vacanciesPagination
-  const own = useVacancyMatches(matches ? null : profession, skills, country)
-  const state = matches || own
+  const shared = matches && !learned.length
+  const own = useVacancyMatches(shared ? null : profession, [...(skills || []), ...learned], country)
+  const state = shared ? matches : own
   const [view, setView] = useState('matched')
   const [level, setLevel] = useState('')
   const [place, setPlace] = useState('')
@@ -200,7 +202,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, ma
     {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
-      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
+      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!!learned.length && ` ${text.learned(learned.map(skillLabel).join(', '))}`}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
       <div className={styles.filters}>
         <input
           type="search"

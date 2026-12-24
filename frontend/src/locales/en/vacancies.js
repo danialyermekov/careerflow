@@ -1,5 +1,6 @@
 // Texts for the "jobs that match your skills" block on the results page.
 export default {
+  learned: skills => `Including what you marked in the plan: ${skills}.`,
   title: 'Jobs that match your skills',
   summary: (total, profession, days) => `${total} ${profession} ${total === 1 ? 'job is' : 'jobs are'} open now to candidates in Kazakhstan, remote or on-site.`,
   // Russia's market (data/marketText.js, vacanciesText).

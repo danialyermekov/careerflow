@@ -37,7 +37,7 @@ export const formatCoursePrice = (course, t) => {
   if (type === 'free' && course?.access === 'audit') return t.results.freeAudit
   if (type === 'free') return labels.freeCourse || labels.free || 'Free'
   if ((type === 'paid' || numeric > 0) && Number.isFinite(numeric) && numeric > 0 && /^[A-Z]{3}$/.test(course?.currency || '')) return `${t.review.pointsValue(numeric)} ${course.currency}`
-  if (type === 'paid' || numeric > 0) return `${labels.paid || 'Paid'} · ${t.results.verifyPrice}`
+  if (type === 'paid' || numeric > 0) return `${labels.paidCourse || labels.paid || 'Paid'} · ${t.results.verifyPrice}`
   return ''
 }
 export const normalizeCourse = course => ({

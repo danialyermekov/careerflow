@@ -91,7 +91,7 @@ function visitorHeader() {
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
-      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === 'careerflow-profile-skills' || key === 'careerflow-market-skills' || key === VISITOR_KEY))) storage.removeItem(key)
+      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === 'careerflow-profile-skills' || key === 'careerflow-market-skills' || key === 'careerflow-profile-draft' || key === VISITOR_KEY))) storage.removeItem(key)
     }
   }
   if (guest) {

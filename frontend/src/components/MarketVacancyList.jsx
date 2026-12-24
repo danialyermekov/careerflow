@@ -36,6 +36,9 @@ const PAGE = 20
 const PHONE_ROWS = 8
 // Both markets list the same sources: Himalayas and Remote OK postings open worldwide count in Russia too.
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
+// The server refuses longer ones (backend/api/schemas/requests.py).
+const SEARCH_LENGTH = 100
+const EXCLUDE_LENGTH = 200
 const WORK_FORMATS = ['office', 'hybrid', 'remote']
 const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed']
 const eligibilityOptions = country => (country === 'RU' ? ['ru', 'worldwide', 'ru_listed'] : ['kz', 'worldwide', 'kz_listed'])
@@ -75,7 +78,7 @@ function readInitialUrlFilters() {
   }
   if (typeof window === 'undefined') return empty
   const params = new URLSearchParams(window.location.search)
-  const q = (params.get('q') || '').trim()
+  const q = (params.get('q') || '').trim().slice(0, SEARCH_LENGTH)
   const rawSkill = (params.get('skill') || '').trim().toLowerCase()
   const skill = CANONICAL_SKILLS.find(name => name === rawSkill || skillLabel(name).toLowerCase() === rawSkill) || ''
   const city = (params.get('city') || '').trim().toLowerCase()
@@ -91,7 +94,7 @@ function readInitialUrlFilters() {
   const rawMinSal = Number.parseInt(params.get('min_salary') || '', 10)
   const minSalaryKzt = Number.isFinite(rawMinSal) && rawMinSal > 0 ? rawMinSal : null
   const minSalaryInput = minSalaryKzt ? String(Math.max(1, Math.round(minSalaryKzt / 1000))) : ''
-  const exclude = parseExcludeWords(params.get('exclude') || '').join(',')
+  const exclude = parseExcludeWords((params.get('exclude') || '').slice(0, EXCLUDE_LENGTH)).join(',')
   const rawSort = (params.get('sort') || '').trim().toLowerCase()
   const sort = ['newest', 'salary', 'fit'].includes(rawSort) ? rawSort : 'newest'
   const rawMissing = (params.get('missing_max') || '').trim()
@@ -625,7 +628,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
       <div className={styles.cardHeadRight}>
         {/* Always here, so that a screen reader hears how many are left after a filter. */}
         <span className={styles.muted} role="status">{status === 'done' || items.length ? <>
-          {text.vacanciesCount(formatCount(total, lang))}
+          {text.vacanciesCount(formatCount(total, lang), effectiveSort === 'newest')}
           {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
         </> : null}</span>
         <button type="button" className={styles.saveSearchBtn} aria-expanded={saveOpen} onClick={openSaveBox}>
@@ -735,6 +738,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
           className={styles.jobSearch}
           aria-label={text.searchLabel}
           placeholder={text.searchPlaceholder}
+          maxLength={SEARCH_LENGTH}
           value={searchInput}
           onChange={event => setSearchInput(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') setQ(searchInput.trim()) }}
@@ -822,6 +826,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
             className={styles.jobInput}
             aria-label={ef.excludeLabel}
             placeholder={ef.excludePlaceholder}
+            maxLength={EXCLUDE_LENGTH}
             value={excludeInput}
             onChange={event => setExcludeInput(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter') setExclude(parseExcludeWords(excludeInput).join(',')) }}

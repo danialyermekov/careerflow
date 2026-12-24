@@ -25,21 +25,25 @@ function CityIndex() {
   const text = pageText(t, country)
   const cities = useMarketCities(country)
   const rows = cities.status === 'done' ? cities.data.items : Object.keys(CITY_PAGES[country]).map(city => ({ city }))
+  const wanted = rows.filter(row => row.open !== 0)
+  const empty = rows.filter(row => row.open === 0)
   const elsewhere = Object.keys(CITY_PAGES[country === 'KZ' ? 'RU' : 'KZ'])
+  const links = names => names.map((city, index) => <span key={city}>{index > 0 && ', '}<a href={link(cityPath(city))}>{cityName(city, lang)}</a></span>)
   return <main id="main" className={styles.page}>
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
     {cities.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={cities.retry} />}
     <section className={styles.card} aria-labelledby="cities-list" aria-busy={cities.status === 'loading' || undefined}>
       <h2 id="cities-list" className={own.hidden}>{text.breadcrumb}</h2>
-      <ul className={own.index}>{rows.map(row => <li key={row.city}>
+      <ul className={own.index}>{wanted.map(row => <li key={row.city}>
         <a href={link(cityPath(row.city))}>{cityName(row.city, lang)}</a>
         <span>{row.open != null && formatCount(row.open, lang)}</span>
         <span className={own.share}>{row.share != null && percentOrLess(row.share)}</span>
       </li>)}</ul>
+      {!!empty.length && <p className={styles.muted}>{text.indexEmpty} {links(empty.map(row => row.city))}.</p>}
       <p className={styles.muted}>{text.indexNote}</p>
     </section>
-    <p className={styles.muted}>{text.elsewhere} {elsewhere.map((city, index) => <span key={city}>{index > 0 && ', '}<a href={link(cityPath(city))}>{cityName(city, lang)}</a></span>)}.</p>
+    <p className={styles.muted}>{text.elsewhere} {links(elsewhere)}.</p>
     <p className={styles.muted}>{text.remoteNote} <a href={withCountry(link('/market?place=remote'))}>{text.remoteLink}</a>.</p>
     <p className={styles.muted}>{textFor(t.shell.marketPage, country).sourcesNote}</p>
   </main>

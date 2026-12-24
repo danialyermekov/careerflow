@@ -123,7 +123,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
     <section className={styles.dependencyPanel} aria-label={t.results.dependencyTree}>
       <header className={styles.dependencyHead}>
         <h3>{t.results.dependencyTree}</h3>
-        <p className={styles.methodNote}>{t.review.dependencyShort} {t.review.dependencyNote}</p>
+        <p className={styles.methodNote}>{t.review.dependencyNote}</p>
       </header>
       <div className={styles.dependencyTree}>
         {enriched.map(item => (
@@ -203,6 +203,9 @@ function ScoringFormulaHeader({ results, profession, t }) {
 }
 
 /* ─── Main Component ─────────────────────────────────────────── */
+const TABS = ['best', 'all', 'roadmap', 'history']
+const tabInHistory = () => TABS.includes(window.history.state?.resultsTab) ? window.history.state.resultsTab : 'best'
+
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider, link } = useApp()
   const { user } = useAuth()
@@ -213,7 +216,18 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const savedFilters = useRef(null)
 
   const [results,      setResults]      = useState(initialResults)
-  const [tab,          setTab]          = useState('best')
+  // Each section is a step of the browser's history: Back from the plan returns to the overview, a refresh stays on it.
+  const [tab, showTab] = useState(tabInHistory)
+  const setTab = useCallback((key, { replace = false } = {}) => {
+    showTab(key)
+    if (tabInHistory() === key) return
+    window.history[replace ? 'replaceState' : 'pushState']({ ...window.history.state, resultsTab: key }, '')
+  }, [])
+  useEffect(() => {
+    const sync = () => showTab(tabInHistory())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
   useEffect(() => {
     const titles = { best: t.results.title, all: t.results.allScores, roadmap: t.results.roadmap, history: t.review.historyTab }
     updatePageMetadata('results', t, lang, titles[tab])
@@ -249,6 +263,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const resultHeading = useRef(null)
   useEffect(() => { resultHeading.current?.focus({ preventScroll: true }) }, [results.session_id])
   useEffect(() => {
+    if (results?._isDemo || isDemoSession(results?.session_id)) return // the example's skills are not the visitor's
     if (Array.isArray(results?._formData?.skills) && results._formData.skills.length) {
       rememberProfileSkills(results._formData.skills)
     }
@@ -854,6 +869,10 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [activeProfName, profileSkillsKey, doneSkillsKey, tab, country])
 
   const matches = useVacancyMatches(activeProfName, profile.skills || [], country)
+  const learnedSkills = useMemo(() => {
+    const known = new Set((profile.skills || []).map(skillKey))
+    return [...new Set(Array.from(doneSkills).map(key => key.split('::')[1] || key))].filter(skill => !known.has(skillKey(skill))).sort()
+  }, [profileSkillsKey, doneSkillsKey])
   // The plan as one ordered path, for the plan and the overview's next step.
   const [learningPath, setLearningPath] = useState({ loading: false, data: null, error: false })
   useEffect(() => {
@@ -1005,7 +1024,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} country={country} />}
+              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 

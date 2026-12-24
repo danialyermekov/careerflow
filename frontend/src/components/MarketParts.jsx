@@ -41,7 +41,7 @@ export function SalaryCards({ data }) {
       {data.groups.map(group => <div key={group.currency} className={own.salary}>
         <p className={own.median}>{money(group.median, group.currency, lang)} <span>{text.salaryPerMonth}, {text.salaryMedian}</span></p>
         <p>{text.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-        <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang))}</p>
+        <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang), data.open)}</p>
       </div>)}
     </div>
     <p className={styles.muted}>{text.salaryNote}</p>

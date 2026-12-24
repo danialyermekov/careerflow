@@ -6,7 +6,7 @@ import { percentOf } from '../components/ShareBar'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { useMarketSalariesOverview } from '../utils/useMarketData'
-import { money } from '../utils/money'
+import { money, moneyRange } from '../utils/money'
 import { track } from '../utils/usage'
 import { professionPath } from '../data/professionPages'
 import { cityName } from '../data/cities'
@@ -66,7 +66,7 @@ export default function SalariesPage() {
   const data = state.status === 'done' ? state.data : null
   const currency = data?.currency
   const amount = value => money(value, currency, lang)
-  const range = salary => `${formatCount(salary.p25, lang)}–${amount(salary.p75)}`
+  const range = salary => moneyRange(salary.p25, salary.p75, currency, lang)
   const overall = data && (level ? data.levels[level] : data.salary)
   const rows = data ? data.professions.map(row => ({ ...row, salary: level ? row.levels[level] : row.salary })).filter(row => row.salary)
     .sort((a, b) => b.salary.median - a.salary.median) : []

@@ -62,6 +62,7 @@ describe('Results component', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     global.TextDecoder = TextDecoder
     clearLLMSettings()
     sessionStorage.clear()
@@ -227,6 +228,7 @@ describe('editorial results navigation and Best Match', () => {
   const button = text => [...container.querySelectorAll('button')].find(el => el.textContent === text)
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     HTMLElement.prototype.scrollIntoView = vi.fn()
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -502,6 +504,7 @@ describe('editorial All Professions master-detail', () => {
   const openAll = async () => act(async () => button(translations.en.shell.nav.all).click())
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -659,6 +662,7 @@ describe('editorial Learning Roadmap', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -1162,6 +1166,7 @@ describe('editorial History and Feedback', () => {
   const openHistory = async () => click(container.querySelector('#results-tab-history'))
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'test-owner' } })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -1255,7 +1260,7 @@ describe('editorial AI Advisor drawer', () => {
   beforeEach(async () => {
     vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'advisor-owner' }, loading: false })
     global.IS_REACT_ACT_ENVIRONMENT = true; global.TextDecoder = TextDecoder
-    localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
+    window.history.replaceState({}, ''); localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} }); api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
@@ -1431,6 +1436,7 @@ describe('assistant actions on the page', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     global.TextDecoder = TextDecoder
     clearLLMSettings(); sessionStorage.clear(); localStorage.clear(); localStorage.setItem('lang', 'en')
     HTMLElement.prototype.scrollIntoView = vi.fn()

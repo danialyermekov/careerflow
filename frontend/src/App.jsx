@@ -9,6 +9,7 @@ import { claimGuestResult, getRecommendation, getRecommendationState, saveRoadma
 import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoProfile'
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
+import { forgetDraft } from './utils/profileDraft'
 import './fonts.css'
 import './index.css'
 import './beta.css'
@@ -24,6 +25,8 @@ import { focusMain, focusPage } from './utils/pageFocus'
 import { COUNTRY_EVENT } from './data/marketText'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
+// The server answered and does not have it. Too many requests or an error on its side says nothing about the result.
+const isRefusal = error => error?.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES, 'skills', ...SKILL_ROUTES, 'cities', ...CITY_ROUTES, 'salaries']
 const resolvePathPage = pathname => {
   const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
@@ -78,6 +81,7 @@ function AppInner() {
   const [advisorRequested, setAdvisorRequested] = useState(false)
   const pendingRequest = useRef(null)
   const claims = useRef({})
+  const [attempt, setAttempt] = useState(0) // of loading the result in the address
   // Changing language updates request errors without restarting routing.
   const requestText = useRef(t)
   requestText.current = t
@@ -112,11 +116,12 @@ function AppInner() {
       try {
         const demoSession = isDemoSession(sessionId)
         const state = await getRecommendationState(sessionId).catch(async error => {
+          if (!isRefusal(error)) throw error
           // Calculated in this tab before signing in: the account takes the result over from the guest store.
           // The session refresh can run this route twice, so both runs wait for one claim.
           if (!claims.current[sessionId]) {
             if (!user || demoSession || !readGuestProfile(sessionId)) throw error
-            claims.current[sessionId] = claimGuestResult(sessionId)
+            claims.current[sessionId] = claimGuestResult(sessionId).catch(failure => { delete claims.current[sessionId]; throw failure })
           }
           const claimed = await claims.current[sessionId]
           forgetGuestProfile(sessionId)
@@ -127,10 +132,11 @@ function AppInner() {
           setResults({ ...state.results, _isDemo: demoSession })
           setPage('results')
         }
-      } catch {
+      } catch (error) {
         // The server forgot this guest result (it restarted): calculate it again from the profile kept in this tab.
         // Signed in since then, the new result is saved to the account.
-        const saved = readGuestProfile(sessionId)
+        let refused = isRefusal(error)
+        const saved = refused ? readGuestProfile(sessionId) : null
         if (saved && !cancelled && pendingRequest.current === request && window.location.hash === hash) {
           try {
             const data = await getRecommendation(saved.profile, { demo: saved.demo })
@@ -147,9 +153,11 @@ function AppInner() {
               setPage('results')
               return
             }
-          } catch {}
+          } catch (failure) { refused = isRefusal(failure) }
         }
         if (!cancelled && pendingRequest.current === request && window.location.hash === hash) {
+          // No answer, or a server in trouble: the result may well be there, so nothing is forgotten.
+          if (!refused) { setError(''); setPage('resultWaiting'); return }
           forgetGuestProfile(sessionId)
           if (readLastResult() === sessionId) clearLastResult()
           setError('')
@@ -163,12 +171,16 @@ function AppInner() {
     window.addEventListener('hashchange', route)
     window.addEventListener('popstate', route)
     return () => { cancelled = true; window.removeEventListener('hashchange', route); window.removeEventListener('popstate', route) }
-  }, [results, authLoading, user])
+  }, [results, authLoading, user, attempt])
 
   // A public page's address carries its language (/ru/market): switching language moves to that page's address.
   useEffect(() => {
-    if (window.location.hash) return
-    const { route } = splitLangPath(window.location.pathname)
+    const { route, lang: addressLang } = splitLangPath(window.location.pathname)
+    if (window.location.hash) {
+      // A private view opened on /ru: the language in the address wins on the next load, so it follows the choice too.
+      if (addressLang && addressLang !== lang) window.history.replaceState(window.history.state, '', localizedPath(route, lang) + window.location.search + window.location.hash)
+      return
+    }
     const path = page === 'hero' ? '/' : `/${page}`
     if (route !== path || !(page === 'hero' || page === 'professions/compare' || publicPages.includes(page))) return
     const target = localizedPath(path, lang)
@@ -192,7 +204,7 @@ function AppInner() {
   }, [page])
   useEffect(() => { if (NEXT_PAGE[page]) preloadPage(NEXT_PAGE[page]).catch(() => {}) }, [page])
 
-  const handleStart = () => { cancelPendingRequest(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
+  const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
   useEffect(() => { track('page_view', pageName(page)) }, [page])
   const handleEditProfile = profile => { handleStart(); setProfileDraft(profile) }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
@@ -226,7 +238,8 @@ function AppInner() {
     } catch (e) {
       if (pendingRequest.current === request && currentRoute() === routeUrl) {
         const text = requestText.current
-        setError(isDemo ? e.status === 429 ? text.experience.demoBusy : text.experience.demoFailed : text.errors.api)
+        const reason = e.status === 429 ? 'busy' : e.status ? 'api' : 'offline'
+        setError(isDemo ? e.status === 429 ? text.experience.demoBusy : text.experience.demoFailed : text.errors[reason])
       }
     } finally {
       if (pendingRequest.current === request) cancelPendingRequest()
@@ -234,7 +247,8 @@ function AppInner() {
   }
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
-  const isResultsTarget = page === 'results' || hashTarget.startsWith('#results/')
+  // A result that did not open leaves the menu and the footer: there is nothing else to go on with.
+  const isResultsTarget = page === 'results' || (hashTarget.startsWith('#results/') && !['resultWaiting', 'resultUnavailable'].includes(page))
   const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
@@ -282,6 +296,15 @@ function AppInner() {
         </section>
       </main>}
 
+      {page === 'resultWaiting' && <main id="main" className="betaPage productPage">
+        <div className="betaPageStack" role="alert">
+          <header className="publicHeading"><h1>{t.review.resultWaitingTitle}</h1></header>
+          <section className="betaCard">
+            <p>{t.review.resultWaitingNote}</p>
+            <button type="button" className="v3PrimaryBtn" onClick={() => setAttempt(n => n + 1)}>{t.product.retry}</button>
+          </section>
+        </div>
+      </main>}
       {page === 'resultUnavailable' && <main id="main" className="betaPage productPage">
         <div className="betaPageStack" role="alert">
           <header className="publicHeading"><h1>{t.review.resultUnavailableTitle}</h1></header>
@@ -299,16 +322,8 @@ function AppInner() {
 
       {page === 'form' && (
         <main id="main" data-page="form" className="pageEnter">
-          {error && (
-            <div className="appError" role="alert">
-              <p>{error}</p>
-              <button type="button" aria-label={t.product.close} title={t.product.close} onClick={() => setError('')}>
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-            </div>
-          )}
           {advisorRequested && <p className="advisorFlowNote" role="status">{t.product.aiNext}</p>}
-          <Form onSubmit={handleSubmit} loading={loading} initialDemo={demo} initialProfile={profileDraft} />
+          <Form onSubmit={handleSubmit} loading={loading} error={error} initialDemo={demo} initialProfile={profileDraft} />
         </main>
       )}
 

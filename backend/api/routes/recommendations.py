@@ -88,6 +88,8 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
 def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_finder)):
     from infrastructure.ml.course_finder import course_matches_filters
     found = courses.update_courses_by_filters(skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)
+    if not payload.filters.get('price_types'):  # the plan itself offers no paid courses: a filter by language must not bring them in
+        found = {skill: [course for course in items or [] if course.get('price_type') != 'paid'] for skill, items in found.items()}
     # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
     stored = content_store.get_skill_courses(payload.skills_gaps, payload.lang) or {}
     for skill, items in stored.items():

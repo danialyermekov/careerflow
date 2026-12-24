@@ -1,3 +1,4 @@
+import { plural } from '../plural'
 import { formatNumber } from '../../utils/scoring'
 import beta from './beta'
 import product from './product'
@@ -85,6 +86,7 @@ export default {
     marketScope: tracks => `Доля текущих вакансий среди ${tracks} профессий`, marketPercentage: share => `${formatNumber(share * 100, 'ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
     dependencyShort: 'Предварительные навыки рекомендательные; все шаги доступны для изучения.', dependencyHelp: 'Как работают предварительные навыки',
     scoreCalculation: 'Расчёт балла', scrollTable: 'Прокрутите таблицу по горизонтали, чтобы увидеть все столбцы.', showExactValue: 'Показать точное исходное значение', displayPrecision: 'Вклады и индексы показаны с двумя знаками; малые ненулевые индексы сохраняют пять значащих цифр. Исходные значения показаны с шестью значащими цифрами; раскройте ячейку для полной точности. Округление на экране не меняет балл.',
+    resultWaitingTitle: 'Не удалось загрузить результат', resultWaitingNote: 'Сервер сейчас не отвечает, поэтому результат пока не открыть. Проверьте интернет и попробуйте ещё раз.',
     resultUnavailableTitle: 'Не удалось восстановить результат', resultUnavailableNote: 'CareerFlow не смог загрузить рекомендацию по этой ссылке. Начните новый расчёт, чтобы получить результат.', guestHistoryEmpty: 'В этом браузере пока нет прошлых расчётов. Гостевые результаты временные; войдите перед новым расчётом, чтобы сохранить его в аккаунте.', courseDetails: 'Подробнее', guestTemporary: 'Гостевой результат · временный', technicalDetails: 'Технические сведения', index: 'Относительный индекс',
     skillGaps: 'Навыки для развития', skillGapsToggle: 'Какие навыки есть, а каких не хватает', knownSkills: 'Указано в профиле',
     openCareer: name => `Открыть: ${name}`, rankNote: 'Номера — места в общем рейтинге',
@@ -284,7 +286,7 @@ export default {
     openCourse: 'Открыть курс',
     moreCourses: n => { const m = n % 10, m100 = n % 100; const word = m === 1 && m100 !== 11 ? 'курс' : m >= 2 && m <= 4 && (m100 < 12 || m100 > 14) ? 'курса' : 'курсов'; return `Ещё ${n} ${word}` },
     noDescription: 'Описание недоступно.',
-    reviews: 'отзывов', freeAudit: 'Бесплатно без сертификата', courseChecked: date => `Ссылка проверена ${date}`, courseBroken: 'Ссылка не работает?', courseBrokenThanks: 'Спасибо, проверим ссылку',
+    reviews: n => plural('ru', n, ['отзыв', 'отзыва', 'отзывов']), freeAudit: 'Бесплатно без сертификата', courseChecked: date => `Ссылка проверена ${date}`, courseBroken: 'Ссылка не работает?', courseBrokenThanks: 'Спасибо, проверим ссылку',
     chartModes: { bars: 'Столбцы', radar: 'Радар', gap: 'Разрыв' },
     compareAll: 'Сравнение всех профессий',
     selectedProfession: 'Выбранная профессия',
@@ -310,7 +312,7 @@ export default {
       withoutCertificate: 'Без сертификата',
       free: 'Бесплатные',
       freeCourse: 'Бесплатный',
-      paid: 'Платные',
+      paid: 'Платные', paidCourse: 'Платный',
       with: 'с сертификатом',
       without: 'без сертификата',
       reset: 'Сбросить фильтры',
@@ -398,5 +400,7 @@ export default {
     skills: 'Добавьте хотя бы один навык',
     gpa: 'GPA должен быть от 2 до 4',
     api: 'Ошибка сервера. Попробуйте ещё раз.',
+    offline: 'Нет ответа от сервера. Проверьте интернет и попробуйте ещё раз.',
+    busy: 'Слишком много запросов подряд. Подождите минуту и попробуйте ещё раз.',
   },
 }

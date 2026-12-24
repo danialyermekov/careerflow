@@ -1,21 +1,23 @@
 import { useApp } from '../context/AppContext'
+import { useAddressCountry } from '../data/marketText'
 import styles from '../pages/Hero.module.css'
 import BrandLogo from './BrandLogo'
 
 export default function Footer() {
   const { t, link } = useApp()
+  const inMarket = useAddressCountry()
   return <div className={`siteFooter ${styles.container}`}>
     <footer className={styles.footer}>
       <div className={styles.footerBrand}><a href={link('/')} aria-label="CareerFlow"><BrandLogo /></a><p>{t.product.footerDescription}</p><span>© {new Date().getFullYear()} CareerFlow</span></div>
       <nav aria-label={t.footer.links}>
         <section><h2>{t.product.footerProduct}</h2><ul>
           <li><a href={link('/about')}>{t.beta.about}</a></li>
-          <li><a href={link('/market')}>{t.shell.nav.market}</a></li>
-          <li><a href={link('/juniors')}>{t.shell.juniorsPage.nav}</a></li>
-          <li><a href={link('/professions')}>{t.shell.professionPage.breadcrumb}</a></li>
-          <li><a href={link('/skills')}>{t.shell.skillPage.breadcrumb}</a></li>
-          <li><a href={link('/cities')}>{t.shell.cityPage.breadcrumb}</a></li>
-          <li><a href={link('/salaries')}>{t.shell.salariesPage.nav}</a></li>
+          <li><a href={link(inMarket('/market'))}>{t.shell.nav.market}</a></li>
+          <li><a href={link(inMarket('/juniors'))}>{t.shell.juniorsPage.nav}</a></li>
+          <li><a href={link(inMarket('/professions'))}>{t.shell.professionPage.breadcrumb}</a></li>
+          <li><a href={link(inMarket('/skills'))}>{t.shell.skillPage.breadcrumb}</a></li>
+          <li><a href={link(inMarket('/cities'))}>{t.shell.cityPage.breadcrumb}</a></li>
+          <li><a href={link(inMarket('/salaries'))}>{t.shell.salariesPage.nav}</a></li>
           <li><a href={link('/learn')}>{t.learn.title}</a></li>
           <li><a href={link('/learn/python')}>{t.learn.python.title}</a></li>
           <li><a href={link('/changelog')}>{t.product.changelog}</a></li>
