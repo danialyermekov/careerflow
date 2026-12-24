@@ -18,15 +18,16 @@ import { PROFESSION_PAGES } from './data/professionPages'
 import { SKILL_ROUTES } from './data/skillPages'
 import { CITY_ROUTES } from './data/cityPages'
 import { pageName, track } from './utils/usage'
-import { CLI_RETURN_KEY } from './utils/authReturn'
+import { CLI_RETURN_KEY, rememberReturn } from './utils/authReturn'
 import Footer from './components/Footer'
 import { updatePageMetadata } from './utils/seo'
 import { focusMain, focusPage } from './utils/pageFocus'
 import { COUNTRY_EVENT } from './data/marketText'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
-// The server answered and does not have it. Too many requests or an error on its side says nothing about the result.
-const isRefusal = error => error?.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)
+// The server answered and does not have it. A session it does not accept, too many requests or an error on its side
+// says nothing about the result.
+const isRefusal = error => error?.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status)
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES, 'skills', ...SKILL_ROUTES, 'cities', ...CITY_ROUTES, 'salaries']
 const resolvePathPage = pathname => {
   const path = splitLangPath(String(pathname || '')).route.replace(/^\/|\/$/g, '')
@@ -93,7 +94,8 @@ function AppInner() {
     const route = async () => {
       cancelPendingRequest()
       const hash = window.location.hash
-      if (authLoading) return
+      // The form is the same for a guest and an account, so it does not wait for the account service.
+      if (authLoading) { if (hash === '#profile') setPage('form'); return }
       if (user) {
         const cliReturn = sessionStorage.getItem(CLI_RETURN_KEY)
         if (cliReturn && /^\/cli(\?code=[A-Za-z0-9-]+)?$/.test(cliReturn)) {
@@ -249,7 +251,7 @@ function AppInner() {
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
   // A result that did not open leaves the menu and the footer: there is nothing else to go on with.
   const isResultsTarget = page === 'results' || (hashTarget.startsWith('#results/') && !['resultWaiting', 'resultUnavailable'].includes(page))
-  const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login', '#profile'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
+  const waitingForPrivateRoute = authLoading && (['#account', '#applications', '#login'].includes(hashTarget) || hashTarget.startsWith('#results/') || page === 'cli' || window.location.pathname === '/cli')
   const loadingResultRoute = loading && page !== 'hero' && page !== 'form'
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
   const showPageSkeleton = (waitingForPrivateRoute || loadingResultRoute) && !isResultsTarget
@@ -309,8 +311,11 @@ function AppInner() {
         <div className="betaPageStack" role="alert">
           <header className="publicHeading"><h1>{t.review.resultUnavailableTitle}</h1></header>
           <section className="betaCard">
-            <p>{t.review.resultUnavailableNote}</p>
-            <button type="button" className="v3PrimaryBtn" onClick={handleStart}>{t.results.newAnalysis}</button>
+            <p>{t.review.resultUnavailableNote}{!user && ` ${t.review.resultSignInNote}`}</p>
+            <div className="betaActions">
+              <button type="button" className="v3PrimaryBtn" onClick={handleStart}>{t.results.newAnalysis}</button>
+              {!user && <a href={link('/#login')} onClick={() => rememberReturn()}>{t.beta.login}</a>}
+            </div>
           </section>
         </div>
       </main>}

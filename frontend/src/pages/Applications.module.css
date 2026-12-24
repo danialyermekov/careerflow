@@ -29,7 +29,7 @@
 .main { min-width: 0; flex: 1; }
 .title { color: var(--text); font-size: var(--text-ui); font-weight: 600; line-height: var(--leading-ui); overflow-wrap: anywhere; }
 a.title:hover { text-decoration: underline; text-underline-offset: 3px; }
-.meta, .history { margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
+.meta, .history { overflow-wrap: anywhere; margin: 4px 0 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
 .history { color: var(--text-3); font-size: var(--text-micro); }
 .rowToggleBar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rowToggleBtn {

@@ -205,7 +205,12 @@ describe('Results component', () => {
     await act(async () => new Promise(resolve => setTimeout(resolve, 450)))
     expect(api.saveRoadmapProgress).not.toHaveBeenCalled()
     expect(api.saveCourseFilterPreferences).not.toHaveBeenCalled()
-    expect(container.textContent).toContain(translations.en.beta.saveError)
+    expect(container.textContent).toContain(translations.en.beta.progressLoadError)
+
+    // Trying again brings the saved marks back.
+    api.getRecommendationState.mockResolvedValue({ results: result, progress: { doneSkills: ['programming::python'] } })
+    await act(async () => [...container.querySelectorAll('[role="alert"] button')][0].click())
+    expect(container.textContent).not.toContain(translations.en.beta.progressLoadError)
   })
 })
 
@@ -833,6 +838,16 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('#previous-visit-title').textContent).toContain('November 20')
   })
 
+  test('an old result opened again is not compared with a later one', async () => {
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    const made = (id, createdAt) => ({ id, createdAt, top_profession: 'Data Analyst', selectedProfession: 'Data Analyst', progress: {}, results: { ...result, session_id: id } })
+    api.getRecommendationHistory.mockResolvedValue({ items: [made('later-one', '2026-12-10T10:00:00Z'), made('opened-one', '2026-11-20T10:00:00Z')] }); serveHistory()
+    await render({ ...result, session_id: 'opened-one' })
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('[data-previous-visit]')).toBeNull()
+    expect(api.getRecommendationState).not.toHaveBeenCalledWith('later-one')
+  })
+
   test('PDF lists matching vacancies, the market for the profession and marked skills', async () => {
     api.getVacancyMatches.mockResolvedValue({
       total: 82, ready: [{ title: 'Junior Data Analyst', company: 'Kaspi', seniority: 'junior', url: 'https://example.com/a', matched_skills: ['sql'], missing_skills: [], source: 'freehire' }],
@@ -1114,6 +1129,22 @@ describe('editorial Learning Roadmap', () => {
     await settleWrites()
     expect(checkbox('Python').checked).toBe(true)
     expect(container.textContent).toContain(translations.en.beta.saveError)
+
+    // Sent again when the connection is back, without the person doing anything.
+    api.saveRoadmapProgress.mockClear()
+    await act(async () => window.dispatchEvent(new Event('online')))
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', expect.objectContaining({ doneSkills: ['programming::python'] }))
+    expect(container.textContent).not.toContain(translations.en.beta.saveError)
+  })
+
+  test('a mark made just before leaving the page is still sent', async () => {
+    api.saveRoadmapProgress.mockClear()
+    await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
+    expect(api.saveRoadmapProgress).not.toHaveBeenCalled()
+    act(() => root.unmount())
+    expect(api.saveRoadmapProgress).toHaveBeenCalledTimes(1)
+    expect(api.saveRoadmapProgress).toHaveBeenCalledWith('roadmap-test', expect.objectContaining({ doneSkills: ['programming::python'] }), { keepalive: true })
+    root = createRoot(container)
   })
 
   test('empty and missing roadmaps show honest zero progress and guests do not acquire persistence', async () => {
@@ -1202,7 +1233,7 @@ describe('editorial History and Feedback', () => {
     await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))
     expect(onHistorySelect).not.toHaveBeenCalled()
     expect(container.querySelector('#results-tab-history').getAttribute('aria-selected')).toBe('true')
-    expect(container.textContent).toContain(translations.en.beta.saveError)
+    expect(container.textContent).toContain(translations.en.review.resultWaitingTitle)
   })
 
   test('viewing an alternative preserves the calculation winner in History', async () => {

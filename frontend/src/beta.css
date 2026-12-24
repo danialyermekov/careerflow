@@ -19,7 +19,7 @@
 .v3PrimaryBtn:hover:not(:disabled), .betaPage a.v3PrimaryBtn:hover, .betaPage button.v3PrimaryBtn:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--primary-contrast); }
 .betaActions button.v3DangerBtn { background: transparent; color: var(--color-error); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
 .betaActions button.v3DangerBtn:hover:not(:disabled) { background: var(--color-error-highlight); border-color: var(--danger); }
-.v3ErrorText { color: var(--color-error); font-size: var(--text-ui); }
+.v3ErrorText, .betaCard p.v3ErrorText, .productPage p.v3ErrorText { color: var(--color-error); font-size: var(--text-ui); }
 .betaActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .betaCard :focus-visible, .productPage :focus-visible, .feedbackDialog :focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: 2px; }
 .siteFooter { width: min(var(--content-width), 100%); margin: 0 auto; padding-inline: var(--gutter); }

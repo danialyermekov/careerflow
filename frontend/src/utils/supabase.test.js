@@ -1,5 +1,5 @@
 const mockAuth = vi.hoisted(() => ({
-  getSession: vi.fn(), exchangeCodeForSession: vi.fn(),
+  getSession: vi.fn(), exchangeCodeForSession: vi.fn(), refreshSession: vi.fn(), signOut: vi.fn(),
 }))
 vi.mock('@supabase/auth-js', () => ({ AuthClient: vi.fn(function AuthClient() { return mockAuth }) }))
 
@@ -125,6 +125,29 @@ test('guests send one usage visitor code across tabs, renewed after 30 days', as
   expect((await import('./supabase')).getGuestHeaders()['X-Visitor']).not.toBe(first)
 })
 
+
+test('a session that is over signs the person out, an account service without an answer does not', async () => {
+  const { refreshAuthHeaders } = await import('./supabase')
+  mockAuth.refreshSession.mockResolvedValue({ data: { session: { access_token: 'new' } }, error: null })
+  expect(await refreshAuthHeaders()).toEqual({ Authorization: 'Bearer new' })
+  mockAuth.refreshSession.mockResolvedValue({ data: { session: null }, error: { status: 503 } })
+  expect(await refreshAuthHeaders()).toBeNull()
+  expect(mockAuth.signOut).not.toHaveBeenCalled()
+  mockAuth.refreshSession.mockResolvedValue({ data: { session: null }, error: { status: 400 } })
+  expect(await refreshAuthHeaders()).toBeNull()
+  expect(mockAuth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+})
+
+test('sign-out leaves nothing the next person\'s account could take over', async () => {
+  const { clearPrivateBrowserState } = await import('./supabase')
+  for (const key of ['careerflow-guest-profile:abc', 'careerflow-demo-sessions', 'careerflow-auth-return', 'careerflow-cli-return']) sessionStorage.setItem(key, '{}')
+  localStorage.setItem('careerflow-learn-sql', '{"solved":["a"]}')
+  clearPrivateBrowserState({ guest: false }) // on every start: a guest's own result must survive a reload
+  expect(sessionStorage.getItem('careerflow-guest-profile:abc')).toBe('{}')
+  clearPrivateBrowserState()
+  expect(Object.keys(sessionStorage)).toEqual([])
+  expect(localStorage.getItem('careerflow-learn-sql')).not.toBeNull()
+})
 
 test('sign-out forgets the skills of the person who signed out', async () => {
   const { clearPrivateBrowserState } = await import('./supabase')

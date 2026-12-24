@@ -523,6 +523,26 @@ test.each([500, 429, undefined])('a server that does not answer (%s) loses no re
   expect(container.querySelector('[role="tablist"]')).not.toBeNull()
 })
 
+test('a session the server does not accept does not lose the result', async () => {
+  sessionStorage.setItem('careerflow-last-result', 'review-test-session')
+  window.history.replaceState({}, '', '/#results/review-test-session')
+  api.getRecommendationState.mockRejectedValue(Object.assign(new Error('401'), { status: 401 }))
+  await act(async () => root.render(<App />))
+  expect(container.querySelector('[role="alert"]').textContent).toContain(translations.en.review.resultWaitingTitle)
+  expect(sessionStorage.getItem('careerflow-last-result')).toBe('review-test-session')
+})
+
+test('a signed-out visitor who opens an account result is offered to sign in and come back to it', async () => {
+  window.history.replaceState({}, '', '/#results/account-session')
+  api.getRecommendationState.mockRejectedValue(Object.assign(new Error('404'), { status: 404 }))
+  await act(async () => root.render(<App />))
+  const alert = container.querySelector('[role="alert"]')
+  expect(alert.textContent).toContain(translations.en.review.resultSignInNote)
+  container.addEventListener('click', event => event.preventDefault()) // stay here: the next test starts on its own address
+  await act(async () => alert.querySelector('a').click())
+  expect(sessionStorage.getItem('careerflow-auth-return')).toBe('#results/account-session')
+})
+
 test('Back from a result returns to the filled form, and from its plan to the overview', async () => {
   window.history.replaceState({}, '', '/#profile')
   await act(async () => root.render(<App />))

@@ -45,6 +45,16 @@ test('OAuth uses the same-origin callback and minimal identity scopes', async ()
   expect(supabase.auth.signInWithOAuth.mock.calls[1][0].options.scopes).toBe('read:user user:email')
 })
 
+test('signing out works while the account service does not answer', async () => {
+  supabase.auth.signOut.mockResolvedValue({ error: { message: 'unavailable' } })
+  localStorage.setItem('sb-test-auth-token', '{}'); localStorage.setItem('lang', 'ru')
+  await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>))
+  act(() => listener('SIGNED_IN', { user: { id: 'user-a' } }))
+  await act(async () => context.signOut())
+  expect(container.textContent).toBe('guest'); expect(context.error).toBe(false)
+  expect(localStorage.getItem('sb-test-auth-token')).toBeNull(); expect(localStorage.getItem('lang')).toBe('ru')
+})
+
 test('OAuth errors surface without echoing provider details', async () => {
   supabase.auth.signInWithOAuth.mockResolvedValue({ error: { message: 'private-detail' } })
   await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>))

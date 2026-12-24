@@ -224,6 +224,7 @@ class MarketVacancies:
         min_salary: int | None = None,
         company: str | None = None,
         skill: str | None = None,
+        seen_after: datetime | None = None,
         every_city_of_many: bool = False,
     ) -> list[dict]:
         rows = self.open_postings(profession)
@@ -247,6 +248,8 @@ class MarketVacancies:
         if skill:
             asked = resolve_skill(skill)
             rows = [row for row in rows if asked in (row.get('skills') or ())]
+        if seen_after is not None:
+            rows = [row for row in rows if _aware(row.get('first_seen_at')) > seen_after]
         if has_salary:
             rows = [row for row in rows if _states_salary(row)]
         if source:
@@ -347,13 +350,14 @@ class MarketVacancies:
         new_since: datetime | None = None,
         company: str | None = None,
         skill: str | None = None,
+        only_new: bool = False,
     ) -> dict:
         def build(_: list[dict] | None = None) -> dict:
             return self._list(
                 profession, place, level, offset, limit, q=q, has_salary=has_salary, source=source, city=city,
                 work_format=work_format, published_after=published_after, eligibility_filter=eligibility_filter,
                 fresh_days=fresh_days, exclude=exclude, min_salary=min_salary, sort=sort, new_since=new_since,
-                company=company, skill=skill)
+                company=company, skill=skill, only_new=only_new)
 
         # The first page of a list picked with the page's menus is the same for everyone. Typed words are rarely
         # repeated, and dates make the answer depend on the hour. A view needs the whole market in memory; before it is
@@ -364,13 +368,14 @@ class MarketVacancies:
                                  eligibility_filter, sort, skill), build)
 
     def _list(self, profession: Names, place: str | None, level: str | None, offset: int, limit: int, *,
-              has_salary: bool, city: str | None, sort: str, new_since: datetime | None, **filters) -> dict:
+              has_salary: bool, city: str | None, sort: str, new_since: datetime | None, only_new: bool = False, **filters) -> dict:
+        new_cutoff = _aware(new_since) if new_since is not None else None
+        filters['seen_after'] = new_cutoff if only_new else None
         rows = self._filtered(profession, place, level, has_salary=has_salary, city=city, **filters)
         if sort == 'salary':
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
         cities = self.cities(profession, place, level, has_salary=has_salary, **filters)
-        new_cutoff = _aware(new_since) if new_since is not None else None
         return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
              'work_format': effective_work_format(row),
@@ -406,14 +411,17 @@ class MarketVacancies:
         company: str | None = None,
         unlocked_by: set[str] | None = None,
         skill: str | None = None,
+        only_new: bool = False,
     ) -> dict:
         """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
         `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
+        new_cutoff = _aware(new_since) if new_since is not None else None
+        seen_after = new_cutoff if only_new else None
         rows = self._filtered(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             city=city, work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company, skill=skill,
+            exclude=exclude, min_salary=min_salary, company=company, skill=skill, seen_after=seen_after,
         )
         known = canonical_skills(skills)
         # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.
@@ -478,12 +486,11 @@ class MarketVacancies:
             selected = sorted(selected, key=lambda entry: _salary_sort_key(entry[0]))
 
         page = selected[offset:offset + limit]
-        new_cutoff = _aware(new_since) if new_since is not None else None
         cities = self.cities(
             profession, place, level, q=q, has_salary=has_salary, source=source,
             work_format=work_format, published_after=published_after,
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
-            exclude=exclude, min_salary=min_salary, company=company, skill=skill,
+            exclude=exclude, min_salary=min_salary, company=company, skill=skill, seen_after=seen_after,
         )
         items = []
         for row, _, _, matchable in page:

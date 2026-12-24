@@ -380,7 +380,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
       ...(exclude ? { exclude } : {}),
       ...(minSalary ? { minSalary } : {}),
       ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
-      ...(newSince ? { newSince } : {}),
+      ...(newSince ? { newSince, onlyNew } : {}),
     }
     const request = useSkillMatching
       ? matchMarketVacancies({
@@ -403,7 +403,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
   }, [
     profession, skill, place, level, q, hasSalary, source, city, workFormat,
     eligibility, freshDays, exclude, minSalary, effectiveSort, effectiveMissingMax,
-    skillsKey, activeBucket, offset, useSkillMatching, attempt,
+    skillsKey, activeBucket, offset, useSkillMatching, attempt, onlyNew,
   ])
 
   const appliedKeys = useMemo(() => {
@@ -427,11 +427,8 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
         return true
       })
     }
-    if (newSince && onlyNew) {
-      list = list.filter(job => Boolean(job.is_new))
-    }
     return list
-  }, [items, appliedKeys, newSince, onlyNew])
+  }, [items, appliedKeys])
   const shownItems = phone && unfolded !== filterKey ? visibleItems.slice(0, PHONE_ROWS) : visibleItems
   const foldedCount = visibleItems.length - shownItems.length
   const hiddenAppliedCount = appliedKeys && appliedKeys.size > 0
