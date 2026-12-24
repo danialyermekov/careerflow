@@ -23,7 +23,7 @@ def sample_rows():
             'company': f'Company {index}', 'skills': ['sql', 'python', 'power bi'],
             'seniority': 'Entry-level' if index < 3 else None,
             'experience': 'none' if index < 3 else '1-3',
-            'location_country': 'KZ' if index % 2 == 0 else None,
+            'location_country': 'KZ' if index % 2 == 0 else None, 'location_city': 'almaty' if index % 2 == 0 else None,
             'is_remote': index % 2 == 1, 'worldwide': False, 'eligible_countries': ['KZ'],
             'salary_min': 400000 + index * 50000, 'salary_max': 500000 + index * 50000,
             'salary_currency': 'KZT', 'salary_period': 'month',
@@ -45,8 +45,8 @@ def sample_rows():
 
 def test_build_cards_covers_juniors_and_every_profession():
     cards = dict(og_cards.build_cards(sample_rows(), 'KZ'))
-    pages = {'home', 'juniors', *PAGES_BY_SLUG}
-    assert set(cards) == {prefix + page for page in pages for prefix in ('', 'ru-', 'kk-')}
+    pages = {'home', 'juniors', 'salaries', 'skills', 'cities', *PAGES_BY_SLUG}
+    assert pages == site.OG_PAGES and set(cards) == {prefix + page for page in pages for prefix in ('', 'ru-', 'kk-')}
     juniors = cards['juniors']
     assert 'IT vacancies for juniors' in juniors
     assert '>6<' in juniors
@@ -65,6 +65,11 @@ def test_build_cards_covers_juniors_and_every_profession():
 
     home = cards['home']
     assert '>9<' in home and 'Data Analyst' in home and home.index('Data Analyst') < home.index('QA Engineer')
+
+    salaries = cards['ru-salaries']
+    assert 'Зарплаты в IT в Казахстане' in salaries and '500\u202f000 ₸' in salaries and 'careerflow.live/ru/salaries' in salaries
+    assert '>100%<' in cards['skills'] and 'SQL' in cards['skills']
+    assert 'Алматы' in cards['ru-cities'] and '>3<' in cards['ru-cities'] and 'Астана' not in cards['ru-cities']
 
     empty_prof = cards['cloud-engineer']
     assert '<h1>Cloud Engineer</h1>' in empty_prof and 'Too few open postings state a salary' in empty_prof
@@ -128,5 +133,7 @@ def test_seo_json_points_juniors_and_professions_at_valid_og_slugs():
     seo = json.loads((Path(__file__).parents[2] / 'frontend/src/data/seo.json').read_text(encoding='utf8'))
     assert seo['pages']['/']['image'] == f"{seo['origin']}/og/home.png"
     assert seo['pages']['/juniors']['image'] == f"{seo['origin']}/og/juniors.png"
+    for page in ('salaries', 'skills', 'cities'):
+        assert seo['pages'][f'/{page}']['image'] == f"{seo['origin']}/og/{page}.png"
     for slug in PAGES_BY_SLUG:
         assert seo['pages'][f'/professions/{slug}']['image'] == f"{seo['origin']}/og/{slug}.png"

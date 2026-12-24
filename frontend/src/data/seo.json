@@ -192,15 +192,18 @@
     },
     "/skills": {
       "title": "IT Skills in Demand in Kazakhstan: Vacancies by Skill | CareerFlow",
-      "description": "How many open IT vacancies available from Kazakhstan ask for each skill, from SQL and Python to Kubernetes and Figma. Counted every day."
+      "description": "How many open IT vacancies available from Kazakhstan ask for each skill, from SQL and Python to Kubernetes and Figma. Counted every day.",
+      "image": "https://careerflow.live/og/skills.png"
     },
     "/cities": {
       "title": "IT Jobs by City in Kazakhstan and Russia: Where Hiring Happens | CareerFlow",
-      "description": "How many IT vacancies are open in Almaty, Astana and other cities of Kazakhstan and Russia, with roles, skills and stated salaries. Counted every day."
+      "description": "How many IT vacancies are open in Almaty, Astana and other cities of Kazakhstan and Russia, with roles, skills and stated salaries. Counted every day.",
+      "image": "https://careerflow.live/og/cities.png"
     },
     "/salaries": {
       "title": "IT Salaries in Kazakhstan by Profession, Level and City | CareerFlow",
-      "description": "What open IT vacancies in Kazakhstan pay: the median and the range of every profession for junior, middle, senior and lead, by skill and by city. Counted every day."
+      "description": "What open IT vacancies in Kazakhstan pay: the median and the range of every profession for junior, middle, senior and lead, by skill and by city. Counted every day.",
+      "image": "https://careerflow.live/og/salaries.png"
     }
   }
 }
