@@ -43,7 +43,7 @@ test('shows junior counts, easier professions, skills, salaries, employers and j
 test('says when too few junior vacancies state a salary and hides an empty employer list', async () => {
   api.getMarketJuniors.mockResolvedValue(summary({ companies: [], salary: { open: 240, with_salary: 3, period: 'month', groups: [] } }))
   await render('ru')
-  expect(container.textContent).toContain('Зарплату указывают только 3 джуниорских вакансий')
+  expect(container.textContent).toContain('Зарплата указана только в 3 джуниорских вакансиях')
   expect(container.querySelector('#juniors-companies')).toBeNull()
 })
 

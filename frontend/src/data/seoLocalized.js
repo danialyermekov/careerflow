@@ -15,7 +15,14 @@ export function splitLangPath(pathname) {
 }
 
 // The address of a public route in a language: localizedPath('/market', 'ru') -> '/ru/market'.
-export const localizedPath = (route, lang) => lang === 'en' || !lang ? route : route === '/' ? `/${lang}` : `/${lang}${route}`
+export const localizedPath = (route, lang) => lang === 'en' || !lang ? route : /^\/($|#)/.test(route) ? `/${lang}${route.slice(1)}` : `/${lang}${route}`
+
+// A link inside the site. Private views live in the hash of the home page ('/#login'): from the home page itself they
+// open without loading it again, whatever language its address has, since a load would drop what is kept in memory only.
+export function pageLink(route, lang) {
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname // none while the pages are built
+  return route.startsWith('/#') && pathname && splitLangPath(pathname).route === '/' ? pathname + route.slice(1) : localizedPath(route, lang)
+}
 
 const BRAND = ' | CareerFlow'
 

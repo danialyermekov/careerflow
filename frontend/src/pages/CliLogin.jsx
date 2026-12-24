@@ -129,7 +129,7 @@ async function cliFetch(path, options = {}) {
 }
 
 export default function CliLogin() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user, signIn, error: authError, configured, loading: authLoading } = useAuth()
   const copy = COPY[lang] || COPY.en
 
@@ -268,7 +268,7 @@ export default function CliLogin() {
           <h2 className={styles.statusOk}>{copy.approvedTitle}</h2>
           <p>{copy.approvedNote}</p>
           <div className="betaActions">
-            <a href="/#account">{copy.openAccount}</a>
+            <a href={link('/#account')}>{copy.openAccount}</a>
           </div>
         </section>
       )}

@@ -9,13 +9,13 @@ import { rememberReturn } from '../utils/authReturn'
 
 export default function FreePreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
   const { user, loading } = useAuth()
-  const { t } = useApp()
+  const { t, link } = useApp()
   if (loading) return <section className="freePreview" aria-busy="true"><SkeletonLines lines={3} label={t.beta.loading} /></section>
   if (!user) return (
     <section className="freePreview" aria-label={t.experience.free}>
       <p>{t.experience.signInRequired}</p>
       <div className="betaActions">
-        <a href="/#login" className="v3PrimaryBtn" onClick={() => rememberReturn()}>{t.beta.login}</a>
+        <a href={link('/#login')} className="v3PrimaryBtn" onClick={() => rememberReturn()}>{t.beta.login}</a>
         {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}
       </div>
     </section>
@@ -25,7 +25,7 @@ export default function FreePreview({ sessionId, careerContext, onByok, onAction
 }
 
 function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel, formatSkill }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.experience
   const [quota, setQuota] = useState(null)
   const [consent, setConsent] = useState(() => {
@@ -141,7 +141,7 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
         textareaProps={{ 'aria-label': t.results.chatPlaceholder, maxLength: 1000, value: input,
           onChange: event => setInput(event.target.value), disabled: !enabled, placeholder: t.results.chatPlaceholder }}
         privacy={<p className="previewDisclosure">
-          {text.disclosure} <a href="/privacy">{text.privacyLink}</a>
+          {text.disclosure} <a href={link('/privacy')}>{text.privacyLink}</a>
         </p>} />
       </>}
     </section>

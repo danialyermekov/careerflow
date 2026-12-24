@@ -1,11 +1,11 @@
 import { cityName } from '../data/cities'
 import { skillLabel } from '../components/VacancyMatches'
+import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
 export const EXPORT_PAGE_SIZE = 50
 export const MAX_EXPORT_ROWS = 500
 export const UTF8_BOM = '\uFEFF'
 
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 export function escapeCsvCell(value) {
   let str = value == null ? '' : String(value)
@@ -44,7 +44,7 @@ function buildRow(job, { lang, marketText, professionsMap, skillMatch }) {
     job.salary_max ?? '',
     job.salary_currency || '',
     job.salary_period || '',
-    SOURCE_NAMES[job.source] || job.source || '',
+    sourceSite(job, SOURCE_NAMES),
     job.published_at ? String(job.published_at).slice(0, 10) : '',
     job.url || '',
     skills,

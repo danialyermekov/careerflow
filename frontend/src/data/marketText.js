@@ -12,6 +12,23 @@ export function marketText(text, country) {
   }
 }
 
+export const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
+// A source as a market knows it: hh is hh.ru in Russia.
+export const sourceName = (source, country) => source === 'hh' && country === 'RU' ? 'hh.ru' : SOURCE_NAMES[source] || source
+
+// Puts the market into the address. The filters that mean something else in the other market go: its cities, who may
+// apply, and a salary in its currency.
+export function setCountryInAddress(country) {
+  const query = new URLSearchParams(window.location.search)
+  if (country === 'RU') query.set('country', 'ru')
+  else query.delete('country')
+  for (const name of ['city', 'eligibility', 'min_salary']) query.delete(name)
+  const search = query.toString()
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+  window.dispatchEvent(new Event(COUNTRY_EVENT))
+}
+export const COUNTRY_EVENT = 'careerflow-country' // the page's title names the market (App.jsx)
+
 // The market in the address (?country=ru); Kazakhstan's when absent or unknown.
 export function initialCountry() {
   if (typeof window === 'undefined') return 'KZ'

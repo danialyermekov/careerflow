@@ -23,7 +23,7 @@ export default {
   authError: 'Sign-in failed. Try again, or continue as a guest.', loading: 'Loading…',
   notFoundTitle: 'Page not found', notFoundNote: 'There is no page at this address. Return to the home page or start a new skill analysis.', backHome: 'Back to home',
   authUnavailable: 'Sign-in is unavailable in this environment. Continue as a guest.',
-  historyNote: 'Your account history is private. Guest results are temporary and are not added to an account automatically.',
+  historyNote: 'Your account history is private. A guest result from this tab moves to your account when you sign in and open it; other guest results are temporary.',
   rating: 'Usefulness (1–5)', noRating: 'Choose a rating', message: 'Your feedback (optional)', category: 'Category',
   suggestion: 'Suggestion', bug: 'Bug', general: 'General feedback', submit: 'Submit feedback',
   feedbackThanks: 'Thank you. Your feedback has been received.', feedbackError: 'Could not submit feedback. Check your rating or message and try again shortly.',

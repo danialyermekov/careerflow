@@ -7,7 +7,7 @@ import { getPublicRoadmap } from '../utils/api'
 const GROUP_LABEL = { inProgress: 'inProgress', planned: 'roadmapPlanned', completed: 'completed', exploring: 'exploring' }
 
 export default function ProductRoadmap() {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.product
   const [ideas, setIdeas] = useState([])
   const [status, setStatus] = useState('loading')
@@ -29,9 +29,9 @@ export default function ProductRoadmap() {
       {status === 'loading' && <SkeletonLines lines={2} label={t.beta.loading} />}
       {status === 'error' && <p role="alert">{text.roadmapError}</p>}
       {status === 'ready' && !ideas.length && <p className="publicNote">{text.noLinkedIdeas}</p>}
-      {ideas.length > 0 && <ul>{ideas.map(idea => <li key={idea.id}><a href={`/roadmap#${idea.roadmap_key}`}>{idea.title}</a> · {text[idea.development_status]} · {idea.votes} {text.votes}{idea.developer_feedback && <> · {text.developer}</>}</li>)}</ul>}
+      {ideas.length > 0 && <ul>{ideas.map(idea => <li key={idea.id}><a href={link(`/roadmap#${idea.roadmap_key}`)}>{idea.title}</a> · {text[idea.development_status]} · {idea.votes} {text.votes}{idea.developer_feedback && <> · {text.developer}</>}</li>)}</ul>}
       <p className="publicNote">{text.roadmapNote}</p>
-      <a href="/feedback">{text.shareFeedback}</a>
+      <a href={link('/feedback')}>{text.shareFeedback}</a>
     </section>
   </main>
 }

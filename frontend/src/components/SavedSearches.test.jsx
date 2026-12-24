@@ -88,7 +88,7 @@ test('Save search prompts sign-in for guests and saves filters with default name
   const saveBtn = [...container.querySelectorAll('button')].find(btn => btn.textContent === ss.saveBtn)
   await act(async () => saveBtn.click())
   expect(container.textContent).toContain(ss.signInPrompt)
-  expect(container.querySelector('a[href="/#login"]')).not.toBeNull()
+  expect(container.querySelector('a[href$="#login"]')).not.toBeNull()
 
   // Signed-in user sees prefilled name and submits to createSavedSearch.
   act(() => root.unmount()); root = createRoot(container)

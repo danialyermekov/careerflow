@@ -137,7 +137,9 @@ def _public_frontend(page: str, request: Request):
     if not index_path.exists():
         raise HTTPException(404, 'Frontend build not found. Build frontend or run it separately.')
     headers = {'Cache-Control': 'no-cache, max-age=0, must-revalidate'}
-    figures = None if callback else _market_figures(page)
+    # The block counts Kazakhstan's market; the page of another one is served without it.
+    other_market = request.query_params.get('country', 'kz').lower() != 'kz'
+    figures = None if callback or other_market else _market_figures(page)
     if figures is None:
         return _file(request, index_path, headers)
     block, dataset = figures

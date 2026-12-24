@@ -52,21 +52,21 @@ TEXT = {
     },
     'ru': {
         'label': 'Цифры рынка',
-        'money': '{median} {currency} в месяц (медиана по {count} вакансиям с указанной зарплатой)',
+        'money': '{median} {currency} в месяц (медиана; вакансий с указанной зарплатой: {count})',
         'skill': '{name}: {share}% вакансий',
         'latest': 'Свежие вакансии',
-        'market': 'На {day} для жителей Казахстана было открыто {open} IT-вакансий: {country} в Казахстане и {remote} удалённых.',
+        'market': 'IT-вакансий, открытых для жителей Казахстана на {day}: {open}, из них в Казахстане: {country}, удалённых: {remote}.',
         'by_profession': 'Открытые вакансии по профессиям',
         'profession_line': 'открыто {open}',
         'top_skills': 'Самые востребованные навыки',
         'professions': 'Открытые IT-вакансии в Казахстане по профессиям на {day}.',
         'professions_line': 'открытых вакансий: {open}',
         'professions_skills': 'главные навыки: {skills}',
-        'juniors': 'На {day} из {open} открытых IT-вакансий в Казахстане {junior} были открыты для джуниоров: {country} в Казахстане и {remote} удалённых.',
+        'juniors': 'IT-вакансий, открытых для джуниоров в Казахстане на {day}: {junior} из {open}, из них в Казахстане: {country}, удалённых: {remote}.',
         'juniors_by_profession': 'Вакансии для джуниоров по профессиям',
         'juniors_line': '{junior} из {open} открытых',
         'juniors_skills': 'Какие навыки требуют от джуниоров',
-        'profession': 'На {day} для жителей Казахстана было открыто {open} вакансий «{name}»; из них {junior} открыты для джуниоров.',
+        'profession': 'Вакансий «{name}», открытых для жителей Казахстана на {day}: {open}, из них для джуниоров: {junior}.',
         'profession_skills': 'Какие навыки требуют в вакансиях «{name}»',
         'salary': 'Зарплата: {money}.',
         'names': {'market': 'IT-вакансии, доступные из Казахстана', 'professions': 'IT-профессии в Казахстане',
@@ -112,7 +112,7 @@ def _number(value: int, lang: str) -> str:
 def _money(group: dict | None, text: dict, lang: str) -> str:
     if not group:
         return ''
-    return text['money'].format(median=_number(group['median'], lang), currency=group['currency'], count=group['count'])
+    return text['money'].format(median=_number(group['median'], lang), currency=group['currency'], count=_number(group['count'], lang))
 
 
 def _skill_list(rows: list[dict], heading: str, text: dict) -> str:
@@ -147,6 +147,9 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         'en': f'{latest.day} {month} {latest.year}', 'ru': f'{latest.day} {month} {latest.year} года',
         'kk': f'{latest.year} жылғы {latest.day} {month}'}[lang]
 
+    def count(value: int) -> str:
+        return _number(value, lang)
+
     def name(profession: str) -> str:
         return local_name(profession, lang)
 
@@ -158,16 +161,16 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         overview = [item for item in professions_overview(rows) if item['open']]
         in_country = sum(row.get('location_country') == country for row in rows)
         lines = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
-                        + html.escape(text['profession_line'].format(open=item['open']))
+                        + html.escape(text['profession_line'].format(open=count(item['open'])))
                         + (f'; {html.escape(_money(item["salary"], text, lang))}' if item['salary'] else '') + '</li>'
                         for item in overview)
-        body = (f'<p>{html.escape(text["market"].format(day=day, open=len(rows), country=in_country, remote=len(rows) - in_country))}</p>'
+        body = (f'<p>{html.escape(text["market"].format(day=day, open=count(len(rows)), country=count(in_country), remote=count(len(rows) - in_country)))}</p>'
                 f'<h2>{html.escape(text["by_profession"])}</h2><ul>{lines}</ul>'
                 + _skill_list(rows, text['top_skills'], text) + _vacancies(rows, text))
         title = text['names']['market']
     elif base == 'professions':
         lines = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
-                        + html.escape(text['professions_line'].format(open=item['open']))
+                        + html.escape(text['professions_line'].format(open=count(item['open'])))
                         + (f'; {html.escape(text["professions_skills"].format(skills=", ".join(skill_label(s) for s in item["top_skills"])))}'
                            if item['top_skills'] else '') + '</li>' for item in professions_overview(rows) + languages_overview(rows))
         body = f'<p>{html.escape(text["professions"].format(day=day))}</p><ul>{lines}</ul>'
@@ -176,9 +179,9 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         juniors = junior_market(rows, country)
         junior_rows = [row for row in rows if is_junior(row)]
         top = ''.join(f'<li>{html.escape(name(item["profession"]))}: '
-                      f'{html.escape(text["juniors_line"].format(junior=item["junior"], open=item["open"]))}</li>'
+                      f'{html.escape(text["juniors_line"].format(junior=count(item["junior"]), open=count(item["open"])))}</li>'
                       for item in juniors['professions'][:LISTED] if item['junior'])
-        body = (f'<p>{html.escape(text["juniors"].format(day=day, junior=juniors["junior"], open=juniors["open"], country=juniors["in_country"], remote=juniors["remote"]))}'
+        body = (f'<p>{html.escape(text["juniors"].format(day=day, junior=count(juniors["junior"]), open=count(juniors["open"]), country=count(juniors["in_country"]), remote=count(juniors["remote"])))}'
                 + salary((juniors['salary']['groups'] or [None])[0]) + '</p>'
                 + (f'<h2>{html.escape(text["juniors_by_profession"])}</h2><ul>{top}</ul>' if top else '')
                 + _skill_list(junior_rows, text['juniors_skills'], text) + _vacancies(junior_rows, text))
@@ -187,7 +190,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         profession = PAGES_BY_SLUG[base.split('/', 1)[1]]
         mine = [row for row in rows if is_counted_as(row, profession)]
         local = name(profession)
-        body = (f'<p>{html.escape(text["profession"].format(day=day, open=len(mine), name=local, junior=sum(is_junior(row) for row in mine)))}'
+        body = (f'<p>{html.escape(text["profession"].format(day=day, open=count(len(mine)), name=local, junior=count(sum(is_junior(row) for row in mine))))}'
                 + salary((salary_summary(mine)['groups'] or [None])[0]) + '</p>'
                 + _skill_list(mine, text['profession_skills'].format(name=local), text) + _vacancies(mine, text))
         title = text['names']['profession'].format(name=local)

@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { professionSlug } from '../data/professionPages'
 import { getTelegramBot } from '../utils/api'
 import { track } from '../utils/usage'
 import styles from '../pages/MarketPage.module.css'
-
-// The same rule as the bot's /start argument (backend/application/telegram_bot.py): 'UI/UX Designer' -> 'ui-ux-designer'.
-export const professionSlug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 let botRequest = null
 const loadBot = () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countryParam, marketText, sourceSite } from '../data/marketText'
+import { SOURCE_NAMES, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
@@ -33,7 +33,6 @@ import {
 const PAGE = 20
 // A row takes a third of a phone screen: the rest of the loaded page waits for "show more".
 const PHONE_ROWS = 8
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 // Both markets list the same sources: Himalayas and Remote OK postings open worldwide count in Russia too.
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
 const WORK_FORMATS = ['office', 'hybrid', 'remote']
@@ -135,7 +134,7 @@ function buildLocationTag(job, lang, text, country = 'KZ') {
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
 export default function MarketVacancyList({ profession, place, level, country = 'KZ', externalSearch = null }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
   const text = marketText(t.shell.marketPage, country)
@@ -449,7 +448,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
   if (city) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
-  if (source) activeChips.push({ key: 'source', label: SOURCE_NAMES[source] || source, remove: () => setSource('') })
+  if (source) activeChips.push({ key: 'source', label: sourceName(source, country), remove: () => setSource('') })
   if (hasSalary) activeChips.push({ key: 'hasSalary', label: text.withSalary, remove: () => setHasSalary(false) })
   if (freshDays) activeChips.push({ key: 'freshDays', label: ef.freshDays(Number(freshDays)), remove: () => setFreshDays('') })
   if (eligibility) activeChips.push({ key: 'eligibility', label: ef.eligibilityOptions[eligibility] || eligibility, remove: () => setEligibility('') })
@@ -500,7 +499,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     if (workFormat && text.formats[workFormat]) parts.push(text.formats[workFormat])
     if (level && text.levels[level]) parts.push(text.levels[level])
     if (q) parts.push(q)
-    if (!parts.length && source) parts.push(SOURCE_NAMES[source] || source)
+    if (!parts.length && source) parts.push(sourceName(source, country))
     return (parts.join(' · ') || ss.defaultNameAll).slice(0, 80)
   }
 
@@ -629,7 +628,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         saveState.status === 'saved' ? (
           <div className={styles.saveSearchFeedback}>
             <span>{saveState.message}</span>
-            <a href="/#account">{ss.viewInAccount} →</a>
+            <a href={link('/#account')}>{ss.viewInAccount} →</a>
           </div>
         ) : (
           <form className={styles.saveSearchForm} onSubmit={submitSavedSearch}>
@@ -653,7 +652,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       ) : (
         <div className={styles.saveSearchFeedback}>
           <span>{ss.signInPrompt}</span>
-          <a href="/#login" className={styles.skillBarBtn} onClick={() => rememberReturn()}>{ss.signInAction}</a>
+          <a href={link('/#login')} className={styles.skillBarBtn} onClick={() => rememberReturn()}>{ss.signInAction}</a>
         </div>
       )}
     </div>}
@@ -751,7 +750,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </select>
         <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
           <option value="">{text.allSources}</option>
-          {SOURCES.map(key => <option key={key} value={key}>{country === 'RU' && key === 'hh' ? 'hh.ru' : SOURCE_NAMES[key]}</option>)}
+          {SOURCES.map(key => <option key={key} value={key}>{sourceName(key, country)}</option>)}
         </select>
         <label className={styles.jobCheck}>
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
@@ -856,7 +855,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     </div>
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
-    {!user && !!visibleItems.length && <p className={styles.signIn}><a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
+    {!user && !!visibleItems.length && <p className={styles.signIn}><a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
     {!!visibleItems.length && <ul className={styles.jobs}>{shownItems.map(job => {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []

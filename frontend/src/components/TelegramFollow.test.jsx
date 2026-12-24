@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import TelegramFollow, { forgetTelegramBot, professionSlug } from './TelegramFollow'
+import { professionSlug } from '../data/professionPages'
+import TelegramFollow, { forgetTelegramBot } from './TelegramFollow'
 
 vi.mock('../utils/api')
 
@@ -24,6 +25,11 @@ test('links to the bot with the profession as the start argument', async () => {
   expect(link.getAttribute('href')).toBe('https://t.me/careerflow_bot?start=ui-ux-designer')
   expect(link.textContent).toBe(translations.ru.shell.telegram.button)
   expect(professionSlug('1C Developer')).toBe('1c-developer')
+  // C++ and C# are different professions for the bot.
+  await render(<TelegramFollow profession="C++ Developer" country="RU" />)
+  expect(container.querySelector('a').getAttribute('href')).toBe('https://t.me/careerflow_bot?start=ru-cpp-developer')
+  await render(<TelegramFollow profession="C# Developer" />)
+  expect(container.querySelector('a').getAttribute('href')).toBe('https://t.me/careerflow_bot?start=csharp-developer')
 })
 
 test('stays hidden while the bot is not configured or cannot be reached', async () => {

@@ -19,6 +19,7 @@ import { CLI_RETURN_KEY } from './utils/authReturn'
 import Footer from './components/Footer'
 import { updatePageMetadata } from './utils/seo'
 import { focusMain, focusPage } from './utils/pageFocus'
+import { COUNTRY_EVENT } from './data/marketText'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
 const publicPages = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'feedback', 'changelog', 'roadmap', 'market', 'juniors', 'learn', 'learn/python', 'professions', ...PROFESSION_PAGES]
@@ -59,7 +60,7 @@ class PageBoundary extends Component {
 }
 
 function AppInner() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user, loading: authLoading } = useAuth()
   const [page, setPage] = useState(() => {
     const hash = window.location.hash.slice(1)
@@ -175,7 +176,10 @@ function AppInner() {
 
   useEffect(() => {
     // Editing an earlier profile is not "Create your profile".
-    if (page !== 'results' || !results) updatePageMetadata(page, t, lang, page === 'form' && profileDraft ? t.shell.editSkills : undefined)
+    const update = () => updatePageMetadata(page, t, lang, page === 'form' && profileDraft ? t.shell.editSkills : undefined)
+    if (page !== 'results' || !results) update()
+    window.addEventListener(COUNTRY_EVENT, update) // the title of a market page names the market
+    return () => window.removeEventListener(COUNTRY_EVENT, update)
   }, [page, results, t, lang, profileDraft])
 
   useEffect(() => { window.scrollTo(0, 0) }, [page])
@@ -274,7 +278,7 @@ function AppInner() {
         <section className="betaCard">
           <p>{t.beta.notFoundNote}</p>
           <div className="betaActions">
-            <a href="/" className="v3PrimaryBtn" onClick={event => { event.preventDefault(); handleBack() }}>{t.beta.backHome}</a>
+            <a href={link('/')} className="v3PrimaryBtn" onClick={event => { event.preventDefault(); handleBack() }}>{t.beta.backHome}</a>
             <button type="button" onClick={handleStart}>{t.results.newAnalysis}</button>
           </div>
         </section>

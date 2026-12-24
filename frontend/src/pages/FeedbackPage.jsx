@@ -9,7 +9,7 @@ import { getPublicFeedback, voteFeedback } from '../utils/api'
 import { formatDate } from '../utils/scoring'
 
 export default function FeedbackPage() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user } = useAuth()
   const text = t.product
   const [type, setType] = useState('review')
@@ -76,7 +76,7 @@ export default function FeedbackPage() {
         {item.type === 'feature' && <div className="featureActions"><span className="statusBadge">{text[item.development_status]}</span>
           <span>{item.votes} {text.votes}</span>
           {user ? <button type="button" disabled={busy !== null} aria-pressed={item.voted} onClick={() => vote(item)}>{item.voted ? text.unvote : text.vote}</button> :
-            <a href="/#login" onClick={() => rememberReturn('/feedback')}>{text.voteLogin}</a>}
+            <a href={link('/#login')} onClick={() => rememberReturn('/feedback')}>{text.voteLogin}</a>}
         </div>}
       </article>)}</div>
       {voteError && <p role="alert">{text.voteError}</p>}

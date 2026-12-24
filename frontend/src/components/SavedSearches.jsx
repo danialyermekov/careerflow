@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { deleteSavedSearch, getSavedSearches, updateSavedSearch } from '../utils/api'
-import { marketText } from '../data/marketText'
+import { marketText, sourceName } from '../data/marketText'
 import { cityName } from '../data/cities'
 import { professionPath } from '../data/professionPages'
 import { localizedPath } from '../data/seoLocalized'
@@ -9,7 +9,6 @@ import { formatCount } from './MarketChart'
 import { SkeletonLines } from './Skeleton'
 import own from './SavedSearches.module.css'
 
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 export function savedSearchHref(search, lang) {
   const filters = search?.filters || {}
@@ -43,7 +42,7 @@ export function formatSearchFilters(filters, { t, lang }) {
   if (filters?.city) parts.push(cityName(filters.city, lang))
   if (filters?.work_format && mp.formats[filters.work_format]) parts.push(mp.formats[filters.work_format])
   if (filters?.eligibility && ef.eligibilityOptions[filters.eligibility]) parts.push(ef.eligibilityOptions[filters.eligibility])
-  if (filters?.source) parts.push(SOURCE_NAMES[filters.source] || filters.source)
+  if (filters?.source) parts.push(sourceName(filters.source, filters.country))
   if (filters?.fresh_days) parts.push(ef.freshDays(Number(filters.fresh_days)))
   if (filters?.min_salary) parts.push(ef.minSalaryChip(formatCount(filters.min_salary, lang)))
   if (filters?.has_salary) parts.push(mp.withSalary)

@@ -203,7 +203,7 @@ function ScoringFormulaHeader({ results, profession, t }) {
 
 /* ─── Main Component ─────────────────────────────────────────── */
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
-  const { t, lang, llmProvider } = useApp()
+  const { t, lang, llmProvider, link } = useApp()
   const { user } = useAuth()
   const [stateLoaded, setStateLoaded] = useState(false)
   const [persistenceError, setPersistenceError] = useState(false)
@@ -908,7 +908,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     }
   }, [previousItem, previousResult, previousId, activeProfName, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
 
-  const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
+  const resultsHomeLink = <a href={link('/')} onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
   const shellCrumbs = tab === 'roadmap'
     ? [backToOverview, <button type="button" onClick={() => setTab('best')}>{profLabel(activeProfName)}</button>, t.shell.nav.roadmap]

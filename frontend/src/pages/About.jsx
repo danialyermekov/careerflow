@@ -2,7 +2,7 @@ import { useApp } from '../context/AppContext'
 
 const technologies = ['Python', 'FastAPI', 'React', 'PostgreSQL', 'Supabase Auth', 'scikit-learn', 'Docker']
 export default function About({ onExploreAdvisor }) {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.product
   return <main id="main" className="betaPage productPage readingPage">
     <header className="publicHeading"><div><h1>{text.about}</h1><p>{text.betaNote}</p></div></header>
@@ -19,6 +19,6 @@ export default function About({ onExploreAdvisor }) {
       <ul>{text.aiCapabilities.map(item => <li key={item}>{item}</li>)}</ul><p className="publicNote">{text.aiProvider}</p>
       <button type="button" className="v3PrimaryBtn" onClick={onExploreAdvisor}>{text.aiExplore}</button><p className="publicNote">{text.aiNext}</p>
     </aside>
-    <p className="publicLinks"><a href="/feedback">{text.feedback}</a><a href="/changelog">{text.changelog}</a><a href="/roadmap">{text.roadmap}</a></p>
+    <p className="publicLinks"><a href={link('/feedback')}>{text.feedback}</a><a href={link('/changelog')}>{text.changelog}</a><a href={link('/roadmap')}>{text.roadmap}</a></p>
   </main>
 }

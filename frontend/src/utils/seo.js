@@ -1,5 +1,6 @@
 import seo from '../data/seo.json'
 import { structuredData } from '../data/structuredData'
+import { initialCountry } from '../data/marketText'
 import { professionFromPage } from '../data/professionPages'
 import { alternates, localizedPath, pageMetadata } from '../data/seoLocalized'
 
@@ -13,7 +14,10 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
   const professionText = t.shell.professionPage
   const title = viewTitle || (page === 'professions/compare' && professionText.compare.title) || (profession && professionText.title(professionName)) || (page === 'professions' && professionText.indexTitle) || privateTitles[page] || (page === 'market' && t.shell.marketPage.title) || (page === 'juniors' && t.shell.juniorsPage.title) || (page === 'learn' && t.learn.title) || (page === 'learn/python' && t.learn.python.title) || t.product[page] || t.beta[page] || t.hero.title
   const localized = publicPage && pageMetadata(path, lang, t)
-  document.title = localized ? localized.title : `${title} — CareerFlow`
+  const russian = publicPage && initialCountry() === 'RU' && {
+    market: t.shell.marketPage.russia.title, juniors: t.shell.juniorsPage.russia.title, professions: professionText.russia.indexTitle,
+    [profession ? page : '']: professionText.russia.title(professionName) }[page]
+  document.title = russian ? `${russian} | CareerFlow` : localized ? localized.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, juniors: t.shell.juniorsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
   const description = localized ? localized.description
     : (profession && professionText.intro(professionName)) || (page === 'professions' && professionText.indexIntro) || descriptions[page] || t.product.whatText

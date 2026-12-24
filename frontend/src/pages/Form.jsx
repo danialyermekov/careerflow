@@ -96,7 +96,7 @@ const isTextFile = file => file.type === 'text/plain' || /\.txt$/i.test(file.nam
 const DEFAULT = { skills: [] }
 
 export default function Form({ onSubmit, loading, initialDemo = false, initialProfile }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [form,       setForm]       = useState(() => initialProfile ? { skills: [...(initialProfile.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
   const [isDemo, setIsDemo] = useState(initialDemo)
   const [skillInput, setSkillInput] = useState('')
@@ -349,7 +349,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                 <label htmlFor="target-profession">{t.form.target.label}</label>
                 <select id="target-profession" className={styles.targetSelect} value={target} onChange={e => setTarget(e.target.value)}>
                   <option value="">{t.form.target.none}</option>
-                  {PROFESSION_NAMES.map(name => <option key={name} value={name}>{name}</option>)}
+                  {PROFESSION_NAMES.map(name => <option key={name} value={name}>{t.professions[name] || name}</option>)}
                 </select>
                 {target && targetSkills.length > 0 && (
                   <button type="button" className={styles.skillQuickBtn} onClick={() => mergeSkills(targetSkills)}>{t.form.target.addAll}</button>
@@ -407,7 +407,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       <section className={styles.guide} aria-labelledby="profile-guide-title">
         <div className={styles.guideHead}>
           <h2 id="profile-guide-title">{t.review.guideTitle}</h2>
-          <a href="/#methodology">{t.review.dataTitle} →</a>
+          <a href={link('/#methodology')}>{t.review.dataTitle} →</a>
         </div>
         <ol className={styles.guideList}>{t.review.guideSteps.map((step, index) => <li key={step}>
           <span className={styles.guideStepNum}>{String(index + 1).padStart(2, '0')}</span>

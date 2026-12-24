@@ -1,6 +1,6 @@
 import { translations } from '../i18n'
 import seo from './seo.json'
-import { alternates, localizedPath, pageMetadata, splitLangPath } from './seoLocalized'
+import { alternates, localizedPath, pageLink, pageMetadata, splitLangPath } from './seoLocalized'
 
 test('splits and builds language addresses', () => {
   expect(splitLangPath('/ru/market')).toEqual({ lang: 'ru', route: '/market' })
@@ -11,6 +11,18 @@ test('splits and builds language addresses', () => {
   expect(localizedPath('/professions/data-analyst', 'kk')).toBe('/kk/professions/data-analyst')
   expect(localizedPath('/market', 'en')).toBe('/market')
   expect(alternates('/market').map(item => item.hreflang)).toEqual(['en', 'ru', 'kk', 'x-default'])
+})
+
+test('links keep the language, and private views open on the home page without loading it again', () => {
+  window.history.replaceState({}, '', '/ru/market')
+  expect(pageLink('/professions', 'ru')).toBe('/ru/professions')
+  expect(pageLink('/#login', 'ru')).toBe('/ru#login')
+  window.history.replaceState({}, '', '/#results/abc')
+  expect(pageLink('/#login', 'ru')).toBe('/#login')
+  window.history.replaceState({}, '', '/kk')
+  expect(pageLink('/#profile', 'kk')).toBe('/kk#profile')
+  expect(pageLink('/market', 'en')).toBe('/market')
+  window.history.replaceState({}, '', '/')
 })
 
 test('every public page has its own title and description in each language', () => {

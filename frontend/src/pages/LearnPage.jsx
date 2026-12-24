@@ -43,7 +43,7 @@ function loadProgress(skill) {
 
 // Practice for SQL or Python: ordered topics with free materials and tasks checked right in the browser.
 export default function LearnPage({ skill: skillProp, page }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.learn
   const [urlSkill, setUrlSkill] = useState(() => skillFromLocation(skillProp, page))
   const skill = skillProp === 'python' || skillProp === 'sql'
@@ -100,7 +100,7 @@ export default function LearnPage({ skill: skillProp, page }) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
     if (target.id === skill) return
-    window.history.pushState({}, '', target.href)
+    window.history.pushState({}, '', link(target.href))
     setUrlSkill(target.id)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
@@ -132,7 +132,7 @@ export default function LearnPage({ skill: skillProp, page }) {
     <header className={styles.header}>
       <p className={styles.eyebrow}>{text.eyebrow}</p>
       <nav className={styles.skillSwitch} aria-label={text.skillNav}>
-        {SKILLS.map(item => <a key={item.id} href={item.href}
+        {SKILLS.map(item => <a key={item.id} href={link(item.href)}
           aria-current={item.id === skill ? 'page' : undefined}
           onClick={event => switchSkill(event, item)}>
           {text.skills[item.id]}
@@ -226,7 +226,7 @@ export default function LearnPage({ skill: skillProp, page }) {
       </article>
     </div>}
 
-    <p className={styles.muted}>{privacy} <a href="/#profile">{t.shell.marketPage.ctaButton} →</a></p>
+    <p className={styles.muted}>{privacy} <a href={link('/#profile')}>{t.shell.marketPage.ctaButton} →</a></p>
   </main>
 }
 
