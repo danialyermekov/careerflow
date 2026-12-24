@@ -46,6 +46,7 @@ export default {
     'Cities have pages too, from Almaty and Astana to Moscow: who is wanted there, how people work and what they pay next to the whole country. A job open in several cities is listed in each of them.',
     'All salaries are on one page now: professions side by side for any level, the skills of the best-paid vacancies and cities. An offer can be checked there: where it stands among what open vacancies promise.',
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
+    'Professions to compare are chosen on the comparison page itself, and the page of a profession compares it with a close one in a click.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
     'The form and the result survive a lost connection and the Back button.',
     'SQL practice has six tasks of the kind asked at interviews: the top row of each group, a running total, change from the previous month and others.',
