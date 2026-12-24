@@ -202,7 +202,7 @@ export default function MarketPage() {
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
       <a className={styles.ctaButton} href={link(profileRoute(country))}>{text.ctaButton}</a>
     </section>
-    <p className={styles.muted}><a href={link(`/cities${country === 'KZ' ? '' : '?country=ru'}`)}>{text.byCity}</a></p>
+    <p className={styles.muted}><a href={link(`/cities${country === 'KZ' ? '' : '?country=ru'}`)}>{text.byCity}</a> · <a href={link(`/salaries${country === 'KZ' ? '' : '?country=ru'}`)}>{t.shell.salariesPage.nav}</a></p>
     <p className={styles.muted}>{text.sourcesNote} <a href={link('/about#methodology')}>{text.methodLink}</a></p>
   </main>
 }

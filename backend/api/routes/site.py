@@ -27,7 +27,7 @@ from infrastructure import content_store, database, tables
 FRONTEND_BUILD_DIR = get_settings().frontend_build_dir.resolve()
 ENGLISH_PAGES = {
     '', 'about', 'feedback', 'changelog', 'roadmap', 'market', 'learn', 'learn/python',
-    'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors', 'skills', 'cities',
+    'privacy', 'terms', 'contact', 'disclaimer', 'professions', 'juniors', 'skills', 'cities', 'salaries',
 } | {f'professions/{slug}' for slug in PAGES_BY_SLUG} | {f'skills/{slug}' for slug in SKILLS_BY_SLUG} | {f'cities/{slug}' for slug in MARKET_OF_CITY}
 # Every public page also exists in Russian and Kazakh under /ru and /kk (frontend/src/data/seoLocalized.js).
 PUBLIC_PAGES = ENGLISH_PAGES | {f'{lang}/{page}'.rstrip('/') for lang in ('ru', 'kk') for page in ENGLISH_PAGES}
@@ -219,7 +219,7 @@ def _market_figures(page: str) -> tuple[str, dict] | None:
     """The live figures block and Dataset for a market page (application.seo_summary), cached for an hour.
     None for other pages, and when the data cannot be read: the page is then served as built."""
     base = seo_summary.split_language(page)[1]
-    if base.split('/')[0] not in {'market', 'juniors', 'professions', 'skills', 'cities'}:
+    if base.split('/')[0] not in {'market', 'juniors', 'professions', 'skills', 'cities', 'salaries'}:
         return None
     cached = _figures.get(page)
     if cached and cached[0] > time.monotonic():

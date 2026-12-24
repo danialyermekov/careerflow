@@ -393,7 +393,7 @@ test.each(['en', 'ru', 'kk'])('compact footer retains unique public destinations
   const footer = container.querySelector('footer')
   expect(footer.textContent).toContain(`© ${new Date().getFullYear()} CareerFlow`)
   expect([...footer.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
-    '/', '/about', '/market', '/juniors', '/professions', '/skills', '/cities', '/learn', '/learn/python', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
+    '/', '/about', '/market', '/juniors', '/professions', '/skills', '/cities', '/salaries', '/learn', '/learn/python', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
   ].map(href => href.startsWith('/') ? localizedPath(href, lang) : href))
   expect(footer.querySelectorAll('nav h2')).toHaveLength(2)
   const github = footer.querySelector('a[target="_blank"]')

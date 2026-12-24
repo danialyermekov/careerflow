@@ -17,6 +17,7 @@ from application.market_history import MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.profession_names import resolve_profession
 from application.profession_pages import languages_overview, professions_overview, salaries_by_level, salary_summary
+from application.salary_page import salaries_overview
 from application.skill_pages import resolve_skill, skill_overview, skills_overview
 from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
 from application.weekly_summary import weekly_summary
@@ -460,6 +461,18 @@ def market_salaries(
                 'levels': [] if level else salaries_by_level(rows)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market salaries', error)
+        raise HTTPException(503, 'Salaries are unavailable right now.') from None
+
+
+@router.get('/market/salaries/overview')
+def market_salaries_overview(country: str = Depends(market_country)):
+    """Monthly salaries in the market's currency side by side: by profession and level, by skill and by city."""
+    try:
+        postings = _postings(country)
+        return {'country': country, 'updated': postings.updated(None),
+                **postings.cached_view('salaries', lambda rows: salaries_overview(rows, country))}
+    except (SQLAlchemyError, RuntimeError) as error:
+        log_failure('Market salaries overview', error)
         raise HTTPException(503, 'Salaries are unavailable right now.') from None
 
 

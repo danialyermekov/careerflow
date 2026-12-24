@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_name, city_overview
 from application.junior_market import junior_market
 from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
+from application.salary_page import salaries_overview
 from application.skill_pages import SKILLS_BY_SLUG, skill_overview, skills_overview
 from application.telegram_bot import local_name
 from domain.languages import is_counted_as
@@ -57,11 +58,15 @@ TEXT = {
         'one_city': '{name}: {open} open IT vacancies on {day}, {share}% of those located in {place}. Open to juniors: {junior}, hybrid: {hybrid}, remote: {remote}.',
         'city_professions': '{name}: open IT vacancies by profession',
         'city_skills': '{name}: skills IT vacancies ask for',
+        'salaries': 'What open IT vacancies available from Kazakhstan state on {day}. {stated} of {open} state a monthly or annual salary in tenge.',
+        'salaries_line': '{money}; half of them from {low} to {high}',
+        'salaries_levels': 'Median by level',
         'salary': 'Salary: {money}.',
         'names': {'market': 'IT vacancies open to Kazakhstan', 'professions': 'IT professions in Kazakhstan',
                   'juniors': 'Junior IT vacancies in Kazakhstan', 'profession': '{name} vacancies in Kazakhstan',
                   'skills': 'IT skills in vacancies open to Kazakhstan', 'skill': 'vacancies in Kazakhstan that ask for {name}',
-                  'cities': 'IT vacancies by city of {place}', 'city': 'IT vacancies in {name}'},
+                  'cities': 'IT vacancies by city of {place}', 'city': 'IT vacancies in {name}',
+                  'salaries': 'IT salaries in vacancies open to Kazakhstan'},
         'dataset': 'Daily count of {name}, with requested skills and stated salaries, from hh.kz, freehire.me, Himalayas and Remote OK.',
     },
     'ru': {
@@ -92,11 +97,15 @@ TEXT = {
         'one_city': '{name}: открытых IT-вакансий на {day} {open}, это {share}% всех вакансий в городах и регионах {place}. Для джуниоров: {junior}, гибридных: {hybrid}, удалённых: {remote}.',
         'city_professions': '{name}: открытые IT-вакансии по профессиям',
         'city_skills': '{name}: какие навыки требуют в IT-вакансиях',
+        'salaries': 'Какие зарплаты указывают в открытых IT-вакансиях, доступных из Казахстана, на {day}. Месячная или годовая зарплата в тенге указана в {stated} из {open}.',
+        'salaries_line': '{money}; средняя половина от {low} до {high}',
+        'salaries_levels': 'Медиана по уровням',
         'salary': 'Зарплата: {money}.',
         'names': {'market': 'IT-вакансии, доступные из Казахстана', 'professions': 'IT-профессии в Казахстане',
                   'juniors': 'IT-вакансии для джуниоров в Казахстане', 'profession': '{name}: вакансии в Казахстане',
                   'skills': 'IT-навыки в вакансиях, доступных из Казахстана', 'skill': 'вакансии в Казахстане, где требуют {name}',
-                  'cities': 'IT-вакансии по городам {place}', 'city': '{name}: IT-вакансии'},
+                  'cities': 'IT-вакансии по городам {place}', 'city': '{name}: IT-вакансии',
+                  'salaries': 'Зарплаты в IT-вакансиях, доступных из Казахстана'},
         'dataset': 'Ежедневный подсчёт: {name}, с требуемыми навыками и указанными зарплатами, по данным hh.kz, freehire.me, Himalayas и Remote OK.',
     },
     'kk': {
@@ -127,11 +136,15 @@ TEXT = {
         'one_city': '{name}: {day} {open} IT бос орны ашық, бұл {place} бойынша барлық бос орындардың {share}%. Джуниорларға: {junior}, гибридті: {hybrid}, қашықтан: {remote}.',
         'city_professions': '{name}: мамандықтар бойынша ашық IT бос орындары',
         'city_skills': '{name}: IT бос орындарында талап етілетін дағдылар',
+        'salaries': '{day} Қазақстаннан қолжетімді ашық IT бос орындарында көрсетілген жалақылар. {open} бос орынның {stated} айлық немесе жылдық жалақыны теңгемен көрсетеді.',
+        'salaries_line': '{money}; ортаңғы жартысы {low} мен {high} аралығында',
+        'salaries_levels': 'Деңгейлер бойынша медиана',
         'salary': 'Жалақы: {money}.',
         'names': {'market': 'Қазақстаннан қолжетімді IT бос орындары', 'professions': 'Қазақстандағы IT мамандықтары',
                   'juniors': 'Қазақстандағы джуниорларға арналған IT бос орындары', 'profession': '{name}: Қазақстандағы бос орындар',
                   'skills': 'Қазақстаннан қолжетімді бос орындардағы IT дағдылары', 'skill': 'Қазақстандағы {name} талап етілетін бос орындар',
-                  'cities': '{place} қалаларындағы IT бос орындары', 'city': '{name}: IT бос орындары'},
+                  'cities': '{place} қалаларындағы IT бос орындары', 'city': '{name}: IT бос орындары',
+                  'salaries': 'Қазақстаннан қолжетімді IT бос орындарындағы жалақылар'},
         'dataset': 'Күнделікті есеп: {name}, талап етілетін дағдылар мен көрсетілген жалақылар, hh.kz, freehire.me, Himalayas және Remote OK деректері бойынша.',
     },
 }
@@ -274,6 +287,19 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
                 + (f'<h2>{html.escape(text["one_skill_with"].format(name=label))}</h2><ul>{others}</ul>' if others else '')
                 + _vacancies([row for row in rows if skill in (row.get('skills') or ())], text))
         title = text['names']['skill'].format(name=label)
+    elif base == 'salaries':
+        pay = salaries_overview(rows, country)
+
+        def line(item: dict) -> str:
+            return html.escape(text['salaries_line'].format(money=_money({**item, 'currency': pay['currency']}, text, lang),
+                                                            low=count(item['p25']), high=count(item['p75'])))
+        by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
+                                f'{line(item["salary"])}</li>' for item in pay['professions'])
+        levels = ''.join(f'<li>{level.replace("junior-1-3", "junior + 1–3").capitalize()}: {line(item)}</li>' for level, item in pay['levels'].items() if item)
+        body = (f'<p>{html.escape(text["salaries"].format(day=day, open=count(pay["open"]), stated=count(pay["with_salary"])))}</p>'
+                + (f'<ul>{by_profession}</ul>' if by_profession else '')
+                + (f'<h2>{html.escape(text["salaries_levels"])}</h2><ul>{levels}</ul>' if levels else ''))
+        title = text['names']['salaries']
     elif base == 'cities':
         found, place = cities_overview(rows, country), text['places'][country]
         lines = ''.join(f'<li><a href="{prefix}/cities/{item["city"]}">{html.escape(city_name(item["city"], lang))}</a>: '

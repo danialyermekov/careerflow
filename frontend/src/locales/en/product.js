@@ -44,6 +44,7 @@ export default {
     'The page of a profession shows how many vacancies are open to every level and what they pay, and the Market page can be filtered by middle, senior and lead.',
     'Skills have pages too, from SQL and Python to Figma: who asks for each, together with what, what those vacancies pay and the vacancies themselves.',
     'Cities have pages too, from Almaty and Astana to Moscow: who is wanted there, how people work and what they pay next to the whole country.',
+    'All salaries are on one page now: professions side by side for any level, the skills of the best-paid vacancies and cities.',
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
     'Skills, job titles and cities written in Russian are recognized better, and the level is read from more titles.',
   ],

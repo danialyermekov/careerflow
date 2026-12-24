@@ -215,6 +215,26 @@ const professionPage = {
   },
 }
 
+const salariesPage = {
+  russia: {
+    title: 'IT salaries in Russia',
+    intro: 'What open vacancies of the Russian market pay, by profession, level, skill and city. Counted every day from the last 30 days of postings.',
+  },
+  nav: 'Salaries',
+  title: 'IT salaries in Kazakhstan',
+  intro: 'What open vacancies available from Kazakhstan pay, by profession, level, skill and city. Counted every day from the last 30 days of postings.',
+  none: 'Too few open vacancies state a salary right now.',
+  noneAtLevel: 'Too few vacancies of this level state a salary.',
+  professionsTitle: 'Salaries by profession',
+  overall: (range, count) => `a month, the median of ${count} vacancies. Half of them pay ${range}.`,
+  median: 'Median', half: 'Middle half', sample: 'Vacancies',
+  note: (stated, open, share) => `Only ${stated} of ${open} open vacancies (${share}) state a monthly or annual salary in the local currency. An annual one is divided by 12. A profession is shown when at least five of its vacancies do; whether the sum is before or after tax depends on the employer.`,
+  skillsTitle: 'Skills in the best-paid vacancies',
+  skillsNote: 'The median of vacancies that ask for the skill, at least 30 with a salary. It is not the price of the skill alone: experienced people and better-paid professions ask for some skills more often.',
+  citiesTitle: 'Salaries by city',
+  citiesNote: 'Vacancies located in the city, at least five with a salary.',
+}
+
 const cityPage = {
   russia: {
     indexTitle: 'IT vacancies by city of Russia',
@@ -396,5 +416,5 @@ export default {
     vacancies: 'Open vacancies',
     unchanged: 'unchanged',
   },
-  landing, marketPage, professionPage, skillPage, cityPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, cityPage, salariesPage, telegram, juniorsPage,
 }
