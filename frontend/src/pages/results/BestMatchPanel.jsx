@@ -219,7 +219,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
 
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
-        <SkillDemand matches={matches} />
+        <SkillDemand matches={matches} country={country} />
       </div>
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatNumber } from '../utils/scoring'
 import { skillLabel } from '../data/skillLabels'
+import SkillName from './SkillName'
 import ShareBar, { ShareScale } from './ShareBar'
 import { shareLimit } from '../utils/chartScale'
 import { SkeletonLines } from './Skeleton'
@@ -11,7 +12,7 @@ import styles from './SkillDemand.module.css'
 // The skills a profession's vacancies require, with the share of vacancies asking for each.
 // Skills the user has are green; missing ones stay calm, with the vacancies where they are the only gap.
 // `compact` leaves out the frame, the heading and the button for the example on the home page.
-export default function SkillDemand({ matches, visible = 8, compact = false }) {
+export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ' }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [expanded, setExpanded] = useState(false)
@@ -31,7 +32,7 @@ export default function SkillDemand({ matches, visible = 8, compact = false }) {
       <table className={styles.table}>
         <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share} <ShareScale limit={limit} /></th><th scope="col" className={styles.status}>{text.columns.status}</th></tr></thead>
         <tbody>{skills.map(item => <tr key={item.skill} data-known={item.known}>
-          <th scope="row">{skillLabel(item.skill)}{!compact && !item.known && item.unlocks > 0 && <small>{text.onlyGap(item.unlocks)}</small>}</th>
+          <th scope="row">{compact ? skillLabel(item.skill) : <SkillName skill={item.skill} country={country} className={styles.name} />}{!compact && !item.known && item.unlocks > 0 && <small>{text.onlyGap(item.unlocks)}</small>}</th>
           <td><ShareBar share={item.share} limit={limit} own={item.known} /></td>
           <td className={styles.status}>{item.known
             ? <span className={styles.have}>{text.have}</span>

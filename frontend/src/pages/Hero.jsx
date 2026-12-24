@@ -97,6 +97,9 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
         : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
       <p className={styles.marketLinks}><a className={styles.textLink} href={link('/market')}>{text.marketLink} →</a>
+        <a className={styles.textLink} href={link('/salaries')}>{t.shell.salariesPage.title} →</a>
+        <a className={styles.textLink} href={link('/cities')}>{t.shell.marketPage.byCity} →</a>
+        <a className={styles.textLink} href={link('/skills')}>{t.shell.skillPage.indexTitle} →</a>
         <a className={styles.textLink} href={link('/juniors')}>{t.shell.juniorsPage.title} →</a>
         <a className={styles.textLink} href={link('/learn')}>{t.learn.title} →</a>
         <a className={styles.textLink} href={link('/learn/python')}>{t.learn.python.title} →</a></p>

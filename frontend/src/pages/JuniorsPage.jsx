@@ -7,7 +7,7 @@ import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { skillLabel } from '../data/skillLabels'
+import SkillName from '../components/SkillName'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
 import { MARKET_COUNTRIES, initialCountry, marketText as textFor, profileRoute, setCountryInAddress, sourceName } from '../data/marketText'
@@ -118,7 +118,7 @@ export default function JuniorsPage() {
           {data.skills.length ? <Rows rows={data.skills} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share} <ShareScale limit={skillLimit} /></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.skill}>
-              <th scope="row">{skillLabel(row.skill)}</th>
+              <th scope="row"><SkillName skill={row.skill} country={country} className={styles.rowLink} /></th>
               <td><ShareBar share={row.share} limit={skillLimit} /></td>
             </tr>)}</tbody>
           </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
