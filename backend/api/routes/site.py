@@ -39,7 +39,7 @@ PUBLIC_ASSETS = {
 }
 # sqljs/, sql/ and python/ hold the browser practice engines and their Web Workers.
 ASSET_PREFIXES = ('static/', 'branding/', 'sqljs/', 'sql/', 'python/')
-OG_PAGES = frozenset({'home', 'juniors', *PAGES_BY_SLUG})
+OG_PAGES = frozenset({'home', 'juniors', 'salaries', 'skills', 'cities', *PAGES_BY_SLUG})  # ingestion.og_cards draws them
 health_router = APIRouter()
 frontend_router = APIRouter()
 
