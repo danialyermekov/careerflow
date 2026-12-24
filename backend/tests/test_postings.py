@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from conftest import store_daily
 import sqlalchemy as sa
 
+from application.market_vacancies import MarketVacancies
 from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
 from infrastructure import database, market_store, tables
 from ingestion import history
@@ -117,3 +118,11 @@ def test_a_collect_after_midnight_in_kazakhstan_counts_for_the_day_that_started(
     assert market_day(night) == date(2026, 12, 19)
     assert day_start(date(2026, 12, 19)) == datetime(2026, 12, 18, 19, tzinfo=timezone.utc)
     assert market_day(datetime(2026, 12, 18, 18, 59)) == date(2026, 12, 18)  # a time without a zone is UTC
+
+
+def test_reposts_are_looked_for_once_however_many_pages_ask():
+    rows = [row('1', company='Kaspi'), row('2', company='ТОО Kaspi', title='Data  analyst')]
+    kept = distinct_postings(rows)
+    assert len(kept) == 1 and distinct_postings(kept) is kept and distinct_postings([*kept, *rows]) == kept
+    market = MarketVacancies(load=lambda _: distinct_postings(rows))
+    assert market.cached_view('same', lambda found: distinct_postings(found) is found)

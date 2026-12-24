@@ -307,11 +307,17 @@ def posting_key(row: dict) -> tuple[str, str, str]:
     return row.get('profession') or '', company_key(row.get('company')), _loose(row.get('title') or '')
 
 
+class DistinctPostings(list):
+    """Postings without reposts, or a part of them. The mark spares every page of the site another pass over the market."""
+
+
 def distinct_postings(rows: Iterable[dict]) -> list[dict]:
     """One row per (profession, company, title), the most recently published; order of first appearance kept.
 
     Rows without a company are never merged: their titles alone cannot tell two employers apart.
     """
+    if isinstance(rows, DistinctPostings):
+        return rows
     kept: dict[tuple, dict] = {}
     for index, row in enumerate(rows):
         key = posting_key(row)
@@ -320,7 +326,7 @@ def distinct_postings(rows: Iterable[dict]) -> list[dict]:
         current = kept.get(key)
         if current is None or _published(row) > _published(current):
             kept[key] = row
-    return list(kept.values())
+    return DistinctPostings(kept.values())
 
 
 def _published(row: dict) -> datetime:
