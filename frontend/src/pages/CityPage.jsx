@@ -5,11 +5,12 @@ import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
 import MarketVacancyList from '../components/MarketVacancyList'
 import { CountrySwitch, LevelsTable, SalaryCards, ShareTable, useCountry } from '../components/MarketParts'
-import { percentOrLess } from '../components/ShareBar'
+import ShareBar, { ShareScale, percentOrLess } from '../components/ShareBar'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { useMarketCities, useMarketCity } from '../utils/useMarketData'
 import { money } from '../utils/money'
+import { shareLimit } from '../utils/chartScale'
 import { cityName } from '../data/cities'
 import { CITY_PAGES, cityFromPage, cityPath, inCity, marketOfCity } from '../data/cityPages'
 import { skillLabel } from '../data/skillLabels'
@@ -26,8 +27,8 @@ function CityIndex() {
   const text = pageText(t, country)
   const cities = useMarketCities(country)
   const rows = cities.status === 'done' ? cities.data.items : Object.keys(CITY_PAGES[country]).map(city => ({ city }))
-  const wanted = rows.filter(row => row.open !== 0)
-  const empty = rows.filter(row => row.open === 0)
+  const marketText = textFor(t.shell.marketPage, country)
+  const limit = shareLimit(rows.map(row => row.share || 0))
   const elsewhere = Object.keys(CITY_PAGES[country === 'KZ' ? 'RU' : 'KZ'])
   const links = names => names.map((city, index) => <span key={city}>{index > 0 && ', '}<a href={link(cityPath(city))}>{cityName(city, lang)}</a></span>)
   return <main id="main" className={styles.page}>
@@ -37,17 +38,25 @@ function CityIndex() {
     {cities.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={cities.retry} />}
     <section className={styles.card} aria-labelledby="cities-list" aria-busy={cities.status === 'loading' || undefined}>
       <h2 id="cities-list" className={own.hidden}>{text.breadcrumb}</h2>
-      <ul className={own.index}>{wanted.map(row => <li key={row.city}>
-        <a href={link(cityPath(row.city))}>{cityName(row.city, lang)}</a>
-        <span>{row.open != null && formatCount(row.open, lang)}</span>
-        <span className={own.share}>{row.share != null && percentOrLess(row.share)}</span>
-      </li>)}</ul>
-      {!!empty.length && <p className={styles.muted}>{text.indexEmpty} {links(empty.map(row => row.city))}.</p>}
+      <table className={`${styles.table} ${own.cities}`}>
+        <thead><tr><th scope="col">{marketText.cityLabel}</th><th scope="col">{marketText.columns.open}</th>
+          <th scope="col" className={own.wide}>{text.indexShare} <ShareScale limit={limit} /></th><th scope="col" className={own.wide}>{text.indexJunior}</th>
+          <th scope="col" className={own.top}>{text.indexTop}</th><th scope="col">{t.shell.professionPage.levelsSalary}</th></tr></thead>
+        {/* The numbers fill the rows that are there already: a city goes to its place without moving the page. */}
+        <tbody>{rows.map((row, place) => <tr key={place}>
+          <th scope="row"><a className={styles.rowLink} href={link(cityPath(row.city))}>{cityName(row.city, lang)}</a></th>
+          <td>{row.open != null && formatCount(row.open, lang)}</td>
+          <td className={own.wide}>{row.open > 0 && <ShareBar share={row.share} limit={limit} />}</td>
+          <td className={own.wide}>{row.open > 0 && formatCount(row.junior, lang)}</td>
+          <td className={own.top}>{t.professions[row.profession] || row.profession}</td>
+          <td>{row.salary ? money(row.salary.median, row.salary.currency, lang) : row.open != null && '—'}</td>
+        </tr>)}</tbody>
+      </table>
       <p className={styles.muted}>{text.indexNote}</p>
     </section>
     <p className={styles.muted}>{text.elsewhere} {links(elsewhere)}.</p>
     <p className={styles.muted}>{text.remoteNote} <a href={withCountry(link('/market?place=remote'))}>{text.remoteLink}</a>.</p>
-    <p className={styles.muted}>{textFor(t.shell.marketPage, country).sourcesNote}</p>
+    <p className={styles.muted}>{marketText.sourcesNote}</p>
   </main>
 }
 

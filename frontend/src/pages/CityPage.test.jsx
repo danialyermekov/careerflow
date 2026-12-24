@@ -70,10 +70,10 @@ test('a Russian city keeps its market in the links, and one without vacancies sa
 })
 
 test('the list shows the numbers of one country and links the cities of the other', async () => {
-  api.getMarketCities.mockResolvedValue({ total: 4000, items: [{ city: 'almaty', open: 2500, share: .625 }, { city: 'astana', open: 900, share: .225 }, { city: 'taraz', open: 0, share: 0 }] })
+  api.getMarketCities.mockResolvedValue({ total: 4000, items: [{ city: 'almaty', open: 2500, share: .625, junior: 700, profession: 'Data Analyst', salary: { currency: 'KZT', median: 650000 } }, { city: 'astana', open: 900, share: .225, junior: 0, profession: 'QA Engineer', salary: null }, { city: 'taraz', open: 0, share: 0 }] })
   await render(<CityPage page="cities" />, 'en')
-  expect([...container.querySelectorAll('[aria-labelledby="cities-list"] li')].map(row => row.textContent)).toEqual(['Almaty2,50063%', 'Astana90023%'])
-  expect(container.querySelector('#cities-list').parentElement.textContent).toContain('No open vacancies now: Taraz.')
+  expect([...container.querySelectorAll('[aria-labelledby="cities-list"] tbody tr')].map(row => [...row.children].map(cell => cell.textContent)))
+    .toEqual([['Almaty', '2,500', '63%', '700', 'Data Analyst', '₸650,000'], ['Astana', '900', '23%', '0', 'QA Engineer', '—'], ['Taraz', '0', '', '', '', '—']])
   expect(container.querySelector('a[href="/cities/moscow"]').textContent).toBe('Moscow')
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === translations.en.shell.marketPage.countries.RU).click())
   expect(api.getMarketCities).toHaveBeenLastCalledWith('RU')
