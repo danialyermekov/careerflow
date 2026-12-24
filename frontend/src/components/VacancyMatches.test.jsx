@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import VacancyMatches, { skillLabel } from './VacancyMatches'
+import VacancyMatches from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 
 vi.mock('../utils/api')
 

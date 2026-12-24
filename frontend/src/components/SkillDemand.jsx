@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatNumber } from '../utils/scoring'
-import { skillLabel } from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import ShareBar, { ShareScale } from './ShareBar'
 import { shareLimit } from '../utils/chartScale'
 import { SkeletonLines } from './Skeleton'

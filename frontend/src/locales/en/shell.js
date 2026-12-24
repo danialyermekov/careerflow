@@ -215,6 +215,34 @@ const professionPage = {
   },
 }
 
+const skillPage = {
+  russia: {
+    indexTitle: 'IT skills in vacancies in Russia',
+    indexIntro: 'How many open vacancies of the Russian market ask for each skill. Counted every day.',
+    title: name => `${name} in IT vacancies in Russia`,
+    intro: name => `Who asks for ${name} on the Russian market, together with what, and what those vacancies pay. Counted every day from the last 30 days of postings.`,
+  },
+  indexTitle: 'IT skills in vacancies in Kazakhstan',
+  indexIntro: 'How many open vacancies available from Kazakhstan ask for each skill. Counted every day.',
+  indexNote: 'The number is of open vacancies that ask for the skill, the percentage is of all open IT vacancies.',
+  elsewhere: 'Developers of some languages and platforms have pages of their own:',
+  breadcrumb: 'Skills',
+  allSkills: 'All skills',
+  title: name => `${name} in IT vacancies in Kazakhstan`,
+  intro: name => `Who asks for ${name}, together with what, and what those vacancies pay: in an office in Kazakhstan or remote. Counted every day from the last 30 days of postings.`,
+  none: name => `No open vacancy asks for ${name} right now.`,
+  open: name => `ask for ${name}`,
+  share: 'of all IT vacancies', fresh: 'new in 7 days', junior: 'open to juniors',
+  trend: name => `Vacancies that ask for ${name}`,
+  professionsTitle: name => `Who is asked for ${name}`,
+  professionsShare: 'Share of the profession',
+  professionsNote: name => `The share is of the profession’s own vacancies: how often it asks for ${name}.`,
+  withTitle: name => `Asked for along with ${name}`,
+  withShare: name => `Share of ${name} vacancies`,
+  withNote: name => `The share is of the vacancies that ask for ${name}.`,
+  salaryTitle: name => `What vacancies with ${name} pay`,
+}
+
 const juniorsPage = {
   nav: 'For juniors',
   title: 'IT vacancies for juniors in Kazakhstan',
@@ -340,5 +368,5 @@ export default {
     vacancies: 'Open vacancies',
     unchanged: 'unchanged',
   },
-  landing, marketPage, professionPage, telegram, juniorsPage,
+  landing, marketPage, professionPage, skillPage, telegram, juniorsPage,
 }

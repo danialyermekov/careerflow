@@ -310,13 +310,14 @@ export async function getMarketSalaries(profession, country = 'KZ') {
 
 // Open postings counted on the market page, newest first: { total, offset, items }.
 export async function getMarketVacancies({
-  profession, place, level, q, hasSalary, source, city, workFormat,
+  profession, skill, place, level, q, hasSalary, source, city, workFormat,
   eligibility, freshDays, exclude, minSalary, sort, newSince, country,
   offset = 0, limit = 20,
 } = {}) {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   if (country && country !== 'KZ') query.set('country', country)
   if (profession) query.set('profession', profession)
+  if (skill) query.set('skill', skill)
   if (place) query.set('place', place)
   if (level) query.set('level', level)
   if (q && q.trim()) query.set('q', q.trim())
@@ -337,7 +338,7 @@ export async function getMarketVacancies({
 
 // Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters.
 export async function matchMarketVacancies({
-  skills = [], profession, place, level, q, hasSalary, source, city, workFormat,
+  skills = [], profession, skill, place, level, q, hasSalary, source, city, workFormat,
   eligibility, freshDays, exclude, minSalary, sort, missingMax, newSince, country,
   bucket = 'all', offset = 0, limit = 20,
 } = {}) {
@@ -348,6 +349,7 @@ export async function matchMarketVacancies({
     offset,
     limit,
     ...(profession ? { profession } : {}),
+    ...(skill ? { skill } : {}),
     ...(place ? { place } : {}),
     ...(level ? { level } : {}),
     ...(q && q.trim() ? { q: q.trim() } : {}),
@@ -378,8 +380,22 @@ export async function getMarketProfessions(country = 'KZ') {
   return res.json()
 }
 
-export async function getMarketCompanies({ profession, place, level, city, workFormat, source, eligibility, country, limit = 30 } = {}) {
+// One skill on the market: { open, share, professions, with, groups, levels, history }.
+export async function getMarketSkill(skill, country = 'KZ') {
+  const res = await publicFetch(`${BASE}/market/skill?${new URLSearchParams({ skill, ...(country !== 'KZ' ? { country } : {}) })}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+export async function getMarketSkills(country = 'KZ') {
+  const res = await publicFetch(`${BASE}/market/skills${country !== 'KZ' ? `?country=${country}` : ''}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
+export async function getMarketCompanies({ profession, skill, place, level, city, workFormat, source, eligibility, country, limit = 30 } = {}) {
   const query = new URLSearchParams({ limit: String(limit) })
+  if (skill) query.set('skill', skill)
   if (country && country !== 'KZ') query.set('country', country)
   if (profession) query.set('profession', profession)
   if (place) query.set('place', place)

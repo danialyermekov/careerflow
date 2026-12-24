@@ -5,7 +5,8 @@ import { shareLimit, spreadLabels } from '../utils/chartScale'
 import { formatDay } from './MarketChart'
 import ShareBar, { ShareScale } from './ShareBar'
 import { sourceName } from '../data/marketText'
-import { skillLabel } from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
+import { skillPath } from '../data/skillPages'
 import styles from '../pages/MarketPage.module.css'
 import own from './SkillTrendsCard.module.css'
 
@@ -200,7 +201,7 @@ export default function SkillTrendsCard({
   moreRows = null,
   changeNote = null,
 }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.shell.marketPage
   const st = text.skillTrends
   const [mode, setMode] = useState('now')
@@ -274,9 +275,10 @@ export default function SkillTrendsCard({
               {skills.map(row => {
                 const hist = historyBySkill[row.skill.toLowerCase()]
                 const label = skillLabel(row.skill)
+                const path = skillPath(row.skill)
                 return (
                   <tr key={row.skill}>
-                    <th scope="row">{label}</th>
+                    <th scope="row">{path ? <a className={styles.rowLink} href={link(`${path}${country === 'KZ' ? '' : '?country=ru'}`)}>{label}</a> : label}</th>
                     <td><ShareBar share={row.share} limit={limit} /></td>
                     {hasSparklines && (
                       <td className={`${own.sparkCell}${showChange ? ` ${own.withChange}` : ''}`}>

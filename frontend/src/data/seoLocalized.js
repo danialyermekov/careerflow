@@ -3,6 +3,8 @@
 // Russian and Kazakh ones from the app's own translations, for the prerendered HTML and for the running app alike.
 import seo from './seo.json'
 import { professionFromPage } from './professionPages'
+import { skillFromPage } from './skillPages'
+import { skillLabel } from './skillLabels'
 
 export const PAGE_LANGS = ['ru', 'kk']
 export const ALL_LANGS = ['en', ...PAGE_LANGS]
@@ -38,6 +40,10 @@ const TEXT = {
       'Все IT-профессии на одной странице: сколько вакансий открыто в Казахстане и удалённо, какие навыки требуют и какие зарплаты указывают.'],
     profession: name => [`${name}: вакансии в Казахстане, навыки и зарплаты`,
       `Сколько открыто вакансий «${name}» в Казахстане и удалённо, какие навыки в них требуют и какие зарплаты указывают. Обновляется каждый день.`],
+    skills: ['IT-навыки, которые требуют в Казахстане: вакансии по каждому',
+      'Сколько открытых IT-вакансий в Казахстане и удалённо требуют каждый навык, от SQL и Python до Kubernetes и Figma. Считаем каждый день.'],
+    skill: name => [`Вакансии с ${name} в Казахстане: профессии и зарплаты`,
+      `Сколько открытых вакансий в Казахстане и удалённо требуют ${name}, в каких профессиях, вместе с какими навыками и какие зарплаты указывают. Обновляется каждый день.`],
     about: ['О CareerFlow: как считается рынок IT-вакансий',
       'Как CareerFlow сравнивает ваши навыки с ежедневными IT-вакансиями, откуда берутся вакансии и как считаются цифры рынка.'],
   },
@@ -52,6 +58,10 @@ const TEXT = {
       'Барлық IT мамандықтары бір бетте: Қазақстанда және қашықтан қанша бос орын ашық, қандай дағдылар талап етіледі және қандай жалақы көрсетіледі.'],
     profession: name => [`${name}: Қазақстандағы бос орындар, дағдылар мен жалақылар`,
       `Қазақстанда және қашықтан «${name}» бойынша қанша бос орын ашық, қандай дағдылар талап етіледі және қандай жалақы көрсетіледі. Күн сайын жаңартылады.`],
+    skills: ['Қазақстанда талап етілетін IT дағдылары: әрқайсысы бойынша бос орындар',
+      'SQL мен Python-нан Kubernetes пен Figma-ға дейін: Қазақстанда және қашықтан қанша ашық IT бос орны әр дағдыны талап етеді. Күн сайын саналады.'],
+    skill: name => [`${name} талап етілетін Қазақстандағы бос орындар: мамандықтар мен жалақы`,
+      `Қазақстанда және қашықтан қанша ашық бос орын ${name} талап етеді, қай мамандықтарда, қандай дағдылармен бірге және қандай жалақы көрсетіледі. Күн сайын жаңартылады.`],
     about: ['CareerFlow туралы: IT бос орындар нарығы қалай есептеледі',
       'CareerFlow дағдыларыңызды күнделікті IT бос орындарымен қалай салыстырады, бос орындар қайдан алынады және нарық сандары қалай есептеледі.'],
   },
@@ -73,6 +83,8 @@ export function pageMetadata(route, lang, t) {
   else if (page.startsWith('professions/')) {
     const name = professionFromPage(page)
     pair = text.profession(t.professions?.[name] || name || page)
+  } else if (page.startsWith('skills/')) {
+    pair = text.skill(skillLabel(skillFromPage(page)))
   } else {
     const titles = { learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
     const descriptions = { learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }

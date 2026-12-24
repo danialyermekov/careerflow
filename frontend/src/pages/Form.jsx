@@ -7,7 +7,7 @@ import { DEMO_PROFILE } from '../utils/demoProfile'
 import { CANONICAL_SKILLS } from '../data/skills'
 import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES } from '../data/professionPages'
-import { skillLabel } from '../components/VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import { useMarket } from '../utils/useMarketData'
 import { MARKET_COUNTRIES, countryParam, initialCountry } from '../data/marketText'
 

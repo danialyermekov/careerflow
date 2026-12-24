@@ -73,8 +73,8 @@ for (const metadata of written) {
   // Every version names all three and the English page as x-default.
   assert.deepEqual([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => [link.hreflang, link.href]),
     [...langs.map(code => [code, seo.origin + localized(route, code)]), ['x-default', seo.origin + route]])
-  // Every page links every other public page in its own language, except single professions: /professions links those.
-  const linked = Object.keys(seo.pages).filter(internal => route === '/professions' || !internal.startsWith('/professions/'))
+  // Every page links every other public page in its own language, except single professions and skills: /professions and /skills link those.
+  const linked = Object.keys(seo.pages).filter(internal => ['/professions/', '/skills/'].every(kind => route + '/' === kind || !internal.startsWith(kind)))
   for (const internal of linked) assert(document.querySelector(`a[href="${localized(internal, lang)}"]`), `${address}: missing navigation ${localized(internal, lang)}`)
   // Only the styles this page links: it is shown before scripts bring the rest.
   const css = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => styles[link.getAttribute('href')] || '').join('\n')

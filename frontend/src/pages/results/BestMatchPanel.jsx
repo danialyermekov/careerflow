@@ -3,7 +3,7 @@ import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
-import { skillLabel } from '../../components/VacancyMatches'
+import { skillLabel } from '../../data/skillLabels'
 import styles from './Overview.module.css'
 import { placeLabels, sourceName } from '../../data/marketText'
 

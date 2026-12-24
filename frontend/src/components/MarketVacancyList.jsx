@@ -15,7 +15,8 @@ import {
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from './MarketChart'
-import { salaryText, skillLabel } from './VacancyMatches'
+import { salaryText } from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import { SkeletonLines } from './Skeleton'
 import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
@@ -67,7 +68,7 @@ function parseThousandsToKzt(raw) {
 
 function readInitialUrlFilters() {
   const empty = {
-    q: '', city: '', workFormat: '', source: '', hasSalary: false,
+    q: '', skill: '', city: '', workFormat: '', source: '', hasSalary: false,
     freshDays: '', eligibility: '', minSalaryInput: '', minSalaryKzt: null,
     exclude: '', sort: 'newest', missingMax: '', hideApplied: false,
     newSince: '', searchId: '',
@@ -75,6 +76,8 @@ function readInitialUrlFilters() {
   if (typeof window === 'undefined') return empty
   const params = new URLSearchParams(window.location.search)
   const q = (params.get('q') || '').trim()
+  const rawSkill = (params.get('skill') || '').trim().toLowerCase()
+  const skill = CANONICAL_SKILLS.includes(rawSkill) ? rawSkill : ''
   const city = (params.get('city') || '').trim().toLowerCase()
   const rawFormat = (params.get('work_format') || params.get('format') || '').trim().toLowerCase()
   const workFormat = WORK_FORMATS.includes(rawFormat) ? rawFormat : ''
@@ -97,7 +100,7 @@ function readInitialUrlFilters() {
   const newSince = (params.get('new_since') || '').trim()
   const searchId = (params.get('search_id') || '').trim()
   return {
-    q, city, workFormat, source, hasSalary,
+    q, skill, city, workFormat, source, hasSalary,
     freshDays, eligibility, minSalaryInput, minSalaryKzt,
     exclude, sort, missingMax, hideApplied, newSince, searchId,
   }
@@ -133,7 +136,7 @@ function buildLocationTag(job, lang, text, country = 'KZ') {
 }
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
-export default function MarketVacancyList({ profession, place, level, country = 'KZ', externalSearch = null }) {
+export default function MarketVacancyList({ profession, place, level, skill: pageSkill = '', country = 'KZ', externalSearch = null }) {
   const { t, lang, link } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
@@ -146,6 +149,9 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const initial = useMemo(() => readInitialUrlFilters(), [])
   const [searchInput, setSearchInput] = useState(initial.q)
   const [q, setQ] = useState(initial.q)
+  // The one skill every vacancy of the list asks for: the page's own, or the one a link to the market names.
+  const [chosenSkill, setChosenSkill] = useState(initial.skill)
+  const skill = pageSkill || chosenSkill
   const [hasSalary, setHasSalary] = useState(initial.hasSalary)
   const [source, setSource] = useState(initial.source)
   const [chosenCity, setCity] = useState(initial.city)
@@ -320,6 +326,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       else query.delete(key)
     }
     sync('q', q)
+    sync('skill', pageSkill ? '' : chosenSkill)
     sync('city', city)
     sync('work_format', workFormat)
     query.delete('format')
@@ -337,10 +344,10 @@ export default function MarketVacancyList({ profession, place, level, country = 
     if (nextSearch !== window.location.search) {
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${nextSearch}${window.location.hash}`)
     }
-  }, [q, city, workFormat, source, hasSalary, freshDays, eligibility, minSalary, exclude, effectiveSort, effectiveMissingMax, hideApplied, user])
+  }, [q, chosenSkill, city, workFormat, source, hasSalary, freshDays, eligibility, minSalary, exclude, effectiveSort, effectiveMissingMax, hideApplied, user])
 
   const filterKey = [
-    profession || '', place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
+    profession || '', skill, place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
     freshDays, eligibility, minSalary || '', exclude, effectiveSort, effectiveMissingMax, skillsKey, activeBucket,
   ].join('\u0001')
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
@@ -362,6 +369,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     const params = {
       profession, place, level, offset, limit: PAGE, ...countryParam(country),
       ...(q ? { q } : {}),
+      ...(skill ? { skill } : {}),
       ...(hasSalary ? { hasSalary: true } : {}),
       ...(source ? { source } : {}),
       ...(city ? { city } : {}),
@@ -392,7 +400,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       .catch(() => active && setState(previous => ({ ...previous, status: 'error' })))
     return () => { active = false }
   }, [
-    profession, place, level, q, hasSalary, source, city, workFormat,
+    profession, skill, place, level, q, hasSalary, source, city, workFormat,
     eligibility, freshDays, exclude, minSalary, effectiveSort, effectiveMissingMax,
     skillsKey, activeBucket, offset, useSkillMatching, attempt,
   ])
@@ -446,6 +454,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
 
   const activeChips = []
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
+  if (chosenSkill && !pageSkill) activeChips.push({ key: 'skill', label: skillLabel(chosenSkill), remove: () => setChosenSkill('') })
   if (city) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
   if (source) activeChips.push({ key: 'source', label: sourceName(source, country), remove: () => setSource('') })
@@ -475,6 +484,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const resetAllFilters = () => {
     setSearchInput('')
     setQ('')
+    setChosenSkill('')
     setCity('')
     setWorkFormat('')
     setSource('')
@@ -494,6 +504,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const buildDefaultSearchName = () => {
     const parts = []
     if (profession) parts.push(name(profession))
+    if (skill) parts.push(skillLabel(skill))
     if (city) parts.push(cityName(city, lang))
     else if (place && text.places[place]) parts.push(text.places[place])
     if (workFormat && text.formats[workFormat]) parts.push(text.formats[workFormat])
@@ -519,6 +530,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     const filters = {
       ...countryParam(country),
       ...(profession ? { profession } : {}),
+      ...(skill ? { skill } : {}),
       ...(place ? { place } : {}),
       ...(level ? { level } : {}),
       ...(city ? { city } : {}),
@@ -535,7 +547,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     try {
       await createSavedSearch({ name: cleanName, filters })
       setSaveState({ status: 'saved', message: ss.savedMsg })
-      track('search_saved', profession ? 'professions' : 'market')
+      track('search_saved', pageSkill ? 'skills' : profession ? 'professions' : 'market')
     } catch (err) {
       const detail = String(err?.detail || '').toLowerCase()
       const msg = err?.status === 409
@@ -553,6 +565,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       const baseParams = {
         profession, place, level, ...countryParam(country),
         ...(q ? { q } : {}),
+        ...(skill ? { skill } : {}),
         ...(hasSalary ? { hasSalary: true } : {}),
         ...(source ? { source } : {}),
         ...(city ? { city } : {}),
@@ -594,7 +607,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         : serializeVacanciesCsv(rows, options)
       const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/csv;charset=utf-8'
       triggerFileDownload(content, exportFilename(format), mime)
-      track('vacancies_exported', profession ? 'professions' : 'market', format)
+      track('vacancies_exported', pageSkill ? 'skills' : profession ? 'professions' : 'market', format)
       setExportState({ status: 'idle', error: '' })
     } catch {
       setExportState({ status: 'error', error: exp.error })

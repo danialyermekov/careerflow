@@ -1,0 +1,27 @@
+.breadcrumb {
+  color: var(--text-3);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  margin-bottom: -4px;
+}
+.breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb a:hover { color: var(--text); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The most wanted go down the first column, then the next. */
+.index { columns: 3; column-gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
+.index li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.2em;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  break-inside: avoid;
+  font-size: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+}
+.index a { padding: 4px 0; color: var(--text); font-weight: 500; text-decoration: none; }
+.index a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.index .share { color: var(--text-2); font-size: var(--text-caption); text-align: right; }
+@media (max-width: 900px) { .index { columns: 2; } }
+@media (max-width: 560px) { .index { columns: 1; } }
