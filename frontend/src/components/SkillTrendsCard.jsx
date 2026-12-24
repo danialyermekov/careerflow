@@ -215,6 +215,10 @@ export default function SkillTrendsCard({
     [history],
   )
   const hasSparklines = Boolean(history && history.dates.length >= 2 && history.skills.length > 0)
+  // The small lines and their changes start at the first comparable day: before it a source was missing or the rules were others.
+  const comparable = Math.max(0, history?.dates.indexOf(history.compared_from) ?? 0)
+  const hasLines = hasSparklines && history.dates.length - comparable >= 2
+  const linesOf = row => historyBySkill[row.skill.toLowerCase()]?.shares?.slice(comparable)
   const availableSkills = useMemo(() => (history?.skills || []).map(item => item.skill), [history])
 
   const same = (left, right) => left?.toLowerCase() === right?.toLowerCase()
@@ -242,7 +246,7 @@ export default function SkillTrendsCard({
   }
 
   const limit = shareLimit(skills.map(row => row.share))
-  const sparkRange = Math.max(MIN_SPARK_RANGE, ...skills.map(row => historyBySkill[row.skill.toLowerCase()]?.shares)
+  const sparkRange = Math.max(MIN_SPARK_RANGE, ...skills.map(linesOf)
     .filter(shares => shares?.length).map(shares => Math.max(...shares) - Math.min(...shares)))
   const pointsOf = value => Math.round(value * 1000) / 10
 
@@ -267,23 +271,22 @@ export default function SkillTrendsCard({
               <tr>
                 <th scope="col">{text.columns.skill}</th>
                 <th scope="col">{text.columns.share} <ShareScale limit={limit} /></th>
-                {hasSparklines && <th scope="col" className={showChange ? own.withChange : undefined}>{st.colDays(days)}</th>}
+                {hasLines && <th scope="col" className={showChange ? own.withChange : undefined}>{comparable ? text.columns.trend : st.colDays(days)}</th>}
                 {showChange && <th scope="col">{text.columns.change}</th>}
               </tr>
             </thead>
             <tbody>
               {skills.map(row => {
-                const hist = historyBySkill[row.skill.toLowerCase()]
                 const label = skillLabel(row.skill)
                 const path = skillPath(row.skill)
                 return (
                   <tr key={row.skill}>
                     <th scope="row">{path ? <a className={styles.rowLink} href={link(`${path}${country === 'KZ' ? '' : '?country=ru'}`)}>{label}</a> : label}</th>
                     <td><ShareBar share={row.share} limit={limit} /></td>
-                    {hasSparklines && (
+                    {hasLines && (
                       <td className={`${own.sparkCell}${showChange ? ` ${own.withChange}` : ''}`}>
                         <Sparkline
-                          shares={hist?.shares}
+                          shares={linesOf(row)}
                           skillName={label}
                           range={sparkRange}
                           points={text.points}
@@ -300,7 +303,7 @@ export default function SkillTrendsCard({
             </tbody>
           </table>
           {moreRows}
-          {changeNote}
+          {changeNote || (hasLines && comparable > 0 && <p className={styles.muted}>{text.changeNote(formatDay(history.compared_from, lang))}</p>)}
         </>
       ) : (
         <div className={own.trendWrap}>
