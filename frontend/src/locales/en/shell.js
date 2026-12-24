@@ -249,6 +249,7 @@ const cityPage = {
   },
   indexTitle: 'IT vacancies in Kazakhstan by city',
   indexIntro: 'Where IT vacancies are open now, who is wanted there and what they pay. Counted every day.',
+  indexEmpty: 'No open vacancies now:',
   indexNote: 'The percentage is of all open vacancies located in Kazakhstan.',
   elsewhere: 'Cities of Russia:',
   remoteNote: 'Remote work for companies elsewhere is not counted in any city:',
