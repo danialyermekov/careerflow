@@ -1,3 +1,4 @@
+export const VACANCIES_ID = 'market-vacancies' // the heading of the list of vacancies, on every page that has one
 // The market page's wording for a country: Kazakhstan's as written in locales/*/shell.js, Russia's with its `russia` overrides.
 export const MARKET_COUNTRIES = ['KZ', 'RU']
 
@@ -24,8 +25,10 @@ export const sourceName = (source, country) => source === 'hh' && country === 'R
 
 // Puts the market into the address. The filters that mean something else in the other market go: its cities, who may
 // apply, and a salary in its currency.
-export function setCountryInAddress(country) {
+// `company`: the one clicked in this market's list; the other market starts without it. Typed words stay.
+export function setCountryInAddress(country, company) {
   const query = new URLSearchParams(window.location.search)
+  if (company && query.get('q') === company) query.delete('q')
   if (country === 'RU') query.set('country', 'ru')
   else query.delete('country')
   for (const name of ['city', 'eligibility', 'min_salary']) query.delete(name)

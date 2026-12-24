@@ -11,11 +11,11 @@ from collections.abc import Iterable
 
 from application.city_pages import CITY_PAGES, MARKET_OF_CITY, cities_overview, city_name, city_overview
 from application.junior_market import junior_market
-from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
+from application.profession_pages import PAGES_BY_SLUG, languages_overview, professions_overview, salary_summary
 from application.salary_page import salaries_overview
 from application.skill_pages import SKILLS_BY_SLUG, skill_overview, skills_overview
 from application.telegram_bot import local_name
-from domain.languages import is_counted_as
+from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import COUNTRY_NAMES, distinct_postings, is_junior, market_day
 from domain.skill_labels import skill_label
 
@@ -166,12 +166,17 @@ def _money(group: dict | None, text: dict, lang: str) -> str:
     return text['money'].format(median=_number(group['median'], lang), currency=group['currency'], count=_number(group['count'], lang))
 
 
+def percent(share: float | None) -> str:
+    """A share without its sign, as the pages show it: a few vacancies of thousands are not 0%."""
+    return '<1' if share and share < 0.005 else str(round(100 * (share or 0)))
+
+
 def _skill_list(rows: list[dict], heading: str, text: dict) -> str:
     counts = Counter(skill for row in rows for skill in set(row.get('skills') or []))
     if not counts:
         return ''
     total = len(rows)
-    items = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(skill), share=round(100 * count / total)))}</li>'
+    items = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(skill), share=percent(count / total)))}</li>'
                     for skill, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED])
     return f'<h2>{html.escape(heading)}</h2><ul>{items}</ul>'
 
@@ -202,8 +207,7 @@ def thin_pages(rows: list[dict], country: str) -> frozenset[str]:
     pages = {f'cities/{item["city"]}': item['open'] for item in cities_overview(rows, country)['items']}
     if country == 'KZ':  # the only market these pages show to a search engine
         pages |= {f'skills/{item["slug"]}': item['open'] for item in skills_overview(rows)['items']}
-        languages = {item['slug']: item['open'] for item in languages_overview(rows)}
-        pages |= {f'professions/{slug}': languages.get(slug, 0) for slug in LANGUAGES_BY_SLUG}
+        pages |= {f'professions/{item["slug"]}': item['open'] for item in professions_overview(rows, names=LANGUAGES)}
     return frozenset(page for page, count in pages.items() if count < THIN)
 
 
@@ -270,7 +274,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
     elif base == 'skills':
         overview = skills_overview(rows)
         lines = ''.join(f'<li><a href="{prefix}/skills/{item["slug"]}">{html.escape(skill_label(item["skill"]))}</a>: '
-                        + html.escape(text['skills_line'].format(open=count(item['open']), share=round(100 * item['share']))) + '</li>'
+                        + html.escape(text['skills_line'].format(open=count(item['open']), share=percent(item['share']))) + '</li>'
                         for item in overview['items'] if item['open'])
         body = f'<p>{html.escape(text["skills"].format(day=day, open=count(len(rows))))}</p><ul>{lines}</ul>'
         title = text['names']['skills']
@@ -279,7 +283,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         label, found = skill_label(skill), skill_overview(rows, skill, country)
         by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                                 + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])
-        others = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(item["skill"]), share=round(100 * item["share"])))}</li>'
+        others = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(item["skill"]), share=percent(item["share"])))}</li>'
                          for item in found['with'])
         body = (f'<p>{html.escape(text["one_skill"].format(day=day, name=label, open=count(found["open"]), total=count(found["total"]), country=count(found["in_country"]), remote=count(found["remote"]), junior=count(found["junior"])))}'
                 + salary((found['groups'] or [None])[0]) + '</p>'
@@ -303,7 +307,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
     elif base == 'cities':
         found, place = cities_overview(rows, country), text['places'][country]
         lines = ''.join(f'<li><a href="{prefix}/cities/{item["city"]}">{html.escape(city_name(item["city"], lang))}</a>: '
-                        + html.escape(text['skills_line'].format(open=count(item['open']), share=round(100 * item['share']))) + '</li>'
+                        + html.escape(text['skills_line'].format(open=count(item['open']), share=percent(item['share']))) + '</li>'
                         for item in found['items'] if item['open'])
         body = f'<p>{html.escape(text["cities"].format(day=day, place=place, open=count(found["total"])))}</p><ul>{lines}</ul>'
         title = text['names']['cities'].format(place=place)
@@ -314,7 +318,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         formats = {item['format']: count(item['open']) for item in found['formats']}
         by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                                 + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])
-        body = (f'<p>{html.escape(text["one_city"].format(name=local, day=day, open=count(found["open"]), share=round(100 * (found["share"] or 0)), place=text["places"][country], junior=count(found["junior"]), hybrid=formats["hybrid"], remote=formats["remote"]))}'
+        body = (f'<p>{html.escape(text["one_city"].format(name=local, day=day, open=count(found["open"]), share=percent(found["share"]), place=text["places"][country], junior=count(found["junior"]), hybrid=formats["hybrid"], remote=formats["remote"]))}'
                 + salary((found['groups'] or [None])[0]) + '</p>'
                 + (f'<h2>{html.escape(text["city_professions"].format(name=local))}</h2><ul>{by_profession}</ul>' if by_profession else '')
                 + _skill_list(mine, text['city_skills'].format(name=local), text) + _vacancies(mine, text))

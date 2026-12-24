@@ -9,7 +9,7 @@ from api.schemas.requests import MarketVacancyMatchRequest, VacancyMatchRequest,
 from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
 from application import seo_summary
-from application.city_pages import MARKET_OF_CITY, cities_overview, city_overview, resolve_page_city
+from application.city_pages import MARKET_OF_CITY, cities_overview, city_days, city_overview, resolve_page_city
 from application.data_version import DataVersion
 from application.junior_market import junior_market
 from application.market_analytics import MarketAnalytics
@@ -420,12 +420,7 @@ def market_city_page(city: str = Query(..., min_length=1, max_length=60, descrip
         postings = _postings(country)
         overview = postings.cached_view(('city', slug), lambda rows: city_overview(rows, slug))
         history = _analytics(country).breakdown_history(dimension='city', days=30)
-        # The collector counts the largest cities one by one and the rest together: those have no chart.
-        days = next((row for row in history['segments'] if row['value'] == slug), None)
-        return {'country': country, 'updated': postings.updated(None), **overview, 'history': None if days is None else {
-            'counted_since': history['counted_since'], 'notes': history['notes'],
-            'series': [{'day': day, 'open': count, 'reconstructed': rebuilt}
-                       for day, count, rebuilt in zip(history['dates'], days['series'], history['reconstructed'], strict=True)]}}
+        return {'country': country, 'updated': postings.updated(None), **overview, 'history': city_days(history, slug)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market city', error)
         raise HTTPException(503, 'City data is unavailable right now.') from None

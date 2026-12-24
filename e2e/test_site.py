@@ -158,6 +158,7 @@ def test_a_city_leads_from_the_market_to_its_vacancies(page):
         page.locator('[aria-labelledby=city-professions]').get_by_role('link').first.click()
     found = listing.value.json()
     assert 0 < found['total'] <= here and {row['location_city'] for row in found['items']} == {slug}
+    expect(page.locator('#market-vacancies')).to_be_in_viewport()  # not at the numbers of the whole market
 
 
 def test_salaries_are_compared_for_a_level(page):

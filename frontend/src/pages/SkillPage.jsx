@@ -11,7 +11,7 @@ import { useMarketSkill, useMarketSkills } from '../utils/useMarketData'
 import { LANGUAGE_NAMES, professionPath } from '../data/professionPages'
 import { SKILL_PAGES, skillFromPage, skillPath } from '../data/skillPages'
 import { skillLabel } from '../data/skillLabels'
-import { marketText as textFor, profileRoute } from '../data/marketText'
+import { VACANCIES_ID, marketText as textFor, profileRoute } from '../data/marketText'
 import styles from './MarketPage.module.css'
 import own from './SkillPage.module.css'
 
@@ -56,11 +56,11 @@ export default function SkillPage({ page }) {
   const columns = marketText.columns
   const name = skillLabel(skill)
   const data = state.status === 'done' ? state.data : null
-  const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ skill, ...extra })}`))
+  const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ skill, ...extra })}`)) + `#${VACANCIES_ID}`
   return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/skills'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
-    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value) }} />
+    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />
     {state.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {state.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
     {data && !data.open && <p className={styles.card}>{text.none(name)}</p>}

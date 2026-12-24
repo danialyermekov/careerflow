@@ -13,8 +13,8 @@ import own from '../pages/ProfessionPage.module.css'
 // [country, setCountry, withCountry]: withCountry keeps the market in a link to another page.
 export function useCountry(page = 'professions') {
   const [country, setState] = useState(initialCountry)
-  const setCountry = value => {
-    setCountryInAddress(value)
+  const setCountry = (value, company) => {
+    setCountryInAddress(value, company)
     setState(value)
     track('market_filtered', page, `country:${value}`)
   }

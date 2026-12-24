@@ -133,6 +133,11 @@ def test_compute_breakdown_daily_covers_six_dimensions_and_caps_cities():
     assert 'other' in city_vals
     assert len(city_vals) == 16  # 15 named cities + 'other'
     assert sum(city_vals.values()) == len(rows)
+    # A city with a page keeps its row outside the top; within a profession, which has no city pages, it does not.
+    rows += [_posting(f'd-{i}-{n}', day, location_city=f'city-{i:02d}') for i in range(18) for n in range(2)] + [_posting('c-taraz', day, location_city='Тараз')]
+    out = [r for r in compute_breakdown_daily(rows, day, 'KZ', reconstructed=False) if r['dimension'] == 'city']
+    assert {'almaty', 'taraz', 'other'} <= {r['value'] for r in out if r['profession'] == ''} and sum(r['open_vacancies'] for r in out if r['profession'] == '') == len(rows)
+    assert not {'almaty', 'taraz'} & {r['value'] for r in out if r['profession'] != ''}
 
     wf_vals = {r['value']: r['open_vacancies'] for r in all_rows if r['dimension'] == 'work_format'}
     assert wf_vals == {'hybrid': 1, 'remote': 18}

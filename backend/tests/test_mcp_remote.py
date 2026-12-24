@@ -527,3 +527,19 @@ def test_a_week_is_counted_only_from_seven_counted_days():
     week = [{'new': 2, 'reconstructed': False}] * 7
     assert new_in_week(week) == 14
     assert new_in_week(week[:6]) is None and new_in_week([{'new': 2, 'reconstructed': True}, *week[:6]]) is None
+
+
+def test_trends_across_a_change_of_the_rules_reach_the_assistant(client, mcp_market_data, monkeypatch):
+    """The days a chart marks are dates: a tool that passes one on as it is fails on every call (24 December 2026)."""
+    today = mcp_market_data.date()
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (today - timedelta(days=1),))
+    monkeypatch.setattr(vacancy_routes.market_analytics, '_load_breakdown_daily', lambda dimension, profession, since: [
+        {'day': today - timedelta(days=ago), 'value': 'remote', 'open_vacancies': 6, 'new_vacancies': 1, 'reconstructed': False} for ago in range(4)])
+    for name, arguments in (
+        ('market_breakdown_trend', {'dimension': 'work_format'}), ('profession_trend', {'profession': 'da'}), ('skill_trend', {'skills': ['sql']}),
+        ('rising_skills', {}), ('salary_trend', {'profession': 'da'}), ('hiring_velocity', {'profession': 'da'}), ('market_overview', {}),
+    ):
+        result = _rpc(client, 'tools/call', {'name': name, 'arguments': {**arguments, 'days': 7}}).json()['result']
+        assert result['isError'] is False, (name, result)
+        if name == 'market_breakdown_trend':
+            assert result['structuredContent']['notes'] == [{'day': str(today - timedelta(days=1)), 'kind': 'rules', 'source': None}]

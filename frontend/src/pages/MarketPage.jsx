@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
@@ -11,7 +11,7 @@ import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionFromLink, professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText, profileRoute, setCountryInAddress } from '../data/marketText'
+import { MARKET_COUNTRIES, VACANCIES_ID, initialCountry, marketText, profileRoute, setCountryInAddress } from '../data/marketText'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
@@ -70,7 +70,7 @@ export default function MarketPage() {
   const changingPeriod = current.status === 'loading' && kept.current?.view === view
   const data = current.status === 'done' ? current.data : changingPeriod ? kept.current.data : null
   const chooseCountry = value => {
-    setCountryInAddress(value)
+    setCountryInAddress(value, companySearch?.value)
     setCompanySearch(null) // the list of the other market starts without a company clicked in this one
     setCountry(value)
     track('market_filtered', 'market', `country:${value.toLowerCase()}`)
@@ -106,6 +106,17 @@ export default function MarketPage() {
   const showSkillChange = showChange && skillsFrom !== data.series[data.series.length - 1].day
   // With a week of history or less, 7, 14 and 30 days show the same thing.
   const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
+
+  // A link from a city's or a skill's page filters only the vacancies: the reader is taken to them once the page has its height.
+  const settled = current.status !== 'loading'
+  useEffect(() => {
+    if (!settled || window.location.hash !== `#${VACANCIES_ID}`) return undefined
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(VACANCIES_ID)?.scrollIntoView?.({ block: 'start' })
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search) // once: later filters stay where they are
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settled])
 
   const vacancies = <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
 

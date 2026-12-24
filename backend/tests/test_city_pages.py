@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from api.routes import site, vacancies
-from application.city_pages import CITY_PAGES, MARKET_OF_CITY, city_overview, resolve_page_city
+from application.city_pages import CITY_PAGES, MARKET_OF_CITY, city_days, city_overview, resolve_page_city
 from application.seo_summary import THIN, summary, thin_pages
 from domain.postings import CITY_TABLES
 
@@ -84,6 +84,27 @@ def test_city_endpoints(client, postings, monkeypatch):
     assert client.get('/market/city').status_code == 422
 
 
+def test_a_day_that_named_only_the_largest_cities_says_nothing_about_the_others():
+    dates = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']
+    history = {'dates': dates, 'reconstructed': [False] * 4, 'counted_since': dates[0],
+               'notes': [{'day': dates[1], 'kind': 'rules', 'source': None}, {'day': dates[3], 'kind': 'source', 'source': 'hh'}],
+               'segments': [{'value': 'astana', 'series': [9, 9, 0, 9]}, {'value': 'taraz', 'series': [0, 12, 0, 12]},
+                            {'value': 'oral', 'series': [12, 12, 12, 0]}, {'value': 'other', 'series': [12, 0, 0, 12]}]}
+    taraz = city_days(history, 'taraz')
+    assert [(point['day'], point['open']) for point in taraz['series']] == [(dates[1], 12), (dates[2], 0), (dates[3], 12)]
+    assert [note['day'] for note in taraz['notes']] == [dates[3]]
+    assert [point['open'] for point in city_days(history, 'astana')['series']] == [9, 9, 0, 9]
+    assert city_days(history, 'oral') is None and city_days(history, 'semey') is None
+
+
+@pytest.mark.parametrize('lang', ['', 'ru/', 'kk/'])
+def test_a_few_vacancies_of_thousands_are_not_zero_percent(lang):
+    rows = [posting(1000 + i, 'almaty') for i in range(400)] + [posting(1, 'taraz')]
+    for page in ('cities/taraz', 'cities'):
+        block, _ = summary(lang + page, rows)
+        assert '&lt;1%' in block and not re.search(r'\b0%', block)
+
+
 @pytest.mark.parametrize('lang', ['', 'ru/', 'kk/'])
 def test_pages_hold_the_numbers_for_search_engines(lang):
     block, dataset = summary(f'{lang}cities/almaty', ROWS)
@@ -100,6 +121,8 @@ def test_pages_with_almost_nothing_stay_out_of_the_search_results(client, postin
     many = [posting(100 + i, 'almaty') for i in range(THIN)]
     thin = thin_pages(many, 'KZ')
     assert {'cities/almaty', 'skills/sql'}.isdisjoint(thin) and {'cities/astana', 'skills/figma', 'professions/java-developer'} <= thin
+    java = [posting(200 + i, 'almaty', title=f'Java Developer {i}', profession='Backend Developer', skills=['java']) for i in range(THIN)]
+    assert 'professions/java-developer' not in thin_pages(java, 'KZ')  # listed among the languages from 25, but not empty
     assert thin_pages([], 'KZ') == frozenset() and not any(page.startswith('skills/') for page in thin_pages(many, 'RU'))
 
     monkeypatch.setattr(site, 'FRONTEND_BUILD_DIR', tmp_path)

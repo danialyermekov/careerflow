@@ -13,6 +13,7 @@ from statistics import median
 
 import sqlalchemy as sa
 
+from application.city_pages import CITY_PAGES
 from application.market_history import SEGMENTS, segment, segment_name
 from application.profession_pages import MIN_SAMPLE, _monthly, _quantile
 from domain.languages import counted_as
@@ -209,7 +210,8 @@ def _breakdown_rows_for_slice(
                 'reconstructed': reconstructed,
             })
 
-    # Cap city cardinality to TOP_CITIES named cities + 'other' (keeping 'unspecified' separate).
+    # Cap city cardinality to TOP_CITIES named cities + 'other' (keeping 'unspecified' separate). A city with a page of its
+    # own keeps its row over the whole market whatever its place, or its chart would fall to 0 on the days it is not in the top.
     city_open = open_counts['city']
     city_new = new_counts['city']
     named_cities = sorted(
@@ -217,7 +219,7 @@ def _breakdown_rows_for_slice(
         key=lambda item: (-item[1], item[0]),
     )
     if len(named_cities) > TOP_CITIES:
-        keep = {name for name, _ in named_cities[:TOP_CITIES]}
+        keep = {name for name, _ in named_cities[:TOP_CITIES]} | (set(CITY_PAGES.get(country, ())) if profession == ALL_MARKET else set())
         folded_open: Counter[str] = Counter()
         folded_new: Counter[str] = Counter()
         for name, count in city_open.items():

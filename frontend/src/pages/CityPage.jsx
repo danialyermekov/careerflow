@@ -12,7 +12,7 @@ import { money } from '../utils/money'
 import { cityName } from '../data/cities'
 import { CITY_PAGES, cityFromPage, cityPath, inCity, marketOfCity } from '../data/cityPages'
 import { skillLabel } from '../data/skillLabels'
-import { marketText as textFor, profileRoute } from '../data/marketText'
+import { VACANCIES_ID, marketText as textFor, profileRoute } from '../data/marketText'
 import styles from './MarketPage.module.css'
 import own from './SkillPage.module.css'
 
@@ -59,7 +59,7 @@ export default function CityPage({ page }) {
   const inside = inCity(city, lang)
   const data = state.status === 'done' ? state.data : null
   const withCountry = href => (country === 'KZ' ? href : `${href}${href.includes('?') ? '&' : '?'}country=${country.toLowerCase()}`)
-  const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ city, ...extra })}`))
+  const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ city, ...extra })}`)) + `#${VACANCIES_ID}`
   const allSalary = data?.country_salary
   return <main id="main" className={styles.page}>
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/cities'))}>{text.breadcrumb}</a> / <span>{cityName(city, lang)}</span></nav>

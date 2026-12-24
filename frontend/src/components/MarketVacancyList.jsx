@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SOURCE_NAMES, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
+import { SOURCE_NAMES, VACANCIES_ID, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
@@ -77,7 +77,7 @@ function readInitialUrlFilters() {
   const params = new URLSearchParams(window.location.search)
   const q = (params.get('q') || '').trim()
   const rawSkill = (params.get('skill') || '').trim().toLowerCase()
-  const skill = CANONICAL_SKILLS.includes(rawSkill) ? rawSkill : ''
+  const skill = CANONICAL_SKILLS.find(name => name === rawSkill || skillLabel(name).toLowerCase() === rawSkill) || ''
   const city = (params.get('city') || '').trim().toLowerCase()
   const rawFormat = (params.get('work_format') || params.get('format') || '').trim().toLowerCase()
   const workFormat = WORK_FORMATS.includes(rawFormat) ? rawFormat : ''
@@ -623,7 +623,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
 
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
-      <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
+      <h2 id={VACANCIES_ID}>{text.vacanciesTitle}</h2>
       <div className={styles.cardHeadRight}>
         {/* Always here, so that a screen reader hears how many are left after a filter. */}
         <span className={styles.muted} role="status">{status === 'done' || items.length ? <>

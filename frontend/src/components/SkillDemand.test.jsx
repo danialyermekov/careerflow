@@ -24,8 +24,9 @@ test.each(['en', 'ru', 'kk'])('lists required skills with shares, owned and miss
   await render(<SkillDemand matches={matches([
     { skill: 'sql', share: .82, known: true, vacancies: 33, unlocks: 0 },
     { skill: 'airflow', share: .54, known: false, vacancies: 22, unlocks: 9 },
-  ])} />, lang)
+  ])} country="RU" />, lang)
   const rows = [...container.querySelectorAll('tbody tr')]
+  expect(rows[0].querySelector('a').getAttribute('href')).toBe(`${lang === 'en' ? '' : `/${lang}`}/skills/sql?country=ru`)
   expect(rows.map(row => row.querySelector('th').firstChild.textContent)).toEqual(['SQL', 'Airflow'])
   expect(rows.map(row => row.dataset.known)).toEqual(['true', 'false'])
   expect(rows[0].textContent).toContain('82%')
