@@ -16,28 +16,30 @@ import argparse
 import os
 import sys
 from collections import Counter
+from collections.abc import Collection
 from datetime import datetime, timezone
 
 import httpx
 
 from domain.postings import MARKETS
-from ingestion.classify import is_it_role
+from ingestion.classify import RULES_SINCE, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
-from ingestion.store import merge_duplicates, partial_column, purge, purge_unseen, stored_skills, upsert
+from ingestion.store import merge_duplicates, partial_column, purge, purge_unseen, stored_before, stored_skills, upsert
 
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
 SUPPORTED = ('KZ', 'RU')
 KZ_ONLY = {'himalayas', 'remoteok'}  # remote boards read for Kazakhstan's candidates only
 UNREADABLE_SHARE = 0.05  # more postings than this that cannot be read mean the source changed its format
+UNMATCHED_TITLES = 60  # shown in the log for each hh role
 HH_NEW_LIMIT = 6000  # postings read in full per run; the rest wait for the next runs (see hh.fetch)
 USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
 
 def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = None,
             hh_stored: dict | None = None, hh_unmatched: Counter | None = None, countries: tuple[str, ...] = COUNTRIES,
-            hh_new_limit: int | None = None, hh_deferred: Counter | None = None, hh_partial: bool = False
-            ) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
+            hh_new_limit: int | None = None, hh_deferred: Counter | None = None, hh_partial: bool = False,
+            hh_reread: Collection[str] = ()) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
     """Vacancies of every source in `sources`. hh is read only with `hh_api`; then freehire's copies of hh
     postings are skipped, since hh's own are more complete."""
     jobs: list[Vacancy] = []
@@ -47,7 +49,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
     with_hh = 'hh' in sources and hh_api is not None
     if with_hh and hh_api is not None:
         api = hh_api
-        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred, hh_partial)))
+        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred, hh_partial, hh_reread)))
     if 'himalayas' in sources and 'KZ' in countries:
         feeds.append((himalayas, himalayas.parse, lambda: himalayas.fetch(client, 'KZ')))
     if 'freehire' in sources:
@@ -107,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         if 'hh' in sources and hh_api is None:
             print('hh: skipped, HH_ACCESS_TOKEN or HH_CONTACT_EMAIL is not set')
         stored = {}
+        reread: set[str] = set()
         partial = True  # postings beyond the read-in-full limit are still counted (needs 0019_skills_partial)
         if not args.dry_run:
             from infrastructure.database import get_connection
@@ -114,9 +117,12 @@ def main(argv: list[str] | None = None) -> int:
                 partial = partial_column(connection)
                 if hh_api:
                     stored = stored_skills(connection, hh.NAME)
+                    reread = stored_before(connection, hh.NAME, RULES_SINCE)
+        if reread:
+            print(f'hh: {len(reread)} stored postings to read again: the rules changed on {RULES_SINCE}')
         unmatched: Counter = Counter()
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched, countries,
-                                        args.hh_new_limit or None, deferred, partial)
+                                        args.hh_new_limit or None, deferred, partial, reread)
     # Closed postings are deleted only after a full read of hh; one that could not be read would look closed.
     hh_complete = (hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
                    and not stats.get(hh.NAME, Counter())['unreadable'])
@@ -137,8 +143,9 @@ def main(argv: list[str] | None = None) -> int:
             roles[role] += count
         print(f'hh: {sum(unmatched.values())} postings fit no profession; by hh role: '
               + ', '.join(f'{role} {count}' for role, count in roles.most_common()))
-        print('hh: most frequent of their titles: '
-              + '; '.join(f'{title} ({role}) {count}' for (role, title), count in unmatched.most_common(40)))
+        for role, _ in roles.most_common():  # titles of this role that no rule knows: what to add, or to leave out
+            titles = Counter({title: count for (named, title), count in unmatched.items() if named == role})
+            print(f'hh: {role}: ' + '; '.join(f'{title} {count}' for title, count in titles.most_common(UNMATCHED_TITLES)))
     for source in sorted({job.source for job in jobs}):
         rows = [job for job in jobs if job.source == source]
         skills = Counter(skill for job in rows for skill in job.skills)

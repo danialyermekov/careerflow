@@ -15,11 +15,13 @@ Terms of the API (dev.hh.ru developer agreement) that shape what is stored and s
 
 Every run counts every posting of the search list (title, employer, place, format, salary and experience come with
 it). Search pages give only a snippet; skills come from the full posting (description and key skills), so a
-posting's detail is read once, when it first appears, and its stored skills are reused on later runs.
+posting's detail is read once, when it first appears, and its stored skills are reused on later runs. A change of
+rules (classify.RULES_SINCE) reads every stored posting once more, or skills would seem to grow for weeks as new
+postings replace those read by the old rules.
 """
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -46,6 +48,7 @@ ROLES = ('96', '160', '156', '165', '164', '10', '150', '148', '124', '113', '11
 EXPERIENCE = ('noExperience', 'between1And3', 'between3And6', 'moreThan6')
 RECENT = timedelta(days=30)  # a search still too deep by experience is split by publication time, newest month first
 MIN_WINDOW = timedelta(hours=1)  # narrower windows are not split further
+REREAD_SECONDS = 150 * 60  # reading stored postings again after a change of rules; the workflow allows 300 minutes in all
 MAX_REFUSED = 5  # full postings hh refuses in a row before the run stops asking for them
 SENIORITY = {'noExperience': 'Entry-level', 'between3And6': 'Mid-level', 'moreThan6': 'Senior'}
 # The level a title states wins over the one read from required experience: hh files a "Senior Data Analyst"
@@ -132,7 +135,8 @@ def _stamp(at: datetime) -> str:
 
 def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counter | None = None,
           countries: tuple[str, ...] = ('KZ',), new_limit: int | None = None,
-          deferred: Counter | None = None, partial: bool = False) -> Iterator[dict]:
+          deferred: Counter | None = None, partial: bool = False, reread: Collection[str] = (),
+          clock: Callable[[], float] = time.monotonic) -> Iterator[dict]:
     """Search results of every country, each with the skills it needs: stored ones for postings seen before
     (`stored`: source_id -> (skills, nice skills[, countries that may apply])), otherwise the full posting is read.
     Titles no CareerFlow profession matches are counted in `unmatched` as (hh role, title) and skipped.
@@ -140,10 +144,14 @@ def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counte
     At most `new_limit` postings are read in full per run (a first run over Russia meets tens of thousands); the
     rest are counted in `deferred` by country and read by the next runs, newest first. With `partial` they are still
     yielded, marked `_partial`, with skills from the search snippet: the counts stay whole while the texts are read.
-    So are postings hh refuses to open; after MAX_REFUSED in a row the run stops opening postings."""
+    So are postings hh refuses to open; after MAX_REFUSED in a row the run stops opening postings.
+
+    Stored postings in `reread` are read in full again, for REREAD_SECONDS at most and beside `new_limit`: their skills
+    were found by older rules. One that cannot be read keeps its stored skills; with `partial` a later run tries again."""
     stored = stored or {}
     budget = new_limit
     refused = 0
+    started = clock()
     for country in countries:
         for item in search(api, country):
             if item.get('archived'):
@@ -153,29 +161,38 @@ def fetch(api: Client, stored: dict[str, tuple] | None = None, unmatched: Counte
                     role = ((item.get('professional_roles') or [{}])[0]).get('name') or '?'
                     unmatched[(role, _title(item).lower())] += 1
                 continue
+            kept = None
             if item['id'] in stored:
                 known = stored[item['id']]
-                yield {**item, '_skills': tuple(known[:2]), **({'_eligible': tuple(known[2])} if len(known) > 2 else {})}
-                continue
-            if budget is not None and budget <= 0:
+                kept = {**item, '_skills': tuple(known[:2]), **({'_eligible': tuple(known[2])} if len(known) > 2 else {})}
+                if item['id'] not in reread:
+                    yield kept
+                    continue
+                kept['_partial'] = partial  # stored as still to be read
+                if refused >= MAX_REFUSED or clock() - started > REREAD_SECONDS:
+                    if deferred is not None:
+                        deferred[country] += 1
+                    yield kept
+                    continue
+            elif budget is not None and budget <= 0:
                 if deferred is not None:
                     deferred[country] += 1
                 if partial:
                     yield {**item, '_partial': True}
                 continue
-            if budget is not None:
+            if budget is not None and kept is None:
                 budget -= 1
             try:
                 detail = api.get(f'/vacancies/{item["id"]}', host=HOSTS[country])
             except httpx.HTTPError:
-                if not partial:
+                if not partial and kept is None:
                     raise
                 refused += 1
                 if refused >= MAX_REFUSED:
                     budget = 0
                 if deferred is not None:
                     deferred[country] += 1
-                yield {**item, '_partial': True}
+                yield kept or {**item, '_partial': True}
                 continue
             refused = 0
             if detail.status_code == 404:

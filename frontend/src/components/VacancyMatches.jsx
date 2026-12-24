@@ -51,6 +51,9 @@ const SKILL_LABELS = {
   'adobe photoshop': 'Adobe Photoshop', 'adobe illustrator': 'Adobe Illustrator', 'adobe after effects': 'Adobe After Effects',
   'adobe indesign': 'Adobe InDesign', 'active directory': 'Active Directory', 'windows server': 'Windows Server',
   'microsoft 365': 'Microsoft 365', 'ux research': 'UX research', requirements: 'Requirements analysis',
+  bitrix: '1C-Bitrix', 'ms sql server': 'MS SQL Server', datalens: 'DataLens', nestjs: 'NestJS', 'entity framework': 'Entity Framework',
+  'unreal engine': 'Unreal Engine', pytest: 'pytest', nginx: 'nginx', 'yandex cloud': 'Yandex Cloud', voip: 'VoIP',
+  'pc hardware': 'PC hardware', dlp: 'DLP', fstec: 'FSTEC / 152-FZ', plc: 'PLC / SCADA', fpga: 'FPGA',
 }
 export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
 
