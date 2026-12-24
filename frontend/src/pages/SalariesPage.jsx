@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext'
 import { formatCount } from '../components/MarketChart'
 import { CountrySwitch, useCountry } from '../components/MarketParts'
 import { percentOf } from '../components/ShareBar'
+import SalaryCheck from '../components/SalaryCheck'
+import { RangeBand, salaryLimit } from '../components/SalaryBand'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { useMarketSalariesOverview } from '../utils/useMarketData'
@@ -19,23 +21,6 @@ import own from './SalariesPage.module.css'
 
 const LEVELS = ['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead']
 const pageText = (t, country) => (country === 'RU' ? { ...t.shell.salariesPage, ...t.shell.salariesPage.russia } : t.shell.salariesPage)
-
-// The end of the scale: a round number just above the largest value, in halves of its order (1.5 million, 300 thousand).
-export function salaryLimit(values) {
-  const largest = Math.max(0, ...values)
-  if (!largest) return 1
-  const step = 10 ** Math.floor(Math.log10(largest)) / 2
-  return Math.ceil(largest / step) * step
-}
-
-// The middle half of the stated salaries as a band and the median as a mark on it, on one scale for the whole table.
-function RangeBand({ salary, limit }) {
-  const at = value => `${(100 * value / limit).toFixed(1)}%`
-  return <span className={own.band} aria-hidden="true">
-    <i style={{ left: at(salary.p25), width: at(Math.max(salary.p75 - salary.p25, limit / 100)) }} />
-    <b style={{ left: at(salary.median) }} />
-  </span>
-}
 
 function SalaryTable({ id, title, note, head, rows, currency }) {
   const { t, lang } = useApp()
@@ -98,6 +83,7 @@ export default function SalariesPage() {
         </table> : <p className={styles.muted}>{text.noneAtLevel}</p>}
         <p className={styles.muted}>{text.note(formatCount(data.with_salary, lang), formatCount(data.open, lang), percentOf(data.with_salary / data.open))}</p>
       </section>
+      <SalaryCheck key={country} data={data} country={country} />
       <div className={styles.grid}>
         <SalaryTable id="salaries-skills" title={text.skillsTitle} note={text.skillsNote} head={marketText.columns.skill} currency={currency}
           rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />

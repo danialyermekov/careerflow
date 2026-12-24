@@ -239,6 +239,22 @@ const salariesPage = {
   skillsNote: 'The median of vacancies that ask for the skill, at least 30 with a salary. It is not the price of the skill alone: experienced people and better-paid professions ask for some skills more often.',
   citiesTitle: 'Salaries by city',
   citiesNote: 'Vacancies located in the city, at least five with a salary.',
+  check: {
+    title: 'Check an offer',
+    intro: 'Compare the sum you were offered, or your salary, with what open vacancies promise.',
+    amount: sign => `A month, ${sign}`, anyProfession: 'Any',
+    verdicts: {
+      low: () => 'Lower than in three quarters of the vacancies.',
+      below: percent => `${percent}% below the median, within the middle half.`,
+      equal: () => 'Almost exactly the median.',
+      above: percent => `${percent}% above the median, within the middle half.`,
+      high: () => 'Higher than in three quarters of the vacancies.',
+    },
+    detail: (median, range, count) => `The median is ${median}, half of them pay ${range} (vacancies with a salary: ${count}).`,
+    few: 'They are few, so this is a rough comparison.',
+    partial: example => `Write the whole sum, for example ${example}.`,
+    vacancies: 'Vacancies that pay this much or more',
+  },
 }
 
 const cityPage = {

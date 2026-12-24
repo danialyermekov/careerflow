@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import SalariesPage, { salaryLimit } from './SalariesPage'
+import SalariesPage from './SalariesPage'
+import { salaryLimit } from '../components/SalaryBand'
+import { verdict } from '../components/SalaryCheck'
 
 vi.mock('../utils/api')
 
@@ -56,4 +58,34 @@ test('says so when too few vacancies state a salary', async () => {
   await render()
   expect(container.textContent).toContain(translations.ru.shell.salariesPage.none)
   expect(container.querySelector('table')).toBeNull()
+})
+
+test('a sum is placed among the quartiles, no closer than they allow', () => {
+  const salary = pay(500000)
+  expect([399999, 400000, 498000, 550000, 700000, 700001].map(sum => verdict(sum, salary)))
+    .toEqual([{ key: 'low' }, { key: 'below', percent: 20 }, { key: 'equal' }, { key: 'above', percent: 10 }, { key: 'above', percent: 40 }, { key: 'high' }])
+})
+
+test('checks an offer against a profession and a level, and leads to the vacancies that pay as much', async () => {
+  api.getMarketSalariesOverview.mockResolvedValue(overview)
+  await render()
+  const text = translations.ru.shell.salariesPage.check
+  const card = container.querySelector('[aria-labelledby=salary-check]')
+  const [profession, level] = card.querySelectorAll('select')
+  const change = (node, value) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value').set.call(node, value)
+    node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  })
+  await change(card.querySelector('input'), '600')
+  expect(card.querySelector('[role=status]').textContent).toBe(text.partial((600000).toLocaleString('ru')))
+  await change(card.querySelector('input'), '1 200 000 ₸')
+  expect(card.querySelector('strong').textContent).toBe(text.verdicts.high())
+  await change(profession, 'data-analyst')
+  await change(level, 'senior')
+  expect(card.querySelector('strong').textContent).toBe(text.verdicts.below(8))  // 1.2 of 1.3 million
+  expect(card.textContent).toContain(text.few)
+  expect(card.querySelector('a').getAttribute('href')).toBe('/ru/market?profession=data-analyst&level=senior&min_salary=1200000#market-vacancies')
+  await change(profession, 'qa-engineer')  // has no salaries at that level
+  expect(level.value).toBe('')
+  expect(card.querySelector('strong').textContent).toBe(text.verdicts.high())
 })

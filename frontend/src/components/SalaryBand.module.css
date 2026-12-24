@@ -1,0 +1,4 @@
+.band { position: relative; display: block; height: 8px; border-radius: var(--radius-xs); background: var(--bg-elevated); }
+.band i { position: absolute; top: 0; height: 100%; border-radius: var(--radius-xs); background: var(--data-bar); opacity: .55; }
+.band b { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+.band em { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--panel); }
