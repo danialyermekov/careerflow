@@ -4,16 +4,22 @@ import { isDemoSession } from './demoProfile'
 
 const PUBLIC_TIMEOUT = 45000 // the server may be waking up; after this the page offers to try again
 
-// Reading public market data: a server that never answers becomes an error, not a skeleton for ever.
+// A server that never answers becomes an error, not a skeleton for ever. The caller's own signal still works.
 async function publicFetch(url, options = {}) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), PUBLIC_TIMEOUT)
-  try { return await fetch(url, { ...options, signal: controller.signal }) } finally { clearTimeout(timer) }
+  const stop = () => controller.abort()
+  const timer = setTimeout(stop, PUBLIC_TIMEOUT)
+  options.signal?.addEventListener('abort', stop)
+  if (options.signal?.aborted) stop()
+  try { return await fetch(url, { ...options, signal: controller.signal }) } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', stop)
+  }
 }
 
 async function authorizedFetch(url, options = {}) {
-  const { demo = false, ...init } = options
-  return fetch(url, { ...init, headers: { ...init.headers, ...demo ? getGuestHeaders() : await getAuthHeaders() } })
+  const { demo = false, timeout = false, ...init } = options
+  return (timeout ? publicFetch : fetch)(url, { ...init, headers: { ...init.headers, ...demo ? getGuestHeaders() : await getAuthHeaders() } })
 }
 
 async function checkAIResponse(res) {
@@ -44,6 +50,7 @@ export async function getRecommendation(profile, { demo = false } = {}) {
   const res = await authorizedFetch(`${BASE}/recommend`, {
     method: 'POST',
     demo,
+    timeout: true,
     headers: { 'Content-Type': 'application/json', ...demo ? { 'X-Demo-Session': 'true' } : {} },
     body: JSON.stringify(profile),
   })
@@ -135,18 +142,18 @@ export async function deleteRecommendationSession(sessionId) {
 }
 
 export async function getRecommendationState(sessionId) {
-  const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId) })
-  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  const res = await authorizedFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/state`, { demo: isDemoSession(sessionId), timeout: true })
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
 // Moves a result calculated as a guest, with its progress and filters, into the account signed in since.
 export async function claimGuestResult(sessionId) {
-  const res = await fetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/claim`, {
+  const res = await publicFetch(`${BASE}/recommendation/${encodeURIComponent(sessionId)}/claim`, {
     method: 'POST',
     headers: { ...getGuestHeaders(), ...await getAuthHeaders() },
   })
-  if (!res.ok) throw new Error(`API error: ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
   return res.json()
 }
 
@@ -163,7 +170,7 @@ export async function saveRoadmapProgress(sessionId, progress) {
 
 // The plan's missing skills as one path ordered by vacancies opened per hour of study.
 export async function getLearningPath(profession, skills, lang = 'en', { country = 'KZ', signal } = {}) {
-  const res = await fetch(`${BASE}/recommendation/learning-path`, {
+  const res = await publicFetch(`${BASE}/recommendation/learning-path`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profession, skills, lang, country }),
@@ -174,7 +181,7 @@ export async function getLearningPath(profession, skills, lang = 'en', { country
 }
 
 export async function getProgressImpact(profession, skills, doneSkills, { country = 'KZ', signal } = {}) {
-  const res = await fetch(`${BASE}/recommendation/progress-impact`, {
+  const res = await publicFetch(`${BASE}/recommendation/progress-impact`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profession, skills, done_skills: doneSkills, country }),
@@ -263,7 +270,7 @@ export async function sendTrialMessage(sessionId, history, message, lang) {
 }
 
 export async function getVacancyMatches(profession, skills, country = 'KZ') {
-  const res = await fetch(`${BASE}/vacancies/matches`, {
+  const res = await publicFetch(`${BASE}/vacancies/matches`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profession, skills, ...(country !== 'KZ' ? { country } : {}) }),

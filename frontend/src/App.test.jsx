@@ -300,7 +300,7 @@ test('edited demo profile keeps demo ownership and a failed submission leaves in
   expect(container.querySelector('button[type="submit"][aria-busy="true"]').disabled).toBe(true)
   expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, lang: 'en' }, { demo: true })
   await act(async () => rejectRecommendation(new Error('Service unavailable')))
-  expect(container.querySelector('.appError').textContent).toBeTruthy()
+  expect(container.querySelector('#career-profile [role="alert"]').textContent).toContain('Could not prepare the demo') // beside the button
   expect(container.querySelector('button[aria-label="Remove skill: Pandas"]')).not.toBeNull()
   expect(container.querySelector('button[type="submit"][aria-busy="false"]').disabled).toBe(false)
   await act(async () => button('Reset form').click())
@@ -494,7 +494,7 @@ test('About AI CTA enters the real recommendation and advisor flow without sendi
   expect(api.sendChatStream).not.toHaveBeenCalled()
 })
 
-test.each([404, 500])('unavailable result link (%s) explains recovery and starts a clean calculation', async status => {
+test.each([404, 403])('unavailable result link (%s) explains recovery and starts a clean calculation', async status => {
   window.history.replaceState({}, '', '/#results/missing-result')
   api.getRecommendationState.mockRejectedValue(Object.assign(new Error('Unavailable'), { status }))
   await act(async () => root.render(<App />))
@@ -506,6 +506,38 @@ test.each([404, 500])('unavailable result link (%s) explains recovery and starts
   expect(skillInput()).not.toBeNull()
   expect(container.querySelector('[role="alert"]')).toBeNull()
   expect(api.getRecommendation).not.toHaveBeenCalled()
+})
+
+test.each([500, 429, undefined])('a server that does not answer (%s) loses no result: it opens on another try', async status => {
+  const saved = JSON.stringify({ profile: { skills: ['Python'], lang: 'en' }, demo: false })
+  sessionStorage.setItem(`careerflow-guest-profile:${result.session_id}`, saved)
+  window.history.replaceState({}, '', `/#results/${result.session_id}`)
+  api.getRecommendationState.mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { status }))
+  await act(async () => root.render(<App />))
+  expect(container.querySelector('[role="alert"]').textContent).toContain('Your result is not lost')
+  expect(api.getRecommendation).not.toHaveBeenCalled()
+  expect(sessionStorage.getItem(`careerflow-guest-profile:${result.session_id}`)).toBe(saved)
+  api.getRecommendationState.mockResolvedValue({ results: result, progress: {}, filters: {} })
+  await act(async () => button('Try again').click())
+  expect(container.querySelector('[role="tablist"]')).not.toBeNull()
+})
+
+test('Back from a result returns to the filled form, and from its plan to the overview', async () => {
+  window.history.replaceState({}, '', '/#profile')
+  await act(async () => root.render(<App />))
+  await act(async () => Simulate.change(skillInput(), { target: { value: 'Python, SQL; Docker' } }))
+  await act(async () => Simulate.submit(container.querySelector('#career-profile')))
+  expect(api.getRecommendation.mock.calls[0][0].skills).toEqual(['Python', 'SQL', 'Docker'])
+  const selected = () => container.querySelector('[role="tab"][aria-selected="true"]').id
+  expect(selected()).toBe('results-tab-best')
+  await act(async () => container.querySelector('#results-tab-roadmap').click())
+  expect([selected(), window.history.state.resultsTab]).toEqual(['results-tab-roadmap', 'roadmap'])
+  const back = async state => act(async () => { window.history.replaceState(state, '', window.location.href); window.dispatchEvent(new PopStateEvent('popstate', { state })) })
+  await back({})
+  expect(selected()).toBe('results-tab-best')
+  window.history.replaceState({}, '', '/#profile')
+  await act(async () => window.dispatchEvent(new PopStateEvent('popstate')))
+  expect(container.querySelector('button[aria-label="Remove skill: Docker"]')).not.toBeNull()
 })
 
 test('a guest result the server forgot is calculated again from the profile and restores saved doneSkills', async () => {
@@ -548,7 +580,7 @@ describe('a result calculated before signing in', () => {
   })
 
   test('is calculated again when the server no longer has it', async () => {
-    api.claimGuestResult.mockRejectedValue(new Error('API error: 404'))
+    api.claimGuestResult.mockRejectedValue(Object.assign(new Error('API error: 404'), { status: 404 }))
     await act(async () => root.render(<App />))
     expect(api.getRecommendation).toHaveBeenCalledWith(profile, { demo: false })
     expect(api.saveRoadmapProgress).toHaveBeenCalledWith(result.session_id, progress)

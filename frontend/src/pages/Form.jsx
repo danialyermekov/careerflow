@@ -9,7 +9,8 @@ import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES } from '../data/professionPages'
 import { skillLabel } from '../data/skillLabels'
 import { useMarket } from '../utils/useMarketData'
-import { MARKET_COUNTRIES, countryParam, initialCountry } from '../data/marketText'
+import { MARKET_COUNTRIES, countryParam, initialCountry, setCountryInAddress } from '../data/marketText'
+import { readDraft, rememberDraft } from '../utils/profileDraft'
 
 const QUICK_SKILLS = ['Python', 'SQL', 'React', 'Git', 'PostgreSQL']
 const PROFESSION_SKILLS_SHOWN = 10
@@ -94,11 +95,31 @@ const readText = file => new Promise(resolve => {
 })
 const isTextFile = file => file.type === 'text/plain' || /\.txt$/i.test(file.name || '')
 
+// A pasted list ("Python, SQL; Docker") is several skills. The server takes up to 200 of them.
+const MAX_SKILLS = 200
+const SKILL_LENGTH = 100
+export const splitSkills = text => text.split(/[,;\n\r\t•]+/).map(part => part.trim().slice(0, SKILL_LENGTH)).filter(Boolean)
+const withSkills = (current, added) => {
+  const seen = new Set(current.map(skill => skill.toLowerCase()))
+  return [...current, ...added.filter(skill => !seen.has(skill.toLowerCase()) && seen.add(skill.toLowerCase()))].slice(0, MAX_SKILLS)
+}
+
+// The skill typed in full, then those it begins, then those with a word it begins, then the rest.
+export const suggestSkills = (typed, chosen, limit = 8) => {
+  const text = typed.trim().toLowerCase()
+  if (!text) return []
+  const has = new Set(chosen.map(skill => skill.toLowerCase()))
+  const place = skill => skill === text ? 0 : skill.startsWith(text) ? 1 : skill.split(/[^\p{L}\d+#]+/u).some(word => word.startsWith(text)) ? 2 : 3
+  return SKILL_SUGGESTIONS.filter(skill => skill.toLowerCase().includes(text) && !has.has(skill.toLowerCase()))
+    .map(skill => [place(skill.toLowerCase()), skill]).sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, skill]) => skill)
+}
+
 const DEFAULT = { skills: [] }
 
-export default function Form({ onSubmit, loading, initialDemo = false, initialProfile }) {
+export default function Form({ onSubmit, loading, error = '', initialDemo = false, initialProfile }) {
   const { t, lang, link } = useApp()
-  const [form,       setForm]       = useState(() => initialProfile ? { skills: [...(initialProfile.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
+  const [draft] = useState(() => initialProfile || (initialDemo ? null : readDraft()))
+  const [form,       setForm]       = useState(() => draft ? { skills: [...(draft.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
   const [isDemo, setIsDemo] = useState(initialDemo)
   const [skillInput, setSkillInput] = useState('')
   const [errors,     setErrors]     = useState({})
@@ -107,7 +128,9 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   const [parsedResume, setParsedResume] = useState({ skills: [], role: '', fileName: '' })
   const [resumeNotice, setResumeNotice] = useState('')
   const [resumeLoading, setResumeLoading] = useState(false)
-  const [country, setCountry] = useState(() => initialProfile ? (initialProfile.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
+  // A link from a page about Russia names the market; the draft's own is for coming back.
+  const [country, setCountry] = useState(() => draft && !(draft !== initialProfile && initialCountry() === 'RU') ? (draft.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
+  useEffect(() => { if (!isDemo) rememberDraft({ skills: form.skills, country }) }, [form.skills, country, isDemo])
   const [target, setTarget] = useState('')
   const targetMarket = useMarket(target || null, 30, { country })
   const targetSkills = targetMarket.status === 'done'
@@ -130,19 +153,13 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   }, [])
 
   // Filtered suggestions
-  const acFiltered = skillInput.trim().length >= 1
-    ? SKILL_SUGGESTIONS.filter(s =>
-        s.toLowerCase().includes(skillInput.toLowerCase()) &&
-        !form.skills.map(x => x.toLowerCase()).includes(s.toLowerCase())
-      ).slice(0, 8)
-    : []
+  const acFiltered = suggestSkills(skillInput, form.skills)
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
-  const addSkill = (raw) => {
-    const s = raw.trim()
-    if (s && !form.skills.map(x => x.toLowerCase()).includes(s.toLowerCase())) {
-      set('skills', [...form.skills, s])
+  const addSkills = added => {
+    if (added.length) {
+      set('skills', withSkills(form.skills, added))
       setErrors({})
     }
     setSkillInput('')
@@ -151,17 +168,18 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
     inputRef.current?.focus()
   }
 
-  const addTyped = () => addSkill(completeSkill(skillInput, SKILL_SUGGESTIONS))
+  const typedSkills = text => splitSkills(text).map(part => completeSkill(part, SKILL_SUGGESTIONS).trim())
+  const addTyped = () => addSkills(typedSkills(skillInput))
+  // One line of a list becomes several skills at once; a single name stays in the field to be finished.
+  const handlePaste = event => {
+    const text = event.clipboardData?.getData('text') || ''
+    if (splitSkills(text).length < 2) return
+    event.preventDefault()
+    addSkills(typedSkills(`${skillInput}${text}`))
+  }
 
   const mergeSkills = (skills) => {
-    const current = new Set(form.skills.map(x => x.toLowerCase()))
-    const next = [...form.skills]
-    skills.forEach(skill => {
-      if (!current.has(skill.toLowerCase())) {
-        current.add(skill.toLowerCase())
-        next.push(skill)
-      }
-    })
+    const next = withSkills(form.skills, skills)
     set('skills', next)
     if (next.length) setErrors({})
   }
@@ -184,7 +202,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       }
       if (e.key === 'Enter' && acIndex >= 0) {
         e.preventDefault()
-        addSkill(acFiltered[acIndex])
+        addSkills([acFiltered[acIndex]])
         return
       }
       if (e.key === 'Escape') {
@@ -219,9 +237,9 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
   const handleSubmit = (e) => {
     e.preventDefault()
     // A skill still in the field counts: people type the last one and press the button at once.
-    const typed = skillInput.trim() ? completeSkill(skillInput, SKILL_SUGGESTIONS).trim() : ''
-    const skills = !typed || form.skills.some(skill => skill.toLowerCase() === typed.toLowerCase()) ? form.skills : [...form.skills, typed]
-    if (typed) {
+    const typed = typedSkills(skillInput)
+    const skills = withSkills(form.skills, typed)
+    if (typed.length) {
       set('skills', skills)
       setSkillInput('')
       setAcVisible(false)
@@ -230,6 +248,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
       inputRef.current?.focus()
       return
     }
+    if (!isDemo) rememberDraft({ skills, country })
     onSubmit({ skills, lang, ...countryParam(country) }, isDemo)
   }
 
@@ -291,7 +310,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
 
             <div className={`${styles.section} ${styles.countryRow}`}>
               <label className={styles.sectionLabel} htmlFor="search-country">{t.form.country.label}</label>
-              <select id="search-country" className={styles.targetSelect} aria-describedby="search-country-hint" value={country} onChange={e => setCountry(e.target.value)}>
+              <select id="search-country" className={styles.targetSelect} aria-describedby="search-country-hint" value={country} onChange={e => { setCountry(e.target.value); setCountryInAddress(e.target.value) }}>
                 {MARKET_COUNTRIES.map(code => <option key={code} value={code}>{t.shell.marketPage.countries[code]}</option>)}
               </select>
               <p id="search-country-hint" className={styles.hint}>{t.form.country.hint}</p>
@@ -316,6 +335,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                     value={skillInput}
                     onChange={handleSkillInput}
                     onKeyDown={handleSkillKey}
+                    onPaste={handlePaste}
                     onFocus={() => skillInput.trim() && setAcVisible(true)}
                     onBlur={() => setTimeout(() => setAcVisible(false), 150)}
                     placeholder={form.skills.length ? '' : t.form.skills.placeholder}
@@ -333,7 +353,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                         type="button"
                         id={`skill-option-${i}`} role="option" aria-selected={i === acIndex} tabIndex={-1}
                         className={`${styles.acItem} ${i === acIndex ? styles.acItemActive : ''}`}
-                        onMouseDown={e => { e.preventDefault(); addSkill(s) }}
+                        onMouseDown={e => { e.preventDefault(); addSkills([s]) }}
                         onMouseEnter={() => setAcIndex(i)}
                       >
                         <span className={styles.acItemText}>{s}</span>
@@ -376,7 +396,7 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
                       type="button"
                       aria-pressed={already} aria-label={s}
                       className={`${styles.skillQuickBtn} ${already ? styles.skillQuickBtnAdded : ''}`}
-                      onClick={() => already ? removeSkill(form.skills.find(x => x.toLowerCase() === s.toLowerCase())) : addSkill(s)}
+                      onClick={() => already ? removeSkill(form.skills.find(x => x.toLowerCase() === s.toLowerCase())) : addSkills([s])}
                     >
                       {already ? '✓ ' : '+ '}{s}
                     </button>
@@ -403,6 +423,8 @@ export default function Form({ onSubmit, loading, initialDemo = false, initialPr
               </div>}
             </section>
 
+            {/* Beside the button that was pressed: the top of the form is far off the screen then. */}
+            {error && !loading && <p className={styles.sendError} role="alert">{error}</p>}
             <div className={styles.actions}>
             <button type="button" className={styles.resetButton} disabled={loading || resumeLoading} onClick={() => { setForm(DEFAULT); setIsDemo(false); setErrors({}); setSkillInput(''); setAcVisible(false); setAcIndex(-1); clearParsedResume() }}>{t.form.reset}</button>
             <button type="submit" className={styles.submit} disabled={loading} aria-busy={loading}>

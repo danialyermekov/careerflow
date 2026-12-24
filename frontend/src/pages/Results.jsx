@@ -203,6 +203,9 @@ function ScoringFormulaHeader({ results, profession, t }) {
 }
 
 /* ─── Main Component ─────────────────────────────────────────── */
+const TABS = ['best', 'all', 'roadmap', 'history']
+const tabInHistory = () => TABS.includes(window.history.state?.resultsTab) ? window.history.state.resultsTab : 'best'
+
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
   const { t, lang, llmProvider, link } = useApp()
   const { user } = useAuth()
@@ -213,7 +216,18 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const savedFilters = useRef(null)
 
   const [results,      setResults]      = useState(initialResults)
-  const [tab,          setTab]          = useState('best')
+  // Each section is a step of the browser's history: Back from the plan returns to the overview, a refresh stays on it.
+  const [tab, showTab] = useState(tabInHistory)
+  const setTab = useCallback((key, { replace = false } = {}) => {
+    showTab(key)
+    if (tabInHistory() === key) return
+    window.history[replace ? 'replaceState' : 'pushState']({ ...window.history.state, resultsTab: key }, '')
+  }, [])
+  useEffect(() => {
+    const sync = () => showTab(tabInHistory())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
   useEffect(() => {
     const titles = { best: t.results.title, all: t.results.allScores, roadmap: t.results.roadmap, history: t.review.historyTab }
     updatePageMetadata('results', t, lang, titles[tab])
@@ -249,6 +263,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const resultHeading = useRef(null)
   useEffect(() => { resultHeading.current?.focus({ preventScroll: true }) }, [results.session_id])
   useEffect(() => {
+    if (results?._isDemo || isDemoSession(results?.session_id)) return // the example's skills are not the visitor's
     if (Array.isArray(results?._formData?.skills) && results._formData.skills.length) {
       rememberProfileSkills(results._formData.skills)
     }

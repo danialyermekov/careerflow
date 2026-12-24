@@ -33,7 +33,7 @@ export function setCountryInAddress(country, company) {
   else query.delete('country')
   for (const name of ['city', 'eligibility', 'min_salary']) query.delete(name)
   const search = query.toString()
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`)
   window.dispatchEvent(new Event(COUNTRY_EVENT))
 }
 export const COUNTRY_EVENT = 'careerflow-country' // the page's title names the market (App.jsx)

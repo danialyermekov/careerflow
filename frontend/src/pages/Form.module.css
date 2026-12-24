@@ -83,6 +83,7 @@
 .resumeParsedHeader { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--text-2); font-size: var(--text-caption); }
 .resumeParsedHeader button { min-height: var(--control-sm); padding: 0 10px; background: var(--bg-tertiary); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-caption); cursor: pointer; }
 .resumeParsedHeader button:hover { color: var(--text); border-color: var(--border-hover); }
+.sendError { margin: 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: var(--radius-md); background: var(--color-error-highlight); color: var(--color-error); font-size: var(--text-ui); line-height: var(--leading-ui); }
 .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
 .resetButton { border-color: transparent; background: transparent; color: var(--text-3); padding-inline: 8px; }
 .resetButton:hover:not(:disabled) { color: var(--text); background: transparent; }

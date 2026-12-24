@@ -4,14 +4,14 @@ import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import Form, { completeSkill, skillsInText } from './Form'
+import Form, { suggestSkills, completeSkill, skillsInText } from './Form'
 
 vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
-  localStorage.setItem('lang', 'en')
+  localStorage.setItem('lang', 'en'); sessionStorage.clear(); window.history.replaceState({}, '', '/')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
@@ -101,4 +101,32 @@ test('the form keeps the market of the profile being edited and of the page it w
   await render()
   expect(container.querySelector('#search-country').value).toBe('RU')
   window.history.replaceState({}, '', '/')
+})
+
+test('a pasted list becomes several skills, and a long one is not refused by the server', async () => {
+  await render()
+  const input = container.querySelector('input[role="combobox"]')
+  const paste = text => act(async () => Simulate.paste(input, { clipboardData: { getData: () => text } }))
+  await paste('Python, sql;\nExcel\n• Docker, python')
+  expect(chips().map(chip => chip.replace(/×$/, '').trim())).toEqual(['Python', 'SQL', 'Excel', 'Docker'])
+  await type('x'.repeat(300))
+  expect(Math.max(...chips().map(chip => chip.length))).toBeLessThanOrEqual(101)
+})
+
+test('suggestions start with the skill typed in full, then those it begins', () => {
+  expect(suggestSkills('r', [])[0]).toBe('R')
+  expect(suggestSkills('sq', [])[0]).toBe('SQL')
+  expect(suggestSkills('sql', ['SQL'])).not.toContain('SQL')
+  expect(suggestSkills(' ', [])).toEqual([])
+})
+
+test('the profile being filled in is still there after a refresh, and gone after a reset', async () => {
+  await render()
+  await type('Python')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render()
+  expect(chips()).toHaveLength(1)
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Reset form').click())
+  expect(sessionStorage.getItem('careerflow-profile-draft')).toBeNull()
 })
