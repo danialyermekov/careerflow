@@ -12,6 +12,7 @@ MARKET_READ_LIMIT = 240
 MCP_LIMIT = 120
 MAX_BUCKETS = 10000
 SWEEP_INTERVAL = 5.0
+MAX_BUFFERED = 48 * 1024 * 1024  # request bodies held at the same time by everyone; the host has 512 MB in all
 # First path segments of the routes that change something. A bucket is named after one of them, or 'other': the client
 # chooses the path, so naming buckets after any segment would let one address fill the table.
 WRITE_GROUPS = frozenset({
@@ -72,6 +73,7 @@ def client_address(scope) -> str:
 class PublicRequestLimits:
     def __init__(self, app):
         self.app = app
+        self.buffered = 0  # changed only on the event loop
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -97,21 +99,36 @@ class PublicRequestLimits:
         if not _allowed((client, segment if segment in WRITE_GROUPS else 'other'), limit):
             return await _too_many()(scope, receive, send)
         maximum = 8 * 1024 * 1024 if path in {"/parse-resume", "/voice/transcribe"} else 1024 * 1024
-        body = bytearray()
-        while True:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            body.extend(message.get("body", b""))
-            if len(body) > maximum:
-                return await JSONResponse({"detail": "Request too large."}, 413)(scope, receive, send)
-            if not message.get("more_body", False):
-                break
+        held = 0
+        try:
+            chunks = []
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                chunk = message.get("body", b"")
+                held += len(chunk)
+                self.buffered += len(chunk)
+                if held > maximum:
+                    return await JSONResponse({"detail": "Request too large."}, 413)(scope, receive, send)
+                if self.buffered > MAX_BUFFERED:
+                    return await JSONResponse({"detail": "The server is busy. Try again shortly."}, 503,
+                                              headers={"Retry-After": "10"})(scope, receive, send)
+                chunks.append(chunk)
+                if not message.get("more_body", False):
+                    break
+            body = b"".join(chunks)
+            chunks.clear()
+            await self._deliver(body, scope, receive, send)
+        finally:
+            self.buffered -= held
+
+    async def _deliver(self, body: bytes, scope, receive, send):
         delivered = False
         async def replay():
             nonlocal delivered
             if not delivered:
                 delivered = True
-                return {"type": "http.request", "body": bytes(body), "more_body": False}
+                return {"type": "http.request", "body": body, "more_body": False}
             return await receive()
         await self.app(scope, replay, send)

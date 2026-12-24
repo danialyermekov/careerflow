@@ -1,4 +1,4 @@
-from copy import deepcopy
+import json
 from hashlib import sha256
 from threading import Lock
 from time import monotonic
@@ -21,13 +21,15 @@ def _prune():
         del sessions[key]
 
 def save(session_id, owner, result):
+    stored = json.dumps(result, ensure_ascii=False).encode()  # as the account's results: a copy, small and quick to make
     with lock:
         _prune()
         # Oldest first (every session lives equally long). Its page calculates the result again from the profile it
         # keeps, while refusing here would close the calculation to every new guest.
         while len(sessions) >= MAX_SESSIONS:
             del sessions[next(iter(sessions))]
-        sessions[session_id] = {"owner": owner, "expires": monotonic() + TTL, "state": {"results": deepcopy(result), "progress": {}, "filters": {}}}
+        sessions[session_id] = {"owner": owner, "expires": monotonic() + TTL, "results": stored,
+                                "progress": {}, "filters": {}}
 
 def state(session_id, owner, *, progress=None, filters=None):
     with lock:
@@ -36,10 +38,11 @@ def state(session_id, owner, *, progress=None, filters=None):
         if not value or value["owner"] != owner:
             raise ServiceError(404, "Recommendation session not found.")
         if progress is not None:
-            value["state"]["progress"] = progress
+            value["progress"] = progress
         if filters is not None:
-            value["state"]["filters"] = filters
-        return deepcopy(value["state"])
+            value["filters"] = filters
+        results, progress, filters = value["results"], value["progress"], value["filters"]
+    return {"results": json.loads(results), "progress": progress, "filters": filters}
 
 def forget(session_id, owner):
     with lock:

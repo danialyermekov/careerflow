@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
     })
     database.use_web_limits()
     app.state.runtime = Runtime()
+    app.state.runtime.open_postings = vacancies.open_postings
     app.state.runtime.warm_up_last = vacancies.warm_up_markets
     app.middleware('http')(site.indexing_and_canonical_host)
     register_error_handlers(app)

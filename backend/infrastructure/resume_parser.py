@@ -5,13 +5,16 @@ import io
 import re
 import zipfile
 import zlib
+from itertools import islice
 
 from domain.skill_labels import skill_label
 from domain.skill_synonyms import synonym_skills
 from ingestion.classify import SKILL_PATTERNS, extract_skills
 
 
-MAX_DOCX_XML = 20 * 1024 * 1024
+MAX_DOCX_XML = 5 * 1024 * 1024
+MAX_TEXT = 200_000  # characters, about 60 full pages: the rest is not a resume, and searching it takes minutes
+MAX_PDF_PAGES = 100
 _OLE_MAGIC = b'\xd0\xcf\x11\xe0'  # the container of the old binary .doc
 _DOCX_BREAK = re.compile(r'</w:p>|<w:(?:br|tab|cr)\b[^>]*>')
 _XML_TAG = re.compile(r'<[^>]+>')
@@ -53,7 +56,13 @@ def _pdf_text(content: bytes) -> str:
 
     try:
         with fitz.open(stream=content, filetype="pdf") as doc:
-            return "\n".join(page.get_text("text") for page in doc)
+            pages, length = [], 0
+            for page in islice(doc, MAX_PDF_PAGES):
+                pages.append(page.get_text("text"))
+                length += len(pages[-1])
+                if length > MAX_TEXT:
+                    break
+            return "\n".join(pages)
     except (RuntimeError, ValueError) as error:  # pymupdf reports a damaged file as a RuntimeError
         raise UnreadableResume('damaged or encrypted PDF') from error
 
@@ -86,7 +95,7 @@ def resume_skills(text: str) -> list[str]:
 
 
 def parse_resume_text(text: str) -> dict:
-    normalized = re.sub(r"\s+", " ", text or "").strip()
+    normalized = re.sub(r"\s+", " ", (text or "")[:MAX_TEXT]).strip()
 
     detected_role = ""
     for role, pattern in ROLE_RULES:

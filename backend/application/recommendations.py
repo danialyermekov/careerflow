@@ -51,6 +51,12 @@ class RecommendationService:
     def __init__(self, runtime: Runtime) -> None:
         self.runtime = runtime
 
+    def _open_postings(self, profession: str, country: str) -> list[Any]:
+        if self.runtime.open_postings is not None:
+            return self.runtime.open_postings(profession, country)
+        return database.list_recent_vacancies(
+            profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS))
+
     def recommend(self, profile: dict[str, Any]) -> dict[str, Any]:
         result, _ = self.recommend_timed(profile)
         return result
@@ -133,8 +139,7 @@ class RecommendationService:
         gap = market_profiles.roadmap(profiles[profession], canonical_skills(skills))['gap']
         steps = [(category, skill) for category, group in gap.items() for skill in group]
         try:
-            rows = database.list_recent_vacancies(
-                profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS))
+            rows = self._open_postings(profession, country)
         except (SQLAlchemyError, RuntimeError):
             rows = []
         stored = database.get_skill_courses([skill for _, skill in steps], lang) or {}
@@ -180,9 +185,7 @@ class RecommendationService:
             ready_before: int | None = None
             ready_after: int | None = None
             try:
-                rows = database.list_recent_vacancies(
-                    profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS),
-                )
+                rows = self._open_postings(profession, country)
                 if rows:
                     matched_before = match_vacancies(rows, skills, country)
                     matched_after = match_vacancies(rows, combined_skills, country)

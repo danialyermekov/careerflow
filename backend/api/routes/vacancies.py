@@ -91,6 +91,11 @@ def _postings(country: str) -> MarketVacancies:
     return market_vacancies if country == COUNTRY else MARKETS[country][1]
 
 
+def open_postings(profession: str | None, country: str) -> list:
+    """The profession's open postings, from the list the market pages keep in memory."""
+    return _postings(country).open_postings(profession)
+
+
 def _junior_summary(country: str, experience: str | None) -> dict:
     return _postings(country).cached_view(
         ('juniors', experience),
@@ -144,7 +149,7 @@ def _check_eligibility(eligibility: str | None, country: str) -> None:
 def vacancy_matches(request: VacancyMatchRequest):
     profession = _known_profession(request.profession)
     try:
-        rows = database.list_recent_vacancies(profession, request.country, database.now() - WINDOW)
+        rows = open_postings(profession, request.country)
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Vacancy matches', error)
         raise HTTPException(503, 'Vacancies are unavailable right now.') from None

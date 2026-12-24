@@ -1,8 +1,8 @@
 from time import perf_counter
 from urllib.parse import unquote
 
+from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.auth import optional_user, require_user
@@ -22,6 +22,9 @@ from core.logging import format_server_timing, log_failure, log_recommend_timing
 from infrastructure import database, guest_sessions
 
 router = APIRouter()
+# One file at a time: a large one takes over 100 MB while it is read, and the host has 512. The others wait outside
+# the thread pool that serves the pages.
+resume_reader = CapacityLimiter(1)
 
 
 @router.post('/parse-resume', response_model=ResumeResponse)
@@ -33,7 +36,8 @@ async def parse_resume(request: Request):
     try:
         from infrastructure.resume_parser import UnreadableResume, extract_text_from_upload, parse_resume_text
         # Reading a PDF takes up to seconds of processor time: off the event loop, so the site keeps answering.
-        parsed = await run_in_threadpool(lambda: parse_resume_text(extract_text_from_upload(filename, content)))
+        parsed = await to_thread.run_sync(lambda: parse_resume_text(extract_text_from_upload(filename, content)),
+                                          limiter=resume_reader)
         return {'filename': filename, **parsed}
     except UnreadableResume:
         raise HTTPException(400, 'Could not read this file. Upload a PDF, DOCX or TXT resume.') from None

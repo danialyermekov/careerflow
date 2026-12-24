@@ -78,12 +78,12 @@ def market_data(request: Request) -> bool:
 
 
 @health_router.get('/health', response_model=StatusResponse)
-def health():
+async def health():  # not a thread of the pool: the host restarts a busy site whose check waits in its queue
     return {'status': 'ok'}
 
 
 @health_router.head('/health', include_in_schema=False)
-def health_head():
+async def health_head():
     return Response(status_code=200)
 
 
