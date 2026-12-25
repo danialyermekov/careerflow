@@ -209,7 +209,7 @@ def test_mcp_streamable_http_protocol_handshake_cors_and_verbs(client):
     assert len(batch.json()) == 1 and batch.json()[0]['id'] == 10
 
 
-def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data):
+def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data, monkeypatch):
     def call(name: str, arguments: dict):
         res = _rpc(client, 'tools/call', {'name': name, 'arguments': arguments})
         assert res.status_code == 200
@@ -241,6 +241,13 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
     assert skill['skill'] == 'python' and 0 < skill['open'] <= 7
     assert skill['professions'][0]['profession'] == 'Data Analyst' and 0 < skill['professions'][0]['share_pct'] <= 100
     assert 'python' not in {row['skill'] for row in skill['asked_with']} and len(skill['levels']) == 5
+    assert skill['free_courses'] == []
+    monkeypatch.setattr('application.course_lookup.content_store.get_skill_courses', lambda skills, lang: {'python': [
+        {'title': f'Python {lang}', 'platform': 'Stepik', 'hours': 12, 'price_type': 'free', 'course_url': 'https://stepik.org/1'}]})
+    course = call('skill_brief', {'skill': 'Python', 'lang': 'kk'})['free_courses'][0]
+    assert (course['title'], course['hours'], course['url']) == ('Python kk', 12, 'https://stepik.org/1')
+    wrong = _rpc(client, 'tools/call', {'name': 'skill_brief', 'arguments': {'skill': 'python', 'lang': 'russian'}}).json()['result']
+    assert wrong['isError'] is True and 'en, ru or kk' in wrong['content'][0]['text']
     unknown = _rpc(client, 'tools/call', {'name': 'skill_brief', 'arguments': {'skill': 'zzz'}}).json()['result']
     assert unknown['isError'] is True and 'Unknown skill' in unknown['content'][0]['text']
 

@@ -228,10 +228,11 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'skill_brief',
-        'One skill on the market: open vacancies asking for it, 7d new, junior, salaries (with n) in total and by level, professions that ask for it, skills asked for along with it.',
+        'One skill on the market: open vacancies asking for it, 7d new, junior, salaries (with n) in total and by level, professions that ask for it, skills asked for along with it, and up to three free courses.',
         {
             'skill': {'type': 'string', 'description': 'One skill, by name or synonym (e.g. python, k8s, Power BI).'},
             'country': _COUNTRY_PROP,
+            'lang': _prop_enum(('en', 'ru', 'kk'), 'Language of the courses: the one the user writes in (default en). Another is given when it has none.'),
         },
         required=['skill'],
     ),

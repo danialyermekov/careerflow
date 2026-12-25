@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from functools import cached_property
 from typing import Any
 
+from application.course_lookup import OTHER_LANGUAGES, free_courses
 from application.market_analytics import MarketAnalytics
 from application.market_history import enough_history, MarketHistory, segment
 from application.market_vacancies import MarketVacancies
@@ -582,6 +583,9 @@ def skill_brief(call: ToolCall) -> dict[str, Any]:
     skill = resolve_skill(raw)
     if not skill:
         raise ValueError(f'Unknown skill: "{raw[:60]}". Pass one skill name, e.g. "python", "k8s" or "power bi".')
+    lang = str(args.get('lang') or 'en').strip().lower()
+    if lang not in OTHER_LANGUAGES:
+        raise ValueError('`lang` must be en, ru or kk.')
     # The key of GET /market/skill: the site's page and this tool share one kept answer.
     found = postings.cached_view(('skill', skill), lambda rows: skill_overview(rows, skill, country))
     return {
@@ -602,6 +606,7 @@ def skill_brief(call: ToolCall) -> dict[str, Any]:
         'professions': [{'profession': row['profession'], 'open': row['open'], 'share_pct': _percent(row['share'])}
                         for row in found['professions']],
         'asked_with': skill_shares(found['with']),
+        'free_courses': free_courses(skill, lang),
         'shares_note': 'share_pct: of all open vacancies; in professions, of that profession\'s own; in asked_with, of the '
                        'vacancies that ask for this skill.',
     }
