@@ -411,7 +411,11 @@ export default {
   chartSince: date => `History since ${date}`,
   chartReconstructed: 'dashed: rebuilt from stored vacancies',
   chartNoteSource: source => `${source} added as a source`,
-  chartNoteRules: 'counting rules changed: non-IT jobs and remote jobs closed to the country’s candidates left out',
+  // What changed, by the days of RULES_CHANGES in backend/ingestion/classify.py
+  chartNoteRules: day => ({
+    '2026-12-19': 'counting rules changed: non-IT jobs and remote jobs closed to the country’s candidates left out',
+    '2026-12-25': 'counting rules changed: professions, skills, levels and cities are read better, and a job in several cities counts in each',
+  })[day] || 'counting rules changed',
   chartEmpty: 'Daily history appears after the next collection.',
   chartPoint: (date, n) => `${date} · ${n}`,
   skillDemand: 'Skill demand',

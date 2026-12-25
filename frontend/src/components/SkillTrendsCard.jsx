@@ -87,7 +87,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
   const marks = (history.notes || [])
     .map(note => ({ ...note, index: dates.findIndex(day => day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules : t.shell.chartNoteSource(sourceName(note.source, country)))
+  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules(note.day) : t.shell.chartNoteSource(sourceName(note.source, country)))
 
   const pick = event => {
     const box = event.currentTarget.getBoundingClientRect()
