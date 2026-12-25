@@ -26,6 +26,22 @@ def test_financial_analysts_and_graphic_designers_are_not_it_professions():
     assert profession_for_title('Web Designer') == 'UI/UX Designer'
 
 
+@pytest.mark.parametrize('title, profession', [
+    ('Инженер по автоматизации тестирования', 'QA Engineer'), ('Ведущий инженер тестирования/QA (веб)', 'QA Engineer'),
+    ('Инженер нагрузочного тестирования (антифрод)', 'QA Engineer'), ('Стажер QA', 'QA Engineer'), ('Начальник отдела тестирования', 'QA Engineer'),
+    ('Инженер‑технолог по сборке и тестированию электронных модулей', None), ('Ведущий специалист центра языкового тестирования', None),
+    ('Администратор геологических баз данных/специалист QA/QC', 'System Administrator'),
+    ('Cистемный аналитик', 'Business Analyst'), ('Системный-аналитик (аутстаф)', 'Business Analyst'),  # the first has a Latin C
+    ('Специалист техподдержки', 'IT Support Specialist'), ('Инженер второй линии поддержки', 'IT Support Specialist'),
+    ('Специалист поддержки клиентов', None), ('Инженер по безопасной разработке', 'Security Engineer'),
+    ('Специалист по управлению уязвимостями', 'Security Engineer'), ('Специалист по промышленной безопасности', None),
+    ('Инженер компьютерных сетей', 'System Administrator'), ('Инженер Hadoop', 'Data Engineer'), ('Senior DevOps Hadoop', 'Cloud Engineer'),
+    ('Project менеджер', 'Project Manager'),
+])
+def test_titles_the_collection_of_25_december_left_out(title, profession):
+    assert profession_for_title(title) == profession
+
+
 def test_project_and_product_managers_count_only_with_a_sign_of_it_work():
     # Shop fitting, medical equipment, fridges: hh files them under the same roles.
     assert not is_it_role('Project Manager', 'Проектный менеджер по оснащению магазинов (направление Daily)',
@@ -124,8 +140,9 @@ def test_filling_a_missing_skill_never_replaces_stored_courses(isolated_db):
 
 # 6. The change column
 
-def test_changes_are_not_measured_across_the_day_the_rules_changed():
+def test_changes_are_not_measured_across_the_day_the_rules_changed(monkeypatch):
     """Fewer Project Managers after RULES_SINCE is a stricter count, not a shrinking market."""
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (RULES_SINCE,))  # whatever changed the days before
     days = [RULES_SINCE - timedelta(days=2), RULES_SINCE - timedelta(days=1), RULES_SINCE, RULES_SINCE + timedelta(days=1)]
     totals = [{'day': day, 'profession': 'Project Manager', 'open_vacancies': open_, 'new_vacancies': 0, 'reconstructed': False}
               for day, open_ in zip(days, (310, 315, 182, 185))]

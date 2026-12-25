@@ -16,10 +16,12 @@ from datetime import date
 
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
 # (1C analysts and administrators as 1C developers, project administrators as system ones), so changes are not measured across it.
-# Postings stored before it are also read in full once more, for the skills the rules now find in them (ingestion.run).
-RULES_SINCE = date(2026, 12, 25)
+RULES_SINCE = date(2026, 12, 26)
+# The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
+# in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
+SKILLS_SINCE = date(2026, 12, 25)
 # Every such day: the charts keep a mark on each.
-RULES_CHANGES = (date(2026, 12, 19), RULES_SINCE)
+RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
@@ -33,9 +35,9 @@ def _with_1c(role: str) -> str:
 # Titles that name their profession plainly but would be claimed by another one's rules below. Checked first.
 FIRST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # "ML Product Manager" and "Менеджер проектов Big Data" manage; with an analyst in the title the rules below decide.
-    ('Product Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproduct\s+(?:manager|owner)\b|прод[ау]кт[\s-]менеджер|'
+    ('Product Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproduct\s+(?:manager|owner)\b|(?:прод[ау]кт|product)[\s-]менеджер|'
                          r'продуктов\w+\s+менеджер|менеджер\s+продукт|владел\w+\s+продукт)',)),
-    ('Project Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproject\s+manager|менеджер\s+проект|'
+    ('Project Manager', (r'^(?!.*(?:analyst|бизнес[\s-]?аналитик|аналитик(?!\w))).*(?:\bproject\s+(?:manager|менеджер)|менеджер\s+проект|'
                          r'(?:руководител|администратор)\w*\s+(?:(?:ит|it)[\s-]+)?проект)',)),
     # Testing whether a system can be broken into is security, not QA.
     ('Security Engineer', (r'\bpenetration\s+test', r'\bred\s+team', r'\bпентестер', r'тестировани\w+\s+на\s+проникновени')),
@@ -62,11 +64,11 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ('Data Scientist', (r'\bdata\s+scien', r'\bdata\s+science\b', r'дата[\s-]сайент', r'специалист\s+по\s+данным', r'\bapplied\s+scientist')),
     ('Data Engineer', (
         r'\bdata\s+engineer', r'\banalytics\s+engineer', r'\betl\b', r'\bbig\s+data\b', r'\bdata\s+platform\b',
-        r'\bdwh\b', r'\bdata\s+architect', r'\bdata\s+governance', r'\bdata\s+steward', r'инженер\s+данных', r'дата[\s-]инженер',
+        r'\bdwh\b', r'\bdata\s+architect', r'\bdata\s+governance', r'\bdata\s+steward', r'инженер\s+данных', r'дата[\s-]инженер', r'\bdataops\s+(?:engineer|инженер)', r'^(?!.*devops).*(?:engineer|инженер)\s+hadoop\b',
     )),
     ('Business Analyst', (
         r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'\bbusiness\s+process\s+analy', r'\bfunctional\s+analy',
-        r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+\s+аналитик', r'процессн\w+\s+аналитик',
+        r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+[\s-]+(?:\w+[\s-]+)?аналитик', r'аналитик\w*\s+(?:по\s+)?информационн\w+\s+систем', r'процессн\w+\s+аналитик',
         r'^(?!.*разработчик).*аналитик\w*\s+(?:бизнес[\s-]?процесс|(?:(?:ит|it)[\s-]*)?систем|(?:crm|erp|sap|ит|it)(?!\w))', r'(?<!\w)(?:ит|it)[\s-]аналитик',
     )),
     ('Data Analyst', (
@@ -103,6 +105,9 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'команд\w+\s+тестирования', r'\btest\s*ops\b',
         r'автотест', r'автоматизатор\w*\s+(?:по\s+)?тест', r'(?<!\w)тест[\s-]*(?:инженер|аналитик|дизайнер|лид|менеджер)', r'\btest\s+(?:lead|manager|analyst|designer)\b',
         r'\b(?:lead|senior|middle|junior|head\s+of)\s+qa\b', r'руководител\w+\s+(?:отдел|групп|команд)\w*\s+тестирован', r'качеств\w*\s+(?:(?-i:ПО)(?!\w)|программн)',
+        # "Инженер по автоматизации тестирования", "Инженер нагрузочного тестирования", "Начальник отдела тестирования", but not of hardware.
+        r'^(?!.*(?:электронн|оборудовани|желез|материал|издели|языков|персонал)).*(?:инженер|специалист|аналитик|эксперт|стаж[её]р|руководител|начальник)\w*\s+(?:\w+[\s.-]+){0,3}тестировани',
+        r'^\W*(?:нагрузочн|ручн|функциональн|автоматизированн)\w+\s+тестировани', r'(?:инженер|специалист|аналитик|стаж[её]р|тестировани)\w*[\s/(-]+qa\b(?!\s*/\s*qc\b)',
     )),
     ('Mobile Developer', (
         r'\b(?:android|ios|mobile|flutter|react\s+native)\b.*\b(?:developer|engineer|architect|programmer|lead|trainee|intern(?:ship)?|разработчик|программист|стаж[её]р)\b',
@@ -148,7 +153,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         # Information security only: fire, industrial, transport or economic safety titles say just "безопасность".
         r'(?:информационн\w*|кибер\w*|компьютерн\w*|сетев\w*|прикладн\w*|цифров\w*)\s+безопасност',
         r'(?<!\w)(?:ит|it)[-\s]безопасност', r'безопасност\w*\s+(?:информаци|приложени|сет|данных|ит(?!\w))',
-        r'защит\w*\s+(?:информаци|данных)', r'кибер', r'\bиб\b', r'пентест', r'\bddos\b',
+        r'защит\w*\s+(?:информаци|(?:персональн\w+\s+)?данных)', r'безопасн\w+\s+разработ', r'управлени\w+\s+уязвимост', r'кибер', r'\bиб\b', r'пентест', r'\bddos\b',
         r'^(?!.*(?:поддержк|разработчик|программист|системн\w+\s+администратор)).*(?<!\w)(?:сзи|скзи|пдн|dlp|siem)(?!\w)', r'\bthreat\s+(?:intelligence|hunt)', r'\bmalware\b', r'вирусн\w+\s+аналитик', r'\breverse\s+engineer(?!ing\b.*(?:mechanic|cad))',
     )),
     ('System Administrator', (
@@ -159,7 +164,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'(?:инженер|engineer)\b.*\bцод\b', r'\bцод\b.*(?:инженер|engineer)', r'инженер\s+ibm\b',
         r'инженер\s+(?:по\s+)?(?:эксплуатации|обслуживанию)\s+(?:it|ит|сервер|сетев)',
         r'инженер\s+виртуализаци', r'администрировани\w+\s+баз\w*\s+данных', r'\bdatabase\s+specialist', r'ит[\s-]инфраструктур',
-        r'сисадмин', r'системн\w+\s+админ', r'сетевик(?!\w)', r'(?<!embedded\s)(?<!\w)(?:linux|windows|vmware|cisco)[\s-]*(?:инженер|engineer|специалист)',
+        r'сисадмин', r'системн\w+\s+админ', r'администрировани\w+\s+(?:\w+\s+)?(?:сет[иье]|сервер)', r'инженер\w*\s+(?:компьютерн\w+|ip)[\s-]+сет', r'\bnetops\b', r'сетевик(?!\w)', r'(?<!embedded\s)(?<!\w)(?:linux|windows|vmware|cisco)[\s-]*(?:инженер|engineer|специалист)',
         r'(?:инженер|специалист)\w*\s+(?:по\s+)?(?:linux|windows|vmware|cisco|схд|сетей|серверам|voip|телефонии|вкс|виртуализации)(?!\w)', r'^(?!.*поддержк).*\bnoc\b',
     )),
     ('IT Support Specialist', (
@@ -170,7 +175,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'внедрени\w+\s+(?:it|ит)[\s-]*продукт', r'специалист\w*\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|crm|erp)',
         r'инженер\s+(?:по\s+)?внедрени\w+\s+(?:it|ит|по|систем|сетев)',
         r'сервисн\w+\s+инженер(?!\s+(?:по\s+)?(?:кондиционер|холодильн|авто|газ|котельн|лифт|медицин|стоматолог))',
-        r'\bit[\s-]specialist\b', r'\b(?:it|ит)[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист',
+        r'\bit[\s-]specialist\b', r'\b(?:it|ит)[\s-][сc]пециалист', r'специалист\s+it\b', r'саппорт', r'техническ\w+\s+специалист', r'техподдержк', r'инженер\w*\s+(?:\w+\s+линии\s+)?поддержки(?!\s+клиент)',
         r'компьютерн\w+\s+мастер', r'(?<!\w)(?:it|ит)[\s-](?:инженер|техник)', r'\bit\s+engineer', r'инженер\s+сопровождени',
         r'инженер\w*\s+(?:it|ит|пк)(?!\w)', r'эникей', r'техник\w*\s+(?:пк|пэвм|по\s+(?:ремонту|обслуживанию)\s+(?:пк|компьютер))(?!\w)',
         r'специалист\w*\s+(?:по\s+)?сопровождени\w+\s+(?:и\s+\w+\s+)?(?:it|ит|по|информационн\w+\s+систем|crm|erp|1[сc]\W{0,3}битрикс\w*)(?!\w)',
@@ -181,7 +186,7 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         # A bare "архитектор" is a building or city architect as often as not (Russia's job portal lists hundreds).
         r'архитектор\w*\s+(?:ит|it|ip|решени|систем|данных|(?-i:ПО)(?!\w)|по\s+(?:интеграц|данн|решени|облак|ит(?!\w))|программ|приложени|1с|1c|облач|корпоратив|предприят|'
         r'инфраструктур|сет|безопасност|bi|dwh|хранилищ|интеграц|enterprise|solution|software|data|cloud|бизнес-?систем)',
-        r'(?:ит|it|solutions?|data|enterprise|software|cloud|системн\w*|облачн\w*|корпоративн\w*|программн\w*|'
+        r'(?:ит|it|solutions?|data|enterprise|software|cloud|системн\w*|сетев\w*|облачн\w*|корпоративн\w*|программн\w*|'
         r'технич\w*|технологич\w*|бизнес|интеграцион\w*)[\s-]+архитектор',
     )),
     ('Software Engineer', (
@@ -437,7 +442,12 @@ _COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE))
 _TAGS = re.compile(r'<[^<>]+>')
 
 
+# "Cистемный аналитик" with a Latin C looks the same and is typed.
+_LATIN_C = re.compile(r'c(?=[а-яё])', re.IGNORECASE)
+
+
 def profession_for_title(title: str) -> str | None:
+    title = _LATIN_C.sub('с', title)
     if EXCLUDED_TITLE.search(title) or NOT_IT_TITLE.search(title):
         return None
     for name, pattern in _COMPILED_PROFESSIONS:

@@ -417,6 +417,7 @@ export default {
   chartNoteRules: day => ({
     '2026-12-19': 'counting rules changed: non-IT jobs and remote jobs closed to the country’s candidates left out',
     '2026-12-25': 'counting rules changed: professions, skills, levels and cities are read better, and a job in several cities counts in each',
+    '2026-12-26': 'counting rules changed: more vacancies for testers, support, security and system analysts are found',
   })[day] || 'counting rules changed',
   chartEmpty: 'Daily history appears after the next collection.',
   chartPoint: (date, n) => `${date} · ${n}`,
