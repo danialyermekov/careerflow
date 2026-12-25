@@ -69,7 +69,7 @@ const getProfessionSkillCoverage = (results, profession) => {
   const all = flattenRoadmapSkills(full)
   const missing = new Set(flattenRoadmapSkills(gap).map(({ cat, skill }) => `${cat}::${normalizeSkillKey(skill)}`))
   const isMissing = ({ cat, skill }) => missing.has(`${cat}::${normalizeSkillKey(skill)}`)
-  return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing) }
+  return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing), instead: summary?.instead }
 }
 
 const navIcon = path => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">{path}</svg>

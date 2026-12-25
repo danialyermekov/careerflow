@@ -11,8 +11,9 @@ import styles from './SkillDemand.module.css'
 
 // The skills a profession's vacancies require, with the share of vacancies asking for each.
 // Skills the user has are green; missing ones stay calm, with the vacancies where they are the only gap.
+// `instead`: skills the plan leaves out and the one that does the same job (Java for a PHP developer).
 // `compact` leaves out the frame, the heading and the button for the example on the home page.
-export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ' }) {
+export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ', instead = {} }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [expanded, setExpanded] = useState(false)
@@ -36,7 +37,7 @@ export default function SkillDemand({ matches, visible = 8, compact = false, cou
           <td><ShareBar share={item.share} limit={limit} own={item.known} /></td>
           <td className={styles.status}>{item.known
             ? <span className={styles.have}>{text.have}</span>
-            : <span className={styles.missing}>{text.missing}</span>}</td>
+            : <span className={styles.missing}>{instead[item.skill] ? text.instead(skillLabel(instead[item.skill], lang)) : text.missing}</span>}</td>
         </tr>)}</tbody>
       </table>
       {!compact && market.skills.length > visible && <button type="button" className={styles.more} aria-expanded={expanded}

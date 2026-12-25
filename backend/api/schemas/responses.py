@@ -73,6 +73,7 @@ class RoadmapSummary(BaseModel):
     full: SkillGroups
     gap: SkillGroups
     roadmap_with_courses: RoadmapCourses
+    instead: dict[str, str] = Field(default_factory=dict)  # a skill the plan leaves out -> the one that does its job
 
 
 class DemandScore(BaseModel):

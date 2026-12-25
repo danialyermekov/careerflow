@@ -178,6 +178,15 @@ def test_a_plan_asks_for_one_of_the_technologies_that_do_the_same_job():
     assert not {'python', 'go', 'c++'} & missing('Backend Developer', 'Java')
     assert not {'python', 'java', 'go'} & missing('Backend Developer', 'PHP')
     assert roadmap(MARKET['Backend Developer'], {'php'})['full']['programming'][0] == 'php'  # known: one of the plan's skills
+    assert roadmap(MARKET['Frontend Developer'], {'react.js'})['instead'] == {'vue.js': 'react.js', 'angular.js': 'react.js'}
+    assert roadmap(MARKET['Backend Developer'], {'php'})['instead']['java'] == 'php'
     beginner = missing('Backend Developer')
     assert 'python' in beginner and not {'java', 'go'} & beginner
     assert 'python' in missing('Data Analyst', 'PHP')  # PHP does not do Python's job there
+
+
+def test_a_java_developer_still_learns_kotlin_for_mobile():
+    mobile = build_profiles(_many('Mobile Developer', {'kotlin': 50, 'android': 45, 'swift': 40, 'ios': 38, 'java': 15, 'git': 30}))['Mobile Developer']
+    missing = {skill for group in roadmap(mobile, {'java'})['gap'].values() for skill in group}
+    assert missing == {'kotlin', 'android', 'git'}
+    assert {skill for group in roadmap(mobile, {'swift'})['gap'].values() for skill in group} == {'ios', 'java', 'git'}

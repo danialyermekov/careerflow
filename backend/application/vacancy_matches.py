@@ -56,8 +56,8 @@ def canonical_skills(user_skills: Iterable[str]) -> set[str]:
     """Map form skills ("Power BI", "React", "Go") to the canonical names used for vacancies."""
     canonical: set[str] = set()
     for raw in user_skills:
-        if NOT_KNOWN.search(raw):
-            continue
+        if NOT_KNOWN.search(raw):  # "Python, хочу выучить Go" in one entry: only the wish goes
+            raw = ', '.join(part for part in re.split(r'[,;\n]', raw) if not NOT_KNOWN.search(part))
         token = raw.strip().lower()
         for candidate in (token, normalize_skill(token)):
             if candidate in SKILL_PATTERNS:

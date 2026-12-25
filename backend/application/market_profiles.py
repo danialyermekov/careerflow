@@ -2,7 +2,7 @@
 
 A profession is offered when at least MIN_JOBS current vacancies carry it. Its profile is the share of
 those vacancies that require each skill. A user's fit with a profession combines two questions: how much
-of the profile they cover (share-weighted, as in the vacancy block) and how many of their skills the
+of the profile they cover (share-weighted, its less usual skills too) and how many of their skills the
 profession uses at all, so a few generic skills (Agile, Jira) cannot make a thin profile win. The roadmap
 lists the profile's skills they still miss. Profiles are cached in the process: the collector runs once a day.
 """
@@ -121,40 +121,45 @@ ALTERNATIVES: tuple[tuple[tuple[str, ...], ...], ...] = (
     (('aws',), ('azure',), ('gcp',), ('yandex cloud',)),
 )
 # In these professions the language is one of several; in others (a Data Engineer's Python and Java) each has its own use.
-ONE_LANGUAGE = frozenset({'Backend Developer', 'Full-stack Developer', 'Software Engineer', 'QA Engineer', 'Mobile Developer'})
+ONE_LANGUAGE = frozenset({'Backend Developer', 'Full-stack Developer', 'Software Engineer', 'QA Engineer'})
 LANGUAGES = (('python',), ('java',), ('go',), ('c#',), ('php',), ('c++',), ('c',), ('ruby',), ('kotlin',), ('swift',), ('dart',), ('scala',),
              ('rust',), ('node.js',))
 
 
-def _one_of_each(profile: ProfessionProfile, known: set[str]) -> list[str]:
+def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str], dict[str, str]]:
     """The profile's skills, the most asked first, with one way of each ALTERNATIVES: the person's own when the profession
-    uses it, else the most asked. A React developer is not told to learn Vue and Angular."""
+    uses it, else the most asked. A React developer is not told to learn Vue and Angular.
+    And the skills left out, each with the one that does its job."""
     groups = [*ALTERNATIVES, *([LANGUAGES] if profile.name in ONE_LANGUAGE else [])]
     mine = known & (profile.shares.keys() | profile.related.keys())
     kept = [{way for way in group if mine & set(way)} for group in groups]
     # The person's own way when the profile's top has only the others: PHP is a Backend Developer's language, and it counts.
     chosen = [skill for group in groups for way in group for skill in way if skill in mine and skill not in profile.shares]
+    instead: dict[str, str] = {}
     for skill in profile.shares:
         ways = [(taken, next(way for way in group if skill in way)) for group, taken in zip(groups, kept, strict=True)
                 if any(skill in way for way in group)]
-        if skill not in known and any(taken and way not in taken for taken, way in ways):
+        others = next((taken for taken, way in ways if taken and way not in taken), None)
+        if skill not in known and others:
+            instead[skill] = max((name for way in others for name in way), key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
             continue
         for taken, way in ways:
             taken.add(way)
         chosen.append(skill)
-    return chosen
+    return chosen, instead
 
 
-def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict[str, list[str]]]:
-    """The profile's top skills grouped for the roadmap, and the ones the user still lacks."""
+def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict]:
+    """The profile's top skills grouped for the roadmap, the ones the user still lacks, and those another skill makes needless."""
     full: dict[str, list[str]] = {}
     gap: dict[str, list[str]] = {}
-    for skill in _one_of_each(profile, known)[:ROADMAP_TOP]:
+    chosen, instead = _one_of_each(profile, known)
+    for skill in chosen[:ROADMAP_TOP]:
         category = CATEGORY_OF.get(skill, 'other')
         full.setdefault(category, []).append(skill)
         if skill not in known:
             gap.setdefault(category, []).append(skill)
-    return {'full': full, 'gap': gap}
+    return {'full': full, 'gap': gap, 'instead': instead}
 
 
 class MarketProfiles:

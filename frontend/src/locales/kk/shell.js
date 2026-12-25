@@ -423,6 +423,7 @@ export default {
   columns: { skill: 'Дағды', share: 'Бос орын үлесі', status: 'Күйі', title: 'Бос орын', company: 'Компания', place: 'Формат', missing: 'Жетіспейді', source: 'Дереккөз' },
   have: 'Бар',
   missing: 'Жетіспейді',
+  instead: name => `Орнына ${name}`,
   onlyGap: n => `${n} бос орында жалғыз олқылық`,
   showAll: n => `Барлық ${n} дағдыны көрсету`,
   showLess: 'Жасыру',

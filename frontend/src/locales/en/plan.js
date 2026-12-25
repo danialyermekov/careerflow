@@ -15,7 +15,7 @@ export default {
   practiceMark: 'Mark this step as learned',
   gain: n => `+${count(n)} you could apply to`,
   share: n => `asked in ${n}% of vacancies`,
-  hours: (n, estimated) => estimated ? `≈ ${n} h` : `≈ ${n} h, course length`,
+  hours: (n, estimated) => estimated ? `≈\u00a0${n}\u00a0h` : `≈\u00a0${n}\u00a0h, course length`,
   summary: (before, after, total) => `You could apply to ${count(before)} of ${total} now, and to ${after} after the whole plan.`,
   readyNote: 'Counted like on the overview: vacancies where you miss at most one skill. Vacancies that name fewer than two skills are not counted.',
   totalHours: hours => `About ${hours} h of study in all.`,

@@ -155,6 +155,7 @@ def test_what_a_person_types_is_read_as_a_person_means_it():
         assert canonical_skills([typed]) == skills, typed
     wishes = ['не знаю python', 'хочу изучить Python', 'без опыта в SQL', "don't know Java", 'переговоры']
     assert canonical_skills(wishes) == set() and unrecognized_skills(wishes) == wishes
+    assert canonical_skills(['Python, SQL, хочу выучить Go']) == {'python', 'sql'}
     assert canonical_skills(['научный Python', 'опыт работы с SQL']) == {'python', 'sql'}
 
 

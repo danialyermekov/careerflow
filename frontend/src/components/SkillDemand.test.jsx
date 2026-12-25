@@ -108,3 +108,14 @@ test.each(['en', 'ru', 'kk'])('the chart marks days when a source joined or the 
   expect(container.textContent).toContain(rules[1])
   expect(container.textContent).not.toContain(text.chartNoteSource('freehire.me'))
 })
+
+test('a skill whose job another one does is not called missing', async () => {
+  const text = translations.en.shell
+  await render(<SkillDemand matches={matches([
+    { skill: 'php', share: 0.1, known: true, unlocks: 0 }, { skill: 'java', share: 0.3, known: false, unlocks: 0 }, { skill: 'git', share: 0.3, known: false, unlocks: 0 },
+  ])} instead={{ java: 'php' }} />)
+  const rows = [...container.querySelectorAll('tbody tr')].map(row => row.textContent)
+  expect(rows[1]).toContain(text.instead('PHP'))
+  expect(rows[1]).not.toContain(text.missing)
+  expect(rows[2]).toContain(text.missing)
+})

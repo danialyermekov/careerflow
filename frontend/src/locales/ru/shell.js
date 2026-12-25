@@ -425,6 +425,7 @@ export default {
   columns: { skill: 'Навык', share: 'Доля вакансий', status: 'Статус', title: 'Вакансия', company: 'Компания', place: 'Формат', missing: 'Не хватает', source: 'Источник' },
   have: 'Есть',
   missing: 'Не хватает',
+  instead: name => `Вместо него ${name}`,
   onlyGap: n => `единственный пробел в ${n} ${plural('ru', n, vacanciesWord)}`,
   showAll: n => `Показать все ${n} навыков`,
   showLess: 'Свернуть',

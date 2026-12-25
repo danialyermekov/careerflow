@@ -425,6 +425,7 @@ export default {
   columns: { skill: 'Skill', share: 'Share of vacancies', status: 'Status', title: 'Vacancy', company: 'Company', place: 'Place', missing: 'Missing', source: 'Source' },
   have: 'You have it',
   missing: 'Missing',
+  instead: name => `${name} instead`,
   onlyGap: n => `the only gap in ${n} ${plural('en', n, vacanciesWord)}`,
   showAll: n => `Show all ${n} skills`,
   showLess: 'Show fewer',
