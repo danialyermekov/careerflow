@@ -1,5 +1,6 @@
 """Reading an uploaded resume (infrastructure.resume_parser) and the skills found in it."""
 import io
+import time
 import zipfile
 
 import pytest
@@ -43,6 +44,8 @@ def test_skills_in_resume_text(text, skills):
     ('Python әзірлеушісі\nDocker', 'Backend Developer', {'Python', 'Docker'}),
     ('Жүйелік әкімші\nLinux', 'System Administrator', {'Linux'}),
     ('Ақпараттық қауіпсіздік маманы\nLinux', 'Security Engineer', {'Linux'}),
+    ('Java Developer\nРазработка микросервисов на Spring Boot, интеграция с Kafka. Хочу изучить Go и\nKubernetes.\nDocker', 'Backend Developer',
+     {'Java', 'Microservices', 'Spring', 'Kafka', 'Docker'}),
     ('Должность: Аналитик данных\nSQL', 'Data Analyst', {'SQL'}),
     ('Student. Coursework: data structures and algorithms. Kubernetes, Docker, CI/CD', '', {'Kubernetes', 'Docker', 'CI/CD'}),
     ('Главный бухгалтер\nВедение учёта в 1С, Excel', '', {'1C', 'Excel'}),
@@ -51,6 +54,13 @@ def test_skills_in_resume_text(text, skills):
 def test_a_resume_names_its_role_and_only_the_skills_the_person_has(text, role, skills):
     parsed = parse_resume_text(text)
     assert (parsed['role'], set(parsed['skills'])) == (role, skills)
+
+
+@pytest.mark.parametrize('text', [' ' * 200_000, '\n' * 200_000, ' \n' * 100_000, ('x' * 70 + '\n') * 3_000])
+def test_a_file_of_blanks_is_read_at_once(text):
+    started = time.perf_counter()
+    parse_resume_text(text)
+    assert time.perf_counter() - started < 10
 
 
 def test_every_label_is_understood_when_the_form_sends_it_back():

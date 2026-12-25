@@ -30,6 +30,7 @@ _KAZAKH_TITLES = tuple((re.compile(pattern, re.IGNORECASE), title) for pattern, 
 ))
 _JOB_WORD = re.compile(r'разработчик|программист|инженер|аналитик|менеджер|руководител|дизайнер|админ|специалист|тестировщик|архитектор|девопс|верстальщик'
                        r'|\b(?:developer|engineer|analyst|scientist|manager|designer|administrator|admin|architect|tester|programmer|specialist|devops|qa)\b', re.IGNORECASE)
+_WRAPPED = re.compile(r'(?<=[^\n]{60})(?<![.!?;:])\n(?=\S)')  # a PDF breaks a long sentence where the line ends
 _SENTENCE_END = re.compile(r'\n|(?<=[.!?;])\s|\s[•·▪]\s')
 
 
@@ -95,12 +96,15 @@ def resume_role(lines: list[str]) -> str:
     return ''
 
 
+def _lines(text: str) -> list[str]:
+    return [line for part in _SENTENCE_END.split(text) if (line := ' '.join(part.split()))]
+
+
 def parse_resume_text(text: str) -> dict:
-    text = (text or '')[:MAX_TEXT]
-    lines = [line for part in _SENTENCE_END.split(text) if (line := ' '.join(part.split()))]
+    text = re.sub(r' ?\n ?', '\n', re.sub(r'[^\S\n]+', ' ', (text or '')[:MAX_TEXT]))
     return {
         # "Хочу изучить Go", "опыта с Java нет": such a sentence names a skill the person does not have.
-        "skills": resume_skills(' '.join(line for line in lines if not NOT_KNOWN.search(line))),
-        "role": resume_role(lines),
+        "skills": resume_skills(' '.join(line for line in _lines(_WRAPPED.sub(' ', text)) if not NOT_KNOWN.search(line))),
+        "role": resume_role(_lines(text)),
         "text_preview": ' '.join(text.split())[:1200],
     }
