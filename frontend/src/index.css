@@ -224,6 +224,8 @@ h1, h2 { text-wrap: balance; }
 code, pre, kbd, samp {
   font-family: var(--font-mono);
 }
+/* The font would draw >=, <> and -- as one sign, and code is read here to be typed. */
+code, pre, kbd, samp, textarea { font-variant-ligatures: none; }
 
 button, input, select, textarea {
   font-family: var(--font-sans);
