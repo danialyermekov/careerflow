@@ -53,20 +53,22 @@ def test_a_source_joining_inside_the_window_moves_the_comparison_to_its_first_da
     assert build(totals, skills, {}, 30, {'hh': D3})['compared_from'] == D3
 
 
-def test_charts_mark_days_when_a_source_joined_or_the_rules_changed():
+def test_charts_mark_days_when_a_source_joined_or_the_rules_changed(monkeypatch):
     from application.market_history import chart_notes, comparable_day
-    from ingestion.classify import RULES_CHANGES, RULES_SINCE
-    days = [RULES_SINCE - timedelta(days=offset) for offset in range(5, -1, -1)]
+    latest = date(2026, 12, 25)
+    changes = (date(2026, 12, 19), latest)
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', changes)
+    days = [latest - timedelta(days=offset) for offset in range(5, -1, -1)]
     notes = chart_notes(days, {'freehire': days[0] - timedelta(days=40), 'hh': days[2]})
     assert notes == [{'day': days[2], 'kind': 'source', 'source': 'hh'},
-                     {'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
+                     {'day': latest, 'kind': 'rules', 'source': None}]
     # An earlier change of the rules stays marked after a new one, and is not measured across either.
-    earlier = RULES_CHANGES[0]
+    earlier = changes[0]
     before = [earlier + timedelta(days=offset) for offset in range(-2, 3)]
     assert chart_notes(before, {}) == [{'day': earlier, 'kind': 'rules', 'source': None}]
     assert comparable_day([{'day': day, 'reconstructed': False} for day in before], {}) == earlier
     # A change on the first shown day is not a jump inside the chart.
-    assert chart_notes(days[2:], {'hh': days[2]}) == [{'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
+    assert chart_notes(days[2:], {'hh': days[2]}) == [{'day': latest, 'kind': 'rules', 'source': None}]
     assert chart_notes([], {'hh': days[2]}) == []
 
 

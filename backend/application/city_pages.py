@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 
 from application.profession_pages import market_salary, newly_posted, profession_slug, salaries_by_level, salary_summary
 from domain.postings import distinct_postings, effective_work_format, every_city, in_city, is_junior, normalize_city
-from ingestion.classify import RULES_SINCE
 
 # slug: its name in English, Russian and Kazakh
 CITY_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
@@ -109,6 +108,9 @@ def city_overview(rows: Iterable[dict], city: str, now: datetime | None = None) 
     }
 
 
+EVERY_CITY_SINCE = '2026-12-25'
+
+
 def city_days(history: dict, city: str) -> dict | None:
     """The city's daily count out of the history by city (market_analytics.build_breakdown_history); None without a count for the
     last day. Until 25 December 2026 the collector named only the largest cities of a day and put the rest together as `other`:
@@ -119,7 +121,7 @@ def city_days(history: dict, city: str) -> dict | None:
     folded = series.get('other') or [0] * len(history['dates'])
     days = [{'day': day, 'open': count, 'reconstructed': rebuilt}
             for day, count, rebuilt, other in zip(history['dates'], series[city], history['reconstructed'], folded, strict=True)
-            if count or not other or str(day) >= RULES_SINCE.isoformat()]
+            if count or not other or str(day) >= EVERY_CITY_SINCE]
     if not days or days[-1]['day'] != history['dates'][-1]:
         return None
     return {'counted_since': history['counted_since'], 'notes': [note for note in history['notes'] if note['day'] > days[0]['day']], 'series': days}

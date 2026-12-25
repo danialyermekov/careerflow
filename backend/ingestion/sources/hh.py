@@ -16,7 +16,7 @@ Terms of the API (dev.hh.ru developer agreement) that shape what is stored and s
 Every run counts every posting of the search list (title, employer, place, format, salary and experience come with
 it). Search pages give only a snippet; skills come from the full posting (description and key skills), so a
 posting's detail is read once, when it first appears, and its stored skills are reused on later runs. A change of
-rules (classify.RULES_SINCE) reads every stored posting once more, or skills would seem to grow for weeks as new
+rules for skills (classify.SKILLS_SINCE) reads every stored posting once more, or skills would seem to grow for weeks as new
 postings replace those read by the old rules.
 """
 import time

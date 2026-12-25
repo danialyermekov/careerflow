@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 import httpx
 
 from domain.postings import MARKETS
-from ingestion.classify import RULES_SINCE, is_it_role
+from ingestion.classify import SKILLS_SINCE, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
 from ingestion.store import (
@@ -122,9 +122,9 @@ def main(argv: list[str] | None = None) -> int:
                 partial = partial_column(connection)
                 if hh_api:
                     stored = stored_skills(connection, hh.NAME)
-                    reread = stored_before(connection, hh.NAME, RULES_SINCE)
+                    reread = stored_before(connection, hh.NAME, SKILLS_SINCE)
         if reread:
-            print(f'hh: {len(reread)} stored postings to read again: the rules changed on {RULES_SINCE}')
+            print(f'hh: {len(reread)} stored postings to read again: the rules for skills changed on {SKILLS_SINCE}')
         unmatched: Counter = Counter()
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched, countries,
                                         args.hh_new_limit or None, deferred, partial, reread)
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                 hh_complete = False
                 failures.append(f'{hh.NAME}: far fewer postings than last time, so none was deleted as closed')
             for source in sorted({failure.split(':')[0] for failure in failures}):
-                carried = carry_over(connection, source, now, RULES_SINCE if source == hh.NAME and partial else None)
+                carried = carry_over(connection, source, now, SKILLS_SINCE if source == hh.NAME and partial else None)
                 print(f'{source}: failed, {carried} postings seen last time are still counted as open')
         if set(MARKETS) <= set(countries):
             with get_connection() as connection:  # before the purge: closed postings still count on their earlier days
