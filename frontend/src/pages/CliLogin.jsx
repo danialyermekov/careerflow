@@ -211,7 +211,7 @@ export default function CliLogin() {
           </div>
         </header>
         <section className={`betaCard ${styles.codeCard}`}>
-          {code && <div className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>}
+          {code && <div role="group" className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>}
           <div className="loginOAuthGroup">
             <button
               type="button"
@@ -269,7 +269,7 @@ export default function CliLogin() {
       {phase !== 'approved' && phase !== 'denied' && (
         <section className={`betaCard ${styles.codeCard}`}>
           {initialCode && !wrongCode && !typed ? (
-            <div className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>
+            <div role="group" className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>
           ) : (
             <label>
               <span>{copy.codeLabel}</span>

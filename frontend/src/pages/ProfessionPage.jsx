@@ -177,7 +177,7 @@ export function ProfessionIndex() {
         {medianText && <strong>{medianText}</strong>}
         {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
       </div>}
-      {topSkills.length > 0 && <p className={own.indexSkills} aria-label={text.topSkillsLabel}>
+      {topSkills.length > 0 && <p role="group" className={own.indexSkills} aria-label={text.topSkillsLabel}>
         {topSkills.map(skill => <span key={skill}>{skillLabel(skill)}</span>)}
       </p>}
       <div className={own.indexFooter}>

@@ -668,7 +668,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
       )}
     </div>}
 
-    <div className={styles.skillBar} aria-label={sm.title}>
+    <div role="group" className={styles.skillBar} aria-label={sm.title}>
       <div className={styles.skillBarTop}>
         <span className={styles.skillBarTitle}>{sm.title}</span>
         {skillsSource === 'profile' && skills.length > 0 && <span className={styles.skillBarBadge}>{sm.fromProfile}</span>}
@@ -856,7 +856,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
         </label>}
       </div>}
 
-      {activeChips.length > 0 && <div className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
+      {activeChips.length > 0 && <div role="group" className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
         {activeChips.map(chip => (
           <button key={chip.key} type="button" className={styles.filterChip} onClick={chip.remove}>
             <span>{chip.label}</span>

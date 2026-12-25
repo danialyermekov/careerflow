@@ -39,7 +39,7 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
           <button type="button" className={styles.careerSelect} data-profession={profession.name}
             aria-pressed={selected?.name === profession.name} onClick={() => onSelect(profession.name)}>
             <span className={styles.careerRowHeading}>
-              <span className={styles.careerRank} aria-label={`${t.results.overallRank} ${ranks[profession.name]}`}>#{ranks[profession.name]}</span>
+              <span role="img" className={styles.careerRank} aria-label={`${t.results.overallRank} ${ranks[profession.name]}`}>#{ranks[profession.name]}</span>
               <span className={styles.careerName}>{profLabel(profession.name)} {profession.name === topName && <span className={styles.careerTopBadge}>{t.results.bestMatch}</span>}</span>
               <span className={styles.careerKeySkills}>
                 <strong>{profession.skillCoverage ? t.shell.coverageOf(profession.skillCoverage.known.length, profession.skillCoverage.total) : '—'}</strong>

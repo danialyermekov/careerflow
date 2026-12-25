@@ -114,7 +114,7 @@ function SignedInPreview({ sessionId, careerContext, onByok, onAction, profLabel
         ))}
       </div>
 
-      <div className="previewSuggestions" aria-label={t.review.advisorSuggestions}>
+      <div role="group" className="previewSuggestions" aria-label={t.review.advisorSuggestions}>
         {text.suggestions.map(question => (
           <button
             key={question}
