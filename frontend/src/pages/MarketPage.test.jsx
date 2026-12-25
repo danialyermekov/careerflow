@@ -178,7 +178,7 @@ test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries a
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(15877))
   expect(chart.textContent).toContain(text.chartNoteRussia)
   expect(chart.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(chart.textContent).not.toContain(text.chartNoteRules)
+  expect(chart.textContent).not.toContain(text.chartNoteRules('2026-12-19'))
   await act(async () => chart.querySelector('svg').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(2246))
   expect(chart.querySelector('ul').textContent).toContain(`${text.chartPlaces.kazakhstan} ${format(819)}`)

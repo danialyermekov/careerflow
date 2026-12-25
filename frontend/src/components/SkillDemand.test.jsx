@@ -95,12 +95,16 @@ test.each(['en', 'ru', 'kk'])('the chart marks days when a source joined or the 
     { day: '2026-12-17', open: 3440, new: 0, reconstructed: false },
     { day: '2026-12-18', open: 2992, new: 0, reconstructed: false },
     { day: '2026-12-19', open: 2200, new: 0, reconstructed: false },
+    { day: '2026-12-25', open: 2300, new: 0, reconstructed: false },
   ]
-  const notes = [{ day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null },
+  const notes = [{ day: '2026-12-25', kind: 'rules', source: null }, { day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null },
     { day: '2026-12-17', kind: 'source', source: 'freehire' }]
   await render(<MarketChart series={series} title="Open" countedSince="2026-12-17" notes={notes} />, lang)
-  expect(container.querySelectorAll('svg line[class*="noteLine"]')).toHaveLength(2)
+  expect(container.querySelectorAll('svg line[class*="noteLine"]')).toHaveLength(3)
   expect(container.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(container.textContent).toContain(text.chartNoteRules)
+  const rules = ['2026-12-19', '2026-12-25', '2027-01-01'].map(text.chartNoteRules)
+  expect(new Set(rules).size).toBe(3)
+  expect(container.textContent).toContain(rules[0])
+  expect(container.textContent).toContain(rules[1])
   expect(container.textContent).not.toContain(text.chartNoteSource('freehire.me'))
 })

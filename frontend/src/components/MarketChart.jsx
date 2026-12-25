@@ -82,7 +82,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const yBot = HEIGHT - PAD.bottom
   const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => note.kind === 'rules' ? text.chartNoteRules : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(sourceName(note.source, country))
+  const noteText = note => note.kind === 'rules' ? text.chartNoteRules(note.day) : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(sourceName(note.source, country))
 
   return (
     <figure className={styles.chart}>
