@@ -265,6 +265,8 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
       const detectedRole = parsed.role || ''
       setParsedResume({ skills: detectedSkills, role: detectedRole, fileName: file.name })
       if (detectedSkills.length) mergeSkills(detectedSkills)
+      // The skills of the resume's profession are offered next to the field, unless another one was chosen.
+      if (PROFESSION_NAMES.includes(detectedRole)) setTarget(current => current || detectedRole)
       if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
     } catch (error) {
       const refused = error.status === 400 || error.status === 413
@@ -418,7 +420,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                 {resumeLoading ? t.form.submitting : (parsedResume.fileName || t.form.resume.upload)}
               </button>
               {(parsedResume.skills.length > 0 || parsedResume.role || resumeNotice) && <div className={styles.resumeParsed} role="status">
-                {parsedResume.role && <p>{t.form.resume.role}: <strong>{parsedResume.role}</strong></p>}
+                {parsedResume.role && <p>{t.form.resume.role}: <strong>{t.professions[parsedResume.role] || parsedResume.role}</strong></p>}
                 <div className={styles.resumeParsedHeader}><span>{t.form.resume.parsed}</span><button type="button" onClick={clearParsedResume}>{t.form.resume.clear}</button></div>
                 <div className={styles.tags}>{parsedResume.skills.map(skill => <span key={skill} className={styles.tag}>{ownSkill(skill, lang)}</span>)}</div>
                 {parsedResume.skills.length > 0 && <p className={styles.hint}>{t.form.importReview}</p>}

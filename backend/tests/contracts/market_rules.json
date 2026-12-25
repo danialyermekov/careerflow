@@ -419,9 +419,6 @@
   "symfony": [
    "php"
   ],
-  "bitrix": [
-   "php"
-  ],
   "mysql": [
    "sql"
   ],

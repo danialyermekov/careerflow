@@ -58,6 +58,14 @@ test.each([[400, 'unreadable'], [503, 'failed']])('a resume the server answers %
   expect(chips()).toEqual([])
 })
 
+test('the profession of a resume is named in the language of the page and its skills are offered', async () => {
+  api.parseResume.mockResolvedValue({ skills: ['SQL'], role: 'Data Analyst' })
+  await render()
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'resume.pdf')] } }))
+  expect(chips()).toEqual(['SQL'])
+  expect(container.querySelector('#target-profession').value).toBe('Data Analyst')
+})
+
 test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
   expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
   expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])

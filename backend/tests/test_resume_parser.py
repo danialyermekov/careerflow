@@ -6,7 +6,7 @@ import pytest
 
 from application.vacancy_matches import canonical_skills
 from domain.skill_labels import skill_label
-from infrastructure.resume_parser import resume_skills
+from infrastructure.resume_parser import parse_resume_text, resume_skills
 from ingestion.classify import SKILL_PATTERNS
 
 
@@ -33,6 +33,20 @@ def upload(client, name, content):
 ])
 def test_skills_in_resume_text(text, skills):
     assert set(resume_skills(text)) == skills
+
+
+@pytest.mark.parametrize('text, role, skills', [
+    ('Иванов Иван\nЖелаемая должность и зарплата\nJava-разработчик\nОпыт: Spring Boot.\nХочу изучить Go и Kubernetes.', 'Backend Developer', {'Java', 'Spring'}),
+    ('iOS Developer. Swift, UIKit.', 'Mobile Developer', {'Swift', 'iOS'}),
+    ('Инженер по тестированию. Postman, Python. Опыта с Java нет.', 'QA Engineer', {'Postman', 'Python'}),
+    ('Должность: Аналитик данных\nSQL', 'Data Analyst', {'SQL'}),
+    ('Student. Coursework: data structures and algorithms. Kubernetes, Docker, CI/CD', '', {'Kubernetes', 'Docker', 'CI/CD'}),
+    ('Главный бухгалтер\nВедение учёта в 1С, Excel', '', {'1C', 'Excel'}),
+    ('Senior .NET Developer. C#, ASP.NET Core.', 'Backend Developer', {'C#'}),
+])
+def test_a_resume_names_its_role_and_only_the_skills_the_person_has(text, role, skills):
+    parsed = parse_resume_text(text)
+    assert (parsed['role'], set(parsed['skills'])) == (role, skills)
 
 
 def test_every_label_is_understood_when_the_form_sends_it_back():

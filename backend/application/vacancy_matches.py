@@ -20,7 +20,7 @@ from datetime import datetime
 
 from domain.postings import effective_work_format, eligibility
 from domain.skill_labels import SKILL_LABELS
-from domain.skill_synonyms import FIELD_SYNONYMS, synonym_skills
+from domain.skill_synonyms import FIELD_SYNONYMS, NOT_KNOWN, synonym_skills
 from domain.skills_taxonomy import normalize_skill
 from ingestion.classify import SKILL_PATTERNS, extract_skills
 
@@ -38,11 +38,6 @@ SENIORITY_LEVEL = {'intern': 'junior', 'entry-level': 'junior', 'mid-level': 'mi
 PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'source_id', 'seniority', 'salary_min', 'salary_max',
                  'salary_currency', 'salary_period', 'worldwide', 'is_remote', 'location_country',
                  'location_city', 'work_format', 'published_at')
-
-
-# "Без опыта в SQL", "хочу изучить Python": a wish or its absence is not a skill. Such an entry is named as not counted.
-NOT_KNOWN = re.compile(r"\b(?:не\s+(?:знаю|умею|владею|работала?)|(?:без|нет)\s+опыта|(?:хочу|планирую|собираюсь|начинаю)\s+(?:из|вы|на)?уч\w+"
-                       r"|(?:don'?t|do\s+not)\s+know|no\s+experience|(?:want|plan|going)\s+to\s+learn|білмеймін|тәжірибем\s+жоқ|үйренгім\s+келеді)", re.IGNORECASE)
 
 
 def _any_case(raw: str) -> tuple[str, ...]:
@@ -77,7 +72,7 @@ IMPLIED: dict[str, tuple[str, ...]] = {
     **dict.fromkeys(('django', 'flask', 'fastapi', 'pandas', 'numpy', 'scikit-learn', 'pytorch', 'tensorflow', 'pytest'), ('python',)),
     **dict.fromkeys(('spring', 'hibernate'), ('java',)), 'entity framework': ('c#',), 'unity': ('c#',),
     **dict.fromkeys(('unreal engine', 'qt'), ('c++',)), 'flutter': ('dart',), 'ruby on rails': ('ruby',),
-    **dict.fromkeys(('laravel', 'symfony', 'bitrix'), ('php',)),
+    **dict.fromkeys(('laravel', 'symfony'), ('php',)),
     **dict.fromkeys(('mysql', 'postgresql', 'ms sql server', 'oracle', 'clickhouse', 'greenplum', 'bigquery', 'snowflake', 'dbt'), ('sql',)),
     **dict.fromkeys(('deep learning', 'gradient boosting'), ('machine learning',)),
     'helm': ('kubernetes',), 'kubernetes': ('docker',), 'jenkins': ('ci/cd',),

@@ -72,6 +72,12 @@ FIELD_SYNONYMS: dict[str, str | tuple[str, ...]] = {
 _PATTERNS = {skill: re.compile(pattern, re.IGNORECASE) for skill, pattern in SKILL_SYNONYMS.items()}
 
 
+# "Без опыта в SQL", "хочу изучить Python": a wish or its absence is not a skill. In a list such an entry is named as not counted.
+NOT_KNOWN = re.compile(r"\b(?:не\s+(?:знаю|умею|владею|работала?)|(?:без|нет)\s+опыта|опыта\s[^,;]{1,40}\sнет\b"
+                       r"|(?:хочу|планирую|собираюсь|начинаю|мечтаю)\s+(?:(?:из|вы|на)?уч|осво)\w+|(?:don'?t|do\s+not)\s+know|no\s+experience"
+                       r"|(?:want|plan|going|like)\s+to\s+learn|білмеймін|тәжірибем\s+жоқ|үйренгім\s+келеді)", re.IGNORECASE)
+
+
 def synonym_skills(text: str) -> set[str]:
     """Canonical names of the skills `text` spells in one of the ways above."""
     whole = FIELD_SYNONYMS.get(' '.join(text.split()).lower())

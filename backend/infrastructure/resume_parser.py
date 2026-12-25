@@ -7,8 +7,8 @@ import zipfile
 import zlib
 
 from domain.skill_labels import skill_label
-from domain.skill_synonyms import synonym_skills
-from ingestion.classify import SKILL_PATTERNS, extract_skills
+from domain.skill_synonyms import NOT_KNOWN, synonym_skills
+from ingestion.classify import SKILL_PATTERNS, extract_skills, profession_for_title
 
 
 MAX_DOCX_XML = 5 * 1024 * 1024
@@ -17,18 +17,11 @@ _OLE_MAGIC = b'\xd0\xcf\x11\xe0'  # the container of the old binary .doc
 _DOCX_BREAK = re.compile(r'</w:p>|<w:(?:br|tab|cr)\b[^<>]*>')
 _XML_TAG = re.compile(r'<[^<>]+>')
 
-ROLE_RULES: tuple[tuple[str, str], ...] = (
-    ("Data Scientist", r"\bdata\s+scientist\b"),
-    ("Data Analyst", r"\bdata\s+analyst\b"),
-    ("Data Engineer", r"\bdata\s+engineer\b"),
-    ("Business Analyst", r"\bbusiness\s+analyst\b"),
-    ("Machine Learning Engineer", r"\b(machine\s+learning|ml)\s+engineer\b"),
-    ("Software Engineer", r"\bsoftware\s+engineer\b"),
-    ("Cloud Engineer", r"\bcloud\s+engineer\b"),
-    ("Frontend Developer", r"\bfront[-\s]?end\s+developer\b"),
-    ("Backend Developer", r"\bback[-\s]?end\s+developer\b"),
-    ("Full Stack Developer", r"\bfull[-\s]?stack\s+developer\b"),
-)
+ROLE_LINES = 80  # the wanted job stands near the top, the last place of work soon after it
+_JOB_FIELD = re.compile(r'^(?:желаемая\s+)?(?:должность|позиция|position|title|desired\s+(?:position|job)|лауазым\w*)\s*:\s*', re.IGNORECASE)
+_JOB_WORD = re.compile(r'разработчик|программист|инженер|аналитик|менеджер|руководител|дизайнер|админ|специалист|тестировщик|архитектор|девопс|верстальщик'
+                       r'|\b(?:developer|engineer|analyst|scientist|manager|designer|administrator|admin|architect|tester|programmer|specialist|devops|qa)\b', re.IGNORECASE)
+_SENTENCE_END = re.compile(r'\n|(?<=[.!?;])\s|\s[•·▪]\s')
 
 
 class UnreadableResume(ValueError):
@@ -81,17 +74,22 @@ def resume_skills(text: str) -> list[str]:
     return [skill_label(skill) for skill in SKILL_PATTERNS if skill in found]
 
 
+def resume_role(lines: list[str]) -> str:
+    """The profession of the first line that reads as a job title, by the rules that sort vacancies; '' without one."""
+    for line in lines[:ROLE_LINES]:
+        title = _JOB_FIELD.sub('', line)
+        # A title is short and names a person ("Вела учёт в 1С" does not); a line with a colon or a list ("Kubernetes, Docker, CI/CD") tells of something else.
+        if ':' not in title and title.count(',') < 2 and len(title.split()) <= 7 and _JOB_WORD.search(title) and (role := profession_for_title(title)):
+            return role
+    return ''
+
+
 def parse_resume_text(text: str) -> dict:
-    normalized = re.sub(r"\s+", " ", (text or "")[:MAX_TEXT]).strip()
-
-    detected_role = ""
-    for role, pattern in ROLE_RULES:
-        if re.search(pattern, normalized, flags=re.IGNORECASE):
-            detected_role = role
-            break
-
+    text = (text or '')[:MAX_TEXT]
+    lines = [line for part in _SENTENCE_END.split(text) if (line := ' '.join(part.split()))]
     return {
-        "skills": resume_skills(normalized),
-        "role": detected_role,
-        "text_preview": normalized[:1200],
+        # "Хочу изучить Go", "опыта с Java нет": such a sentence names a skill the person does not have.
+        "skills": resume_skills(' '.join(line for line in lines if not NOT_KNOWN.search(line))),
+        "role": resume_role(lines),
+        "text_preview": ' '.join(text.split())[:1200],
     }
