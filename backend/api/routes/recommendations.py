@@ -17,6 +17,7 @@ from api.schemas.responses import (
     ProgressResponse, RecommendationResponse, RecommendationStateResponse, ResumeResponse,
 )
 from application.recommendations import RecommendationService
+from application.skill_pages import resolve_skill
 from core.errors import ServiceError
 from core.logging import format_server_timing, log_failure, log_recommend_timing
 from infrastructure import account_store, content_store, guest_sessions
@@ -91,9 +92,11 @@ def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_find
     if not payload.filters.get('price_types'):  # the plan itself offers no paid courses: a filter by language must not bring them in
         found = {skill: [course for course in items or [] if course.get('price_type') != 'paid'] for skill, items in found.items()}
     # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
-    stored = content_store.get_skill_courses(payload.skills_gaps, payload.lang) or {}
-    for skill, items in stored.items():
-        free = [course for course in items or [] if course.get('price_type') == 'free'
+    # A person asks for "Power BI" or "Docker" (`careerflow courses`), the courses are kept under "powerbi" and "docker".
+    names = {skill: resolve_skill(skill) or skill for skill in payload.skills_gaps}
+    stored = content_store.get_skill_courses([*names, *names.values()], payload.lang) or {}
+    for skill, name in names.items():
+        free = [course for course in stored.get(skill) or stored.get(name) or [] if course.get('price_type') == 'free'
                 and course_matches_filters(course, payload.filters or {})]
         if free:
             found[skill] = free
