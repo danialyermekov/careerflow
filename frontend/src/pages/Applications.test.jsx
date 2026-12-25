@@ -273,6 +273,14 @@ test('the vacancy button tracks a posting once and then links to the tracker', a
   expect(link.textContent).toBe(translations.ru.applications.button.marked)
 })
 
+test.each(['en', 'ru', 'kk'])('a job applied to in another posting is said so in %s and can still be marked', async lang => {
+  api.getApplications.mockResolvedValue({ items: [item('older', { title: job.title })], summary: summary() })
+  await render(<ApplyButton job={{ ...job, company: 'Kaspi.kz' }} place="market" />, lang)
+  const text = translations[lang].applications.button
+  expect(container.querySelector('a[href$="#applications"]').textContent).toBe(text.before)
+  expect(container.querySelector('button').textContent).toBe(text.mark)
+})
+
 test('the vacancy button asks guests to sign in and hides without a posting id', async () => {
   useAuth.mockReturnValue({ user: null })
   await render(<ApplyButton job={job} place="market" />)

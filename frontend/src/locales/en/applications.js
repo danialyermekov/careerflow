@@ -58,5 +58,5 @@ export default {
     disconnect: 'Disconnect', error: 'Could not do it. Try again.',
     manual: 'No Start button in Telegram? Send this message to the bot:', copy: 'Copy', copied: 'Copied', openBot: 'Open the bot',
   },
-  button: { mark: 'Mark as applied', marked: 'Applied ✓', signIn: 'Sign in to track', saving: 'Saving…', error: 'Not saved, retry' },
+  button: { mark: 'Mark as applied', marked: 'Applied ✓', before: 'Applied before', beforeHint: 'You applied to another posting of this job', signIn: 'Sign in to track', saving: 'Saving…', error: 'Not saved, retry' },
 }
