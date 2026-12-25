@@ -246,7 +246,7 @@ class AssistantTools:
     def find_courses(self, skill: str = '') -> dict:
         name = _skill(skill)
         courses = self.course_finder.find_courses(name, self.lang)[:MAX_COURSES] if self.course_finder else []
-        return {'skill': name, 'courses': [{key: course.get(key) for key in ('title', 'platform', 'course_url', 'rating', 'level', 'price_type')}
+        return {'skill': name, 'courses': [{key: course.get(key) for key in ('title', 'platform', 'course_url', 'rating', 'level', 'price_type', 'access', 'hours', 'language')}
                                            for course in courses]}
 
     def my_applications(self) -> dict:
