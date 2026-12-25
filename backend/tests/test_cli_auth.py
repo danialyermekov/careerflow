@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from api import auth
 from application import cli_auth
 from conftest import TEST_PROFILE
-from infrastructure import database
+from infrastructure import account_store, database
 from test_public_beta import A, B
 
 
@@ -170,7 +170,7 @@ def test_deny_and_expiry_and_account_revocation(client, web_identities):
 def test_deleting_account_cascades_cli_tokens(client, web_identities):
     a_web, _ = web_identities
     _issue_cli_token(client, a_web)
-    database.delete_application_user(A)
+    account_store.delete_application_user(A)
     with database.get_connection() as conn:
         assert conn.scalar(sa.select(sa.func.count()).select_from(cli_auth.cli_tokens)) == 0
 

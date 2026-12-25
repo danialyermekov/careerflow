@@ -27,6 +27,7 @@ beforeEach(() => {
   supabase.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } })
   supabase.auth.signInWithOAuth.mockResolvedValue({ error: null })
   api.getWeeklySummary.mockResolvedValue({ profile: false })
+  api.cliAuthRequest.mockResolvedValue({ items: [] })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -148,6 +149,15 @@ test('Account shows aria-busy skeleton while loading, renders details, time, ski
     expect(details.textContent).toContain(translations.ru.beta.telegramNotLinked)
     expect(details.textContent).toContain(translations.ru.beta.telegramConnect)
 
+    // Linked in Telegram meanwhile: the page knows when the person is back.
+    api.startTelegramLink.mockResolvedValue({ url: 'https://t.me/bot?start=x', expires_in: 900 })
+    const opened = vi.spyOn(window, 'open').mockReturnValue({ location: {}, close: vi.fn() })
+    await act(async () => [...details.querySelectorAll('button')].find(button => button.textContent === translations.ru.beta.telegramConnect).click())
+    api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(details.textContent).toContain(translations.ru.beta.telegramLinked)
+    opened.mockRestore()
+
     const delBtn = container.querySelector('.accountHistoryDelete')
     await act(async () => delBtn.click())
     expect(api.deleteRecommendationSession).not.toHaveBeenCalled()
@@ -178,6 +188,20 @@ test('Account shows Email sign-in fallback and Linked Telegram status', async ()
   }
 })
 
+test('Account without a Telegram bot does not offer it, and says when its state is unknown', async () => {
+  const mock = vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u2', email: 'person@example.com', app_metadata: {}, user_metadata: {} }, signOut: vi.fn() })
+  api.getRecommendationHistory.mockResolvedValue({ items: [] })
+  api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
+  try {
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    expect(container.querySelector('.accountDetails').textContent).not.toContain('Telegram')
+    act(() => root.unmount()); root = createRoot(container)
+    api.getTelegramLink.mockRejectedValue(new Error('offline'))
+    await act(async () => root.render(<AppProvider initialLanguage="en"><Account /></AppProvider>))
+    expect(container.querySelector('.accountDetails').textContent).toContain(translations.en.beta.telegramUnknown)
+    expect(container.querySelector('.accountDetails').textContent).not.toContain(translations.en.beta.telegramNotLinked)
+  } finally { mock.mockRestore() }
+})
 
 const signedIn = () => vi.spyOn(auth, 'useAuth').mockReturnValue({
   user: { id: 'u3', email: 'week@example.com', app_metadata: { provider: 'email' }, user_metadata: {} }, signOut: vi.fn(),

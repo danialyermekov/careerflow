@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { EmptyState, ErrorState } from '../components/DataState'
 import { SkeletonLines } from '../components/Skeleton'
 import { formatCount, formatDay } from '../components/MarketChart'
-import { skillLabel } from '../components/VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import { changeApplication, loadApplications, removeApplication, trackApplication, useApplications } from '../utils/useApplications'
 import { deleteTelegramLink, getTelegramLink, importVacancy, startTelegramLink } from '../utils/api'
 import { Login } from './Account'
 import styles from './Applications.module.css'
+import { SOURCE_NAMES, sourceSite } from '../data/marketText'
 
 const STATUSES = ['applied', 'interview', 'offer', 'rejected', 'no_response']
 const REASONS = ['', 'skills', 'experience', 'english', 'other', 'unknown']
-const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
 const day = (value, lang) => value ? formatDay(value.slice(0, 10), lang, { day: 'numeric', month: 'short' }) : ''
@@ -21,7 +21,7 @@ export default function Applications() {
   const { t, lang } = useApp()
   const { user } = useAuth()
   const text = t.applications
-  const { status, items, summary } = useApplications(user?.id)
+  const { status, items, summary } = useApplications(user?.id, { refresh: true })
   if (!user) return <Login />
   const percent = summary?.answer_rate == null ? '—' : `${Math.round(summary.answer_rate * 100)}%`
   return <main id="main" className={styles.page}>
@@ -38,14 +38,15 @@ export default function Applications() {
       <div><dt>{text.stats.interviews}</dt><dd>{formatCount(summary.reached.interview, lang)}</dd></div>
       <div><dt>{text.stats.offers}</dt><dd>{formatCount(summary.reached.offer, lang)}</dd></div>
     </dl>}
-    {summary?.rejections_compared > 0 && <MissingSkills summary={summary} text={text} />}
+    {summary?.rejections_compared > 0 && <MissingSkills summary={summary} text={text} lang={lang} />}
     {status === 'ready' && !items.length && <EmptyState message={text.empty} actionLabel={text.openMarket} actionHref="/market" />}
     {!!items.length && <section className={styles.card} aria-labelledby="applications-list">
       <h2 id="applications-list" className={styles.visuallyHidden}>{text.title}</h2>
-      <ul className={styles.list}>{items.map(item => <ApplicationRow key={item.id} item={item} text={text} lang={lang} />)}</ul>
+      <ul className={styles.list}>{items.map(item => <ApplicationRow key={item.id} item={item} userId={user.id} text={text} lang={lang} />)}</ul>
     </section>}
-    {!!items.length && <TelegramReminders text={text.telegram} />}
-    <AddForm text={text} lang={lang} />
+    <AddForm items={items} text={text} lang={lang} />
+    {/* Without applications too: the plan and saved searches send people here to connect the chat or turn it off. */}
+    <TelegramReminders text={text.telegram} />
   </main>
 }
 
@@ -121,7 +122,7 @@ function TelegramReminders({ text }) {
   </section>
 }
 
-function MissingSkills({ summary, text }) {
+function MissingSkills({ summary, text, lang }) {
   const skills = summary.missing_in_rejections
   return <section className={styles.card} aria-labelledby="applications-missing">
     <h2 id="applications-missing">{text.missingTitle}</h2>
@@ -130,7 +131,7 @@ function MissingSkills({ summary, text }) {
       : skills.length
         ? <>
           <ul className={styles.skills}>{skills.map(item => <li key={item.skill}>
-            <span>{skillLabel(item.skill)}</span><span className={styles.muted}>{text.missingCount(item.rejections)}</span>
+            <span>{skillLabel(item.skill, lang)}</span><span className={styles.muted}>{text.missingCount(item.rejections)}</span>
           </li>)}</ul>
           <p className={styles.muted}>{text.missingNote(summary.rejections_compared)}</p>
         </>
@@ -138,8 +139,61 @@ function MissingSkills({ summary, text }) {
   </section>
 }
 
-function ApplicationRow({ item, text, lang }) {
+// A note is saved when the person leaves the field, the page or the site, so it is not lost without the button.
+// `base` is the note the draft was written over: one saved elsewhere since then is shown instead of being replaced.
+function useNote(item, userId) {
   const [note, setNote] = useState(item.note || '')
+  const [status, setStatus] = useState('idle')
+  const [other, setOther] = useState(null)
+  const saved = item.note || ''
+  const base = useRef(saved)
+  const draft = useRef(null)
+  draft.current = { note, dirty: note.trim() !== base.current.trim() }
+  const sending = useRef(null)
+  useEffect(() => {
+    if (saved === base.current) return
+    if (sending.current !== null && saved.trim() === sending.current.trim()) { base.current = saved; return } // the answer to our own
+    const mine = draft.current.note.trim()
+    if (!draft.current.dirty || mine === saved.trim()) setNote(saved)
+    else { setOther(saved); setStatus('conflict') }
+    base.current = saved
+  }, [saved])
+  const waiting = useRef(false)
+  const save = (options, confirmed = false) => {
+    const { note: value } = draft.current
+    // A note changed elsewhere is replaced only by the button, once the person has seen it.
+    if (value.trim() === (sending.current ?? base.current).trim() || (other !== null && !confirmed)) return
+    // What was typed while the previous text is on its way goes after it, unless the page is closing.
+    if (sending.current !== null && !options?.keepalive) { waiting.current = true; return }
+    const was = sending.current ?? base.current
+    sending.current = value
+    setStatus('saving')
+    changeApplication(item.id, { note: value, note_was: was }, options)
+      .then(answer => { base.current = answer.note || ''; setOther(null); setStatus('saved') })
+      .catch(error => {
+        if (error?.status !== 409) { setStatus('error'); return undefined }
+        waiting.current = false // what was typed since then waits for the person, who has not seen the other note yet
+        setStatus('conflict')
+        return loadApplications(userId, { force: true })
+      })
+      .finally(() => {
+        sending.current = null
+        if (waiting.current) { waiting.current = false; leave.current() }
+      })
+  }
+  const leave = useRef(save)
+  leave.current = save
+  useEffect(() => {
+    const onHide = () => leave.current({ keepalive: true })
+    window.addEventListener('pagehide', onHide)
+    return () => { window.removeEventListener('pagehide', onHide); leave.current({ keepalive: true }) }
+  }, [])
+  const change = value => { setNote(value); setStatus(current => current === 'conflict' ? current : 'idle') }
+  return { note, change, save, status, other, dirty: draft.current.dirty }
+}
+
+function ApplicationRow({ item, userId, text, lang }) {
+  const { note, change: setNote, save: saveNote, status: noteStatus, other, dirty } = useNote(item, userId)
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
   const [descOpen, setDescOpen] = useState(false)
   const [error, setError] = useState(false)
@@ -153,7 +207,7 @@ function ApplicationRow({ item, text, lang }) {
     setBusy(true); setError(false)
     try { await removeApplication(item.id) } catch { setError(true); setBusy(false) }
   }
-  const origin = item.source ? SOURCE_NAMES[item.source] || item.source : siteOf(item.url) || text.manual
+  const origin = item.source ? sourceSite(item, SOURCE_NAMES) : siteOf(item.url) || text.manual
   const history = item.history.length > 1 ? item.history.map(event => `${text.statuses[event.status] || event.status} ${day(event.at, lang)}`).join(' → ') : ''
   const id = `application-${item.id}`
   return <li className={styles.row} aria-busy={busy || undefined}>
@@ -164,7 +218,7 @@ function ApplicationRow({ item, text, lang }) {
       <p className={styles.meta}>{[item.company, origin, item.published_at && text.published(day(item.published_at, lang)),
         text.appliedOn(day(item.created_at, lang))].filter(Boolean).join(' · ')}</p>
       {item.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
-        {item.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
+        {item.skills.map(skill => <li key={skill}>{skillLabel(skill, lang)}</li>)}</ul>}
       {history && <p className={styles.history}>{history}</p>}
       <div className={styles.rowToggleBar}>
         {item.description && <button type="button" className={styles.rowToggleBtn} aria-expanded={descOpen} onClick={() => setDescOpen(open => !open)}>
@@ -180,9 +234,17 @@ function ApplicationRow({ item, text, lang }) {
       {noteOpen && <div className={styles.noteBox}>
         <label className={styles.visuallyHidden} htmlFor={`${id}-note`}>{text.note}</label>
         <textarea id={`${id}-note`} value={note} maxLength={2000} rows={2} placeholder={text.notePlaceholder}
-          onChange={event => setNote(event.target.value)} />
-        <button type="button" className={styles.secondary} disabled={busy || note === (item.note || '')}
-          onClick={() => save({ note })}>{text.saveNote}</button>
+          onChange={event => setNote(event.target.value)} onBlur={() => saveNote()} />
+        {noteStatus === 'conflict' && other !== null && <div className={styles.error} role="alert">
+          <p>{other ? text.noteChanged : text.noteRemoved}</p>
+          {other && <p className={styles.description}>{other}</p>}
+        </div>}
+        <div className={styles.telegramRow}>
+          <button type="button" className={styles.secondary} disabled={busy || !dirty || noteStatus === 'saving'}
+            onClick={() => saveNote(undefined, true)}>{other !== null ? text.replaceNote : text.saveNote}</button>
+          <span className={noteStatus === 'error' ? styles.error : styles.muted} role="status">
+            {noteStatus === 'saved' && !dirty && text.noteSaved}{noteStatus === 'error' && text.saveError}</span>
+        </div>
       </div>}
       {error && <p className={styles.error} role="alert">{text.saveError}</p>}
     </div>
@@ -203,9 +265,14 @@ function ApplicationRow({ item, text, lang }) {
 }
 
 const BLANK = { title: '', company: '', url: '' }
-const LINK = /^https?:\/\/\S+$/
+// A link copied without its https:// is still a link; null is text that is not one.
+const linkOf = value => {
+  const url = value.trim()
+  if (/^https?:\/\/\S+$/i.test(url)) return url
+  return /^[^\s/:@]+\.[^\s/:@.]{2,}(:\d+)?([/?#]\S*)?$/.test(url) ? `https://${url}` : null
+}
 
-function AddForm({ text, lang }) {
+function AddForm({ items, text, lang }) {
   const [form, setForm] = useState(BLANK)
   // What the server read from the link; kept while the link in the form is the one it was read from.
   const [found, setFound] = useState(null)
@@ -213,8 +280,8 @@ function AddForm({ text, lang }) {
   const [status, setStatus] = useState('idle')
   const read = async event => {
     event.preventDefault()
-    const url = form.url.trim()
-    if (!LINK.test(url)) return
+    const url = linkOf(form.url)
+    if (!url) return
     setStatus('reading')
     try {
       const data = await importVacancy(url)
@@ -225,38 +292,40 @@ function AddForm({ text, lang }) {
   }
   const submit = async event => {
     event.preventDefault()
-    const title = form.title.trim(), company = form.company.trim(), url = form.url.trim()
+    const title = form.title.trim(), company = form.company.trim(), url = linkOf(form.url)
     if (!title) return
+    if (form.url.trim() && !url) { setStatus('linkError'); return }
     const details = found && found.url === url ? found : null
     setStatus('saving')
+    const known = new Set(items.map(item => item.id))
     try {
-      await trackApplication(details?.source && details.title === title
+      const added = await trackApplication(details?.source && details.title === title
         ? { source: details.source, source_id: details.source_id, ...(details.description ? { description: details.description } : {}) }
-        : { title, ...(company ? { company } : {}), ...(LINK.test(url) ? { url } : {}),
+        : { title, ...(company ? { company } : {}), ...(url ? { url } : {}),
             ...(details ? { skills: details.skills, ...(details.description ? { description: details.description } : {}),
               ...(details.published_at ? { published_at: details.published_at } : {}) } : {}) })
       setForm(BLANK); setFound(null)
-      setStatus('idle')
+      setStatus(known.has(added.id) ? 'known' : 'idle')
     } catch { setStatus('error') }
   }
-  const field = (name, type = 'text', required = false) => <label>{text.fields[name]}
-    <input type={type} value={form[name]} required={required} maxLength={name === 'url' ? 2000 : name === 'title' ? 300 : 200}
+  const field = (name, required = false) => <label>{text.fields[name]}
+    <input type="text" inputMode={name === 'url' ? 'url' : undefined} value={form[name]} required={required} maxLength={name === 'url' ? 2000 : name === 'title' ? 300 : 200}
       onChange={event => setForm(previous => ({ ...previous, [name]: event.target.value }))} />
   </label>
   return <section className={styles.card} aria-labelledby="applications-add">
     <h2 id="applications-add">{text.addTitle}</h2>
     <p className={styles.muted}>{text.addNote}</p>
     <form className={styles.importForm} onSubmit={read}>
-      {field('url', 'url')}
-      <button type="submit" className={styles.secondary} disabled={status === 'reading' || !LINK.test(form.url.trim())}>
+      {field('url')}
+      <button type="submit" className={styles.secondary} disabled={status === 'reading' || !linkOf(form.url)}>
         {status === 'reading' ? text.importing : text.importButton}
       </button>
     </form>
     {status === 'readError' && <p className={styles.error} role="alert">{text.importError}</p>}
-    {found && found.url === form.url.trim() && <div className={styles.found}>
+    {found && found.url === linkOf(form.url) && <div className={styles.found}>
       <p className={styles.muted}>{[text.importedFrom(found.site), found.published_at && text.published(day(found.published_at, lang))].filter(Boolean).join(' · ')}</p>
       {found.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
-        {found.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
+        {found.skills.map(skill => <li key={skill}>{skillLabel(skill, lang)}</li>)}</ul>}
       {found.description && <div className={styles.noteBox}>
         <button type="button" className={styles.rowToggleBtn} aria-expanded={foundDescOpen} onClick={() => setFoundDescOpen(open => !open)}>
           {text.description}
@@ -265,12 +334,14 @@ function AddForm({ text, lang }) {
       </div>}
     </div>}
     <form className={styles.form} onSubmit={submit}>
-      {field('title', 'text', true)}
+      {field('title', true)}
       {field('company')}
       <button type="submit" className={styles.primary} disabled={status === 'saving' || !form.title.trim()}>
         {status === 'saving' ? text.adding : text.add}
       </button>
     </form>
     {status === 'error' && <p className={styles.error} role="alert">{text.saveError}</p>}
+    {status === 'linkError' && <p className={styles.error} role="alert">{text.linkError}</p>}
+    {status === 'known' && <p className={styles.muted} role="status">{text.alreadyTracked}</p>}
   </section>
 }

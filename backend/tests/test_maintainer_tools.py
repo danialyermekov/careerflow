@@ -2,7 +2,7 @@ import sqlite3
 import pytest
 from archive_sqlite import archive
 from feedback_export import export_feedback
-from infrastructure import database
+from infrastructure import community_store
 
 def test_legacy_backup_retains_demo_without_import_or_overwrite(tmp_path):
     source, target = tmp_path / 'old.sqlite3', tmp_path / 'backup.sqlite3'
@@ -17,8 +17,8 @@ def test_legacy_backup_retains_demo_without_import_or_overwrite(tmp_path):
         archive(source, target)
 
 def test_feedback_export_is_local_exclusive_and_formula_safe(isolated_db, tmp_path):
-    database.save_feedback({'type': 'review', 'rating': 5, 'message': '=1+1', 'session_id': None})
-    database.save_feedback({'type': 'review', 'rating': 4, 'message': '  =2+2', 'session_id': None})
+    community_store.save_feedback({'type': 'review', 'rating': 5, 'message': '=1+1', 'session_id': None})
+    community_store.save_feedback({'type': 'review', 'rating': 4, 'message': '  =2+2', 'session_id': None})
     target = tmp_path / 'feedback.csv'
     export_feedback(target)
     assert "'=1+1" in target.read_text(encoding='utf-8')

@@ -345,7 +345,7 @@ export function useAdvisorChat({ sessionId, greeting, careerContext }) {
 }
 
 export default function AdvisorChat({ chat, greeting, copiedMsg, setCopiedMsg, onAction, profLabel }) {
-  const { t, lang, llmProvider } = useApp()
+  const { t, lang, llmProvider, link } = useApp()
   const {
     messages, input, setInput, loading: chatLoading, deepMode, setDeepMode, sendMessage, messagesEndRef, textareaRef,
     listening, voiceNotice, voiceSupported, voiceAvailable, startVoiceInput, stopVoiceInput, speakLastAnswer,
@@ -449,6 +449,6 @@ export default function AdvisorChat({ chat, greeting, copiedMsg, setCopiedMsg, o
         status={(voiceNotice || !voiceSupported) && <div className={styles.chatScope}>{voiceNotice || t.llm.voiceGemini}</div>}
         textareaProps={{ className: styles.chatInputField, value: input, disabled: !llmProvider,
           'aria-label': t.results.chatPlaceholder, placeholder: t.results.chatPlaceholder, onChange: e => setInput(e.target.value) }}
-        privacy={<p className={styles.advisorPrivacy}>{t.review.advisorByokPrivacy} <a href="/privacy">{t.experience.privacyLink}</a></p>} />
+        privacy={<p className={styles.advisorPrivacy}>{t.review.advisorByokPrivacy} <a href={link('/privacy')}>{t.experience.privacyLink}</a></p>} />
   </>
 }

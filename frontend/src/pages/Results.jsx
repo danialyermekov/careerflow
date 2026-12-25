@@ -25,7 +25,9 @@ import { CourseCard, CourseFilters, CourseModal, ExtraCourses } from './results/
 import { planDocument } from './results/planDocument'
 import VacancyMatches from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
+import { PREREQUISITES } from '../data/prerequisites'
 import { professionPath } from '../data/professionPages'
+import { countryParam } from '../data/marketText'
 import { portfolioProject } from '../data/portfolioProjects'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
 import { formatDay } from '../components/MarketChart'
@@ -67,28 +69,7 @@ const getProfessionSkillCoverage = (results, profession) => {
   const all = flattenRoadmapSkills(full)
   const missing = new Set(flattenRoadmapSkills(gap).map(({ cat, skill }) => `${cat}::${normalizeSkillKey(skill)}`))
   const isMissing = ({ cat, skill }) => missing.has(`${cat}::${normalizeSkillKey(skill)}`)
-  return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing) }
-}
-
-const DEPENDENCY_RULES = {
-  fastapi: ['python'],
-  django: ['python'],
-  flask: ['python'],
-  pandas: ['python'],
-  numpy: ['python'],
-  pytorch: ['python'],
-  tensorflow: ['python'],
-  scikit_learn: ['python'],
-  spark: ['python', 'sql'],
-  airflow: ['python'],
-  dbt: ['sql'],
-  tableau: ['sql'],
-  power_bi: ['sql'],
-  react: ['javascript'],
-  next_js: ['javascript', 'react'],
-  node_js: ['javascript'],
-  kubernetes: ['docker'],
-  terraform: ['cloud_computing'],
+  return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing), instead: summary?.instead }
 }
 
 const navIcon = path => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
@@ -100,10 +81,11 @@ const NAV_ICONS = {
 }
 
 /* ─── Progress Ring ──────────────────────────────────────────── */
-function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
-  const profileSkills = new Set((formSkills || []).map(normalizeSkillKey))
+function SkillDependencyTree({ roadmap, doneSkills, formSkills, knownSkills, t, lang }) {
+  // The names a person typed and those the server read in them: "React" is react.js, and JavaScript comes with it.
+  const profileSkills = new Set([...(formSkills || []), ...(knownSkills || [])].map(normalizeSkillKey))
   const learned = new Set([
-    ...(formSkills || []).map(normalizeSkillKey),
+    ...profileSkills,
     ...Array.from(doneSkills || []).map(key => normalizeSkillKey(key.split('::')[1] || key)),
   ])
   const items = flattenRoadmapSkills(Object.fromEntries(
@@ -111,7 +93,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
   ))
   const enriched = items.map(item => {
     const key = normalizeSkillKey(item.skill)
-    const prerequisites = DEPENDENCY_RULES[key] || []
+    const prerequisites = PREREQUISITES[item.skill] || []
     const isDone = learned.has(key)
     const ready = prerequisites.every(dep => learned.has(normalizeSkillKey(dep)))
     return { ...item, key, prerequisites, isDone, ready }
@@ -122,13 +104,13 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
     <section className={styles.dependencyPanel} aria-label={t.results.dependencyTree}>
       <header className={styles.dependencyHead}>
         <h3>{t.results.dependencyTree}</h3>
-        <p className={styles.methodNote}>{t.review.dependencyShort} {t.review.dependencyNote}</p>
+        <p className={styles.methodNote}>{t.review.dependencyNote}</p>
       </header>
       <div className={styles.dependencyTree}>
         {enriched.map(item => (
           <div key={`${item.cat}-${item.skill}`} data-skill={item.skill} className={`${styles.dependencyNode} ${item.isDone ? styles.dependencyDone : item.ready ? styles.dependencyReady : styles.dependencyLocked}`}>
             <div className={styles.dependencyNodeTop}>
-              <h3>{cap(item.skill)}</h3>
+              <h3>{cap(item.skill, lang)}</h3>
               <strong>{item.isDone ? profileSkills.has(item.key) ? t.review.fromProfile : t.review.selfMarked : item.ready ? t.results.ready : t.results.locked}</strong>
             </div>
             <div className={styles.dependencyPrereq}>
@@ -136,7 +118,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t }) {
               <div>
                 {item.prerequisites.length
                   ? item.prerequisites.map(dep => (
-                    <i key={dep} className={learned.has(normalizeSkillKey(dep)) ? styles.prereqDone : ''}>{cap(dep.replace(/_/g, ' '))} — {profileSkills.has(normalizeSkillKey(dep)) ? t.review.fromProfile : learned.has(normalizeSkillKey(dep)) ? t.review.selfMarked : t.review.prerequisiteMissing}</i>
+                    <i key={dep} className={learned.has(normalizeSkillKey(dep)) ? styles.prereqDone : ''}>{cap(dep, lang)} — {profileSkills.has(normalizeSkillKey(dep)) ? t.review.fromProfile : learned.has(normalizeSkillKey(dep)) ? t.review.selfMarked : t.review.prerequisiteMissing}</i>
                   ))
                   : <span>{t.review.noPrerequisites}</span>}
               </div>
@@ -202,17 +184,37 @@ function ScoringFormulaHeader({ results, profession, t }) {
 }
 
 /* ─── Main Component ─────────────────────────────────────────── */
+const TABS = ['best', 'all', 'roadmap', 'history']
+const tabInHistory = () => TABS.includes(window.history.state?.resultsTab) ? window.history.state.resultsTab : 'best'
+
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
-  const { t, lang, llmProvider } = useApp()
+  const { t, lang, llmProvider, link } = useApp()
+  const formatSkill = skill => cap(skill, lang)
   const { user } = useAuth()
-  const [stateLoaded, setStateLoaded] = useState(false)
-  const [persistenceError, setPersistenceError] = useState(false)
+  const [results,      setResults]      = useState(initialResults)
+  // Whose state is loaded: on opening another result the one on the screen must not be sent as its own, not even once.
+  const [stateOf, setStateOf] = useState(null)
+  const stateLoaded = stateOf !== null && stateOf.id === results.session_id
+  const [persistenceError, setPersistenceError] = useState('') // '', or what failed: 'load' the progress, 'save' it, 'open' another result
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const loadedFor = useRef(null)
+  const unsent = useRef({}) // changes of the plan and the course filters the server does not have yet
   // What the server has, as JSON: opening a result must not write it back.
   const savedProgress = useRef(null)
   const savedFilters = useRef(null)
 
-  const [results,      setResults]      = useState(initialResults)
-  const [tab,          setTab]          = useState('best')
+  // Each section is a step of the browser's history: Back from the plan returns to the overview, a refresh stays on it.
+  const [tab, showTab] = useState(tabInHistory)
+  const setTab = useCallback((key, { replace = false } = {}) => {
+    showTab(key)
+    if (tabInHistory() === key) return
+    window.history[replace ? 'replaceState' : 'pushState']({ ...window.history.state, resultsTab: key }, '')
+  }, [])
+  useEffect(() => {
+    const sync = () => showTab(tabInHistory())
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
   useEffect(() => {
     const titles = { best: t.results.title, all: t.results.allScores, roadmap: t.results.roadmap, history: t.review.historyTab }
     updatePageMetadata('results', t, lang, titles[tab])
@@ -248,6 +250,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const resultHeading = useRef(null)
   useEffect(() => { resultHeading.current?.focus({ preventScroll: true }) }, [results.session_id])
   useEffect(() => {
+    if (results?._isDemo || isDemoSession(results?.session_id)) return // the example's skills are not the visitor's
     if (Array.isArray(results?._formData?.skills) && results._formData.skills.length) {
       rememberProfileSkills(results._formData.skills)
     }
@@ -321,9 +324,16 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const unknownSkills = results.unrecognized_skills || []
   const profileSkills = results._formData?.skills
   const noSkills = Array.isArray(profileSkills) && unknownSkills.length >= profileSkills.length
-  const profileNotice = unknownSkills.length ? t.review[noSkills ? 'unrecognizedAll' : 'unrecognized'](unknownSkills.join(', '))
-    : noSkills ? t.review.incompleteProfile : ''
-  const initialChat = noSkills ? t.results.initialChatDemand : t.results.initialChat
+  // Known skills that no profession on the market asks for: the first place is again only about demand.
+  const fits = Object.values(results.skill_scores || {})
+  const noFit = !noSkills && fits.length > 0 && fits.every(score => !score)
+  const byDemand = noSkills || noFit
+  const profileNotice = [unknownSkills.length ? t.review[noSkills ? 'unrecognizedAll' : 'unrecognized'](unknownSkills.map(name => {
+    const meant = results.skill_suggestions?.[name]
+    return meant ? t.review.perhaps(name, cap(meant, lang)) : name
+  }).join(', '))
+    : noSkills ? t.review.incompleteProfile : '', noFit ? t.review.noFit : ''].filter(Boolean).join(' ')
+  const initialChat = byDemand ? t.results.initialChatDemand : t.results.initialChat
   const resultStorageKey = `career-result:${results.session_id || top_profession || 'local'}`
   const profLabel = name => t.professions?.[name] || name
   const catLabel = cat => t.categories?.[cat] || cat.replace(/_/g, ' ')
@@ -452,18 +462,52 @@ export default function Results({ results: initialResults, formData, onBack, onR
     return next
   })
 }
+  const shownResult = useRef(null)
+  shownResult.current = results.session_id
+  const queueChange = (kind, value, body) => { unsent.current[`${kind} ${results.session_id}`] = { kind, id: results.session_id, value, body } }
+  const dropChange = kind => {
+    const key = `${kind} ${results.session_id}`
+    if (!unsent.current[key]?.sending) delete unsent.current[key]
+  }
+  const sendChanges = options => Object.entries(unsent.current).forEach(([key, change]) => {
+    if (change.sending) return
+    change.sending = true
+    const [save, saved] = change.kind === 'filters' ? [saveCourseFilterPreferences, savedFilters] : [saveRoadmapProgress, savedProgress]
+    if (change.id === shownResult.current) saved.current = change.body
+    save(change.id, change.value, ...options ? [options] : []).then(() => {
+      if (unsent.current[key] === change) delete unsent.current[key]
+      if (!Object.keys(unsent.current).length) setPersistenceError(current => current === 'save' ? '' : current)
+    }).catch(() => {
+      change.sending = false
+      if (change.id === shownResult.current && unsent.current[key] === change) saved.current = 'unsaved'
+      setPersistenceError('save')
+    })
+  })
+  const sendNow = useRef(sendChanges)
+  sendNow.current = sendChanges
+  // Marks made just before leaving, or while there was no connection, are sent too.
+  useEffect(() => {
+    const onHide = () => sendNow.current({ keepalive: true })
+    const onOnline = () => sendNow.current()
+    window.addEventListener('pagehide', onHide)
+    window.addEventListener('online', onOnline)
+    return () => { window.removeEventListener('pagehide', onHide); window.removeEventListener('online', onOnline); onHide() }
+  }, [results.session_id])
   useEffect(() => {
     const keys = Object.keys(roadmapAdapted)
     setCategoryOrder(keys)
     setSkillOrders(Object.fromEntries(keys.map(cat => [cat, roadmapAdapted[cat].map(item => item.skill)])))
-    setDoneSkills(new Set())
+    // Loading again after a failure keeps what was marked in the meantime.
+    const madeHere = loadedFor.current === results.session_id ? doneSkills : new Set()
+    loadedFor.current = results.session_id
+    if (!madeHere.size) setDoneSkills(new Set())
     setPriority([])
     setWeeklyHours(null)
     setRemindWeekly(false)
     setCourseFilters(COURSE_FILTER_DEFAULTS)
     let cancelled = false
-    setStateLoaded(false)
-    setPersistenceError(false)
+    setStateOf(null)
+    setPersistenceError('')
     if (results.session_id) {
       getRecommendationState(results.session_id)
         .then(state => {
@@ -473,7 +517,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           const hasServerProgress = (Array.isArray(serverProgress.doneSkills) && serverProgress.doneSkills.length > 0)
             || Boolean(serverProgress.selectedProfession)
           const progress = hasServerProgress ? serverProgress : (guestFallback || serverProgress)
-          if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set(progress.doneSkills))
+          if (Array.isArray(progress.doneSkills)) setDoneSkills(new Set([...progress.doneSkills, ...madeHere]))
           if (Array.isArray(progress.priority)) setPriority(progress.priority)
           if (Number.isInteger(progress.weeklyHours)) setWeeklyHours(progress.weeklyHours)
           if (progress.remindWeekly) setRemindWeekly(true)
@@ -484,16 +528,16 @@ export default function Results({ results: initialResults, formData, onBack, onR
             setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
           }
           // Nothing to send until something differs from what was loaded; progress kept by this tab is not on the server yet.
-          savedProgress.current = progress === serverProgress ? { profession: progress.selectedProfession } : 'unsaved'
+          savedProgress.current = progress === serverProgress && !madeHere.size ? { profession: progress.selectedProfession } : 'unsaved'
           savedFilters.current = null
-          setStateLoaded(true)
+          setStateOf({ id: results.session_id })
         })
-        .catch(() => { if (!cancelled) setPersistenceError(true) })
+        .catch(() => { if (!cancelled) setPersistenceError('load') })
     } else {
-      setStateLoaded(true)
+      setStateOf({ id: results.session_id })
     }
     return () => { cancelled = true }
-  }, [resultStorageKey])
+  }, [resultStorageKey, loadAttempt])
 
   useEffect(() => {
     if (!results.session_id || !stateLoaded) return
@@ -515,11 +559,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (typeof loaded === 'object') {
       savedProgress.current = !loaded?.profession || loaded.profession === activeProfName ? body : 'unsaved'
     }
-    if (savedProgress.current === body) return
-    const timer = setTimeout(() => {
-      savedProgress.current = body
-      saveRoadmapProgress(results.session_id, payload).catch(() => { savedProgress.current = 'unsaved'; setPersistenceError(true) })
-    }, 350)
+    if (savedProgress.current === body) { dropChange('progress'); return }
+    queueChange('progress', payload, body)
+    const timer = setTimeout(() => sendNow.current(), 350)
     return () => clearTimeout(timer)
   }, [doneSkills, categoryOrder, skillOrders, activeProfName, results.session_id, stateLoaded, priority, weeklyHours, remindWeekly])
 
@@ -527,11 +569,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (!results.session_id || !stateLoaded) return
     const body = JSON.stringify(courseFilters)
     if (savedFilters.current === null) savedFilters.current = body
-    if (savedFilters.current === body) return
-    const timer = setTimeout(() => {
-      savedFilters.current = body
-      saveCourseFilterPreferences(results.session_id, courseFilters).catch(() => { savedFilters.current = 'unsaved'; setPersistenceError(true) })
-    }, 350)
+    if (savedFilters.current === body) { dropChange('filters'); return }
+    queueChange('filters', courseFilters, body)
+    const timer = setTimeout(() => sendNow.current(), 350)
     return () => clearTimeout(timer)
   }, [courseFilters, results.session_id, stateLoaded])
 
@@ -606,7 +646,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     } else if (action.action === 'add_skills') {
       const current = Array.isArray(profile.skills) ? profile.skills : []
       const known = new Set(current.map(skillKey))
-      const added = (action.skills || []).filter(skill => !known.has(skillKey(skill))).map(cap)
+      const added = (action.skills || []).filter(skill => !known.has(skillKey(skill))).map(skill => cap(skill))
       if (!added.length || !(onRecalculate || onEditProfile)) return false
       // The button says "add and redo the analysis", so it runs the analysis; without that handler the form opens.
       const next = { ...profile, skills: [...current, ...added] }
@@ -629,7 +669,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     Object.entries(roadmapAdapted).forEach(([cat, skills]) => {
       lines.push(catLabel(cat).toUpperCase())
       skills.forEach(s => {
-        lines.push(`  - ${cap(s.skill)}`)
+        lines.push(`  - ${formatSkill(s.skill)}`)
         s.courses.forEach(c => {
           const url = getCourseProviderUrl(c)
           lines.push(`    ${c.title} (${c.platform})${url ? `: ${url}` : ''}`)
@@ -720,7 +760,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
       .finally(() => { if (!cancelled) setFilterLoading(false) })
 
     return () => { cancelled = true }
-  /* eslint-disable-next-line */
   }, [courseFilters, lang, gapSkillsList, rawRoadmap])
 
   const handleShare = () => {
@@ -772,7 +811,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     try {
       state = await getRecommendationState(sessionId)
     } catch {
-      setPersistenceError(true)
+      setPersistenceError('open')
       return
     }
     if (opening.current !== sessionId) return
@@ -830,6 +869,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
       : null)
   const missingSkills = gapData ? flattenRoadmapSkills(gapData) : null
   const profile = results._formData || formData || {}
+  const country = profile.country === 'RU' ? 'RU' : 'KZ' // results saved before the choice are Kazakhstan's
   const profileSkillsKey = JSON.stringify(profile.skills || [])
   const doneSkillsKey = JSON.stringify(Array.from(doneSkills).sort())
 
@@ -844,30 +884,34 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const controller = new AbortController()
     setProgressImpact(prev => ({ loading: true, data: prev.data?.profession === activeProfName ? prev.data : null }))
     const timer = setTimeout(() => {
-      Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { signal: controller.signal }))
+      Promise.resolve(getProgressImpact(activeProfName, profile.skills || [], Array.from(doneSkills), { ...countryParam(country), signal: controller.signal }))
         .then(data => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: data || null }) })
         .catch(() => { if (!controller.signal.aborted) setProgressImpact({ loading: false, data: null }) })
     }, 400)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [activeProfName, profileSkillsKey, doneSkillsKey, tab])
+  }, [activeProfName, profileSkillsKey, doneSkillsKey, tab, country])
 
-  const matches = useVacancyMatches(activeProfName, profile.skills || [])
+  const matches = useVacancyMatches(activeProfName, profile.skills || [], country)
+  const learnedSkills = useMemo(() => {
+    const known = new Set((profile.skills || []).map(skillKey))
+    return [...new Set(Array.from(doneSkills).map(key => key.split('::')[1] || key))].filter(skill => !known.has(skillKey(skill))).sort()
+  }, [profileSkillsKey, doneSkillsKey])
   // The plan as one ordered path, for the plan and the overview's next step.
   const [learningPath, setLearningPath] = useState({ loading: false, data: null, error: false })
   useEffect(() => {
     if (!activeProfName || (tab !== 'best' && tab !== 'roadmap')) return undefined
-    if (learningPath.data?.profession === activeProfName && learningPath.key === `${profileSkillsKey}${lang}`) return undefined
+    if (learningPath.data?.profession === activeProfName && learningPath.key === `${profileSkillsKey}${lang}${country}`) return undefined
     const controller = new AbortController()
     setLearningPath(prev => ({ ...prev, loading: true, error: false }))
-    Promise.resolve(getLearningPath(activeProfName, profile.skills || [], lang, { signal: controller.signal }))
-      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: `${profileSkillsKey}${lang}` }) })
+    Promise.resolve(getLearningPath(activeProfName, profile.skills || [], lang, { ...countryParam(country), signal: controller.signal }))
+      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: `${profileSkillsKey}${lang}${country}` }) })
       .catch(() => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: null, error: true }) })
     return () => controller.abort()
-  }, [activeProfName, profileSkillsKey, lang, tab])
+  }, [activeProfName, profileSkillsKey, lang, tab, country])
   const planNextEntry = orderSteps(orderedRoadmapEntries, learningPath.data?.profession === activeProfName ? learningPath.data.steps : null, priority)
     .find(entry => !doneSkills.has(`${entry.cat}::${entry.item.skill}`))
   const planNext = planNextEntry ? {
-    skill: cap(planNextEntry.item.skill),
+    skill: formatSkill(planNextEntry.item.skill),
     meta: stepMeta(planNextEntry.step, null, t),
     course: prioritizeCourses(filterCourses(planNextEntry.item.courses || [], COURSE_FILTER_DEFAULTS))[0] || null,
   } : null
@@ -875,14 +919,17 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setTab('best')
     setTimeout(() => document.getElementById('vacancy-matches-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
-  const market = useMarket(activeProfName)
+  const market = useMarket(activeProfName, 30, { country })
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
-  // A result from the same day says nothing about progress; compare with one at least a day old.
+  // A result from the same day, or of another market, says nothing about progress; compare with one made at least a day
+  // before this one, so an old result opened again is not compared with a later one.
+  const madeAt = new Date(history.find(item => item.results?.session_id === results.session_id)?.createdAt || Date.now()).getTime()
   const previousItem = useMemo(() => (user && history.find(item => item.results?.session_id
     && item.results.session_id !== results.session_id
-    && Date.now() - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id])
+    && (item.results._formData?.country === 'RU' ? 'RU' : 'KZ') === country
+    && madeAt - new Date(item.createdAt).getTime() >= 24 * 60 * 60 * 1000)) || null, [user, history, results.session_id, country, Math.floor(madeAt / 60000)])
   const previousId = previousItem?.results.session_id
   const [previousResult, setPreviousResult] = useState(null)
   useEffect(() => {
@@ -908,7 +955,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
     }
   }, [previousItem, previousResult, previousId, activeProfName, activeProf, matches?.data?.total, market?.data?.snapshot?.open])
 
-  const resultsHomeLink = <a href="/" onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
+  const resultsHomeLink = <a href={link('/')} onClick={event => { if (onBack) { event.preventDefault(); onBack() } }}>{t.shell.results}</a>
   const backToOverview = <button type="button" onClick={() => setTab('best')}>{t.shell.results}</button>
   const shellCrumbs = tab === 'roadmap'
     ? [backToOverview, <button type="button" onClick={() => setTab('best')}>{profLabel(activeProfName)}</button>, t.shell.nav.roadmap]
@@ -923,9 +970,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <AppShell onHome={onBack}
         nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
         links={[...(user ? [{ href: '/#applications', label: t.applications.nav }] : []),
-          { href: '/market', label: t.shell.nav.market },
-          { href: `/market?profession=${encodeURIComponent(activeProfName)}`, label: t.shell.marketFor(profLabel(activeProfName)) },
-          { href: '/juniors', label: t.shell.juniorsPage.nav },
+          { href: country === 'RU' ? '/market?country=ru' : '/market', label: t.shell.nav.market },
+          { href: `/market?profession=${encodeURIComponent(activeProfName)}${country === 'RU' ? '&country=ru' : ''}`, label: t.shell.marketFor(profLabel(activeProfName)) },
+          { href: country === 'RU' ? '/juniors?country=ru' : '/juniors', label: t.shell.juniorsPage.nav },
           { href: '/learn', label: t.shell.practiceSql },
           { href: '/learn/python', label: t.shell.practicePython }]}
         crumbs={shellCrumbs}
@@ -975,7 +1022,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           </div>
         </>}
         profile={<>
-          <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}</p>
+          <p className={styles.profileCount}>{t.shell.skillsCount((profile.skills || []).length)}{country === 'RU' && ` · ${t.shell.marketPage.countries.RU}`}</p>
           <button type="button" className={styles.profileEdit} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{t.shell.editSkills}</button>
         </>}>
       <div className={styles.main}>
@@ -985,7 +1032,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
               <a className={styles.guestSignIn} href="#login" onClick={() => rememberReturn()}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
-            {persistenceError && <p role="alert">{t.beta.saveError}</p>}
+            {persistenceError && <p role="alert">{{ load: t.beta.progressLoadError, save: t.beta.saveError, open: t.review.resultWaitingTitle }[persistenceError]}{' '}
+              {persistenceError === 'load' && <button type="button" className={styles.noticeButton} onClick={() => setLoadAttempt(n => n + 1)}>{t.product.retry}</button>}
+              {persistenceError === 'save' && <button type="button" className={styles.noticeButton} onClick={() => sendChanges()}>{t.beta.saveNow}</button>}</p>}
           </div> : <span hidden />}
         <div className={tab === 'history' ? styles.historyFeedbackLayout : undefined}>
         <div className={styles.tabContent} id="results-panel" role="tabpanel" aria-labelledby={`results-tab-${tab}`} key={tab === 'all' ? 'all' : `${tab}${activeProfName}${cardKey}`}>
@@ -995,20 +1044,20 @@ export default function Results({ results: initialResults, formData, onBack, onR
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
-              isTop={activeProf.name === top_profession} byDemand={noSkills} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
+              isTop={activeProf.name === top_profession} byDemand={byDemand} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
-              matches={matches} market={market} missingSkills={missingSkills} formatSkill={cap}
+              country={country} matches={matches} market={market} missingSkills={missingSkills} formatSkill={formatSkill}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
-              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
+              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} matches={matches} />}
+              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 
           {/* ─ ALL PROFESSIONS ─ */}
           {tab === 'all' && (
-            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={noSkills ? null : top_profession} formatSkill={cap}
+            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={byDemand ? null : top_profession} formatSkill={formatSkill}
               marketTrackCount={Object.keys(results.demand_scores || {}).length}
               profLabel={profLabel} t={t} sortOptions={SORT_OPTIONS} sortBy={sortBy} onSort={setSortBy}
               onSelect={setSelectedProf} onOpenDetails={() => { detailFocusRequested.current = true; setTab('best') }}
@@ -1023,9 +1072,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
               impact={progressImpact} onShowVacancies={showVacancies} priority={priority} lang={lang}
               weeklyHours={weeklyHours} onWeeklyHours={setWeeklyHours} project={portfolioProject(activeProfName, lang)}
               remind={user && !isDemo && results.session_id ? { on: remindWeekly, set: setRemindWeekly } : null}
-              t={t} formatSkill={cap} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
+              t={t} formatSkill={formatSkill} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
               fallbackNotice={activeProfName !== top_profession && !results.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses && rawRoadmap ? t.review.roadmapFallback(profLabel(top_profession)) : null}
-              dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} />}
+              dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} knownSkills={activeProf?.skillCoverage?.known.map(item => item.skill)} t={t} lang={lang} />}
               filters={<CourseFilters filters={courseFilters} options={courseFilterOptions} onChange={setCourseFilters} onReset={resetCourseFilters} loading={filterLoading} t={t} />}
               renderCourses={(item, cat) => {
                 const visibleCourses = prioritizeCourses(filterCourses(item.courses || [], courseFilters))
@@ -1058,11 +1107,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
         provider={advisorMode === 'preview' ? 'Google Gemini' : LLM_PROVIDERS.find(provider => provider.id === llmProvider)?.name || t.experience.byok}
         context={<><strong>{profLabel(activeProfName)}</strong><span>{t.review.scoreTitle}: {activeProf?.final_score != null ? formatMatchScore(activeProf.final_score, lang) : '—'}</span></>}
         width={chatSize.width} widthLabel={t.review.advisorWidth} onResize={startChatResize} onWidthChange={width => setChatSize(size => ({ ...size, width }))}>
-        <div className="advisorModes" aria-label={t.results.chatTitle}>
+        <div role="group" className="advisorModes" aria-label={t.results.chatTitle}>
           <button type="button" data-mode="preview" aria-pressed={advisorMode === 'preview'} onClick={() => setAdvisorMode('preview')}>{t.experience.modeFree}</button>
           <button type="button" data-mode="byok" aria-pressed={advisorMode === 'byok'} onClick={() => setAdvisorMode('byok')}>{t.experience.modeKey}</button>
         </div>
-        <div className={styles.advisorPreview} hidden={advisorMode !== 'preview'}><FreePreview key={results.session_id} sessionId={results.session_id} careerContext={advisorCareerContext} onByok={() => setAdvisorMode('byok')} onAction={runAssistantAction} profLabel={profLabel} formatSkill={cap} /></div>
+        <div className={styles.advisorPreview} hidden={advisorMode !== 'preview'}><FreePreview key={results.session_id} sessionId={results.session_id} careerContext={advisorCareerContext} onByok={() => setAdvisorMode('byok')} onAction={runAssistantAction} profLabel={profLabel} formatSkill={formatSkill} /></div>
         <div className={styles.advisorByok} hidden={advisorMode !== 'byok'}>
         <LLMSettings />
         {llmProvider && <AdvisorChat chat={chat} greeting={greeting} copiedMsg={copiedMsg} setCopiedMsg={setCopiedMsg} onAction={runAssistantAction} profLabel={profLabel} />}

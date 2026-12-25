@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { getTranslations, initialLanguage as firstLanguage, LANGS, loadTranslations } from '../locales/load'
+import { pageLink } from '../data/seoLocalized'
 import { getLLMSettings, LLM_SETTINGS_EVENT } from '../utils/llmSettings'
 
 const AppContext = createContext()
@@ -59,9 +60,11 @@ export function AppProvider({ children, initialLanguage }) {
   const toggleLang = () => setLanguage(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length])
 
   const t = getTranslations(lang)
+  // Links between pages keep the language in the address; without it the English page is shown until the app starts.
+  const link = route => pageLink(route, lang)
 
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, lang, toggleLang, setLanguage, t, llmProvider }}>
+    <AppContext.Provider value={{ theme, toggleTheme, lang, toggleLang, setLanguage, t, link, llmProvider }}>
       {children}
     </AppContext.Provider>
   )

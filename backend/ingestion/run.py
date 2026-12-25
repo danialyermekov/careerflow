@@ -16,28 +16,32 @@ import argparse
 import os
 import sys
 from collections import Counter
+from collections.abc import Collection
 from datetime import datetime, timezone
 
 import httpx
 
 from domain.postings import MARKETS
-from ingestion.classify import is_it_role
+from ingestion.classify import RULES_SINCE, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
-from ingestion.store import merge_duplicates, partial_column, purge, purge_unseen, stored_skills, upsert
+from ingestion.store import (
+    carry_over, merge_duplicates, partial_column, purge, purge_unseen, read_in_full, stored_before, stored_skills, upsert,
+)
 
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
 SUPPORTED = ('KZ', 'RU')
 KZ_ONLY = {'himalayas', 'remoteok'}  # remote boards read for Kazakhstan's candidates only
 UNREADABLE_SHARE = 0.05  # more postings than this that cannot be read mean the source changed its format
+UNMATCHED_TITLES = 60  # shown in the log for each hh role
 HH_NEW_LIMIT = 6000  # postings read in full per run; the rest wait for the next runs (see hh.fetch)
 USER_AGENT = 'CareerFlow vacancy collector (+https://careerflow.live)'
 
 
 def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = None,
             hh_stored: dict | None = None, hh_unmatched: Counter | None = None, countries: tuple[str, ...] = COUNTRIES,
-            hh_new_limit: int | None = None, hh_deferred: Counter | None = None, hh_partial: bool = False
-            ) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
+            hh_new_limit: int | None = None, hh_deferred: Counter | None = None, hh_partial: bool = False,
+            hh_reread: Collection[str] = ()) -> tuple[list[Vacancy], dict[str, Counter], list[str]]:
     """Vacancies of every source in `sources`. hh is read only with `hh_api`; then freehire's copies of hh
     postings are skipped, since hh's own are more complete."""
     jobs: list[Vacancy] = []
@@ -47,7 +51,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
     with_hh = 'hh' in sources and hh_api is not None
     if with_hh and hh_api is not None:
         api = hh_api
-        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred, hh_partial)))
+        feeds.append((hh, hh.parse, lambda: hh.fetch(api, hh_stored, hh_unmatched, countries, hh_new_limit, hh_deferred, hh_partial, hh_reread)))
     if 'himalayas' in sources and 'KZ' in countries:
         feeds.append((himalayas, himalayas.parse, lambda: himalayas.fetch(client, 'KZ')))
     if 'freehire' in sources:
@@ -58,6 +62,7 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
         feeds.append((remoteok, remoteok.parse, lambda: remoteok.fetch(client)))
     for module, parse, fetch in feeds:
         counter = stats.setdefault(module.NAME, Counter())
+        before = counter['fetched']
         try:
             for raw in fetch():
                 counter['fetched'] += 1
@@ -72,6 +77,8 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
                 if item:
                     counter[item.profession] += 1
                     jobs.append(item)
+            if counter['fetched'] == before:  # no source is ever empty: it has changed or blocks the collector
+                failures.append(f'{module.NAME}: no postings at all')
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
             # A stub page instead of JSON, or an answer of another shape, is that source's failure and nobody else's.
             failures.append(f'{module.NAME}: {type(error).__name__}: {error}')
@@ -107,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         if 'hh' in sources and hh_api is None:
             print('hh: skipped, HH_ACCESS_TOKEN or HH_CONTACT_EMAIL is not set')
         stored = {}
+        reread: set[str] = set()
         partial = True  # postings beyond the read-in-full limit are still counted (needs 0019_skills_partial)
         if not args.dry_run:
             from infrastructure.database import get_connection
@@ -114,9 +122,12 @@ def main(argv: list[str] | None = None) -> int:
                 partial = partial_column(connection)
                 if hh_api:
                     stored = stored_skills(connection, hh.NAME)
+                    reread = stored_before(connection, hh.NAME, RULES_SINCE)
+        if reread:
+            print(f'hh: {len(reread)} stored postings to read again: the rules changed on {RULES_SINCE}')
         unmatched: Counter = Counter()
         jobs, stats, failures = collect(client, sources, hh_api, stored, unmatched, countries,
-                                        args.hh_new_limit or None, deferred, partial)
+                                        args.hh_new_limit or None, deferred, partial, reread)
     # Closed postings are deleted only after a full read of hh; one that could not be read would look closed.
     hh_complete = (hh_api is not None and not any(failure.startswith(f'{hh.NAME}:') for failure in failures)
                    and not stats.get(hh.NAME, Counter())['unreadable'])
@@ -137,8 +148,9 @@ def main(argv: list[str] | None = None) -> int:
             roles[role] += count
         print(f'hh: {sum(unmatched.values())} postings fit no profession; by hh role: '
               + ', '.join(f'{role} {count}' for role, count in roles.most_common()))
-        print('hh: most frequent of their titles: '
-              + '; '.join(f'{title} ({role}) {count}' for (role, title), count in unmatched.most_common(40)))
+        for role, _ in roles.most_common():  # titles of this role that no rule knows: what to add, or to leave out
+            titles = Counter({title: count for (named, title), count in unmatched.items() if named == role})
+            print(f'hh: {role}: ' + '; '.join(f'{title} {count}' for title, count in titles.most_common(UNMATCHED_TITLES)))
     for source in sorted({job.source for job in jobs}):
         rows = [job for job in jobs if job.source == source]
         skills = Counter(skill for job in rows for skill in job.skills)
@@ -151,9 +163,16 @@ def main(argv: list[str] | None = None) -> int:
         from infrastructure.database import get_connection
         from ingestion import history
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc).replace(microsecond=0)  # see store.carry_over
         with get_connection() as connection:
             written = upsert(connection, jobs, now, partial_column=partial)
+            hh_sites = [f'https://{hh.HOSTS[country]}/' for country in countries]
+            if hh_complete and not read_in_full(connection, hh.NAME, now, hh_sites):
+                hh_complete = False
+                failures.append(f'{hh.NAME}: far fewer postings than last time, so none was deleted as closed')
+            for source in sorted({failure.split(':')[0] for failure in failures}):
+                carried = carry_over(connection, source, now, RULES_SINCE if source == hh.NAME and partial else None)
+                print(f'{source}: failed, {carried} postings seen last time are still counted as open')
         if set(MARKETS) <= set(countries):
             with get_connection() as connection:  # before the purge: closed postings still count on their earlier days
                 print(f'open by place: {history.record_places(connection, now, rebuild=args.rebuild_history)} rows written')
@@ -174,8 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         with get_connection() as connection:
             removed = purge(connection, now)
             # hh's terms: postings moved to the archive are deleted. A full read of hh lists every open one.
-            archived = purge_unseen(connection, hh.NAME, now, [f'https://{hh.HOSTS[country]}/' for country in countries]) \
-                if hh_complete else 0
+            archived = purge_unseen(connection, hh.NAME, now, hh_sites) if hh_complete else 0
         print(f'stored {written}, removed {removed} not seen for 90 days, {archived} closed on hh')
         from ingestion import courses as ingestion_courses
 
@@ -189,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f'skill courses skipped ({type(error).__name__})', file=sys.stderr)
         try:
             from application.usage import RETENTION
-            from infrastructure.database import purge_usage_events
+            from infrastructure.community_store import purge_usage_events
             with get_connection() as connection:  # skips cleanly if 0008_usage_events is not migrated yet
                 print(f'usage events: {purge_usage_events(now - RETENTION, connection)} older than '
                       f'{RETENTION.days} days removed')

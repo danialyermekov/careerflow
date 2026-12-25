@@ -108,3 +108,18 @@ test('handles empty skill history gracefully in both Now and Trend modes', async
   await act(async () => trendBtn.click())
   expect(container.textContent).toContain(st.empty)
 })
+
+test('the small lines start at the first comparable day, and there are none until two days compare', async () => {
+  const text = translations.en.shell.marketPage
+  api.getMarketSkillsHistory.mockResolvedValue({ ...SAMPLE_HISTORY, compared_from: '2026-12-16' })
+  await render(<SkillTrendsCard title="Skills" skills={SAMPLE_SKILLS} days={30} />, 'en')
+  expect(container.querySelector('polyline').getAttribute('points').split(' ')).toHaveLength(2)
+  expect(container.textContent).toContain('+2 pp') // Python from 20% to 22%, not from the 18% of the day before
+  expect(container.textContent).toContain(text.changeNote('December 16'))
+  expect(container.textContent).not.toContain(text.skillTrends.colDays(30))
+
+  api.getMarketSkillsHistory.mockResolvedValue({ ...SAMPLE_HISTORY, compared_from: '2026-12-17' })
+  await render(<SkillTrendsCard title="Skills" skills={SAMPLE_SKILLS} days={14} />, 'en')
+  expect(container.querySelector('polyline')).toBeNull()
+  expect(container.querySelector('table').textContent).not.toContain('pp')
+})

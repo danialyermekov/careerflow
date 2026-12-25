@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main as app_main
-from infrastructure import database, guest_sessions
+from infrastructure import database, guest_sessions, tables
 from api.routes import vacancies
 from core import security
 from core.settings import PreviewSettings
@@ -133,6 +133,7 @@ class DummyLLM:
         skill_scores,
         demand_scores,
         roadmap_with_courses,
+        country='KZ',
     ):
         return f"Context for skills: {', '.join(skills)}"
 
@@ -178,7 +179,7 @@ def isolated_db(tmp_path, monkeypatch):
     @sa.event.listens_for(engine, 'begin')
     def begin_immediate(connection):
         connection.exec_driver_sql('BEGIN IMMEDIATE')
-    database.metadata.create_all(engine)
+    tables.metadata.create_all(engine)
     monkeypatch.setattr(database, 'get_engine', lambda: engine)
     yield engine
     engine.dispose()
@@ -195,3 +196,20 @@ def recommendation_response(client):
     response = client.post("/recommend", json=TEST_PROFILE)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def store_daily(connection, rows):
+    """Add daily history given as one count per profession and skill ('' for the profession itself)."""
+    from infrastructure.tables import vacancy_days
+    for row in rows:
+        this = sa.and_(*(vacancy_days.c[key] == row[key] for key in ('country', 'day', 'profession')))
+        stored = connection.execute(sa.select(vacancy_days).where(this)).mappings().first()
+        values = dict(stored) if stored else {'open_vacancies': 0, 'new_vacancies': 0, 'skills': {}, 'new_skills': {}}
+        if row['skill']:
+            values['skills'] = values['skills'] | {row['skill']: row['open_vacancies']}
+            values['new_skills'] = values['new_skills'] | {row['skill']: row['new_vacancies']}
+        else:
+            values |= {key: row[key] for key in ('open_vacancies', 'new_vacancies')}
+        values |= {key: row[key] for key in ('country', 'day', 'profession', 'reconstructed')}
+        connection.execute(sa.delete(vacancy_days).where(this))
+        connection.execute(sa.insert(vacancy_days).values(values))

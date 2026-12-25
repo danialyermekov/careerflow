@@ -3,23 +3,23 @@ import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
 import SkillDemand from '../../components/SkillDemand'
-import { skillLabel } from '../../components/VacancyMatches'
+import { skillLabel } from '../../data/skillLabels'
 import styles from './Overview.module.css'
+import { placeLabels, sourceName } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
-const SOURCE_NAMES = { hh: 'hh.kz', himalayas: 'Himalayas', remoteok: 'Remote OK', freehire: 'freehire.me' }
 
-function nextStep(matches, missingSkills, text, formatSkill) {
+function nextStep(matches, missingSkills, text, formatSkill, lang, instead = {}) {
   const skills = matches?.data?.market?.skills || []
-  const missing = skills.filter(item => !item.known)
+  const missing = skills.filter(item => !item.known && !instead[item.skill])
   const unlocking = [...missing].sort((a, b) => b.unlocks - a.unlocks)[0]
-  if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill), unlocking.unlocks)
-  if (missing.length) return text.nextLearn(skillLabel(missing[0].skill))
+  if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill, lang), unlocking.unlocks)
+  if (missing.length) return text.nextLearn(skillLabel(missing[0].skill, lang))
   if (missingSkills?.length) return text.nextLearn(formatSkill(missingSkills[0].skill))
   return text.nextDone
 }
 
-function Breakdown({ breakdown, total, text, lang }) {
+function Breakdown({ breakdown, total, text, lang, country }) {
   if (!breakdown || !total) return null
   const share = count => Math.round(count / total * 100)
   const seniority = SENIORITY.filter(key => breakdown.seniority?.[key])
@@ -36,12 +36,12 @@ function Breakdown({ breakdown, total, text, lang }) {
         {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
       </div>
       <dl className={styles.pairs}>
-        {['country', 'remote'].map(key => <div key={key}><dt>{text.place[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
+        {['country', 'remote'].map(key => <div key={key}><dt>{placeLabels(text, country)[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}
       </dl>
       {!!sources.length && <div className={styles.breakdownSources}>
         <span className={styles.sourcesLabel}>{text.sources}</span>
         <ul>{sources.map(([source, count]) => <li key={source}>
-          <span>{SOURCE_NAMES[source] || source}</span>
+          <span>{sourceName(source, country)}</span>
           <span className={styles.num}>{formatNumber(count, lang)}</span>
         </li>)}</ul>
       </div>}
@@ -139,8 +139,8 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
   missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
-  progressImpact, hasMarkedSkills = false, previousVisit = null }) {
-  const { lang } = useApp()
+  progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
+  const { lang, link } = useApp()
   const text = t.shell
   const [formulaOpen, setFormulaOpen] = useState(false)
   const formulaBtnRef = useRef(null)
@@ -185,7 +185,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       </div>
       <div className={styles.stat}>
         <strong>{openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
-        <span>{text.openVacancies}</span>
+        <span>{text.openVacancies(openCount ?? 0)}</span>
       </div>
       {market?.data?.counted_since && <div className={styles.stat}>
         <strong>{formatNumber(counted.reduce((sum, point) => sum + point.new, 0), lang)}</strong>
@@ -201,7 +201,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <span>{text.rankPlace(total)}</span>
       </div>
       <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} />
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} country={country} failed={market?.status === 'error' ? market.retry : null} />
       </div>
     </section>
 
@@ -219,7 +219,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
 
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
-        <SkillDemand matches={matches} />
+        <SkillDemand matches={matches} country={country} instead={coverage?.instead} />
       </div>
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
@@ -227,11 +227,11 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           {planNext ? <div className={styles.nextText}>
             <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
             {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
-          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>}
+          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill, lang, coverage?.instead)}</p>}
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href="/learn">{t.shell.practiceSql} →</a>}
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href="/learn/python">{t.shell.practicePython} →</a>}
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
+            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href={link('/learn/python')}>{t.shell.practicePython} →</a>}
           </div>
         </section>
         {hasMarkedSkills && <CloserCard impact={progressImpact?.data} loading={progressImpact?.loading} text={text} lang={lang} />}
@@ -243,13 +243,13 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
             <button type="button" onClick={() => onSelect(p.name)}>
               <span className={styles.alternativeName}><span className={styles.alternativeRank}>#{ranks[p.name]}</span>{profLabel(p.name)}</span>
               <span className={styles.num}>{[p.skillCoverage && text.coverageOf(p.skillCoverage.known.length, p.skillCoverage.total),
-                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count)].filter(Boolean).join(' · ')}</span>
+                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count, formatNumber(p.vacancy_count, lang))].filter(Boolean).join(' · ')}</span>
             </button>
           </li>)}</ul>
         </section>}
       </aside>
     </div>
-    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} />
+    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} country={country} />
     {vacancies}
   </div>
 }

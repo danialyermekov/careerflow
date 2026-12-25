@@ -10,12 +10,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from application import market_profiles
 from application.learning_path import learning_path
 from application.runtime import Runtime
-from application.vacancy_matches import canonical_skills, match_vacancies, unrecognized_skills
+from application.course_lookup import fill_from_other_languages, not_paid
+from application.vacancy_matches import canonical_skills, known_skills, match_vacancies, similar_skill, unrecognized_skills
 from domain.ranking import (
     DEMAND_MARKET_SHARE_COEF, DEMAND_TREND_COEF, LIVE_MARKET_COEF, LIVE_SKILL_COEF, SKILL_MATCHER_COEF,
     get_top_profession,
 )
-from infrastructure import database
+from infrastructure import content_store, database, market_store
 
 
 def rank_live_profiles(
@@ -54,7 +55,7 @@ class RecommendationService:
     def _open_postings(self, profession: str, country: str) -> list[Any]:
         if self.runtime.open_postings is not None:
             return self.runtime.open_postings(profession, country)
-        return database.list_recent_vacancies(
+        return market_store.list_recent_vacancies(
             profession, country, database.now() - timedelta(days=market_profiles.WINDOW_DAYS))
 
     def recommend(self, profile: dict[str, Any]) -> dict[str, Any]:
@@ -64,7 +65,8 @@ class RecommendationService:
     def recommend_timed(self, profile: dict[str, Any]) -> tuple[dict[str, Any], dict[str, float]]:
         t_warmup = perf_counter()
         llm = self.runtime.get('llm')
-        market = self.runtime.get('market')
+        country = profile.get('country') or market_profiles.COUNTRY
+        market = self.runtime.profiles(country)
         warmup_ms = (perf_counter() - t_warmup) * 1000.0
 
         skills = profile['skills']
@@ -76,7 +78,7 @@ class RecommendationService:
 
         if profiles and len(profiles) >= 2:
             t_ranking = perf_counter()
-            known = canonical_skills(skills)
+            known = known_skills(skills)
             top, final_scores, top_2, skill_scores, demand_scores = rank_live_profiles(profiles, known)
             weights = {'skill_matcher': LIVE_SKILL_COEF, 'demand_market_share': LIVE_MARKET_COEF}
             ranking_ms = (perf_counter() - t_ranking) * 1000.0
@@ -110,16 +112,18 @@ class RecommendationService:
         t_context = perf_counter()
         context = llm.build_context(skills=skills, top_profession=top, alternative_profession=top_2[1],
                                    final_scores=final_scores, skill_scores=skill_scores,
-                                   demand_scores=demand_scores, roadmap_with_courses=roadmap)
+                                   demand_scores=demand_scores, roadmap_with_courses=roadmap, country=country)
         ranking_ms += (perf_counter() - t_context) * 1000.0
 
+        unknown = unrecognized_skills(skills)
         result = {
             'top_profession': top, 'session_id': str(uuid4()), 'alternative_profession': top_2[1],
             'final_scores': final_scores, 'skill_scores': skill_scores, 'demand_scores': demand_scores,
             'scoring_weights': weights,
             'roadmap_with_courses': roadmap,
             'full_roadmap': full, 'roadmaps_by_profession': summaries, 'context': context,
-            'unrecognized_skills': unrecognized_skills(skills), '_formData': profile,
+            'unrecognized_skills': unknown,
+            'skill_suggestions': {raw: found for raw in unknown if (found := similar_skill(raw))}, '_formData': profile,
         }
         timings = {
             'warmup': warmup_ms,
@@ -133,19 +137,21 @@ class RecommendationService:
                       country: str = market_profiles.COUNTRY) -> dict[str, Any]:
         """The profession's missing skills as one ordered path (application.learning_path)."""
         empty = {'profession': profession, 'total': 0, 'ready_before': 0, 'steps': []}
-        profiles = self.runtime.get('market').get()
+        profiles = self.runtime.profiles(country).get()
         if not profiles or profession not in profiles:
             return empty
-        gap = market_profiles.roadmap(profiles[profession], canonical_skills(skills))['gap']
+        gap = market_profiles.roadmap(profiles[profession], known_skills(skills))['gap']
         steps = [(category, skill) for category, group in gap.items() for skill in group]
         try:
             rows = self._open_postings(profession, country)
         except (SQLAlchemyError, RuntimeError):
             rows = []
-        stored = database.get_skill_courses([skill for _, skill in steps], lang) or {}
+        names = [skill for _, skill in steps]
+        courses = fill_from_other_languages(names, not_paid(content_store.get_skill_courses(names, lang) or {}), lang)
 
         def main_course(skill: str) -> dict | None:
-            return next((course for course in stored.get(skill) or [] if course.get('price_type') != 'paid'), None)
+            return next(iter(courses.get(skill) or []), None)
+
         return {'profession': profession, **learning_path(rows, skills, steps, main_course)}
 
     def evaluate_progress(
@@ -157,15 +163,15 @@ class RecommendationService:
     ) -> dict[str, Any]:
         """Recalculate coverage, vacancy readiness, and profession rank with marked roadmap skills added."""
         done_names = extract_done_skill_names(done_skills)
-        base_known = canonical_skills(skills)
-        done_known = canonical_skills(done_names)
+        base_known = known_skills(skills)
+        done_known = known_skills(done_names)
         combined_known = base_known | done_known
         combined_skills = [*skills, *done_names]
-        marked_count = len(done_known - base_known) or len(
+        marked_count = len(canonical_skills(done_names) - base_known) or len(
             {name.lower() for name in done_names} - {s.strip().lower() for s in skills}
         )
 
-        profiles = self.runtime.get('market').get()
+        profiles = self.runtime.profiles(country).get()
         if profiles and len(profiles) >= 2 and profession in profiles:
             _, scores_before, _, _, _ = rank_live_profiles(profiles, base_known)
             _, scores_after, _, _, _ = rank_live_profiles(profiles, combined_known)
@@ -263,7 +269,7 @@ class RecommendationService:
 
         now_mono = monotonic()
         retry_at = getattr(self.runtime, 'skill_courses_retry_at', 0.0)
-        stored = database.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
+        stored = content_store.get_skill_courses(missing_skills, lang) if now_mono >= retry_at else None
         if stored is None and now_mono >= retry_at:
             self.runtime.skill_courses_retry_at = now_mono + 60.0
         found = dict(stored or {})
@@ -276,13 +282,14 @@ class RecommendationService:
                 computed = {skill: finder.find_courses(skill, lang) for skill in unmatched}
                 found.update(computed)
                 if stored is not None:
-                    database.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched], keep_existing=True)
+                    content_store.upsert_skill_courses([(skill, lang, computed[skill]) for skill in unmatched], keep_existing=True)
             else:
                 self.runtime.fill_courses_in_background(unmatched, lang, store=stored is not None)
 
         # A plan offers free courses only; paid ones from the old catalog stay until the weekly refresh replaces them.
-        found = {skill: [course for course in courses or [] if course.get('price_type') != 'paid']
-                 for skill, courses in found.items()}
+        found = not_paid(found)
+        if stored is not None:
+            found = fill_from_other_languages(missing_skills, found, lang)
         summaries = {}
         for name, plan in plans.items():
             with_courses = {

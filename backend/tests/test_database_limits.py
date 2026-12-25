@@ -3,7 +3,6 @@ from contextlib import nullcontext
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 from infrastructure import database
 
@@ -51,8 +50,3 @@ def test_two_servers_and_the_collector_fit_the_session_pooler(engine):
     pool = engine(True).pool
     assert 2 * (pool.size() + pool._max_overflow) + 1 <= 15
     assert pool.timeout() <= 10
-
-
-def test_daily_totals_are_asked_for_the_way_the_index_is_written():
-    """PostgreSQL uses a partial index only for a condition it can see in the query, not for a value sent apart."""
-    assert str(database.NO_SKILL.compile(dialect=postgresql.dialect())) == "careerflow.vacancy_daily.skill = ''"

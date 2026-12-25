@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from application.market_profiles import build_profiles
 from application.recommendations import RecommendationService
 from application.runtime import Runtime
-from infrastructure import database
+from infrastructure import content_store, market_store
 
 
 LIVE_ROWS = (
@@ -57,8 +57,8 @@ def _service() -> RecommendationService:
 
 
 def test_marking_skill_increases_coverage_ready_vacancies_and_rank(monkeypatch):
-    monkeypatch.setattr(database, 'get_skill_courses', lambda skills, lang: {})
-    monkeypatch.setattr(database, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
+    monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: {})
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
     service = _service()
 
     baseline = service.recommend({'skills': ['Python', 'SQL'], 'lang': 'en'})
@@ -71,9 +71,9 @@ def test_marking_skill_increases_coverage_ready_vacancies_and_rank(monkeypatch):
     )
     assert impact['profession'] == 'Data Analyst'
     assert impact['marked_count'] == 2
-    assert impact['key_skills_total'] == 5
+    assert impact['key_skills_total'] == 4  # one of Power BI and Tableau is enough
     assert impact['key_skills_before'] == 2
-    assert impact['key_skills_after'] == 4
+    assert impact['key_skills_after'] == 3
     assert impact['demand_coverage_before'] is not None
     assert impact['demand_coverage_after'] is not None
     assert impact['demand_coverage_after'] > impact['demand_coverage_before']
@@ -93,7 +93,7 @@ def test_progress_impact_works_without_vacancies_db(monkeypatch):
     def _boom(*args, **kwargs):
         raise RuntimeError('database unavailable')
 
-    monkeypatch.setattr(database, 'list_recent_vacancies', _boom)
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', _boom)
     service = _service()
 
     impact = service.evaluate_progress(
@@ -116,7 +116,7 @@ def test_progress_impact_endpoint(monkeypatch):
     from api.dependencies import get_recommendation_service
     from main import app
 
-    monkeypatch.setattr(database, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
     service = _service()
     app.dependency_overrides[get_recommendation_service] = lambda: service
     try:

@@ -5,7 +5,7 @@ import pytest
 from api.auth import require_user
 from api.routes import vacancies as vacancy_routes
 from ingestion.telegram_reminders import send_saved_search_alerts
-from infrastructure import database
+from infrastructure import account_store, database
 import main
 
 NOW = datetime(2026, 12, 18, 8, 0, tzinfo=timezone.utc)
@@ -38,8 +38,8 @@ def _posting(title, first_seen_offset_hours=0, **extra):
 
 @pytest.fixture
 def isolated_searches(client, monkeypatch):
-    database.ensure_user(USER_A)
-    database.ensure_user(USER_B)
+    account_store.ensure_user(USER_A)
+    account_store.ensure_user(USER_B)
     postings = [
         _posting('Old Almaty Analyst', first_seen_offset_hours=48),
         _posting('Fresh Almaty Analyst', first_seen_offset_hours=1),
@@ -128,6 +128,19 @@ def test_new_since_marks_is_new_in_vacancies_and_match(client, isolated_searches
         'skills': ['sql', 'python'], 'city': 'almaty', 'new_since': cutoff,
     }).json()
     assert {item['title']: item['is_new'] for item in matched['items']} == by_title
+
+
+def test_only_new_leaves_the_new_ones_in_the_list_and_its_counts(client, isolated_searches):
+    since = {'city': 'almaty', 'new_since': (NOW - timedelta(hours=12)).isoformat(), 'only_new': True}
+    # A page of one: the list is narrowed before it is cut into pages, not after.
+    listed = client.get('/market/vacancies', params={**since, 'limit': 1}).json()
+    matched = client.post('/market/vacancies/match', json={**since, 'limit': 1, 'skills': ['sql']}).json()
+    for body in (listed, matched):
+        assert body['total'] == 1 and [item['title'] for item in body['items']] == ['Fresh Almaty Analyst']
+        assert {item['city']: item['count'] for item in body['cities']}['almaty'] == 1
+    assert matched['counts']['all'] == 1
+    # Without the time there is nothing to be new since.
+    assert client.get('/market/vacancies', params={'city': 'almaty', 'only_new': True}).json()['total'] == 2
 
 
 def test_telegram_saved_search_alerts_send_count_and_link_only_without_hh_titles():
@@ -237,3 +250,48 @@ def test_a_russian_search_links_to_the_russian_market():
     assert saved_search_url(search, 'ru', 'https://careerflow.live') == (
         'https://careerflow.live/ru/market?country=ru&profession=Data+Analyst&city=moscow')
     assert 'country' not in saved_search_url({'filters': {'profession': 'Data Analyst'}}, 'ru', 'https://careerflow.live')
+
+
+def test_a_saved_search_names_a_known_profession(client, isolated_searches):
+    main.app.dependency_overrides[require_user] = lambda: USER_A
+    try:
+        saved = client.post('/account/searches', json={'name': 'Analysts', 'filters': {'profession': 'da'}})
+        assert saved.status_code == 201 and saved.json()['filters']['profession'] == 'Data Analyst'
+        assert client.post('/account/searches', json={'name': 'Typo', 'filters': {'profession': 'nope'}}).status_code == 422
+    finally:
+        main.app.dependency_overrides.pop(require_user, None)
+
+
+def test_a_failure_in_one_kind_of_reminder_does_not_stop_the_others(monkeypatch):
+    from ingestion import telegram_reminders
+
+    def broken():
+        raise RuntimeError('unreadable row')
+    assert telegram_reminders._part('Plans', broken) == {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 1, 'broken': True}
+    assert telegram_reminders._part('Plans', lambda: {'sent': 2}) == {'sent': 2}
+
+
+def test_a_repost_is_not_a_new_vacancy_but_the_job_in_another_city_is():
+    from application.market_vacancies import MarketVacancies
+    from domain.postings import distinct_postings
+    since = NOW - timedelta(hours=24)
+
+    def counted(*rows):
+        return MarketVacancies(lambda profession: distinct_postings(rows), 'KZ', now=lambda: NOW).count_saved_search({'profession': 'Data Analyst'}, since)
+
+    old = _posting('Analyst', first_seen_offset_hours=100, source='freehire')
+    assert counted(old, _posting('Analyst', first_seen_offset_hours=1)) == (1, 0)
+    assert counted(old, _posting('Analyst', first_seen_offset_hours=1, location_city='astana')) == (1, 1)
+    assert counted(_posting('Analyst', first_seen_offset_hours=1)) == (1, 1)
+
+
+def test_a_search_opened_while_the_night_is_being_stored_still_reports_it(client, isolated_searches, monkeypatch):
+    main.app.dependency_overrides[require_user] = lambda: USER_A
+    monkeypatch.setattr(database, 'now', lambda: NOW + timedelta(minutes=15))
+    try:
+        created = client.post('/account/searches', json={'name': 'Night', 'filters': {'profession': 'Data Analyst'}}).json()
+        assert created['last_seen_at'] == NOW.isoformat()  # the collection on the page, not the moment of the visit
+        seen = client.post(f'/account/searches/{created["id"]}/seen').json()
+        assert seen['last_seen_at'] == NOW.isoformat()
+    finally:
+        main.app.dependency_overrides.pop(require_user, None)

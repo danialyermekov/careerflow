@@ -4,7 +4,8 @@ on Mondays the next step of a learning plan whose owner turned the weekly remind
 Run by .github/workflows/telegram-reminders.yml for chats linked to an account. Without TELEGRAM_BOT_TOKEN it does
 nothing and exits successfully. An application is marked reminded only after Telegram accepted the message, so a
 rerun after a failure sends what is missing and nothing twice. A chat that blocked the bot (403) is unlinked. The
-messages carry application titles and companies, so the log prints counts only.
+messages carry application titles and companies (not those of hh, see domain.postings.RESTRICTED_SOURCES), so the log
+prints counts only.
 """
 import time
 from collections.abc import Callable
@@ -21,13 +22,19 @@ from ingestion.telegram_digest import PAUSE, Telegram
 
 def send_reminders(telegram: Telegram, links: list[dict], applications: Callable[[str], list[dict]],
                    mark_reminded: Callable[[str, datetime], object], unlink: Callable[[int], object], now: datetime,
-                   sleep: Callable[[float], None] = time.sleep) -> dict:
+                   sleep: Callable[[float], None] = time.sleep, origin: str = '') -> dict:
     counts = {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 0}
     for link in links:
         reminded = False
-        for item in due(applications(link['user_id']), now):
+        try:
+            items = due(applications(link['user_id']), now)
+        except Exception as error:  # one unreadable account must not stop the messages of everyone after it
+            log_failure('Application reminder', error)
+            counts['failed'] += 1
+            continue
+        for item in items:
             try:
-                response = telegram.call('sendMessage', reminder_message(link['chat_id'], item, link['lang']))
+                response = telegram.call('sendMessage', reminder_message(link['chat_id'], item, link['lang'], origin))
             except httpx.HTTPError:
                 counts['failed'] += 1
                 continue
@@ -47,19 +54,25 @@ def send_reminders(telegram: Telegram, links: list[dict], applications: Callable
 
 
 def send_plan_reminders(telegram: Telegram, links: list[dict], plans: Callable[[list[str]], list[dict]],
-                        vacancies: Callable[[str], list[dict]], mark_reminded: Callable[[str, datetime], object],
+                        vacancies: Callable[[str, str], list[dict]], mark_reminded: Callable[[str, datetime], object],
                         unlink: Callable[[int], object], now: datetime, origin: str,
                         sleep: Callable[[float], None] = time.sleep) -> dict:
     """One message per linked chat whose latest plan is due; a plan is marked only after Telegram accepted it."""
     counts = {'sent': 0, 'unlinked': 0, 'failed': 0}
     chats = {link['user_id']: link for link in links}
-    rows: dict[str, list[dict]] = {}
+    rows: dict[tuple[str, str], list[dict]] = {}
     for plan in plans(list(chats)):
         if not plan_reminders.due(plan, now):
             continue
-        if plan['profession'] not in rows:
-            rows[plan['profession']] = vacancies(plan['profession'])
-        progress = plan_reminders.next_step(plan, rows[plan['profession']])
+        market = (plan['profession'], plan['country'])
+        try:
+            if market not in rows:
+                rows[market] = vacancies(*market)
+            progress = plan_reminders.next_step(plan, rows[market])
+        except Exception as error:  # nor one unreadable plan
+            log_failure('Plan reminder', error)
+            counts['failed'] += 1
+            continue
         if progress['step'] is None:
             continue
         link = chats[plan['user_id']]
@@ -138,9 +151,18 @@ def send_saved_search_alerts(
     return counts
 
 
+def _part(name: str, send: Callable[[], dict]) -> dict:
+    """One kind of message. Its rows are read in one query, so a failure there must not stop the other kinds."""
+    try:
+        return send()
+    except Exception as error:
+        log_failure(name, error)
+        return {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 1, 'broken': True}
+
+
 def main() -> int:
     from core.settings import get_settings
-    from infrastructure import database
+    from infrastructure import account_store, application_store, market_store, search_store, telegram_store
 
     token = get_settings().telegram_bot_token.get_secret_value()
     if not token:
@@ -154,14 +176,14 @@ def main() -> int:
     settings = get_settings()
 
     def unlink(chat_id: int) -> object:
-        return database.delete_telegram_link(chat_id=chat_id)
+        return telegram_store.delete_telegram_link(chat_id=chat_id)
 
-    def vacancies(profession: str) -> list[dict]:
-        return database.list_recent_vacancies(profession, COUNTRY, now - timedelta(days=WINDOW_DAYS))
+    def vacancies(profession: str, country: str) -> list[dict]:
+        return market_store.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS))
 
     def market(country: str) -> MarketVacancies:
         return MarketVacancies(
-            lambda profession: database.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS)),
+            lambda profession: market_store.list_recent_vacancies(profession, country, now - timedelta(days=WINDOW_DAYS)),
             country,
             now=lambda: now,
         )
@@ -174,26 +196,29 @@ def main() -> int:
 
     with httpx.Client() as client:
         telegram = Telegram(token, client)
-        counts = send_reminders(telegram, database.list_telegram_links(), database.list_applications_for_reminders,
-                                database.mark_application_reminded, unlink, now)
-        plans = send_plan_reminders(telegram, database.list_telegram_links(), database.list_weekly_plans, vacancies,
-                                    database.mark_plan_reminded, unlink, now, settings.canonical_origin)
-        search_alerts = send_saved_search_alerts(
+        counts = _part('Application reminders', lambda: send_reminders(
+            telegram, telegram_store.list_telegram_links(), application_store.list_applications_for_reminders,
+            application_store.mark_application_reminded, unlink, now, origin=settings.canonical_origin))
+        plans = _part('Plan reminders', lambda: send_plan_reminders(
+            telegram, telegram_store.list_telegram_links(), account_store.list_weekly_plans, vacancies,
+            account_store.mark_plan_reminded, unlink, now, settings.canonical_origin))
+        search_alerts = _part('Saved search alerts', lambda: send_saved_search_alerts(
             telegram,
-            database.list_telegram_links(),
-            database.list_notifiable_saved_searches,
+            telegram_store.list_telegram_links(),
+            search_store.list_notifiable_saved_searches,
             new_in_search,
-            database.mark_saved_search_notified,
+            search_store.mark_saved_search_notified,
             unlink,
             now,
             settings.canonical_origin,
-        )
+        ))
     print(f"telegram reminders: {counts['sent']} sent to {counts['chats']} chats, {counts['unlinked']} unlinked, "
           f"{counts['failed']} failed; plans: {plans['sent']} sent, {plans['unlinked']} unlinked, {plans['failed']} failed; "
           f"searches: {search_alerts['sent']} sent, {search_alerts['unlinked']} unlinked, {search_alerts['failed']} failed")
     failed = counts['failed'] + plans['failed'] + search_alerts['failed']
     sent = counts['sent'] + plans['sent'] + search_alerts['sent']
-    return 1 if failed and not sent else 0
+    broken = any(part.get('broken') for part in (counts, plans, search_alerts))
+    return 1 if broken or (failed and not sent) else 0
 
 
 if __name__ == '__main__':

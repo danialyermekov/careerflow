@@ -62,6 +62,18 @@ export async function getAuthHeaders() {
   return getGuestHeaders()
 }
 
+// The server refused this session: a new token, or null. When the account service says the session is over, the person
+// is signed out here, and the page offers to sign in; a service that does not answer leaves them signed in.
+export async function refreshAuthHeaders() {
+  if (!supabase) return null
+  try {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (!error && data.session) return { Authorization: `Bearer ${data.session.access_token}` }
+    if ([400, 401, 403].includes(error?.status)) await supabase.auth.signOut({ scope: 'local' })
+    return null
+  } catch { return null }
+}
+
 export function getGuestHeaders() {
   if (!guestToken) {
     guestToken = sessionStorage.getItem('careerflow-guest-token')
@@ -88,10 +100,17 @@ function visitorHeader() {
   } catch { return {} }
 }
 
+// Everything about the person that the next one at this browser must not find: a guest profile left behind would be
+// calculated again into the next person's account. Practice progress stays: it belongs to the browser, as /learn says.
+const PRIVATE_KEYS = ['careerflow-guest-token', 'careerflow-last-result', 'careerflow-profile-skills', 'careerflow-market-skills',
+  'careerflow-profile-draft', 'careerflow-demo-sessions', 'careerflow-auth-return', 'careerflow-cli-return', VISITOR_KEY]
+const LEGACY_PREFIXES = ['career-result:', 'career-recommendation-']
+
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
-      if (key.startsWith('career-result:') || key.startsWith('career-recommendation-') || (guest && (key === 'careerflow-guest-token' || key === 'careerflow-last-result' || key === 'careerflow-profile-skills' || key === 'careerflow-market-skills' || key === VISITOR_KEY))) storage.removeItem(key)
+      if (LEGACY_PREFIXES.some(prefix => key.startsWith(prefix))
+        || (guest && (PRIVATE_KEYS.includes(key) || key.startsWith('careerflow-guest-profile:')))) storage.removeItem(key)
     }
   }
   if (guest) {

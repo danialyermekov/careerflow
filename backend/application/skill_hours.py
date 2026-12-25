@@ -28,6 +28,11 @@ SKILL_HOURS: dict[str, int] = {
     'figma': 10, 'ux research': 15, 'prototyping': 10, 'design systems': 12,
     'manual testing': 15, 'test automation': 25, 'selenium': 15, 'playwright': 12, 'cypress': 12, 'postman': 5,
     'jmeter': 8, 'git': 6, 'rest api': 8,
+    'mysql': 12, 'ms sql server': 15, 'greenplum': 12, 'dwh': 20, 'superset': 8, 'datalens': 8, 'qlik': 12, 'gradient boosting': 12,
+    'swagger': 4, 'symfony': 30, 'nestjs': 15, 'hibernate': 15, 'entity framework': 12, 'redux': 8, 'webpack': 6, 'qt': 30,
+    'unity': 50, 'unreal engine': 60, 'bitrix': 25, 'test design': 12, 'pytest': 8, 'nginx': 6, 'yandex cloud': 20, 'backup': 6,
+    'voip': 12, 'pc hardware': 15, 'antivirus': 4, 'dlp': 10, 'cryptography': 20, 'fstec': 15, 'plc': 40, 'microcontrollers': 40,
+    'fpga': 60,
 }
 # A course longer than this is a programme; its length says little about one step of a plan.
 COURSE_HOURS_CAP = 60

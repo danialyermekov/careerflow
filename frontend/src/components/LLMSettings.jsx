@@ -4,7 +4,7 @@ import { clearLLMSettings, LLM_PROVIDERS, saveLLMSettings } from '../utils/llmSe
 import styles from './LLMSettings.module.css'
 
 export default function LLMSettings() {
-  const { t, llmProvider } = useApp()
+  const { t, llmProvider, link } = useApp()
   const [provider, setProvider] = useState(llmProvider || LLM_PROVIDERS[0].id)
   const [editing, setEditing] = useState(!llmProvider)
   const [error, setError] = useState('')
@@ -51,7 +51,7 @@ export default function LLMSettings() {
           <button type="submit">{t.llm.save}</button>
         </form>
         <p>{t.llm.sessionOnly}</p>
-        <p>{t.llm.requestOnly} <a href="/privacy">{t.experience.privacyLink}</a></p>
+        <p>{t.llm.requestOnly} <a href={link('/privacy')}>{t.experience.privacyLink}</a></p>
       </>}
       {error && <p role="alert">{error}</p>}
     </section>

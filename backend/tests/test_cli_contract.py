@@ -109,12 +109,17 @@ def test_the_rules_shared_with_the_cli_have_not_drifted():
 
     A failure here means that a table changed: change the file in both repositories, and the CLI with it."""
     from application.market_vacancies import CURRENCY_TO_KZT
-    from application.profession_names import PROFESSION_ALIASES, PROFESSIONS
+    from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS
     from application.profession_pages import _CURRENCY_TO_KZT
+    from application.vacancy_matches import IMPLIED
+    from domain.languages import LANGUAGES
     from domain.postings import CITY_TABLES
 
     rules = json.loads((Path(__file__).parent / 'contracts' / 'market_rules.json').read_text(encoding='utf-8'))
     assert rules['professions'] == list(PROFESSIONS)
     assert rules['profession_aliases'] == PROFESSION_ALIASES
+    assert rules['languages'] == list(LANGUAGES)
+    assert rules['language_aliases'] == LANGUAGE_ALIASES
+    assert rules['implied_skills'] == {skill: list(others) for skill, others in IMPLIED.items()}
     assert rules['cities'] == CITY_TABLES
     assert rules['currency_to_kzt'] == CURRENCY_TO_KZT == _CURRENCY_TO_KZT

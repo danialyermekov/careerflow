@@ -40,6 +40,16 @@ class Runtime:
                 self.instances[name] = getattr(import_module(module), class_name)()
             return self.instances[name]
 
+    def profiles(self, country: str = 'KZ') -> Any:
+        """The profession profiles of a market (MarketProfiles). Kazakhstan's are primed at start; another market's are
+        built at the first request for them, from the postings the market pages already keep in memory."""
+        if country == 'KZ':
+            return self.get('market')
+        from application.market_profiles import MarketProfiles, _load_recent
+        with self._lock:
+            return self.instances.setdefault(f'market:{country}', MarketProfiles(
+                lambda: self.open_postings(None, country) if self.open_postings is not None else _load_recent(country)))
+
     def fill_courses_in_background(self, skills: list[str], lang: str, store: bool) -> Thread | None:
         """Find courses for `skills` off the request path; loading the course catalog takes seconds on a small host.
 
@@ -56,8 +66,8 @@ class Runtime:
                 finder = self.get('course_finder')
                 found = [(skill, lang, finder.find_courses(skill, lang)) for skill in todo]
                 if store:
-                    from infrastructure import database
-                    database.upsert_skill_courses(found, keep_existing=True)
+                    from infrastructure import content_store
+                    content_store.upsert_skill_courses(found, keep_existing=True)
             except Exception:
                 logger.exception('Background course lookup failed')
             finally:

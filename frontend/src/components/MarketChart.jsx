@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import { ErrorState } from './DataState'
+import { sourceName } from '../data/marketText'
 import { axisTicks } from '../utils/chartScale'
 import { KK_MONTHS_LONG, KK_MONTHS_SHORT, formatNumber } from '../utils/scoring'
 import styles from './MarketChart.module.css'
@@ -21,17 +23,18 @@ export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }
 
 export const formatCount = (value, lang) => formatNumber(value, lang, { maximumFractionDigits: 0 })
 
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 // Open vacancies per day. Reconstructed days are drawn dashed; hover, focus and arrow keys show each day.
 // `notes` mark days when counts jump for a reason other than the market (a new source, new counting rules).
 // With `parts` ([{ key, label }], bottom first) the chart stacks point[key] of each part up to `open`, from zero, and a
 // legend gives every part's number for the day shown. `detail` replaces the note on how the history was counted;
-// `controls` stand in the header beside the day's number.
-export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '', controls = null }) {
+// `controls` stand in the header beside the day's number. `failed`: how to load again when the numbers did not come, which
+// is not the same as having no history yet.
+export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '', controls = null, country = 'KZ', failed = null }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
+  if (failed) return <figure className={styles.chart}><figcaption>{title}{controls}</figcaption><ErrorState message={text.marketPage.error} retryLabel={t.product.retry} onRetry={failed} /></figure>
   if (!series?.length) return <figure className={styles.chart}><figcaption>{title}{controls}</figcaption><p className={styles.empty}>{text.chartEmpty}</p></figure>
   const values = series.map(point => point.open)
   const ticks = axisTicks(Math.min(...values), Math.max(...values), { zero: !!parts })
@@ -79,7 +82,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const yBot = HEIGHT - PAD.bottom
   const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => note.kind === 'rules' ? text.chartNoteRules : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(SOURCE_NAMES[note.source] || note.source)
+  const noteText = note => note.kind === 'rules' ? text.chartNoteRules(note.day) : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(sourceName(note.source, country))
 
   return (
     <figure className={styles.chart}>
@@ -92,7 +95,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
         <div className={styles.yAxis} aria-hidden="true">
           {/* The widest number holds the width of the column; the marks stand at their lines. */}
           <span className={styles.widest}>{formatCount(ticks[ticks.length - 1], lang)}</span>
-          {ticks.map(tick => <span key={tick} className={styles.tick} style={{ top: `${y(tick) / HEIGHT * 100}%` }}>{formatCount(tick, lang)}</span>)}
+          {(series.length > 1 ? ticks : []).map(tick => <span key={tick} className={styles.tick} style={{ top: `${y(tick) / HEIGHT * 100}%` }}>{formatCount(tick, lang)}</span>)}
         </div>
         <div className={styles.plotCol}>
           <div className={styles.plot}>
@@ -116,7 +119,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
           <div className={styles.axis} aria-hidden="true">
             <span>{firstDay}</span>
             {midDay && <span>{midDay}</span>}
-            <span>{lastDay}</span>
+            {series.length > 1 && <span>{lastDay}</span>}
           </div>
         </div>
       </div>

@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { deleteSavedSearch, getSavedSearches, updateSavedSearch } from '../utils/api'
-import { marketText } from '../data/marketText'
+import { marketText, sourceName } from '../data/marketText'
 import { cityName } from '../data/cities'
+import { skillLabel } from '../data/skillLabels'
 import { professionPath } from '../data/professionPages'
 import { localizedPath } from '../data/seoLocalized'
 import { formatCount } from './MarketChart'
+import { ErrorState } from './DataState'
 import { SkeletonLines } from './Skeleton'
 import own from './SavedSearches.module.css'
 
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 export function savedSearchHref(search, lang) {
   const filters = search?.filters || {}
@@ -20,7 +21,7 @@ export function savedSearchHref(search, lang) {
   const query = new URLSearchParams()
   if (russia) query.set('country', 'ru')
   if (!useProfessionRoute && filters.profession) query.set('profession', filters.profession)
-  for (const key of ['place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort']) {
+  for (const key of ['place', 'level', 'city', 'work_format', 'eligibility', 'source', 'skill', 'q', 'exclude', 'sort']) {
     if (filters[key]) query.set(key, String(filters[key]))
   }
   if (filters.has_salary) query.set('has_salary', '1')
@@ -38,12 +39,13 @@ export function formatSearchFilters(filters, { t, lang }) {
   const parts = []
   if (filters?.country === 'RU') parts.push(mp.countries.RU)
   if (filters?.profession) parts.push(t.professions[filters.profession] || filters.profession)
+  if (filters?.skill) parts.push(skillLabel(filters.skill, lang))
   if (filters?.place && mp.places[filters.place]) parts.push(mp.places[filters.place])
   if (filters?.level && mp.levels[filters.level]) parts.push(mp.levels[filters.level])
   if (filters?.city) parts.push(cityName(filters.city, lang))
   if (filters?.work_format && mp.formats[filters.work_format]) parts.push(mp.formats[filters.work_format])
   if (filters?.eligibility && ef.eligibilityOptions[filters.eligibility]) parts.push(ef.eligibilityOptions[filters.eligibility])
-  if (filters?.source) parts.push(SOURCE_NAMES[filters.source] || filters.source)
+  if (filters?.source) parts.push(sourceName(filters.source, filters.country))
   if (filters?.fresh_days) parts.push(ef.freshDays(Number(filters.fresh_days)))
   if (filters?.min_salary) parts.push(ef.minSalaryChip(formatCount(filters.min_salary, lang)))
   if (filters?.has_salary) parts.push(mp.withSalary)
@@ -56,15 +58,17 @@ export function formatSearchFilters(filters, { t, lang }) {
   return parts.length ? parts.join(' · ') : mp.savedSearches.defaultNameAll
 }
 
-export default function SavedSearches({ telegramLinked = false }) {
+export default function SavedSearches({ telegramLinked = false, telegramAvailable = telegramLinked }) {
   const { t, lang } = useApp()
   const ss = t.shell.marketPage.savedSearches
   const [state, setState] = useState({ status: 'loading', items: [], limit: 10 })
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
+    setState(previous => ({ ...previous, status: 'loading' }))
     if (typeof getSavedSearches !== 'function') {
       setState({ status: 'done', items: [], limit: 10 })
       return () => { active = false }
@@ -80,7 +84,7 @@ export default function SavedSearches({ telegramLinked = false }) {
       })
       .catch(() => active && setState(prev => ({ ...prev, status: 'error' })))
     return () => { active = false }
-  }, [])
+  }, [attempt])
 
   const toggleTelegram = async item => {
     if (!telegramLinked) return
@@ -90,20 +94,21 @@ export default function SavedSearches({ telegramLinked = false }) {
       const updated = await updateSavedSearch(item.id, { notify_telegram: !item.notify_telegram })
       setState(prev => ({ ...prev, items: prev.items.map(row => (row.id === item.id ? updated : row)) }))
     } catch {
-      setError(ss.errorGeneric)
+      setError(ss.changeError)
     } finally {
       setBusyId('')
     }
   }
 
   const remove = async item => {
+    if (!window.confirm(ss.deleteConfirm)) return
     setBusyId(item.id)
     setError('')
     try {
       await deleteSavedSearch(item.id)
       setState(prev => ({ ...prev, items: prev.items.filter(row => row.id !== item.id) }))
     } catch {
-      setError(ss.errorGeneric)
+      setError(ss.changeError)
     } finally {
       setBusyId('')
     }
@@ -119,7 +124,7 @@ export default function SavedSearches({ telegramLinked = false }) {
       </div>
 
       {state.status === 'loading' && <SkeletonLines lines={2} label={t.beta.loading} />}
-      {state.status === 'error' && <p className={own.hint}>{ss.errorGeneric}</p>}
+      {state.status === 'error' && <ErrorState message={ss.loadError} retryLabel={t.product.retry} onRetry={() => setAttempt(n => n + 1)} />}
       {error && <p className="betaAlert" role="alert">{error}</p>}
 
       {state.status === 'done' && state.items.length === 0 && (
@@ -135,12 +140,12 @@ export default function SavedSearches({ telegramLinked = false }) {
                   <div className={own.nameRow}>
                     <span className={own.name}>{item.name}</span>
                     <span className={own.openTag}>{ss.openCount(formatCount(item.open || 0, lang))}</span>
-                    {item.new > 0 && <span className={own.newBadge}>{ss.newCount(formatCount(item.new, lang))}</span>}
+                    {item.new > 0 && <span className={own.newBadge}>{ss.newCount(formatCount(item.new, lang), item.new)}</span>}
                   </div>
                   <p className={own.summary}>{formatSearchFilters(item.filters, { t, lang })}</p>
                 </div>
                 <div className={own.controls}>
-                  <label className={`${own.tgCheck}${!telegramLinked ? ` ${own.tgCheckDisabled}` : ''}`}>
+                  {(telegramLinked || telegramAvailable) && <label className={`${own.tgCheck}${!telegramLinked ? ` ${own.tgCheckDisabled}` : ''}`}>
                     <input
                       type="checkbox"
                       checked={Boolean(item.notify_telegram)}
@@ -148,7 +153,7 @@ export default function SavedSearches({ telegramLinked = false }) {
                       onChange={() => toggleTelegram(item)}
                     />
                     <span>{ss.telegramToggle}</span>
-                  </label>
+                  </label>}
                   <a href={savedSearchHref(item, lang)} className={own.openBtn}>{ss.openBtn}</a>
                   <button
                     type="button"
@@ -162,7 +167,7 @@ export default function SavedSearches({ telegramLinked = false }) {
               </li>
             ))}
           </ul>
-          {!telegramLinked && <p className={own.hint}>{ss.telegramNeedLink}</p>}
+          {!telegramLinked && telegramAvailable && <p className={own.hint}>{ss.telegramNeedLink}</p>}
         </>
       )}
     </section>

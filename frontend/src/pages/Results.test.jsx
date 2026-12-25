@@ -62,6 +62,7 @@ describe('Results component', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     global.TextDecoder = TextDecoder
     clearLLMSettings()
     sessionStorage.clear()
@@ -204,7 +205,12 @@ describe('Results component', () => {
     await act(async () => new Promise(resolve => setTimeout(resolve, 450)))
     expect(api.saveRoadmapProgress).not.toHaveBeenCalled()
     expect(api.saveCourseFilterPreferences).not.toHaveBeenCalled()
-    expect(container.textContent).toContain(translations.en.beta.saveError)
+    expect(container.textContent).toContain(translations.en.beta.progressLoadError)
+
+    // Trying again brings the saved marks back.
+    api.getRecommendationState.mockResolvedValue({ results: result, progress: { doneSkills: ['programming::python'] } })
+    await act(async () => [...container.querySelectorAll('[role="alert"] button')][0].click())
+    expect(container.textContent).not.toContain(translations.en.beta.progressLoadError)
   })
 })
 
@@ -227,6 +233,7 @@ describe('editorial results navigation and Best Match', () => {
   const button = text => [...container.querySelectorAll('button')].find(el => el.textContent === text)
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     HTMLElement.prototype.scrollIntoView = vi.fn()
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -337,6 +344,12 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.textContent).toContain(translations.en.review.unrecognizedAll('asdkjhasd'))
     expect(container.textContent).toContain(translations.en.shell.demandEyebrow(2))
     expect(container.textContent).not.toContain(translations.en.results.initialChat('Data Analyst'))
+    await show({ _formData: { skills: ['sql', 'raect'] }, unrecognized_skills: ['raect'], skill_suggestions: { raect: 'react.js' } })
+    expect(container.textContent).toContain(translations.en.review.unrecognized('raect (perhaps React)'))
+    // Skills the server knows and no vacancy of any profession asks for: again only the number of vacancies decides.
+    await show({ _formData: { skills: ['sql'] }, unrecognized_skills: [], skill_scores: { 'Data Analyst': 0, 'Cloud Engineer': 0 } })
+    expect(container.textContent).toContain(translations.en.review.noFit)
+    expect(container.textContent).toContain(translations.en.shell.demandEyebrow(2))
   })
 
   test('Best Match limits alternatives to three while All Professions keeps every career without another comparison', async () => {
@@ -502,6 +515,7 @@ describe('editorial All Professions master-detail', () => {
   const openAll = async () => act(async () => button(translations.en.shell.nav.all).click())
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -659,6 +673,7 @@ describe('editorial Learning Roadmap', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -829,6 +844,16 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('#previous-visit-title').textContent).toContain('November 20')
   })
 
+  test('an old result opened again is not compared with a later one', async () => {
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u1', display_name: 'Test' }, loading: false })
+    const made = (id, createdAt) => ({ id, createdAt, top_profession: 'Data Analyst', selectedProfession: 'Data Analyst', progress: {}, results: { ...result, session_id: id } })
+    api.getRecommendationHistory.mockResolvedValue({ items: [made('later-one', '2026-12-10T10:00:00Z'), made('opened-one', '2026-11-20T10:00:00Z')] }); serveHistory()
+    await render({ ...result, session_id: 'opened-one' })
+    await click(container.querySelector('#results-tab-best'))
+    expect(container.querySelector('[data-previous-visit]')).toBeNull()
+    expect(api.getRecommendationState).not.toHaveBeenCalledWith('later-one')
+  })
+
   test('PDF lists matching vacancies, the market for the profession and marked skills', async () => {
     api.getVacancyMatches.mockResolvedValue({
       total: 82, ready: [{ title: 'Junior Data Analyst', company: 'Kaspi', seniority: 'junior', url: 'https://example.com/a', matched_skills: ['sql'], missing_skills: [], source: 'freehire' }],
@@ -940,14 +965,14 @@ describe('editorial Learning Roadmap', () => {
 
   test('a step with practice shows tasks solved in this browser and offers to mark it once most are solved', async () => {
     const python = () => skill('python').querySelector('.practiceBlock')
-    expect(python().textContent).toContain(translations.en.shell.practiceMeta)
+    expect(python().textContent).toContain(translations.en.shell.practiceMeta(24))
     expect(python().querySelector('.practicePassed')).toBeNull()
     localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: ['t1', 't2', 't3'] }))
     act(() => root.unmount()); root = createRoot(container)
     await render({ ...result, session_id: 'practice-some' }); await openRoadmap()
-    expect(python().textContent).toContain(translations.en.plan.practiceSolved(3, 20))
+    expect(python().textContent).toContain(translations.en.plan.practiceSolved(3, 24))
     expect(python().querySelector('.practicePassed')).toBeNull()
-    localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: Array.from({ length: 12 }, (_, i) => `t${i}`) }))
+    localStorage.setItem('careerflow-learn-python', JSON.stringify({ solved: Array.from({ length: 15 }, (_, i) => `t${i}`) }))
     act(() => root.unmount()); root = createRoot(container)
     await render({ ...result, session_id: 'practice-most' }); await openRoadmap()
     await click(python().querySelector('.practicePassed button'))
@@ -1110,6 +1135,22 @@ describe('editorial Learning Roadmap', () => {
     await settleWrites()
     expect(checkbox('Python').checked).toBe(true)
     expect(container.textContent).toContain(translations.en.beta.saveError)
+
+    // Sent again when the connection is back, without the person doing anything.
+    api.saveRoadmapProgress.mockClear()
+    await act(async () => window.dispatchEvent(new Event('online')))
+    expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('roadmap-test', expect.objectContaining({ doneSkills: ['programming::python'] }))
+    expect(container.textContent).not.toContain(translations.en.beta.saveError)
+  })
+
+  test('a mark made just before leaving the page is still sent', async () => {
+    api.saveRoadmapProgress.mockClear()
+    await act(async () => Simulate.change(checkbox('Python'), { target: { checked: true } }))
+    expect(api.saveRoadmapProgress).not.toHaveBeenCalled()
+    act(() => root.unmount())
+    expect(api.saveRoadmapProgress).toHaveBeenCalledTimes(1)
+    expect(api.saveRoadmapProgress).toHaveBeenCalledWith('roadmap-test', expect.objectContaining({ doneSkills: ['programming::python'] }), { keepalive: true })
+    root = createRoot(container)
   })
 
   test('empty and missing roadmaps show honest zero progress and guests do not acquire persistence', async () => {
@@ -1162,6 +1203,7 @@ describe('editorial History and Feedback', () => {
   const openHistory = async () => click(container.querySelector('#results-tab-history'))
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     localStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'test-owner' } })
     api.getRecommendationState.mockResolvedValue({ progress: {} })
@@ -1192,12 +1234,22 @@ describe('editorial History and Feedback', () => {
     expect(container.querySelector('.bestName').textContent).toBe('Cloud Engineer')
   })
 
+  test('opening an earlier analysis does not give it the plan of the one on the screen', async () => {
+    api.saveRoadmapProgress.mockClear(); api.saveCourseFilterPreferences.mockClear()
+    api.getRecommendationState.mockResolvedValueOnce({ results: { ...result, session_id: 'previous-history' }, progress: {} })
+      .mockReturnValue(new Promise(() => {})) // its progress is still on the way when the person leaves
+    await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))
+    await act(async () => window.dispatchEvent(new Event('pagehide')))
+    expect(api.saveRoadmapProgress.mock.calls.filter(([id]) => id === 'previous-history')).toEqual([])
+    expect(api.saveCourseFilterPreferences.mock.calls.filter(([id]) => id === 'previous-history')).toEqual([])
+  })
+
   test('an analysis that cannot be loaded leaves the current one on the screen and says so', async () => {
     api.getRecommendationState.mockRejectedValue(new Error('offline'))
     await click(container.querySelectorAll('.historyRecord')[1].querySelector('button'))
     expect(onHistorySelect).not.toHaveBeenCalled()
     expect(container.querySelector('#results-tab-history').getAttribute('aria-selected')).toBe('true')
-    expect(container.textContent).toContain(translations.en.beta.saveError)
+    expect(container.textContent).toContain(translations.en.review.resultWaitingTitle)
   })
 
   test('viewing an alternative preserves the calculation winner in History', async () => {
@@ -1255,7 +1307,7 @@ describe('editorial AI Advisor drawer', () => {
   beforeEach(async () => {
     vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'advisor-owner' }, loading: false })
     global.IS_REACT_ACT_ENVIRONMENT = true; global.TextDecoder = TextDecoder
-    localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
+    window.history.replaceState({}, ''); localStorage.clear(); sessionStorage.clear(); localStorage.setItem('lang', 'en'); clearLLMSettings()
     HTMLElement.prototype.scrollIntoView = vi.fn()
     api.getRecommendationState.mockResolvedValue({ progress: {} }); api.getRecommendationHistory.mockResolvedValue({ items: [] })
     api.saveRoadmapProgress.mockResolvedValue({}); api.saveCourseFilterPreferences.mockResolvedValue({})
@@ -1431,6 +1483,7 @@ describe('assistant actions on the page', () => {
 
   beforeEach(async () => {
     global.IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState({}, '')
     global.TextDecoder = TextDecoder
     clearLLMSettings(); sessionStorage.clear(); localStorage.clear(); localStorage.setItem('lang', 'en')
     HTMLElement.prototype.scrollIntoView = vi.fn()

@@ -5,7 +5,7 @@ import { ButtonSpinner } from './Skeleton'
 import styles from './Feedback.module.css'
 
 export default function Feedback({ sessionId, editorial = false, secondarySubmit = false, initialType = 'review', heading }) {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.product
   const ratingId = useId()
   const [rating, setRating] = useState('')
@@ -47,7 +47,7 @@ export default function Feedback({ sessionId, editorial = false, secondarySubmit
       {type === 'bug' && <label>{text.steps}<textarea maxLength={2000} value={steps} onChange={e => setSteps(e.target.value)} /></label>}
       {type !== 'bug' && <label className={editorial ? styles.consent : 'consentField'}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{text.consent}</label>}
       <p>{text.moderationNote}</p>
-      <p><a href="/privacy">{t.beta.privacy}</a> · <a href="/terms">{t.beta.terms}</a></p>
+      <p><a href={link('/privacy')}>{t.beta.privacy}</a> · <a href={link('/terms')}>{t.beta.terms}</a></p>
       <input name="website" type="text" hidden tabIndex={-1} autoComplete="off" />
       <button type="submit" className={secondarySubmit ? styles.secondarySubmit : undefined} disabled={status === 'loading'} aria-busy={status === 'loading' || undefined}>{status === 'loading' && <ButtonSpinner />}{status === 'loading' ? t.beta.loading : text.submit}</button>
       {status === 'success' && <p role="status">{text.thanks}{publicSubmitted && <> {text.pendingNote}</>}</p>}

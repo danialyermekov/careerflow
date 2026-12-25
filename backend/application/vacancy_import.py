@@ -17,12 +17,14 @@ from ingestion.classify import extract_skills, profession_for_title
 
 DESCRIPTION_MAX = 8000
 HH_URL = re.compile(r'^https?://(?:[\w-]+\.)*(?:hh\.(?:kz|ru|uz)|headhunter\.(?:ge|kg))/vacancy/(\d+)', re.I)
-_LD = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S)
-_META = r'<meta[^>]+(?:property|name)=["\']{}["\'][^>]+content=["\']([^"\']*)["\']'
-_TITLE = re.compile(r'<title[^>]*>(.*?)</title>', re.I | re.S)
-_BREAK = re.compile(r'<\s*(?:br|/p|/div|/h[1-6]|/tr|/ul|/ol)\b[^>]*>', re.I)
-_ITEM = re.compile(r'<\s*li\b[^>]*>', re.I)
-_TAGS = re.compile(r'<[^>]+>')
+# Bounded and never across a '<': the page is a stranger's, and an open-ended pattern takes hours on '<meta<meta<meta'.
+_LD = re.compile(r'<script\b[^<>]{0,500}?type=["\']application/ld\+json["\'][^<>]{0,500}>', re.I)
+_SCRIPT_END = re.compile(r'</script>', re.I)
+_META = r'<meta\b[^<>]{{0,300}}?(?:property|name)=["\']{}["\'][^<>]{{0,300}}?content=["\']([^"\']{{0,3000}})["\']'
+_TITLE = re.compile(r'<title\b[^<>]{0,300}>([^<]{0,1000})', re.I)
+_BREAK = re.compile(r'<\s*(?:br|/p|/div|/h[1-6]|/tr|/ul|/ol)\b[^<>]*>', re.I)
+_ITEM = re.compile(r'<\s*li\b[^<>]*>', re.I)
+_TAGS = re.compile(r'<[^<>]+>')
 
 
 def text_of(markup: str | None, limit: int = DESCRIPTION_MAX) -> str:
@@ -66,15 +68,23 @@ def _name(value) -> str | None:
     return ' '.join(html.unescape(value).split()) if isinstance(value, str) and value.strip() else None
 
 
+def _ld_blocks(page: str):
+    start = _LD.search(page)
+    while start and (end := _SCRIPT_END.search(page, start.end())):
+        yield page[start.end():end.start()]
+        start = _LD.search(page, end.end())
+
+
 def from_page(page: str) -> dict | None:
     """The JobPosting of a page, else its title alone; None for a page with neither."""
-    for block in _LD.findall(page):
+    for block in _ld_blocks(page):
         try:
             data = json.loads(html.unescape(block) if '&quot;' in block[:200] else block, strict=False)
-        except ValueError:
+            postings = _postings(data)
+        except (ValueError, RecursionError):
             continue
-        for posting in _postings(data):
-            title = _name(posting.get('title'))
+        for posting in postings:
+            title = (_name(posting.get('title')) or '')[:300]
             if not title:
                 continue
             description = text_of(posting.get('description'))
@@ -82,9 +92,9 @@ def from_page(page: str) -> dict | None:
             listed = ', '.join(item for item in listed if isinstance(item, str)) if isinstance(listed, list) else listed
             return {'title': title, 'company': _name(posting.get('hiringOrganization')), 'description': description or None,
                     'published_at': _date(posting.get('datePosted')),
-                    'skills': list(extract_skills(title, description, listed if isinstance(listed, str) else None))}
+                    'skills': list(extract_skills(title, description, listed[:DESCRIPTION_MAX] if isinstance(listed, str) else None))}
     match = re.search(_META.format('og:title'), page, re.I) or _TITLE.search(page)
-    title = _name(match.group(1)) if match else None
+    title = (_name(match.group(1)) or '')[:300] if match else None
     if not title:
         return None
     meta = re.search(_META.format('og:description'), page, re.I) or re.search(_META.format('description'), page, re.I)

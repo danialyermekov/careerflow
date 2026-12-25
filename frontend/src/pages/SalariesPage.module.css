@@ -1,0 +1,16 @@
+.levels { overflow-x: auto; margin: 4px 0 var(--space-4); }
+.overall { margin: 0 0 var(--space-4); color: var(--text-2); font-size: var(--text-caption); }
+.overall strong { margin-right: 6px; color: var(--text); font-size: var(--text-metric); font-weight: 600; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .rangeCell { width: 42%; padding-left: 32px; text-align: left; }
+.range { display: block; margin-top: 6px; color: var(--text-2); font-size: var(--text-micro); white-space: nowrap; }
+.scale { margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
+.phoneCount { display: none; }
+/* The band goes under the row it belongs to, and the count beside its range: next to them a long name would break inside a word. */
+@media (max-width: 640px) {
+  .table thead .rangeCell, .table .count { display: none; }
+  .phoneCount { display: inline; }
+  .table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; height: auto; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+  .table thead tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .table tbody th, .table tbody td { padding-top: 0; padding-bottom: 0; border-top: 0; }
+  .table tbody .rangeCell { grid-column: 1 / -1; order: 1; width: auto; padding: 10px 0 0; }
+}

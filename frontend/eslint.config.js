@@ -3,6 +3,7 @@ import globals from 'globals'
 
 export default [
   { ignores: ['build/', 'public/', 'node_modules/'] },
+  { files: ['**/*.{js,jsx,cjs}'] }, // without it ESLint reads .js alone
   js.configs.recommended,
   {
     languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },

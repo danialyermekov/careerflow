@@ -3,6 +3,7 @@ import { formatCoursePrice, getCourseProviderUrl } from '../../utils/courses'
 import { getProfessionRoadmapSummary, sumSkillCount } from '../../utils/roadmapSummary'
 import { formatDate, formatMatchScore, formatNumber } from '../../utils/scoring'
 import { cap } from '../../utils/skillName'
+import { placeLabels } from '../../data/marketText'
 
 // Practice pages linked from the learning plan and the PDF.
 export const PRACTICE_PAGES = { sql: '/learn', python: '/learn/python' }
@@ -48,14 +49,14 @@ export function planDocument({
       ${skills.map(s => `<div class="rm-skill">
         <span class="rm-check">${doneSkills.has(`${cat}::${s.skill}`) ? '☑' : '□'}</span>
         <div class="rm-skill-body">
-          <span class="rm-skill-name">${esc(cap(s.skill))}</span>
+          <span class="rm-skill-name">${esc(cap(s.skill, lang))}</span>
           ${PRACTICE_PAGES[String(s.skill).toLowerCase()] ? `<a class="rm-practice" href="${window.location.origin}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}">${esc(t.results.pdfPractice)}: ${window.location.host}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}</a>` : ''}
           ${s.courses.map(c => {
             const rating = c.rating && !isNaN(parseFloat(c.rating))
               ? `<span class="rm-rating">★ ${formatNumber(c.rating, lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>`
               : ''
             const reviews = c.reviews && Number(c.reviews) > 10
-              ? `<span class="rm-reviews">${formatNumber(c.reviews, lang)} ${t.results.reviews}</span>`
+              ? `<span class="rm-reviews">${formatNumber(c.reviews, lang)} ${t.results.reviews(Number(c.reviews))}</span>`
               : ''
             return `<div class="rm-course">
               <strong class="rm-title">${esc(c.title)}</strong>
@@ -78,8 +79,8 @@ export function planDocument({
   const jobRows = (list, missing) => list.slice(0, 5).map(job => `<div class="job">
       <div class="job-title">${txt(job.title)}</div>
       <div class="job-meta">${txt([job.company, vt.seniority?.[job.seniority] || job.seniority].filter(Boolean).join(' · '))}</div>
-      ${missing && job.missing_skills?.length ? `<div class="job-gap">${txt(vt.learn)}: ${txt(job.missing_skills.map(cap).join(', '))}</div>`
-        : job.matched_skills?.length ? `<div class="job-meta">${txt(vt.have)}: ${txt(job.matched_skills.map(cap).join(', '))}</div>` : ''}
+      ${missing && job.missing_skills?.length ? `<div class="job-gap">${txt(vt.learn)}: ${txt(job.missing_skills.map(skill => cap(skill, lang)).join(', '))}</div>`
+        : job.matched_skills?.length ? `<div class="job-meta">${txt(vt.have)}: ${txt(job.matched_skills.map(skill => cap(skill, lang)).join(', '))}</div>` : ''}
       <a href="${attr(job.url)}">${txt(job.url)}</a>
     </div>`).join('') + (list.length > 5 ? `<p class="muted">${txt(t.results.pdfMore(list.length - 5))}</p>` : '')
   const jobsSection = jobData && (jobData.ready?.length || jobData.almost?.length) ? `
@@ -89,7 +90,7 @@ export function planDocument({
   const breakdown = jobData?.breakdown
   const marketRows = jobData?.total ? [
     [t.results.pdfOpen30, formatNumber(jobData.total, lang)],
-    ...(breakdown?.place ? ['country', 'remote'].map(key => [t.shell.place[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
+    ...(breakdown?.place ? ['country', 'remote'].map(key => [placeLabels(t.shell, results._formData?.country)[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
     ...['junior', 'middle', 'senior', 'lead', 'unknown'].filter(key => breakdown?.seniority?.[key])
       .map(key => [t.shell.seniority[key], formatNumber(breakdown.seniority[key], lang)]),
   ] : []

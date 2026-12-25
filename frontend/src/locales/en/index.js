@@ -1,3 +1,4 @@
+import { plural } from '../plural'
 import beta from './beta'
 import product from './product'
 import experience from './experience'
@@ -78,7 +79,8 @@ export default {
     marketScope: tracks => `Share of current vacancies among ${tracks} professions`, marketPercentage: share => `${(share * 100).toFixed(1)}%`,
     dependencyShort: 'Prerequisites are advisory; all learning steps stay available.', dependencyHelp: 'How prerequisites work',
     scoreCalculation: 'Score calculation', scrollTable: 'Scroll horizontally to see all columns.', showExactValue: 'Show exact supplied value', displayPrecision: 'Contributions and indices use two decimals; small nonzero indices retain five significant digits. Raw values use six significant digits; expand a raw cell for its exact supplied value. Display rounding does not change the score.',
-    resultUnavailableTitle: 'This result could not be restored', resultUnavailableNote: 'CareerFlow could not load the recommendation at this link. Start a new calculation to get a result.', guestHistoryEmpty: 'No previous runs in this browser. Guest results are temporary; sign in before a new calculation to save it to your account.', courseDetails: 'Details', guestTemporary: 'Guest result · temporary', technicalDetails: 'Technical details', index: 'Relative index',
+    resultWaitingTitle: 'Could not load the result', resultWaitingNote: 'The server is not answering right now, so the result cannot be opened yet. Check your connection and try again.',
+    resultUnavailableTitle: 'This result could not be restored', resultUnavailableNote: 'CareerFlow could not load the recommendation at this link. Start a new calculation to get a result.', resultSignInNote: 'If it was saved in an account, sign in and it will open.', guestHistoryEmpty: 'No previous runs in this browser. Guest results are temporary; sign in before a new calculation to save it to your account.', courseDetails: 'Details', guestTemporary: 'Guest result · temporary', technicalDetails: 'Technical details', index: 'Relative index',
     skillGaps: 'Skills to develop', skillGapsToggle: 'Which skills you have and which are missing', knownSkills: 'Listed in your profile',
     openCareer: name => `Open ${name}`, rankNote: 'Numbers show overall rank',
     guideSteps: ['Add the tools, languages and frameworks you already use.', 'Or upload a CV: recognized skills are added to the list for you to review.', 'Submit to compare your skills with the supported IT careers.'],
@@ -86,6 +88,8 @@ export default {
     noSkills: 'No skills added', addSkills: 'Add skills',
     unrecognized: names => `CareerFlow does not know these skills, so they do not count: ${names}.`,
     unrecognizedAll: names => `None of your skills was recognised (${names}), so the ranking uses only how many vacancies each profession has. Write them as vacancies do: Python, SQL, Figma.`,
+    perhaps: (name, meant) => `${name} (perhaps ${meant})`,
+    noFit: 'None of your skills is common enough in open vacancies, so the ranking uses only how many vacancies each profession has. Add a few more skills.',
     incompleteProfile: 'You have not added skills yet. The ranking then uses only how many vacancies each profession has.',
     marketShareValue: (share, tracks) => `${(share * 100).toFixed(1)}% of vacancies across ${tracks} professions`,
     pointsValue: value => value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
@@ -197,6 +201,7 @@ export default {
     subtitle: 'Add your technical skills or upload a CV to explore your career recommendations.',
     step: 'Profile → Recommendation',
     addSkill: '+ Add', reset: 'Reset form', selected: 'selected', average: 'Avg',
+    country: { label: 'Where you look for work', hint: 'Professions, vacancies and the learning plan are taken from this market, remote jobs included.' },
     target: { label: 'Aiming for', none: 'Any profession', addAll: '+ Add all', loading: 'Loading the skills its vacancies ask for…', hint: 'Skills its open vacancies ask for most. Add the ones you have.' },
     skillsDescription: 'Specific tools, languages and frameworks. They are matched against each career’s skill profile and drive your learning roadmap.',
     importReview: 'Imported skills were added to Your skills. Review those chips before you submit.',
@@ -276,7 +281,7 @@ export default {
     openCourse: 'Open course',
     moreCourses: n => n === 1 ? '1 more course' : `${n} more courses`,
     noDescription: 'No description available.',
-    reviews: 'reviews', freeAudit: 'Free to audit', courseChecked: date => `Link checked ${date}`, courseBroken: 'Link not working?', courseBrokenThanks: 'Thanks, we will check this link',
+    reviews: n => plural('en', n, ['review', 'reviews']), freeAudit: 'Free to audit', courseChecked: date => `Link checked ${date}`, courseBroken: 'Link not working?', courseBrokenThanks: 'Thanks, we will check this link',
     chartModes: { bars: 'Bars', radar: 'Radar', gap: 'Gap' },
     compareAll: 'Compare all professions',
     selectedProfession: 'Selected profession',
@@ -389,5 +394,7 @@ export default {
     skills: 'Add at least one skill',
     gpa: 'GPA must be between 2 and 4',
     api: 'Server error. Please try again.',
+    offline: 'No answer from the server. Check your connection and try again.',
+    busy: 'Too many requests in a row. Wait a minute and try again.',
   },
 }

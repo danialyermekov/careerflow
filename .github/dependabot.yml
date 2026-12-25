@@ -1,4 +1,5 @@
 # Actions are pinned by commit; this proposes the new commits once a month, in one pull request.
+# So it does for the locked packages of the server and the site; major versions are raised by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,3 +9,28 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # The saved models are read by the versions that wrote them: raised together with a new training.
+      - dependency-name: numpy
+      - dependency-name: scikit-learn
+      - dependency-name: joblib
+      - dependency-name: lightgbm
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    groups:
+      javascript:
+        patterns: ['*']
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

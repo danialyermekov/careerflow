@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from '../components/MarketChart'
@@ -7,10 +8,10 @@ import MarketVacancyList from '../components/MarketVacancyList'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { skillLabel } from '../components/VacancyMatches'
+import SkillName from '../components/SkillName'
 import { useJuniorMarket } from '../utils/useMarketData'
 import { professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText as textFor } from '../data/marketText'
+import { MARKET_COUNTRIES, initialCountry, marketText as textFor, profileRoute, setCountryInAddress, sourceName } from '../data/marketText'
 import ShareBar, { ShareScale } from '../components/ShareBar'
 import { shareLimit } from '../utils/chartScale'
 import { money } from '../utils/money'
@@ -41,21 +42,19 @@ function initialExperience() {
 export default function JuniorsPage() {
   // Vacancies before the tables on a phone, as on the market page.
   const [phone] = useState(isPhone)
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [country, setCountryState] = useState(initialCountry)
   const base = t.shell.juniorsPage
   const text = country === 'RU' ? { ...base, ...base.russia } : base
   const marketText = textFor(t.shell.marketPage, country)
+  const [company, setCompany] = useState(null)
   const [experience, setExperienceState] = useState(initialExperience)
   const includeOneToThree = experience === '1-3'
   const market = useJuniorMarket(experience, country)
   const setCountry = value => {
-    const query = new URLSearchParams(window.location.search)
-    if (value === 'RU') query.set('country', 'ru')
-    else query.delete('country')
-    const search = query.toString()
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
+    setCountryInAddress(value, company?.value)
     setCountryState(value)
+    setCompany(null)
     track('market_filtered', 'juniors', `country:${value}`)
   }
   const data = market.status === 'done' ? market.data : null
@@ -71,10 +70,12 @@ export default function JuniorsPage() {
     const search = query.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
     setExperienceState(next)
+    setCompany(current => current && { ...current, nonce: 0 }) // the list opens anew and would repeat the click on an employer
     track('market_filtered', 'juniors', `experience:${next || 'junior'}`)
   }
-  const vacancies = <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} />
+  const vacancies = <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} externalSearch={company} />
   return <main id="main" className={styles.page}>
+    <MarketNav current="juniors" />
     <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
     <div className={styles.controls}>
       <div className={styles.filter}><span>{text.scope}</span>
@@ -100,7 +101,7 @@ export default function JuniorsPage() {
       </dl>
       <p className={styles.muted}>
         {text.ofAll(count(data.junior), count(data.open))}
-        {data.experience.one_to_three > 0 && ` ${(includeOneToThree ? text.includesOneToThree : text.oneToThree)(count(data.experience.one_to_three))}`}
+        {data.experience.one_to_three > 0 && ` ${(includeOneToThree ? text.includesOneToThree : text.oneToThree)(count(data.experience.one_to_three), sourceName('hh', country), data.experience.one_to_three)}`}
         {data.updated && ` ${text.updated(formatDay(data.updated, lang))}`}
       </p>
       {phone && vacancies}
@@ -110,7 +111,7 @@ export default function JuniorsPage() {
           {data.professions.length ? <Rows rows={data.professions} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.columns.junior}</th><th scope="col">{text.columns.share} <ShareScale limit={professionLimit} /></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.profession}>
-              <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'RU' ? '?country=ru' : ''}`}>{name(row.profession)}</a></th>
+              <th scope="row"><a className={styles.rowLink} href={link(`${professionPath(row.profession)}${country === 'RU' ? '?country=ru' : ''}`)}>{name(row.profession)}</a></th>
               <td>{count(row.junior)}</td>
               <td><ShareBar share={row.share} limit={professionLimit} /></td>
             </tr>)}</tbody>
@@ -122,38 +123,44 @@ export default function JuniorsPage() {
           {data.skills.length ? <Rows rows={data.skills} limit={ROWS_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
             <thead><tr><th scope="col">{marketText.columns.skill}</th><th scope="col">{marketText.columns.share} <ShareScale limit={skillLimit} /></th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.skill}>
-              <th scope="row">{skillLabel(row.skill)}</th>
+              <th scope="row"><SkillName skill={row.skill} country={country} className={styles.rowLink} /></th>
               <td><ShareBar share={row.share} limit={skillLimit} /></td>
             </tr>)}</tbody>
           </table>}</Rows> : <p className={styles.muted}>{marketText.emptyFiltered}</p>}
         </section>
       </div>
-      <section className={styles.card} aria-labelledby="juniors-salaries">
-        <h2 id="juniors-salaries">{text.salaryTitle}</h2>
-        {data.salary.groups.length ? <div className={own.salaryGrid}>
-          {data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
-            <p className={own.median}>{money(group.median, group.currency, lang)} <span>{t.shell.professionPage.salaryPerMonth}, {t.shell.professionPage.salaryMedian}</span></p>
-            <p>{t.shell.professionPage.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-            <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open))}</p>
-          </div>)}
-        </div> : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary))}</p>}
-      </section>
-      {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
-        <h2 id="juniors-companies">{text.companiesTitle}</h2>
-        <Rows rows={data.companies} limit={COMPANIES_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
-          <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={row.company}><th scope="row">{row.company}</th><td>{count(row.open)}</td></tr>)}</tbody>
-        </table>}</Rows>
-      </section>}
+      <div className={styles.grid}>
+        <section className={styles.card} aria-labelledby="juniors-salaries">
+          <h2 id="juniors-salaries">{text.salaryTitle}</h2>
+          {data.salary.groups.length ? <div className={own.salaryGrid}>
+            {data.salary.groups.map(group => <div key={group.currency} className={own.salary}>
+              <p className={own.median}>{money(group.median, group.currency, lang)} <span>{t.shell.professionPage.salaryPerMonth}, {t.shell.professionPage.salaryMedian}</span></p>
+              <p>{t.shell.professionPage.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
+              <p className={styles.muted}>{t.shell.professionPage.salarySample(count(group.count), count(data.salary.open), data.salary.open)}</p>
+            </div>)}
+          </div> : <p className={styles.muted}>{text.salaryNone(count(data.salary.with_salary), data.salary.with_salary)}</p>}
+        </section>
+        {data.companies.length > 0 && <section className={styles.card} aria-labelledby="juniors-companies">
+          <h2 id="juniors-companies">{text.companiesTitle}</h2>
+          <Rows rows={data.companies} limit={COMPANIES_SHOWN} more={marketText.showMore}>{rows => <table className={styles.table}>
+            <thead><tr><th scope="col">{text.columns.company}</th><th scope="col">{text.columns.junior}</th></tr></thead>
+            <tbody>{rows.map(row => <tr key={row.company}>
+              <th scope="row"><button type="button" className={styles.rowLink} onClick={() => setCompany({ value: row.company, nonce: Date.now() })}>{row.company}</button></th>
+              <td>{count(row.open)}</td>
+            </tr>)}</tbody>
+          </table>}</Rows>
+          <p className={styles.muted}>{marketText.companiesHint}</p>
+        </section>}
+      </div>
       {!phone && vacancies}
       <TelegramFollow juniors country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="juniors-cta">
         <div><h2 id="juniors-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
-        <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>
+        <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
       </section>
     </>}
-    <p className={styles.muted}>{text.method}</p>
-    <p className={styles.muted}><a href="/market?level=junior">{text.marketLink}</a> · <a href="/professions">{t.shell.professionPage.allProfessions}</a></p>
+    <p className={styles.muted}>{text.method.replaceAll('hh.kz', sourceName('hh', country))}</p>
+    <p className={styles.muted}><a href={link(`/market?level=${includeOneToThree ? 'junior-1-3' : 'junior'}${country === 'RU' ? '&country=ru' : ''}`)}>{text.marketLink}</a> · <a href={link(`/professions${country === 'RU' ? '?country=ru' : ''}`)}>{t.shell.professionPage.allProfessions}</a></p>
     <p className={styles.muted}>{marketText.sourcesNote}</p>
   </main>
 }

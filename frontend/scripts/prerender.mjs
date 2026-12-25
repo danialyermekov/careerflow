@@ -19,16 +19,16 @@ const vite = await createServer({ root: frontend, mode: 'production', appType: '
   server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
 const load = async (file, name = 'default') => (await vite.ssrLoadModule(`/src/${file}`))[name]
 
-const seo = await load('data/seo.json')
+const seo = await load('data/seo.js')
 const AppProvider = await load('context/AppContext.jsx', 'AppProvider')
 const Navbar = await load('components/Navbar.jsx')
 const Footer = await load('components/Footer.jsx')
 // A public page's file in src/pages: the component to render and the chunk to ask for.
 const FILES = {
   '/': 'Hero', '/about': 'About', '/feedback': 'FeedbackPage', '/changelog': 'Changelog', '/roadmap': 'ProductRoadmap',
-  '/market': 'MarketPage', '/juniors': 'JuniorsPage', '/learn': 'LearnPage', '/learn/python': 'LearnPage',
+  '/market': 'MarketPage', '/juniors': 'JuniorsPage', '/learn': 'LearnPage', '/salaries': 'SalariesPage', '/tools': 'ToolsPage', '/learn/python': 'LearnPage',
 }
-const pageFile = route => FILES[route] || (/^\/professions(\/|$)/.test(route) ? 'ProfessionPage' : 'PublicPage')
+const pageFile = route => FILES[route] || (/^\/professions(\/|$)/.test(route) ? 'ProfessionPage' : /^\/skills(\/|$)/.test(route) ? 'SkillPage' : /^\/cities(\/|$)/.test(route) ? 'CityPage' : 'PublicPage')
 const components = {}
 for (const route of Object.keys(seo.pages)) components[route] = await load(`pages/${pageFile(route)}.jsx`)
 

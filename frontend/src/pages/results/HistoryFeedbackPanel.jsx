@@ -25,6 +25,7 @@ function HistoryRecord({ record, current, t, lang, profLabel, onOpen }) {
     </div>
     {profile && <div className={styles.historyProfile}>
       {Array.isArray(profile.skills) && <span>{t.review.historySkills}: {profile.skills.length}</span>}
+      {profile.country === 'RU' && <span>{t.shell.marketPage.countries.RU}</span>}
       {profile.field_of_study && <span>{t.form.fields[profile.field_of_study] || profile.field_of_study}</span>}
       {profile.gpa != null && <span>GPA {formatNumber(profile.gpa, lang, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span>}
     </div>}

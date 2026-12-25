@@ -6,7 +6,7 @@ import pytest
 import sqlalchemy as sa
 
 import main as app_main
-from infrastructure import database
+from infrastructure import content_store, database, tables
 from ingestion import courses as ingestion_courses
 from ingestion import free_courses as fc
 from ingestion.classify import SKILL_PATTERNS
@@ -258,7 +258,7 @@ def test_daily_precompute_adds_missing_skills_and_keeps_free_courses(isolated_db
                          location_country='KZ', is_remote=False, worldwide=False, eligible_countries=('KZ',))
                  for idx in range(30)]
     free = [_free('React free', lang) for lang in fc.LANGUAGES]
-    database.upsert_skill_courses([('react.js', lang, [course]) for lang, course in zip(fc.LANGUAGES, free)])
+    content_store.upsert_skill_courses([('react.js', lang, [course]) for lang, course in zip(fc.LANGUAGES, free)])
 
     class Finder:
         def find_courses(self, skill, lang='en'):
@@ -268,8 +268,8 @@ def test_daily_precompute_adds_missing_skills_and_keeps_free_courses(isolated_db
         upsert(conn, vacancies, stamp)
         assert ingestion_courses.refresh(conn, ('KZ',), stamp, finder=Finder()) == 3
         assert ingestion_courses.refresh(conn, ('KZ',), stamp, finder=Finder()) == 0
-    assert database.get_skill_courses(['react.js'], 'ru')['react.js'][0]['title'] == 'React free'
-    assert database.get_skill_courses(['typescript'], 'kk')['typescript'][0]['title'] == 'catalog typescript'
+    assert content_store.get_skill_courses(['react.js'], 'ru')['react.js'][0]['title'] == 'React free'
+    assert content_store.get_skill_courses(['typescript'], 'kk')['typescript'][0]['title'] == 'catalog typescript'
 
 
 class _CatalogFinder:
@@ -280,7 +280,7 @@ class _CatalogFinder:
 
 def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monkeypatch):
     monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
-    database.upsert_skill_courses([('docker', 'ru', [_free('Docker бесплатно', 'ru')])])
+    content_store.upsert_skill_courses([('docker', 'ru', [_free('Docker бесплатно', 'ru')])])
 
     free_only = client.post('/courses/filter', json={'skills_gaps': ['docker', 'sap'], 'lang': 'ru',
                                                      'filters': {'price_types': ['free']}})
@@ -289,16 +289,47 @@ def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monk
     assert body['docker'][0]['title'] == 'Docker бесплатно' and body['docker'][0]['checked_at'] == CHECKED
     assert body['sap'][0]['title'] == 'catalog sap'
 
-    english = client.post('/courses/filter', json={'skills_gaps': ['docker'], 'lang': 'ru', 'filters': {'languages': ['en']}})
-    assert english.json()['courses_by_skills']['docker'][0]['title'] == 'catalog docker'
+    def docker(**filters):
+        answer = client.post('/courses/filter', json={'skills_gaps': ['docker'], 'lang': 'ru', 'filters': filters})
+        return [course['title'] for course in answer.json()['courses_by_skills']['docker']]
+
+    assert docker(languages=['en']) == []  # the plan has no paid courses, and a language does not bring them in
+    assert docker(languages=['en'], price_types=['paid']) == ['catalog docker']
+
+
+def test_the_answer_keeps_every_field_the_refresh_writes(client, monkeypatch):
+    # The length was cut off by the response schema, so no course card ever showed it.
+    course = fc._course('Pro Git', 'Книга', 'https://git-scm.com/book', 'ru', 'Beginner', False, '', CHECKED, access='audit', hours=12)
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    content_store.upsert_skill_courses([('git', 'ru', [course])])
+    answer = client.post('/courses/filter', json={'skills_gaps': ['git'], 'lang': 'ru', 'filters': {}})
+    assert answer.json()['courses_by_skills']['git'] == [course]
+
+
+def test_a_course_is_found_by_the_name_a_person_writes(client, monkeypatch):
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    content_store.upsert_skill_courses([('powerbi', 'ru', [_free('Power BI с нуля', 'ru')]), ('docker', 'ru', [_free('Docker с нуля', 'ru')])])
+    asked = ['Power BI', 'power bi', 'Docker', 'powerbi', 'quantum gardening']
+    body = client.post('/courses/filter', json={'skills_gaps': asked, 'lang': 'ru', 'filters': {}}).json()['courses_by_skills']
+    assert {name: [course['title'] for course in body[name]] for name in asked} == {
+        'Power BI': ['Power BI с нуля'], 'power bi': ['Power BI с нуля'], 'powerbi': ['Power BI с нуля'], 'Docker': ['Docker с нуля'], 'quantum gardening': []}
+
+
+def test_the_catalog_is_searched_by_the_known_name_of_a_skill(client, monkeypatch):
+    # "Go" as written found "Java for Noobs: Go from Noob to Semi-Noob": only the known names have the rules against it.
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    asked = {'Go': 'go', 'golang': 'go', '1С': '1c', 'k8s': 'kubernetes', 'quantum gardening': 'quantum gardening'}
+    answer = client.post('/courses/filter', json={'skills_gaps': [*asked], 'lang': 'ru', 'filters': {'price_types': ['free', 'paid']}})
+    body = answer.json()['courses_by_skills']
+    assert {name: body[name][0]['title'] for name in asked} == {name: f'catalog {known}' for name, known in asked.items()}
 
 
 def test_free_course_rows_fit_the_course_table(isolated_db):
     # A Russian course serves Russian and Kazakh readers; English readers are not offered it.
     entries = fc.collect(['git'], CHECKED, curated={'git': [_free('Pro Git', 'ru')]}, stepik=None, catalog=[])
-    assert database.upsert_skill_courses(entries) == 2
+    assert content_store.upsert_skill_courses(entries) == 2
     with database.get_connection() as conn:
-        rows = conn.execute(sa.select(database.skill_courses.c.lang)).scalars().all()
+        rows = conn.execute(sa.select(tables.skill_courses.c.lang)).scalars().all()
     assert sorted(rows) == ['kk', 'ru']
 
 

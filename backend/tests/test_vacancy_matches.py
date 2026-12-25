@@ -4,7 +4,7 @@ from datetime import timedelta
 import sqlalchemy as sa
 
 from application.vacancy_matches import canonical_skills, match_vacancies
-from infrastructure import database
+from infrastructure import database, market_store, tables
 
 
 def job(title, skills, **extra):
@@ -54,7 +54,7 @@ def add_vacancy(engine, source_id, profession='Data Engineer', seen_days_ago=1, 
            'is_remote': True, 'worldwide': False, 'eligible_countries': ['KZ'], 'published_at': now,
            'first_seen_at': now, 'last_seen_at': now - timedelta(days=seen_days_ago), **extra}
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), row)
+        connection.execute(sa.insert(tables.vacancies), row)
 
 
 def test_endpoint_returns_recent_vacancies_open_to_kazakhstan(client, isolated_db):
@@ -76,7 +76,7 @@ def test_endpoint_returns_recent_vacancies_open_to_kazakhstan(client, isolated_d
 def test_endpoint_reports_unavailable_database(client, monkeypatch):
     def fail(*args):
         raise sa.exc.OperationalError('select', {}, Exception('down'))
-    monkeypatch.setattr(database, 'list_recent_vacancies', fail)
+    monkeypatch.setattr(market_store, 'list_recent_vacancies', fail)
     response = client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': ['Python']})
     assert response.status_code == 503
 
@@ -125,6 +125,14 @@ def test_breakdown_by_seniority_place_and_source():
         'sources': {'himalayas': 4, 'freehire': 1}}
 
 
+def test_endpoint_names_every_city_of_a_job(client, isolated_db):
+    for city in ('almaty', 'astana'):
+        add_vacancy(isolated_db, city, company='Acme', title='Data Engineer', location_country='KZ', location_city=city, is_remote=False, work_format='office')
+    item, = client.post('/vacancies/matches', json={'profession': 'Data Engineer', 'skills': ['Python', 'SQL', 'Airflow']}).json()['ready']
+    assert {item['location_city'], *item['other_cities']} == {'almaty', 'astana'} and len(item['other_cities']) == 1
+    assert item['work_format'] == 'office'
+
+
 def test_endpoint_returns_breakdown(client, isolated_db):
     add_vacancy(isolated_db, 'kz', location_country='KZ', seniority='Mid-level', is_remote=False)
     add_vacancy(isolated_db, 'remote', worldwide=True)
@@ -133,3 +141,46 @@ def test_endpoint_returns_breakdown(client, isolated_db):
     assert body['breakdown']['seniority'] == {'middle': 1, 'unknown': 1}
     assert {item['skill']: item['unlocks'] for item in body['market']['skills']} == {'python': 0, 'sql': 0, 'airflow': 0}
 
+
+
+def test_what_a_person_types_is_read_as_a_person_means_it():
+    from application.vacancy_matches import known_skills, unrecognized_skills
+    assert known_skills(['React']) == {'react.js', 'javascript', 'html', 'css'}
+    assert known_skills(['Django', 'MySQL']) == {'django', 'python', 'mysql', 'sql'}
+    assert known_skills(['mysql 8']) == known_skills(['MySQL'])
+    assert canonical_skills(['React']) == {'react.js'}  # a vacancy or a search means what it names
+    for typed, skills in {'тестирование': {'manual testing'}, 'QA': {'manual testing'}, 'сети': {'networking'}, 'вёрстка': {'html', 'css'},
+                          'базы данных': {'sql'}, 'illustrator': {'adobe illustrator'}, 'elk': {'elasticsearch'}, 'swiftui': {'swift'},
+                          'кафка': {'kafka'}, 'постман': {'postman'}, 'UI/UX': {'prototyping'}}.items():
+        assert canonical_skills([typed]) == skills, typed
+    wishes = ['не знаю python', 'хочу изучить Python', 'без опыта в SQL', "don't know Java", 'переговоры']
+    assert canonical_skills(wishes) == set() and unrecognized_skills(wishes) == wishes
+    assert canonical_skills(['Python, SQL, хочу выучить Go']) == {'python', 'sql'}
+    assert canonical_skills(['научный Python', 'опыт работы с SQL']) == {'python', 'sql'}
+
+
+def test_every_skill_name_in_the_tables_about_skills_is_a_known_one():
+    from application.learning_path import PREREQUISITES
+    from application.market_profiles import ALTERNATIVES, LANGUAGES
+    from application.vacancy_matches import IMPLIED
+    from domain.skill_synonyms import FIELD_SYNONYMS, SKILL_SYNONYMS
+    from ingestion.classify import SKILL_PATTERNS
+    named = {skill for table in (IMPLIED, PREREQUISITES) for skill, others in table.items() for skill in (skill, *others)}
+    named |= {skill for group in (*ALTERNATIVES, LANGUAGES) for way in group for skill in way} | set(SKILL_SYNONYMS)
+    named |= {skill for found in FIELD_SYNONYMS.values() for skill in ((found,) if isinstance(found, str) else found)}
+    assert named <= set(SKILL_PATTERNS)
+
+    def before(skill, seen=()):
+        assert skill not in seen, seen  # a circle would leave the order to chance
+        for needed in PREREQUISITES.get(skill, ()):
+            before(needed, (*seen, skill))
+    for skill in PREREQUISITES:
+        before(skill)
+
+
+def test_a_misspelled_skill_is_asked_about_and_not_replaced():
+    from application.vacancy_matches import similar_skill
+    assert {typed: similar_skill(typed) for typed in ('raect', 'pyhton', 'postgress', 'kuberntes', 'exel', 'переговоры', 'бухгалтерия', 'продажи', 'ab')} == {
+        'raect': 'react.js', 'pyhton': 'python', 'postgress': 'postgresql', 'kuberntes': 'kubernetes', 'exel': 'excel',
+        'переговоры': None, 'бухгалтерия': None, 'продажи': None, 'ab': None}
+    assert canonical_skills(['raect']) == set()

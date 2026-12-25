@@ -4,7 +4,9 @@ import { useMarketSkillsHistory } from '../utils/useMarketData'
 import { shareLimit, spreadLabels } from '../utils/chartScale'
 import { formatDay } from './MarketChart'
 import ShareBar, { ShareScale } from './ShareBar'
-import { skillLabel } from './VacancyMatches'
+import { sourceName } from '../data/marketText'
+import { skillLabel } from '../data/skillLabels'
+import { skillPath } from '../data/skillPages'
 import styles from '../pages/MarketPage.module.css'
 import own from './SkillTrendsCard.module.css'
 
@@ -12,7 +14,6 @@ const WIDTH = 360
 const HEIGHT = 200
 const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 const MAX_SELECTED = 5
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 
 // A small change is noise: a skill in 10% of 4,000 vacancies moves by a point from day to day.
 const NOTABLE_POINTS = 2
@@ -55,7 +56,7 @@ function Sparkline({ shares, range, skillName, st, points: pointsText, showChang
   )
 }
 
-function MultiSkillChart({ history, selected, slotOf, lang, t }) {
+function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
   const [active, setActive] = useState(null)
   const dates = history?.dates || []
   const bySkill = useMemo(
@@ -86,7 +87,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t }) {
   const marks = (history.notes || [])
     .map(note => ({ ...note, index: dates.findIndex(day => day === note.day) }))
     .filter(note => note.index > 0)
-  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules : t.shell.chartNoteSource(SOURCE_NAMES[note.source] || note.source))
+  const noteText = note => (note.kind === 'rules' ? t.shell.chartNoteRules(note.day) : t.shell.chartNoteSource(sourceName(note.source, country)))
 
   const pick = event => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -108,7 +109,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t }) {
         {activeSeries.map(item => (
           <span key={item.skill} className={own.readoutItem}>
             <span className={own.swatch} data-slot={slotOf(item.skill)} aria-hidden="true" />
-            <span>{skillLabel(item.skill)}: {Math.round((item.shares[shown] || 0) * 100)}%</span>
+            <span>{skillLabel(item.skill, lang)}: {Math.round((item.shares[shown] || 0) * 100)}%</span>
           </span>
         ))}
       </div>
@@ -126,7 +127,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t }) {
               preserveAspectRatio="none"
               role="img"
               tabIndex={0}
-              aria-label={activeSeries.map(item => `${skillLabel(item.skill)} ${Math.round((item.shares[shown] || 0) * 100)}%`).join(', ')}
+              aria-label={activeSeries.map(item => `${skillLabel(item.skill, lang)} ${Math.round((item.shares[shown] || 0) * 100)}%`).join(', ')}
               onMouseMove={pick}
               onMouseLeave={() => setActive(null)}
               onKeyDown={onKey}
@@ -166,8 +167,8 @@ function MultiSkillChart({ history, selected, slotOf, lang, t }) {
         </div>
         <div className={own.ends} aria-hidden="true">
           {/* The longest name holds the width of the column. */}
-          <span className={own.widest}>{activeSeries.map(item => skillLabel(item.skill)).sort((a, b) => b.length - a.length)[0]}</span>
-          {activeSeries.map((item, index) => <span key={item.skill} className={own.end} style={{ top: `${ends[index]}%` }}>{skillLabel(item.skill)}</span>)}
+          <span className={own.widest}>{activeSeries.map(item => skillLabel(item.skill, lang)).sort((a, b) => b.length - a.length)[0]}</span>
+          {activeSeries.map((item, index) => <span key={item.skill} className={own.end} style={{ top: `${ends[index]}%` }}>{skillLabel(item.skill, lang)}</span>)}
         </div>
       </div>
 
@@ -199,8 +200,9 @@ export default function SkillTrendsCard({
   collapsedDesktop = false,
   moreRows = null,
   changeNote = null,
+  wide = false,
 }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.shell.marketPage
   const st = text.skillTrends
   const [mode, setMode] = useState('now')
@@ -214,6 +216,10 @@ export default function SkillTrendsCard({
     [history],
   )
   const hasSparklines = Boolean(history && history.dates.length >= 2 && history.skills.length > 0)
+  // The small lines and their changes start at the first comparable day: before it a source was missing or the rules were others.
+  const comparable = Math.max(0, history?.dates.indexOf(history.compared_from) ?? 0)
+  const hasLines = hasSparklines && history.dates.length - comparable >= 2
+  const linesOf = row => historyBySkill[row.skill.toLowerCase()]?.shares?.slice(comparable)
   const availableSkills = useMemo(() => (history?.skills || []).map(item => item.skill), [history])
 
   const same = (left, right) => left?.toLowerCase() === right?.toLowerCase()
@@ -241,12 +247,12 @@ export default function SkillTrendsCard({
   }
 
   const limit = shareLimit(skills.map(row => row.share))
-  const sparkRange = Math.max(MIN_SPARK_RANGE, ...skills.map(row => historyBySkill[row.skill.toLowerCase()]?.shares)
+  const sparkRange = Math.max(MIN_SPARK_RANGE, ...skills.map(linesOf)
     .filter(shares => shares?.length).map(shares => Math.max(...shares) - Math.min(...shares)))
   const pointsOf = value => Math.round(value * 1000) / 10
 
   return (
-    <section className={styles.card} aria-labelledby={id}>
+    <section className={`${styles.card}${wide ? ` ${own.wide}` : ''}`} aria-labelledby={id}>
       <div className={own.head}>
         <h2 id={id}>{title}</h2>
         <div className={styles.periods} role="group" aria-label={st.viewLabel}>
@@ -266,22 +272,22 @@ export default function SkillTrendsCard({
               <tr>
                 <th scope="col">{text.columns.skill}</th>
                 <th scope="col">{text.columns.share} <ShareScale limit={limit} /></th>
-                {hasSparklines && <th scope="col">{st.colDays(days)}</th>}
+                {hasLines && <th scope="col" className={showChange ? own.withChange : undefined}>{comparable ? text.columns.trend : st.colDays(days)}</th>}
                 {showChange && <th scope="col">{text.columns.change}</th>}
               </tr>
             </thead>
             <tbody>
               {skills.map(row => {
-                const hist = historyBySkill[row.skill.toLowerCase()]
-                const label = skillLabel(row.skill)
+                const label = skillLabel(row.skill, lang)
+                const path = skillPath(row.skill)
                 return (
                   <tr key={row.skill}>
-                    <th scope="row">{label}</th>
+                    <th scope="row">{path ? <a className={styles.rowLink} href={link(`${path}${country === 'KZ' ? '' : '?country=ru'}`)}>{label}</a> : label}</th>
                     <td><ShareBar share={row.share} limit={limit} /></td>
-                    {hasSparklines && (
-                      <td className={own.sparkCell}>
+                    {hasLines && (
+                      <td className={`${own.sparkCell}${showChange ? ` ${own.withChange}` : ''}`}>
                         <Sparkline
-                          shares={hist?.shares}
+                          shares={linesOf(row)}
                           skillName={label}
                           range={sparkRange}
                           points={text.points}
@@ -298,7 +304,7 @@ export default function SkillTrendsCard({
             </tbody>
           </table>
           {moreRows}
-          {changeNote}
+          {changeNote || (hasLines && comparable > 0 && <p className={styles.muted}>{text.changeNote(formatDay(history.compared_from, lang))}</p>)}
         </>
       ) : (
         <div className={own.trendWrap}>
@@ -318,12 +324,12 @@ export default function SkillTrendsCard({
                       onClick={() => toggleSkill(skill)}
                     >
                       <span className={own.swatch} data-slot={active ? slot : undefined} aria-hidden="true" />
-                      <span>{skillLabel(skill)}</span>
+                      <span>{skillLabel(skill, lang)}</span>
                     </button>
                   )
                 })}
               </div>
-              <MultiSkillChart history={history} selected={selected} slotOf={slotOf} lang={lang} t={t} />
+              <MultiSkillChart history={history} selected={selected} slotOf={slotOf} lang={lang} t={t} country={country} />
               <p className={styles.muted}>{st.selectHint}</p>
             </>
           ) : (

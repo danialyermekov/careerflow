@@ -17,5 +17,8 @@ export function pageName(page) {
   if (page === 'hero') return 'landing'
   if (page === 'learn/python') return 'learn'
   if (page.startsWith('professions')) return 'professions'
+  if (page.startsWith('skills')) return 'skills'
+  if (page.startsWith('cities')) return 'cities'
+  if (page === 'salaries' || page === 'tools') return page
   return ['form', 'results', 'account', 'login', 'market', 'juniors', 'learn', 'feedback', 'about', 'applications'].includes(page) ? page : 'other'
 }

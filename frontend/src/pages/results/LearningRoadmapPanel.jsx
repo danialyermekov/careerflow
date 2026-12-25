@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import { pageLink } from '../../data/seoLocalized'
 import { track } from '../../utils/usage'
 import { useApplications } from '../../utils/useApplications'
 import { formatDay } from '../../components/MarketChart'
@@ -54,16 +55,16 @@ export function stepDates(open, weeklyHours, today = new Date()) {
 }
 
 // SQL and Python steps link the practice tasks; once most of them are solved here, the plan offers to mark the step.
-function Practice({ skill, done, onMark, t }) {
+function Practice({ skill, done, onMark, t, lang }) {
   const name = String(skill).toLowerCase()
   if (!PRACTICE_TASKS[name]) return null
   const total = PRACTICE_TASKS[name]
   const solved = Math.min(solvedTasks(name), total)
   const passed = solved >= Math.ceil(total * PRACTICE_PASS)
   return <div className={styles.practiceBlock}>
-    <a className={styles.practiceRow} href={name === 'sql' ? '/learn' : '/learn/python'} onClick={() => track('course_opened', 'results', 'CareerFlow')}>
+    <a className={styles.practiceRow} href={pageLink(name === 'sql' ? '/learn' : '/learn/python', lang)} onClick={() => track('course_opened', 'results', 'CareerFlow')}>
       <span className={styles.practiceTitle}>{name === 'sql' ? t.shell.practiceSql : t.shell.practicePython}</span>
-      <span className={styles.courseMeta}>{solved > 0 ? t.plan.practiceSolved(solved, total) : t.shell.practiceMeta}</span>
+      <span className={styles.courseMeta}>{solved > 0 ? t.plan.practiceSolved(solved, total) : t.shell.practiceMeta(total)}</span>
       <span className={styles.courseOpen}>{solved > 0 ? t.plan.practiceContinue : t.shell.practiceOpen} →</span>
     </a>
     {passed && !done && onMark && <p className={styles.practicePassed}>
@@ -166,7 +167,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
             <input type="checkbox" checked={remind.on} onChange={event => remind.set(event.target.checked)} />
             <span>{t.plan.remind}</span>
           </label>
-          <small>{t.plan.remindNote} <a href="/#applications">{t.plan.remindLink} →</a></small>
+          <small>{t.plan.remindNote} <a href={pageLink('/#applications', lang)}>{t.plan.remindLink} →</a></small>
         </div>}
       </div>}
     </section>}
@@ -179,7 +180,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           <button type="button" onClick={() => showSkill(item.skill)}>{formatSkill(item.skill)}</button>
           <span>{t.applications.missingCount(rejectionsOf(item.skill))}</span>
         </li>)}</ul>
-        <a href="/#applications">{t.applications.planLink} →</a>
+        <a href={pageLink('/#applications', lang)}>{t.applications.planLink} →</a>
       </section>}
 
       {total > 0 && filters}
@@ -194,7 +195,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           {badges(next)}
         </div>
         <p className={styles.planStepMeta}>{stepMeta(next.step, demandOf(next.item.skill), t)}</p>
-        <Practice skill={next.item.skill} t={t} done={isDone(next)} onMark={() => onToggleSkill(next.cat, next.item.skill)} />
+        <Practice skill={next.item.skill} t={t} lang={lang} done={isDone(next)} onMark={() => onToggleSkill(next.cat, next.item.skill)} />
         {renderCourses(next.item, next.cat)}
       </section>}
 
@@ -204,7 +205,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           <div className={styles.planStepBody}>
             <div className={styles.skillTopRow}>{checkbox(entry)}{badges(entry)}</div>
             <p className={styles.planStepMeta}>{stepMeta(entry.step, demandOf(entry.item.skill), t)}</p>
-            <Practice skill={entry.item.skill} t={t} done={isDone(entry)} onMark={() => onToggleSkill(entry.cat, entry.item.skill)} />
+            <Practice skill={entry.item.skill} t={t} lang={lang} done={isDone(entry)} onMark={() => onToggleSkill(entry.cat, entry.item.skill)} />
             {renderCourses(entry.item, entry.cat)}
           </div>
         </li>)}

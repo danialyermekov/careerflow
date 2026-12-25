@@ -8,7 +8,7 @@ import time
 
 import sqlalchemy as sa
 
-from infrastructure import database
+from infrastructure import database, tables
 
 
 def test_a_background_rollback_keeps_the_rows_of_another_transaction(isolated_db):
@@ -18,7 +18,7 @@ def test_a_background_rollback_keeps_the_rows_of_another_transaction(isolated_db
         inserted.wait(5)
         try:
             with database.get_connection() as conn:
-                conn.execute(database.usage_events.insert().values(id='e1', name='page_view', visitor='v', created_at=database.now()))
+                conn.execute(tables.usage_events.insert().values(id='e1', name='page_view', visitor='v', created_at=database.now()))
                 raise RuntimeError('background write fails')
         except RuntimeError:
             pass
@@ -28,7 +28,7 @@ def test_a_background_rollback_keeps_the_rows_of_another_transaction(isolated_db
     thread = threading.Thread(target=background)
     thread.start()
     with database.get_connection() as conn:
-        conn.execute(database.vacancies.insert().values(
+        conn.execute(tables.vacancies.insert().values(
             source='himalayas', source_id='1', title='Data Analyst', profession='Data Analyst', url='https://example.com/1', skills=[], nice_skills=[],
             is_remote=True, worldwide=True, eligible_countries=[], first_seen_at=database.now(), last_seen_at=database.now()))
         inserted.set()
@@ -36,5 +36,5 @@ def test_a_background_rollback_keeps_the_rows_of_another_transaction(isolated_db
         time.sleep(0.05)
     thread.join(5)
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.vacancies)) == 1
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.usage_events)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.vacancies)) == 1
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.usage_events)) == 0

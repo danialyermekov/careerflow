@@ -10,8 +10,9 @@ from datetime import datetime, timezone
 import httpx
 
 from application.vacancy_import import text_of
-from ingestion.classify import extract_skill_sections, profession_for_title
-from ingestion.record import Vacancy
+from ingestion.classify import extract_skill_sections, profession_for_title, stated_level
+from ingestion.eligibility import title_names_elsewhere
+from ingestion.record import SALARY_PERIODS, Vacancy
 
 NAME = 'himalayas'
 SEARCH_URL = 'https://himalayas.app/jobs/api/search'
@@ -39,13 +40,14 @@ def parse(job: dict) -> Vacancy | None:
     title = (job.get('title') or '').strip()
     profession = profession_for_title(title)
     url = job.get('applicationLink') or job.get('guid')
-    if not profession or not url or not job.get('guid'):
+    if not profession or not url or not job.get('guid') or title_names_elsewhere(title):
         return None
     restrictions = job.get('locationRestrictions') or []
     searched = job.get('_searched_country')
     eligible = {searched} if searched else set()
     eligible |= {code for code, name in COUNTRY_NAMES.items() if name in restrictions}
     seniority = job.get('seniority') or []
+    period = str(job.get('salaryPeriod') or '').lower()
     published = job.get('pubDate')
     skills, nice_skills = extract_skill_sections(title, job.get('description'), company=job.get('companyName'))
     return Vacancy(
@@ -61,11 +63,11 @@ def parse(job: dict) -> Vacancy | None:
         worldwide=not restrictions,
         work_format='remote',
         eligible_countries=tuple(sorted(eligible)),
-        seniority=seniority[0] if seniority else None,
+        seniority=stated_level(title, seniority[0] if seniority else None),
         salary_min=_int(job.get('minSalary')),
         salary_max=_int(job.get('maxSalary')),
         salary_currency=job.get('currency') or None,
-        salary_period=job.get('salaryPeriod') or None,
+        salary_period=SALARY_PERIODS.get(period, period or None),
         description=text_of(job.get('description')) or None,
         published_at=datetime.fromtimestamp(published, timezone.utc) if published else None,
     )

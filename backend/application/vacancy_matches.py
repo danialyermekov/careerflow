@@ -12,12 +12,15 @@ For each skill of the market profile the response also counts the vacancies that
 the user lacks, the vacancies where it is the only missing skill: learning it makes them `ready`. The
 breakdown counts the vacancies by seniority, by place (in the country or remote) and by source.
 """
+import re
 from collections import Counter
 from collections.abc import Iterable
+from difflib import get_close_matches
 from datetime import datetime
 
-from domain.postings import eligibility
-from domain.skill_synonyms import synonym_skills
+from domain.postings import effective_work_format, eligibility
+from domain.skill_labels import SKILL_LABELS
+from domain.skill_synonyms import FIELD_SYNONYMS, NOT_KNOWN, synonym_skills
 from domain.skills_taxonomy import normalize_skill
 from ingestion.classify import SKILL_PATTERNS, extract_skills
 
@@ -37,18 +40,55 @@ PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'source_id', 'seniority', 
                  'location_city', 'work_format', 'published_at')
 
 
+def _any_case(raw: str) -> tuple[str, ...]:
+    """In a vacancy's prose "Illustrator" is the program and "illustrator" a person; alone in the skill field both are the skill."""
+    if len(raw.split()) > 2:
+        return ()
+    return extract_skills(raw.title()) or extract_skills(raw.upper())
+
+
 def canonical_skills(user_skills: Iterable[str]) -> set[str]:
     """Map form skills ("Power BI", "React", "Go") to the canonical names used for vacancies."""
     canonical: set[str] = set()
     for raw in user_skills:
+        if NOT_KNOWN.search(raw):  # "Python, хочу выучить Go" in one entry: only the wish goes
+            raw = ', '.join(part for part in re.split(r'[,;\n]', raw) if not NOT_KNOWN.search(part))
         token = raw.strip().lower()
         for candidate in (token, normalize_skill(token)):
             if candidate in SKILL_PATTERNS:
                 canonical.add(candidate)
                 break
         else:
-            canonical.update(extract_skills(raw) or synonym_skills(raw))
+            canonical.update(extract_skills(raw) or synonym_skills(raw) or _any_case(raw))
     return canonical
+
+
+# What a skill cannot be used without. Only for what a person knows: a vacancy asks for what it names.
+IMPLIED: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(('typescript', 'node.js', 'react native'), ('javascript',)),
+    **dict.fromkeys(('next.js', 'redux'), ('react.js',)),
+    'nestjs': ('node.js', 'typescript'),
+    **dict.fromkeys(('react.js', 'vue.js', 'angular.js'), ('javascript', 'html', 'css')),
+    **dict.fromkeys(('django', 'flask', 'fastapi', 'pandas', 'numpy', 'scikit-learn', 'pytorch', 'tensorflow', 'pytest'), ('python',)),
+    **dict.fromkeys(('spring', 'hibernate'), ('java',)), 'entity framework': ('c#',), 'unity': ('c#',),
+    **dict.fromkeys(('unreal engine', 'qt'), ('c++',)), 'flutter': ('dart',), 'ruby on rails': ('ruby',),
+    **dict.fromkeys(('laravel', 'symfony'), ('php',)),
+    **dict.fromkeys(('mysql', 'postgresql', 'ms sql server', 'oracle', 'clickhouse', 'greenplum', 'bigquery', 'snowflake', 'dbt'), ('sql',)),
+    **dict.fromkeys(('deep learning', 'gradient boosting'), ('machine learning',)),
+    'helm': ('kubernetes',), 'kubernetes': ('docker',), 'jenkins': ('ci/cd',),
+}
+
+
+def known_skills(user_skills: Iterable[str]) -> set[str]:
+    """The canonical skills of a person, with those they imply: React is not used without JavaScript, nor Spring without Java."""
+    known = canonical_skills(user_skills)
+    waiting = list(known)
+    while waiting:
+        for skill in IMPLIED.get(waiting.pop(), ()):
+            if skill not in known:
+                known.add(skill)
+                waiting.append(skill)
+    return known
 
 
 def unrecognized_skills(user_skills: Iterable[str]) -> list[str]:
@@ -56,8 +96,20 @@ def unrecognized_skills(user_skills: Iterable[str]) -> list[str]:
     return [raw.strip() for raw in dict.fromkeys(user_skills) if raw.strip() and not canonical_skills([raw])]
 
 
+def similar_skill(text: str) -> str | None:
+    """The canonical skill a misspelled name is closest to ("raect", "pyhton"), or None. Only to ask, never to replace: the
+    person decides whether it was meant."""
+    typed = ' '.join(text.split()).lower()
+    if not 4 <= len(typed) <= 30:
+        return None
+    names = {label.lower(): skill for skill, label in SKILL_LABELS.items()} | {skill: skill for skill in SKILL_PATTERNS}
+    names |= {spelled: skill for spelled, skill in FIELD_SYNONYMS.items() if isinstance(skill, str)}
+    close = get_close_matches(typed, names, n=1, cutoff=0.8)
+    return names[close[0]] if close else None
+
+
 def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: str = 'KZ') -> dict:
-    known = canonical_skills(user_skills)
+    known = known_skills(user_skills)
     ready, almost = [], []
     total = 0
     mentions: Counter[str] = Counter()
@@ -80,7 +132,7 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: s
         if len(missing) > ALMOST_MAX_MISSING:
             continue
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
-        item['eligibility'] = eligibility(row, country)
+        item |= {'eligibility': eligibility(row, country), 'work_format': effective_work_format(row), **other_cities(row)}
         item['matched_skills'] = [skill for skill in job_skills if skill in known]
         item['missing_skills'] = missing
         # Nice-to-have skills the user already has are no news to them.
@@ -110,6 +162,12 @@ def market_profile(mentions: Counter[str], total: int, known: set[str], unlocks:
                     'unlocks': 0 if skill in known else unlocks[skill]}
                    for skill, share in significant[:MARKET_TOP]],
     }
+
+
+def other_cities(row: dict) -> dict:
+    """`other_cities` of a job open in several, when the list is not of one city."""
+    cities = [posting['location_city'] for posting in row.get('elsewhere') or ()]
+    return {'other_cities': cities} if cities else {}
 
 
 def _best(items: list[dict]) -> list[dict]:

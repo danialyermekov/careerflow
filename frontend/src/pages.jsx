@@ -5,18 +5,19 @@ import { loadChunk } from './utils/loadChunk'
 
 function page(load, name = 'default') {
   let Loaded = null
-  const preload = async () => {
-    Loaded = (await loadChunk(load))[name]
+  const loadWith = async loader => {
+    Loaded = (await loader())[name]
     return { default: Loaded }
   }
-  const Lazy = lazy(preload)
+  const Lazy = lazy(() => loadWith(() => loadChunk(load)))
   // Once loaded, a page renders at once, without a frame of the skeleton. The choice holds while it is mounted:
   // another component type in the same place would lose the page's state.
   function Page(props) {
     const [Component] = useState(() => Loaded || Lazy)
     return <Component {...props} />
   }
-  Page.preload = preload
+  // Ahead of time: a failure waits until the page is opened, it does not reload the one being read.
+  Page.preload = () => loadWith(load)
   return Page
 }
 
@@ -29,6 +30,10 @@ export const PAGES = {
   market: page(() => import('./pages/MarketPage')),
   juniors: page(() => import('./pages/JuniorsPage')),
   professions: page(() => import('./pages/ProfessionPage')),
+  skills: page(() => import('./pages/SkillPage')),
+  cities: page(() => import('./pages/CityPage')),
+  salaries: page(() => import('./pages/SalariesPage')),
+  tools: page(() => import('./pages/ToolsPage')),
   learn,
   'learn/python': learn,
   login: page(() => import('./pages/Account'), 'Login'),
@@ -43,7 +48,7 @@ export const PAGES = {
 }
 
 export const preloadPage = name => {
-  const target = PAGES[name.startsWith('professions') ? 'professions' : name]
+  const target = PAGES[name.startsWith('professions') ? 'professions' : name.startsWith('skills') ? 'skills' : name.startsWith('cities') ? 'cities' : name]
   return target ? target.preload() : Promise.resolve()
 }
 export const preloadAllPages = () => Promise.all(Object.values(PAGES).map(item => item.preload()))

@@ -1,13 +1,14 @@
 """Market data fixes from the 18 December 2026 QA audit (docs/qa-audit-2026-12-18.md, items 1-8)."""
 import pytest
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from application.market_history import build
 from domain.postings import distinct_postings, is_fresh, posting_key, week_change
-from infrastructure import database
+from infrastructure import content_store
 from ingestion.classify import RULES_SINCE, extract_skill_sections, is_it_role, profession_for_title, without_company_skills
 from ingestion.free_courses import choose
-from ingestion.sources import hh
+from ingestion.sources import hh, himalayas
 
 NOW = datetime(2026, 12, 18, 9, tzinfo=timezone.utc)
 
@@ -112,12 +113,12 @@ def test_titles_mixing_latin_and_cyrillic_letters_are_not_offered():
 
 def test_filling_a_missing_skill_never_replaces_stored_courses(isolated_db):
     stored = [{'title': 'Get started with Microsoft data analytics', 'platform': 'Microsoft Learn'}]
-    database.upsert_skill_courses([('powerbi', 'en', stored)])
-    database.upsert_skill_courses([('powerbi', 'en', []), ('tableau', 'en', [])], keep_existing=True)
-    assert database.get_skill_courses(['powerbi', 'tableau'], 'en') == {'powerbi': stored, 'tableau': []}
+    content_store.upsert_skill_courses([('powerbi', 'en', stored)])
+    content_store.upsert_skill_courses([('powerbi', 'en', []), ('tableau', 'en', [])], keep_existing=True)
+    assert content_store.get_skill_courses(['powerbi', 'tableau'], 'en') == {'powerbi': stored, 'tableau': []}
     # The weekly refresh still rewrites.
-    database.upsert_skill_courses([('powerbi', 'en', [])])
-    assert database.get_skill_courses(['powerbi'], 'en') == {'powerbi': []}
+    content_store.upsert_skill_courses([('powerbi', 'en', [])])
+    assert content_store.get_skill_courses(['powerbi'], 'en') == {'powerbi': []}
 
 
 
@@ -164,3 +165,42 @@ def test_an_offer_counts_as_reaching_an_interview():
 ])
 def test_dotnet_and_grade_with_a_server_language_are_backend(title, profession):
     assert profession_for_title(title) == profession
+
+
+def test_a_remote_posting_limited_to_another_country_in_its_title_is_not_open_here():
+    from ingestion.eligibility import title_names_elsewhere
+    for title in ('PHP Backend Developer (Laravel) - UKRAINE ONLY', 'Backend Engineer (India)', 'Data Analyst - Remote India',
+                  'Project Manager (US-Based, Remote)', 'Solutions Architect - United Kingdom', 'Lead Architect (UAE, Remote)'):
+        assert title_names_elsewhere(title), title
+    # Working hours, customers and regions wide enough for Kazakhstan do not limit the candidate.
+    for title in ('Middle Java разработчик (US Business Hours)', 'Backend Engineer - US Stocks', 'Solutions Engineer (EMEA)',
+                  'Django Developer (Non-US/Non-EU Position)', 'QA Engineer (India, Kazakhstan)', 'Senior Backend Engineer'):
+        assert not title_names_elsewhere(title), title
+    job = {'guid': 'g', 'applicationLink': 'https://himalayas.app/x', '_searched_country': 'KZ', 'seniority': ['Mid-level']}
+    assert himalayas.parse({**job, 'title': 'Backend Developer - UKRAINE ONLY'}) is None
+    assert himalayas.parse({**job, 'title': 'Senior Backend Developer'}).seniority == 'Senior'
+
+
+def test_the_level_in_the_title_wins_over_the_label_of_the_source():
+    from ingestion.classify import stated_level
+    assert stated_level('Senior Backend Developer', 'Mid-level') == 'Senior'
+    assert stated_level('Junior QA Engineer', None) == 'Entry-level'
+    assert stated_level('Backend Developer', 'Senior') == 'Senior'
+    assert stated_level('Senior Product Manager', 'Director') == 'Director'
+    assert stated_level('Member of Technical Staff, Backend', 'Mid-level') == 'Mid-level'
+
+
+def test_smaller_cities_and_regions_in_brackets_are_recognised():
+    from domain.postings import normalize_city
+    assert normalize_city('Степногорск') == 'stepnogorsk' and normalize_city('Капчагай') == 'konaev'
+    assert normalize_city('Киров (Кировская область)', 'RU') == 'kirov'
+    assert normalize_city('Набережные Челны', 'RU') == 'naberezhnye-chelny'
+    assert normalize_city('Тула') is None  # Russia's, not Kazakhstan's
+
+
+def test_the_site_names_every_city_it_can_show():
+    from domain.postings import CITY_TABLES
+    names = (Path(__file__).parents[2] / 'frontend' / 'src' / 'data' / 'cities.js').read_text(encoding='utf-8')
+    missing = [slug for table in CITY_TABLES.values() for slug in set(table.values())
+               if f"{slug}: [" not in names and f"'{slug}': [" not in names]
+    assert missing == []

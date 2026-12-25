@@ -1,8 +1,9 @@
 """The Telegram bot: the weekly digest of a profession, and reminders about the user's job applications.
 
 A chat follows one profession of one market, Kazakhstan's or Russia's. The site's "Follow in Telegram" link opens the bot with /start <slug>; /start alone
-shows a keyboard of professions; /stop unfollows. Replies go back in the webhook's own response (Telegram calls
-the method named in it), so answering a command needs no request from the server to Telegram.
+shows a keyboard of professions; /stop unfollows. /now answers with the digest of the followed profession as of today,
+and so does the name of any profession typed as a message. Replies go back in the webhook's own response (Telegram
+calls the method named in it), so answering a command needs no request from the server to Telegram.
 
 The digest describes the last 7 days for the followed profession: vacancies open now and their change, new
 postings with links, and the skills asked for most often. It is sent by ingestion/telegram_digest.py.
@@ -17,13 +18,14 @@ import hmac
 import html
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import urlencode
 
-from application.application_reminders import NEXT
+from application.application_reminders import NEXT, status_since
 
-from application.profession_pages import PROFESSIONS_BY_SLUG, profession_slug
-from domain.postings import shareable, week_change
+from application.profession_names import resolve_profession
+from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug
+from domain.postings import compared_since, market_day, shareable, week_change
 from domain.skill_labels import skill_label
 
 LANGS = ('ru', 'kk', 'en')
@@ -56,6 +58,8 @@ LOCAL_NAMES = {
         'System Administrator': 'Системный администратор', 'IT Support Specialist': 'Специалист техподдержки',
         'Solutions Architect': 'Архитектор решений', 'Product Manager': 'Продакт-менеджер', 'Project Manager': 'Проджект-менеджер',
         'UI/UX Designer': 'UI/UX-дизайнер',
+        'Java Developer': 'Java-разработчик', 'Python Developer': 'Python-разработчик', 'Go Developer': 'Go-разработчик',
+        'C# Developer': 'C#-разработчик', 'PHP Developer': 'PHP-разработчик', 'C++ Developer': 'C++-разработчик',
     },
     'kk': {
         JUNIORS: 'Джуниорларға арналған бос орындар',
@@ -67,6 +71,8 @@ LOCAL_NAMES = {
         'System Administrator': 'Жүйелік әкімші', 'IT Support Specialist': 'Техникалық қолдау маманы',
         'Solutions Architect': 'Шешімдер сәулетшісі', 'Product Manager': 'Өнім менеджері', 'Project Manager': 'Жоба менеджері',
         'UI/UX Designer': 'UI/UX дизайнері',
+        'Java Developer': 'Java әзірлеушісі', 'Python Developer': 'Python әзірлеушісі', 'Go Developer': 'Go әзірлеушісі',
+        'C# Developer': 'C# әзірлеушісі', 'PHP Developer': 'PHP әзірлеушісі', 'C++ Developer': 'C++ әзірлеушісі',
     },
 }
 
@@ -88,10 +94,11 @@ TEXT = {
         'following': '{name}: subscribed. The digest comes on Mondays. Another profession replaces this one; /stop unfollows.',
         'stopped': 'Unfollowed. No more digests; /start to follow a profession again.',
         'not_following': 'You do not follow a profession. /start to choose one.',
-        'help': '/start choose a profession\n/stop unfollow\n/unlink stop reminders about applications',
+        'help': '/start choose a profession\n/now the market of your profession now\n/stop unfollow\n/unlink stop reminders about applications\nOr write a profession: java, data analyst, QA.',
         'title': '<b>{name}</b>: the week on the market',
         'open': 'Open now: {open} ({change} in 7 days)',
         'open_short': 'Open now: {open}',
+        'open_since': 'Open now: {open} ({change} since {day})',
         'new_sources': 'Starting this week we include {sources}',
         'new': 'New this week and still open: {count}',
         'split': 'In Kazakhstan: {country} · remote: {remote}',
@@ -99,6 +106,8 @@ TEXT = {
         'salary': '<b>Salary</b>: median {median} {currency} a month, middle half {p25}–{p75} (from {count} postings)',
         'skills': '<b>Skills asked for</b>: {skills}',
         'rising': '<b>Rising this week</b>: {skills}',
+        'rising_since': '<b>Rising since {day}</b>: {skills}',
+        'show_now': 'Show now', 'follow': 'Follow on Mondays',
         'points': 'pp',
         'newest': '<b>Newest</b>',
         'juniors': '<b>Open to juniors</b>',
@@ -114,8 +123,9 @@ TEXT = {
         'link_expired': 'This link has expired. Open “My applications” on the site and press “Connect Telegram” again.',
         'unlinked': 'Reminders about applications are off: this chat is no longer linked to your account.',
         'not_linked': 'This chat is not linked to an account.',
-        'remind_applied': 'A week since you applied: <b>{title}</b>{company}. Any answer?',
-        'remind_interview': 'A week since the interview: <b>{title}</b>{company}. How did it go?',
+        'remind_applied': 'You applied on {day}: <b>{title}</b>{company}. Any answer?',
+        'remind_interview': 'Interview, {day}: <b>{title}</b>{company}. How did it go?',
+        'a_vacancy': 'a vacancy on {source}', 'my_applications': 'My applications',
         'plan_next': '<b>Plan for {profession}</b>: {done} of {total} steps done.\nNext step: <b>{skill}</b>, about {hours} h{gain}.{pace}',
         'plan_gain': ', the vacancies you could apply to grow by {n}',
         'plan_pace': '\nAt {weekly} h a week the rest of the plan takes about {weeks} wk.',
@@ -126,17 +136,18 @@ TEXT = {
         'updated_rejected': '<b>{title}</b>: {status}. The reason can be noted on the site; it shows which skills rejections asked for: {url}',
         'waiting': '<b>{title}</b>: still waiting. You can change the status any time: {url}',
         'gone': 'This application is no longer in your tracker.',
-        'saved_search_new': 'Saved search “<b>{name}</b>”: {count} new vacancies.\n{url}',
+        'saved_search_new': 'New vacancies for the saved search “<b>{name}</b>”: {count}.\n{url}',
     },
     'ru': {
         'choose': 'За какой профессией следить? Раз в неделю придут новые вакансии, доступные из Казахстана, и как изменились спрос и навыки. Только начинаете? Следите за вакансиями для джуниоров во всех профессиях.',
         'following': '{name}: подписка оформлена. Дайджест приходит по понедельникам. Другая профессия заменит эту; /stop отписаться.',
         'stopped': 'Подписка отменена, дайджестов больше не будет. /start, чтобы снова выбрать профессию.',
         'not_following': 'Вы ни за какой профессией не следите. /start, чтобы выбрать.',
-        'help': '/start выбрать профессию\n/stop отписаться\n/unlink выключить напоминания об откликах',
+        'help': '/start выбрать профессию\n/now рынок по вашей профессии сейчас\n/stop отписаться\n/unlink выключить напоминания об откликах\nИли напишите профессию: java, аналитик данных, QA.',
         'title': '<b>{name}</b>: неделя на рынке',
         'open': 'Открыто сейчас: {open} ({change} за 7 дней)',
         'open_short': 'Открыто сейчас: {open}',
+        'open_since': 'Открыто сейчас: {open} ({change} с {day})',
         'new_sources': 'С этой недели учитываем {sources}',
         'new': 'Новых за неделю и ещё открыты: {count}',
         'split': 'В Казахстане: {country} · удалённо: {remote}',
@@ -144,6 +155,8 @@ TEXT = {
         'salary': '<b>Зарплата</b>: медиана {median} {currency} в месяц, средняя половина {p25}–{p75} (по {count} вакансиям)',
         'skills': '<b>Чаще всего требуют</b>: {skills}',
         'rising': '<b>Растут за неделю</b>: {skills}',
+        'rising_since': '<b>Растут с {day}</b>: {skills}',
+        'show_now': 'Показать сейчас', 'follow': 'Присылать по понедельникам',
         'points': 'п.п.',
         'newest': '<b>Самые новые</b>',
         'juniors': '<b>Для джуниоров</b>',
@@ -159,29 +172,31 @@ TEXT = {
         'link_expired': 'Ссылка устарела. Откройте «Мои отклики» на сайте и нажмите «Подключить Telegram» ещё раз.',
         'unlinked': 'Напоминания об откликах выключены: этот чат больше не связан с аккаунтом.',
         'not_linked': 'Этот чат не связан с аккаунтом.',
-        'remind_applied': 'Неделя с отклика: <b>{title}</b>{company}. Ответили?',
-        'remind_interview': 'Неделя после интервью: <b>{title}</b>{company}. Чем закончилось?',
+        'remind_applied': 'Отклик от {day}: <b>{title}</b>{company}. Ответили?',
+        'remind_interview': 'Интервью, {day}: <b>{title}</b>{company}. Чем закончилось?',
+        'a_vacancy': 'вакансия с {source}', 'my_applications': 'Мои отклики',
         'plan_next': '<b>План: {profession}</b>. Выполнено шагов: {done} из {total}.\nСледующий шаг: <b>{skill}</b>, около {hours} ч{gain}.{pace}',
         'plan_gain': '; вакансий, куда можно откликнуться, станет больше на {n}',
         'plan_pace': '\nПри {weekly} ч в неделю на остаток плана уйдёт ≈ {weeks} нед.',
         'plan_open': 'Открыть план',
-        'choices': {'interview': 'Позвали на интервью', 'offer': 'Получил оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа, не жду', 'wait': 'Ещё жду'},
+        'choices': {'interview': 'Позвали на интервью', 'offer': 'Есть оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа, не жду', 'wait': 'Ещё жду'},
         'status_names': {'applied': 'Отправлено', 'interview': 'Интервью', 'offer': 'Оффер', 'rejected': 'Отказ', 'no_response': 'Нет ответа'},
         'updated': '<b>{title}</b>: {status}. Все отклики: {url}',
         'updated_rejected': '<b>{title}</b>: {status}. Причину можно указать на сайте, тогда видно, каких навыков не хватало в отказах: {url}',
         'waiting': '<b>{title}</b>: ждём. Статус можно поменять в любой момент: {url}',
         'gone': 'Этого отклика больше нет в трекере.',
-        'saved_search_new': 'По поиску «<b>{name}</b>» {count} новых вакансий.\n{url}',
+        'saved_search_new': 'Новых вакансий по поиску «<b>{name}</b>»: {count}.\n{url}',
     },
     'kk': {
         'choose': 'Қай мамандықты бақылаймыз? Аптасына бір рет Қазақстаннан қолжетімді жаңа бос орындар және сұраныс пен дағдылардың өзгерісі келеді. Енді бастап жүрсіз бе? Барлық мамандықтағы джуниорларға арналған бос орындарды бақылаңыз.',
         'following': '{name}: жазылым рәсімделді. Дайджест дүйсенбі сайын келеді. Басқа мамандық мұны ауыстырады; /stop жазылымнан шығу.',
         'stopped': 'Жазылым тоқтатылды. /start арқылы мамандықты қайта таңдауға болады.',
         'not_following': 'Сіз ешбір мамандықты бақыламайсыз. Таңдау үшін /start.',
-        'help': '/start мамандық таңдау\n/stop жазылымнан шығу\n/unlink өтініштер туралы еске салуды өшіру',
+        'help': '/start мамандық таңдау\n/now мамандығыңыздың нарығы қазір\n/stop жазылымнан шығу\n/unlink өтініштер туралы еске салуды өшіру\nНемесе мамандықты жазыңыз: java, деректер аналитигі, QA.',
         'title': '<b>{name}</b>: нарықтағы апта',
         'open': 'Қазір ашық: {open} (7 күнде {change})',
         'open_short': 'Қазір ашық: {open}',
+        'open_since': 'Қазір ашық: {open} ({day} күнінен бастап {change})',
         'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
         'new': 'Осы аптада жаңа және әлі ашық: {count}',
         'split': 'Қазақстанда: {country} · қашықтан: {remote}',
@@ -189,6 +204,8 @@ TEXT = {
         'salary': '<b>Жалақы</b>: медиана айына {median} {currency}, ортаңғы жартысы {p25}–{p75} ({count} бос орын бойынша)',
         'skills': '<b>Жиі талап етіледі</b>: {skills}',
         'rising': '<b>Осы аптада өсуде</b>: {skills}',
+        'rising_since': '<b>{day} күнінен бастап өсуде</b>: {skills}',
+        'show_now': 'Қазір көрсету', 'follow': 'Дүйсенбі сайын жіберу',
         'points': 'п.п.',
         'newest': '<b>Ең жаңалары</b>',
         'juniors': '<b>Джуниорларға</b>',
@@ -204,10 +221,11 @@ TEXT = {
         'link_expired': 'Сілтеменің мерзімі өтті. Сайттағы «Менің өтініштерім» бетін ашып, «Telegram қосу» батырмасын қайта басыңыз.',
         'unlinked': 'Өтініштер туралы еске салу өшірілді: бұл чат енді аккаунтпен байланысты емес.',
         'not_linked': 'Бұл чат аккаунтпен байланыспаған.',
-        'remind_applied': 'Өтініштен бері бір апта: <b>{title}</b>{company}. Жауап келді ме?',
-        'remind_interview': 'Сұхбаттан бері бір апта: <b>{title}</b>{company}. Немен аяқталды?',
+        'remind_applied': 'Өтініш, {day}: <b>{title}</b>{company}. Жауап келді ме?',
+        'remind_interview': 'Сұхбат, {day}: <b>{title}</b>{company}. Немен аяқталды?',
+        'a_vacancy': '{source} сайтындағы бос орын', 'my_applications': 'Менің өтініштерім',
         'plan_next': '<b>Жоспар: {profession}</b>. Орындалған қадамдар: {done} / {total}.\nКелесі қадам: <b>{skill}</b>, шамамен {hours} сағ{gain}.{pace}',
-        'plan_gain': '; өтініш беруге болатын бос орындар {n}-ге көбейеді',
+        'plan_gain': '; өтініш беруге болатын бос орындар саны: +{n}',
         'plan_pace': '\nАптасына {weekly} сағ болса, жоспардың қалғанына ≈ {weeks} апта кетеді.',
         'plan_open': 'Жоспарды ашу',
         'choices': {'interview': 'Сұхбатқа шақырды', 'offer': 'Ұсыныс алдым', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ, күтпеймін', 'wait': 'Әлі күтемін'},
@@ -244,11 +262,11 @@ def market_text(lang: str, country: str) -> dict:
 
 
 def keyboard(lang: str, country: str = COUNTRY) -> dict:
-    """The professions of one market, juniors first, under a row that switches the market."""
+    """The professions of one market, juniors first and developers by language last, under a row that switches the market."""
     prefix = RUSSIA_SLUG if country == 'RU' else ''
     markets = [{'text': f'{"✓ " if code == country else ""}{name}', 'callback_data': f'market:{code}'}
                for code, name in TEXT[lang]['markets'].items()]
-    names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang))
+    names = sorted(PROFESSIONS_BY_SLUG.items(), key=lambda item: local_name(item[1], lang)) + list(LANGUAGES_BY_SLUG.items())
     buttons = [{'text': local_name(name, lang), 'callback_data': f'follow:{prefix}{slug}'} for slug, name in names]
     juniors = [{'text': local_name(JUNIORS, lang), 'callback_data': f'follow:{prefix}{JUNIORS_SLUG}'}]
     return {'inline_keyboard': [markets, juniors, *(buttons[index:index + 2] for index in range(0, len(buttons), 2))]}
@@ -259,8 +277,36 @@ def followable(slug: str) -> str | None:
     slug = slug.strip().lower()
     prefix = RUSSIA if slug.startswith(RUSSIA_SLUG) else ''
     slug = slug.removeprefix(RUSSIA_SLUG)
-    name = JUNIORS if slug == JUNIORS_SLUG else PROFESSIONS_BY_SLUG.get(slug)
+    name = JUNIORS if slug == JUNIORS_SLUG else PAGES_BY_SLUG.get(slug)
     return prefix + name if name else None
+
+
+def follow_slug(followed: str) -> str:
+    country, profession = followed_market(followed)
+    slug = JUNIORS_SLUG if profession == JUNIORS else profession_slug(profession)
+    return f'{RUSSIA_SLUG}{slug}' if country == 'RU' else slug
+
+
+def named(text: str) -> str | None:
+    """The profession a message names, in any of the bot's languages, by an alias or a slug."""
+    low = ' '.join(text.lower().split())
+    if low in {'junior', 'juniors', 'джуниор', 'джуниоры', 'джун', 'стажёр', 'стажер', 'intern'}:
+        return JUNIORS
+    for names in LOCAL_NAMES.values():
+        for name, local in names.items():
+            if local.lower() == low:
+                return name
+    try:
+        return resolve_profession(low)
+    except ValueError:
+        return None
+
+
+def site_link(origin: str, route: str, lang: str) -> str:
+    """A page of the site in the chat's language; English pages have no prefix."""
+    if lang == 'en':
+        return f'{origin}{route}'
+    return f'{origin}/{lang}{route.removeprefix("/") if route.startswith("/#") else route}'
 
 
 def page_path(followed: str) -> str:
@@ -287,6 +333,8 @@ class Store:
     # linked account's.
     application: Callable[[int, str, str | None], dict | None] = lambda chat_id, application_id, status: None
     origin: str = ''
+    followed: Callable[[int], str | None] = lambda chat_id: None  # what the chat follows
+    week: Callable[[str], tuple[dict, list[dict]]] | None = None  # digest_text()'s market and postings, as of today
 
 
 def handle_update(update: dict, store: Store) -> dict | None:
@@ -306,16 +354,26 @@ def handle_update(update: dict, store: Store) -> dict | None:
             country = 'RU' if data == 'market:RU' else COUNTRY
             return {'method': 'editMessageText', 'chat_id': chat['id'], 'message_id': message.get('message_id'),
                     'text': market_text(lang, country)['choose'], 'reply_markup': keyboard(lang, country)}
-        followed = followable(data.removeprefix('follow:'))
+        if data == 'now':
+            return _now(chat['id'], store.followed(chat['id']), lang, store)
+        followed = followable(data.partition(':')[2])
         if followed is None:
             return None
+        if data.startswith('add:'):  # under a digest, which stays
+            return _follow(chat['id'], followed, lang, store)
         return _follow(chat['id'], followed, lang, store, edit=message.get('message_id'))
     message = update.get('message') or {}
     chat = message.get('chat') or {}
     text = str(message.get('text') or '').strip()
-    if chat.get('type') != 'private' or not text.startswith('/'):
+    if chat.get('type') != 'private' or not text:
         return None
     lang = language((message.get('from') or {}).get('language_code'))
+    if not text.startswith('/'):
+        profession = named(text) if len(text) <= 60 else None
+        if profession is None:
+            return _send(chat['id'], TEXT[lang]['help'])
+        russian = (store.followed(chat['id']) or '').startswith(RUSSIA)
+        return _now(chat['id'], RUSSIA + profession if russian else profession, lang, store)
     command, _, argument = text.partition(' ')
     command = command.split('@', 1)[0].lower()
     if command == '/start' and argument.strip().startswith(LINK_PREFIX):
@@ -328,6 +386,8 @@ def handle_update(update: dict, store: Store) -> dict | None:
         if profession:
             return _follow(chat['id'], profession, lang, store)
         return _send(chat['id'], TEXT[lang]['choose'], reply_markup=keyboard(lang))
+    if command == '/now':
+        return _now(chat['id'], store.followed(chat['id']), lang, store)
     if command == '/stop':
         return _send(chat['id'], TEXT[lang]['stopped' if store.delete(chat['id']) else 'not_following'])
     return _send(chat['id'], TEXT[lang]['help'])
@@ -336,18 +396,42 @@ def handle_update(update: dict, store: Store) -> dict | None:
 def _follow(chat_id: int, profession: str, lang: str, store: Store, edit: int | None = None) -> dict:
     store.save(chat_id, profession, lang)
     text = TEXT[lang]['following'].format(name=local_name(profession, lang))
+    extra = {'reply_markup': _button(TEXT[lang]['show_now'], 'now')} if store.week else {}
     if edit is not None:
-        return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': edit, 'text': text}
-    return _send(chat_id, text)
+        return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': edit, 'text': text, **extra}
+    return _send(chat_id, text, **extra)
 
 
-def reminder_message(chat_id: int, item: dict, lang: str) -> dict:
+def _button(text: str, data: str) -> dict:
+    return {'inline_keyboard': [[{'text': text, 'callback_data': data}]]}
+
+
+def _now(chat_id: int, followed: str | None, lang: str, store: Store) -> dict:
+    """The digest as of today; for a profession the chat does not follow, with a button to follow it."""
+    if followed is None or store.week is None:
+        return _send(chat_id, TEXT[lang]['choose'], reply_markup=keyboard(lang))
+    mine = store.followed(chat_id) == followed
+    market, postings = store.week(followed)
+    text = digest_text(followed, lang, market, postings, store.origin, footer=mine)
+    extra = {} if mine else {'reply_markup': _button(TEXT[lang]['follow'], f'add:{follow_slug(followed)}')}
+    return _send(chat_id, text, parse_mode='HTML', link_preview_options={'is_disabled': True}, **extra)
+
+
+def _application_name(item: dict, lang: str) -> str:
+    """The title of an application; a single posting of a restricted source is not named in Telegram."""
+    return html.escape(item['title'] if shareable(item) else TEXT[lang]['a_vacancy'].format(source=item['source']))
+
+
+def reminder_message(chat_id: int, item: dict, lang: str, origin: str = '') -> dict:
     """The sendMessage call that asks how an application went, with a button per possible next status."""
     text = TEXT[lang]
-    company = f' · {html.escape(item["company"])}' if item.get('company') else ''
-    body = text[f'remind_{item["status"]}'].format(title=html.escape(item['title']), company=company)
+    company = f' · {html.escape(item["company"])}' if item.get('company') and shareable(item) else ''
+    body = text[f'remind_{item["status"]}'].format(title=_application_name(item, lang), company=company,
+                                                   day=short_day(market_day(status_since(item)), lang))
     buttons = [{'text': text['choices'][status], 'callback_data': f'app:{item["id"]}:{status}'}
                for status in (*NEXT[item['status']], 'wait')]
+    if origin and not shareable(item):  # which one it is, the site says
+        buttons.append({'text': text['my_applications'], 'url': site_link(origin, '/#applications', lang)})
     return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button] for button in buttons]})
 
 
@@ -360,8 +444,8 @@ def plan_reminder_message(chat_id: int, plan: dict, progress: dict, lang: str, o
     pace = text['plan_pace'].format(weekly=weekly, weeks=max(1, -(-progress['hours_left'] // weekly))) if weekly else ''
     profession = str(LOCAL_NAMES.get(lang, {}).get(plan['profession']) or plan['profession'])
     body = text['plan_next'].format(profession=html.escape(profession), done=progress['done'], total=progress['total'],
-                                    skill=html.escape(skill_label(step['skill'])), hours=step['hours'], gain=gain, pace=pace)
-    button = {'text': text['plan_open'], 'url': f'{origin}/#results/{plan["session_id"]}'}
+                                    skill=html.escape(skill_label(step['skill'], lang)), hours=step['hours'], gain=gain, pace=pace)
+    button = {'text': text['plan_open'], 'url': site_link(origin, f'/#results/{plan["session_id"]}', lang)}
     return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button]]})
 
 
@@ -371,11 +455,11 @@ def _answer_reminder(chat_id: int, message_id: int | None, data: str, lang: str,
         return None
     text = TEXT[lang]
     item = store.application(chat_id, application_id, None if status == 'wait' else status)
-    url = f'{store.origin}/#applications'
+    url = site_link(store.origin, '/#applications', lang)
     if item is None:
         reply = text['gone']
     else:
-        title = html.escape(item['title'])
+        title = _application_name(item, lang)
         key = 'waiting' if status == 'wait' else 'updated_rejected' if status == 'rejected' else 'updated'
         reply = text[key].format(title=title, status=text['status_names'].get(status, ''), url=url)
     return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': message_id, 'text': reply, 'parse_mode': 'HTML'}
@@ -394,7 +478,7 @@ def saved_search_url(search: dict, lang: str, origin: str, since: datetime | Non
         query['country'] = str(filters['country']).lower()
     if filters.get('profession'):
         query['profession'] = str(filters['profession'])
-    for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'q', 'exclude', 'sort'):
+    for key in ('place', 'level', 'city', 'work_format', 'eligibility', 'source', 'skill', 'q', 'exclude', 'sort'):
         if filters.get(key):
             query[key] = str(filters[key])
     if filters.get('has_salary'):
@@ -428,7 +512,11 @@ def _count(value: int) -> str:
     return f'{value:,}'.replace(',', '\u202f')
 
 
-def digest_text(profession: str, lang: str, market: dict, new_postings: list[dict], origin: str) -> str:
+def short_day(day: date, lang: str) -> str:
+    return day.strftime('%d %b') if lang == 'en' else day.strftime('%d.%m')
+
+
+def digest_text(profession: str, lang: str, market: dict, new_postings: list[dict], origin: str, footer: bool = True) -> str:
     """HTML for Telegram. `market`: application.market_history.build() for the last 7 days, optionally with
     'junior_open' (open postings open to juniors), 'junior_postings' (the newest of them) and 'salary'
     (application.profession_pages.salary_summary() of the open postings); `new_postings`: postings first seen in
@@ -444,7 +532,10 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
     else:
         added_sources = market.get('new_sources') or []
         change = week_change(market)
-        if change is not None:
+        since = compared_since(market)
+        if change is not None and since:
+            lines.append(text['open_since'].format(open=_count(open_now), change=_signed(change), day=short_day(since, lang)))
+        elif change is not None:
             lines.append(text['open'].format(open=_count(open_now), change=_signed(change)))
         else:
             lines.append(text['open_short'].format(open=_count(open_now)))
@@ -464,14 +555,16 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
                                                p25=_count(group['p25']), p75=_count(group['p75']), count=_count(group['count'])))
         skills = market.get('skills') or []
         if skills:
-            shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
+            shown = ', '.join(f'{html.escape(skill_label(row["skill"], lang))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
             facts.append(text['skills'].format(skills=shown))
         if not added_sources:
             rising = sorted((row for row in skills if row.get('change', 0) >= RISING_MIN), key=lambda row: -row['change'])
             if rising:
-                shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} +{round(row["change"] * 100)} {text["points"]}'
+                shown = ', '.join(f'{html.escape(skill_label(row["skill"], lang))} +{round(row["change"] * 100)} {text["points"]}'
                                   for row in rising[:RISING_SHOWN])
-                facts.append(text['rising'].format(skills=shown))
+                since = compared_since(market, 'skills_compared_from')
+                facts.append(text['rising_since'].format(skills=shown, day=short_day(since, lang)) if since
+                             else text['rising'].format(skills=shown))
         if facts:
             lines += ['', *facts]
         # Counts include every source; single postings only from sources that allow passing them on (hh does not).
@@ -483,7 +576,7 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
                    if posting.get('url') not in shown_urls and shareable(posting)]
         if juniors:
             lines += ['', text['juniors'], *(_posting(posting, text, country) for posting in juniors[:JUNIOR_SHOWN])]
-    lines += ['', text['more'].format(url=f'{origin}{page_path(profession)}'), text['footer']]
+    lines += ['', text['more'].format(url=site_link(origin, page_path(profession), lang)), *([text['footer']] if footer else [])]
     return '\n'.join(lines)
 
 
@@ -530,9 +623,9 @@ PROFILE = {
             '• зарплаты из вакансий\n'
             '• новые вакансии со ссылками\n\n'
             'Рынок Казахстана или России, на выбор. Данные собираются каждый день.\n\n'
-            '/start — выбрать профессию\n/stop — отписаться'),
+            '/start — выбрать профессию\n/now — рынок сейчас\n/stop — отписаться'),
         'short': 'Еженедельная карточка IT-рынка Казахстана или России: вакансии, навыки, зарплаты по вашей профессии. careerflow.live',
-        'commands': {'start': 'выбрать профессию', 'stop': 'отписаться от дайджеста'},
+        'commands': {'start': 'выбрать профессию', 'now': 'рынок по вашей профессии сейчас', 'stop': 'отписаться от дайджеста'},
     },
     'en': {
         'description': (
@@ -544,9 +637,9 @@ PROFILE = {
             '• salaries stated in postings\n'
             '• new vacancies with links\n\n'
             'The market of Kazakhstan or Russia, as you choose. Collected every day.\n\n'
-            '/start — choose a profession\n/stop — unsubscribe'),
+            '/start — choose a profession\n/now — the market now\n/stop — unsubscribe'),
         'short': "A weekly card of the IT job market in Kazakhstan or Russia: vacancies, skills, salaries for your role. careerflow.live",
-        'commands': {'start': 'choose a profession', 'stop': 'unsubscribe from the digest'},
+        'commands': {'start': 'choose a profession', 'now': 'the market of your profession now', 'stop': 'unsubscribe from the digest'},
     },
     'kk': {
         'description': (
@@ -558,8 +651,8 @@ PROFILE = {
             '• бос орындардағы жалақы\n'
             '• сілтемелері бар жаңа бос орындар\n\n'
             'Қазақстан немесе Ресей нарығы, таңдауыңызша. Деректер күн сайын жиналады.\n\n'
-            '/start — мамандық таңдау\n/stop — жазылымды тоқтату'),
+            '/start — мамандық таңдау\n/now — нарық қазір\n/stop — жазылымды тоқтату'),
         'short': 'Қазақстан не Ресей IT нарығының апталық карточкасы: мамандығыңыз бойынша бос орындар, дағдылар, жалақы. careerflow.live',
-        'commands': {'start': 'мамандық таңдау', 'stop': 'дайджесттен шығу'},
+        'commands': {'start': 'мамандық таңдау', 'now': 'мамандығыңыздың нарығы қазір', 'stop': 'дайджесттен шығу'},
     },
 }

@@ -6,9 +6,9 @@
     "kk": "SQL"
   },
   "intro": {
-    "en": "SQL is required in most data, backend, QA and analyst jobs in Kazakhstan. The topics go from simple queries to window functions; each one links free lessons and gives tasks you solve on a small online shop database right in the browser.",
-    "ru": "SQL требуют в большинстве вакансий аналитиков, бэкенд-разработчиков, тестировщиков и инженеров данных в Казахстане. Темы идут от простых запросов до оконных функций; к каждой даны бесплатные уроки и задачи, которые решаются прямо в браузере на небольшой базе интернет-магазина.",
-    "kk": "SQL Қазақстандағы аналитик, бэкенд-әзірлеуші, тестілеуші және деректер инженері вакансияларының көбінде талап етіледі. Тақырыптар қарапайым сұраныстардан терезе функцияларына дейін жалғасады; әрқайсысына тегін сабақтар мен шағын интернет-дүкен базасында браузерде шешілетін тапсырмалар берілген."
+    "en": "SQL is required in most data, backend, QA and analyst jobs in Kazakhstan. The topics go from simple queries to window functions and interview tasks; each one links free lessons and gives tasks you solve on a small online shop database right in the browser.",
+    "ru": "SQL требуют в большинстве вакансий аналитиков, бэкенд-разработчиков, тестировщиков и инженеров данных в Казахстане. Темы идут от простых запросов до оконных функций и задач с собеседований; к каждой даны бесплатные уроки и задачи, которые решаются прямо в браузере на небольшой базе интернет-магазина.",
+    "kk": "SQL Қазақстандағы аналитик, бэкенд-әзірлеуші, тестілеуші және деректер инженері вакансияларының көбінде талап етіледі. Тақырыптар қарапайым сұраныстардан терезе функциялары мен сұхбат тапсырмаларына дейін жалғасады; әрқайсысына тегін сабақтар мен шағын интернет-дүкен базасында браузерде шешілетін тапсырмалар берілген."
   },
   "dataset": {
     "description": {
@@ -868,6 +868,134 @@
         }
       ],
       "tasks": []
+    },
+    {
+      "id": "interview",
+      "title": {
+        "en": "Interview tasks",
+        "ru": "Задачи с собеседований",
+        "kk": "Сұхбат тапсырмалары"
+      },
+      "summary": {
+        "en": "Tasks of the kind interviewers like: second highest value, top row of each group, running total, change from the previous month, shares, and buyers of both. They combine what the earlier topics teach.",
+        "ru": "Задачи того типа, который любят на собеседованиях: второе по величине значение, лучшая строка в каждой группе, нарастающий итог, изменение к прошлому месяцу, доли и «купили и то, и другое». В них сочетается всё из предыдущих тем.",
+        "kk": "Сұхбаттарда жиі берілетін тапсырмалар: екінші ең үлкен мән, әр топтағы үздік жол, өспелі қорытынды, өткен аймен салыстырғандағы өзгеріс, үлестер және «екеуін де сатып алғандар». Алдыңғы тақырыптардың бәрі осында қолданылады."
+      },
+      "materials": [
+        {
+          "title": "Оконные функции: список и описание",
+          "url": "https://postgrespro.ru/docs/postgresql/current/functions-window",
+          "lang": "ru",
+          "kind": "docs",
+          "source": "Postgres Pro"
+        },
+        {
+          "title": "Window Functions reference",
+          "url": "https://www.postgresql.org/docs/current/functions-window.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "PostgreSQL"
+        },
+        {
+          "title": "Date And Time Functions",
+          "url": "https://www.sqlite.org/lang_datefunc.html",
+          "lang": "en",
+          "kind": "docs",
+          "source": "SQLite"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "interview-second-price",
+          "prompt": {
+            "en": "Find the second highest price among all products: one number.",
+            "ru": "Найдите вторую по величине цену среди всех товаров: одно число.",
+            "kk": "Барлық тауарлар арасындағы екінші ең жоғары бағаны табыңыз: бір сан."
+          },
+          "solution": "SELECT MAX(price) FROM products WHERE price < (SELECT MAX(price) FROM products);",
+          "ordered": false,
+          "hint": {
+            "en": "It is the highest price among those below the highest one: MAX(price) with a subquery in WHERE.",
+            "ru": "Это самая высокая цена из тех, что ниже максимальной: MAX(price) и подзапрос в WHERE.",
+            "kk": "Бұл ең жоғарысынан төмен бағалардың ішіндегі ең жоғарысы: MAX(price) және WHERE ішіндегі ішкі сұраныс."
+          }
+        },
+        {
+          "id": "interview-top-per-category",
+          "prompt": {
+            "en": "For each category find its most expensive product: category, name and price.",
+            "ru": "Для каждой категории найдите самый дорогой товар: категория, название и цена.",
+            "kk": "Әр санаттағы ең қымбат тауарды табыңыз: санат, атауы және бағасы."
+          },
+          "solution": "WITH ranked AS (SELECT category, name, price, ROW_NUMBER() OVER (PARTITION BY category ORDER BY price DESC) AS place FROM products) SELECT category, name, price FROM ranked WHERE place = 1;",
+          "ordered": false,
+          "hint": {
+            "en": "Number the products within a category with ROW_NUMBER() in a CTE, then keep the rows with number 1: a window function cannot stand in WHERE.",
+            "ru": "Пронумеруйте товары внутри категории через ROW_NUMBER() в CTE и оставьте строки с номером 1: в WHERE оконную функцию писать нельзя.",
+            "kk": "CTE ішінде санаттағы тауарларды ROW_NUMBER() арқылы нөмірлеп, нөмірі 1 жолдарды қалдырыңыз: терезе функциясын WHERE ішінде жазуға болмайды."
+          }
+        },
+        {
+          "id": "interview-running-revenue",
+          "prompt": {
+            "en": "Revenue of delivered orders by month and the running total: month (like 2026-03), revenue, total so far, by month.",
+            "ru": "Выручка доставленных заказов по месяцам и нарастающий итог: месяц (вида 2026-03), выручка, итог с начала, по порядку месяцев.",
+            "kk": "Жеткізілген тапсырыстардың айлар бойынша түсімі және өспелі қорытынды: ай (2026-03 түрінде), түсім, басынан бергі қорытынды, айлар ретімен."
+          },
+          "solution": "WITH months AS (SELECT strftime('%Y-%m', o.order_date) AS month, SUM(p.price * i.quantity) AS revenue FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE o.status = 'delivered' GROUP BY month) SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) FROM months ORDER BY month;",
+          "ordered": true,
+          "hint": {
+            "en": "Count the revenue per month in a CTE with strftime('%Y-%m', order_date), then SUM(revenue) OVER (ORDER BY month).",
+            "ru": "Посчитайте выручку по месяцам в CTE через strftime('%Y-%m', order_date), затем SUM(revenue) OVER (ORDER BY month).",
+            "kk": "CTE ішінде айлық түсімді strftime('%Y-%m', order_date) арқылы есептеп, содан кейін SUM(revenue) OVER (ORDER BY month) қолданыңыз."
+          }
+        },
+        {
+          "id": "interview-month-change",
+          "prompt": {
+            "en": "How the revenue of delivered orders changed from the previous month that had any: month, revenue and the difference (empty for the first one), by month.",
+            "ru": "Как менялась выручка доставленных заказов к предыдущему месяцу, в котором она была: месяц, выручка и разница (у первого месяца пусто), по порядку месяцев.",
+            "kk": "Жеткізілген тапсырыстардың түсімі алдыңғы түсім болған аймен салыстырғанда қалай өзгерді: ай, түсім және айырма (бірінші айда бос), айлар ретімен."
+          },
+          "solution": "WITH months AS (SELECT strftime('%Y-%m', o.order_date) AS month, SUM(p.price * i.quantity) AS revenue FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE o.status = 'delivered' GROUP BY month) SELECT month, revenue, revenue - LAG(revenue) OVER (ORDER BY month) FROM months ORDER BY month;",
+          "ordered": true,
+          "hint": {
+            "en": "LAG(revenue) OVER (ORDER BY month) gives the value of the previous row and NULL for the first one.",
+            "ru": "LAG(revenue) OVER (ORDER BY month) возвращает значение предыдущей строки, а у первой NULL.",
+            "kk": "LAG(revenue) OVER (ORDER BY month) алдыңғы жолдың мәнін қайтарады, біріншісінде NULL."
+          }
+        },
+        {
+          "id": "interview-category-share",
+          "prompt": {
+            "en": "What percent of the revenue of delivered orders each category brings: category and percent rounded to 1 decimal place.",
+            "ru": "Какой процент выручки доставленных заказов приносит каждая категория: категория и процент, округлённый до 1 знака.",
+            "kk": "Жеткізілген тапсырыстар түсімінің қанша пайызын әр санат береді: санат және ондық бөлігінің 1 таңбасына дейін дөңгелектелген пайыз."
+          },
+          "solution": "SELECT p.category, ROUND(100.0 * SUM(p.price * i.quantity) / SUM(SUM(p.price * i.quantity)) OVER (), 1) FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE o.status = 'delivered' GROUP BY p.category;",
+          "ordered": false,
+          "hint": {
+            "en": "Divide the sum of the category by the total: SUM(SUM(...)) OVER () or a subquery. Write 100.0, not 100, or the division drops the fraction.",
+            "ru": "Разделите сумму категории на общую: SUM(SUM(...)) OVER () или подзапрос. Пишите 100.0, а не 100, иначе деление отбросит дробь.",
+            "kk": "Санат сомасын жалпы сомаға бөліңіз: SUM(SUM(...)) OVER () немесе ішкі сұраныс. 100 емес, 100.0 жазыңыз, әйтпесе бөлу бөлшекті тастап жібереді."
+          }
+        },
+        {
+          "id": "interview-bought-both",
+          "prompt": {
+            "en": "Names of the customers who ordered both Electronics and Stationery, in any orders with any status.",
+            "ru": "Имена покупателей, которые заказывали и Electronics, и Stationery, в любых заказах с любым статусом.",
+            "kk": "Electronics пен Stationery санаттарының екеуінен де тапсырыс берген сатып алушылардың аттары, кез келген мәртебедегі кез келген тапсырыстарда."
+          },
+          "solution": "SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE p.category IN ('Electronics', 'Stationery') GROUP BY c.id, c.name HAVING COUNT(DISTINCT p.category) = 2;",
+          "ordered": false,
+          "hint": {
+            "en": "Keep the two categories in WHERE, group by customer and require both in HAVING with COUNT(DISTINCT category) = 2.",
+            "ru": "Оставьте две категории в WHERE, сгруппируйте по покупателю и потребуйте обе в HAVING: COUNT(DISTINCT category) = 2.",
+            "kk": "WHERE ішінде екі санатты қалдырып, сатып алушы бойынша топтаңыз да, HAVING ішінде екеуін де талап етіңіз: COUNT(DISTINCT category) = 2."
+          }
+        }
+      ]
     }
   ]
 }

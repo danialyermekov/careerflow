@@ -1,18 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import MarketChart, { formatCount } from '../components/MarketChart'
 import HiringCompanies from '../components/HiringCompanies'
+import RelatedProfessions from '../components/RelatedProfessions'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import MarketVacancyList from '../components/MarketVacancyList'
+import { CountrySwitch, LevelsTable, SalaryCards, useCountry } from '../components/MarketParts'
 import TelegramFollow from '../components/TelegramFollow'
 import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { skillLabel } from '../components/VacancyMatches'
-import { track } from '../utils/usage'
+import { skillLabel } from '../data/skillLabels'
 import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
-import { PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
-import { MARKET_COUNTRIES, countryParam, initialCountry, marketText as textFor } from '../data/marketText'
-import { localizedPath } from '../data/seoLocalized'
+import { LANGUAGE_NAMES, LANGUAGE_PROFESSIONS, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
+import { countryParam, marketText as textFor, profileRoute } from '../data/marketText'
 import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
@@ -33,7 +34,7 @@ function medianKztFor(info) {
 function readCompareSlugs() {
   if (typeof window === 'undefined') return []
   const raw = new URLSearchParams(window.location.search).get('p') || ''
-  const validSlugs = new Set(PROFESSION_NAMES.map(professionSlug))
+  const validSlugs = new Set(PAGE_NAMES.map(professionSlug))
   const seen = new Set()
   const out = []
   for (const part of raw.split(',')) {
@@ -47,70 +48,106 @@ function readCompareSlugs() {
   return out
 }
 
-// The market of the page, kept in the address (?country=ru) and in the links between the profession pages.
-function useCountry() {
-  const [country, setState] = useState(initialCountry)
-  const setCountry = value => {
+// The chosen professions stay in the address: Back returns to them, and the comparison can be sent as a link.
+function useCompareSlugs() {
+  const [slugs, setSlugs] = useState(readCompareSlugs)
+  useEffect(() => {
     const query = new URLSearchParams(window.location.search)
-    if (value === 'KZ') query.delete('country')
-    else query.set('country', value.toLowerCase())
-    const search = query.toString()
+    if (slugs.length) query.set('p', slugs.join(','))
+    else query.delete('p')
+    const search = query.toString().replaceAll('%2C', ',')
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
-    setState(value)
-    track('market_filtered', 'professions', `country:${value}`)
-  }
-  return [country, setCountry, href => (country === 'KZ' ? href : `${href}${href.includes('?') ? '&' : '?'}country=${country.toLowerCase()}`)]
+  }, [slugs])
+  return [slugs, setSlugs]
 }
+
+// Pairs people hesitate between, offered while nothing is chosen.
+const COMPARE_PAIRS = [['data-analyst', 'data-scientist'], ['frontend-developer', 'backend-developer'], ['business-analyst', 'project-manager'], ['java-developer', 'python-developer']]
+
+// What is compared and one more to add, on the page of the comparison itself.
+function ComparePicker({ slugs, onChange, bySlug, languages }) {
+  const { t } = useApp()
+  const cmp = t.shell.professionPage.compare
+  const label = slug => t.professions[bySlug[slug]] || bySlug[slug]
+  const options = names => names.map(professionSlug).filter(slug => !slugs.includes(slug)).sort((a, b) => label(a).localeCompare(label(b)))
+    .map(slug => <option key={slug} value={slug}>{label(slug)}</option>)
+  // The arrows on a closed list choose at once, so a choice made with the keyboard waits for Enter or the button.
+  const [waiting, setWaiting] = useState('')
+  const byKey = useRef(false)
+  const select = useRef(null)
+  const chosen = useRef(null)
+  const moved = useRef(false)
+  const change = next => { moved.current = true; setWaiting(''); onChange(next) }
+  const add = slug => change([...slugs, slug])
+  useEffect(() => { // the control that was pressed may be gone, and the focus with it
+    if (moved.current && !document.activeElement?.closest('main')) (select.current || chosen.current?.querySelector('li:last-child button'))?.focus()
+    moved.current = false
+  }, [slugs])
+  const pairs = COMPARE_PAIRS.filter(pair => pair.every(slug => !LANGUAGE_NAMES.includes(bySlug[slug]) || languages.includes(bySlug[slug])))
+  return <section className={own.picker} aria-label={cmp.hint}>
+    {slugs.length > 0 && <ul ref={chosen} className={own.pickerChosen}>{slugs.map(slug => <li key={slug}>
+      {label(slug)}
+      <button type="button" aria-label={cmp.remove(label(slug))} onClick={() => change(slugs.filter(item => item !== slug))}>×</button>
+    </li>)}</ul>}
+    {slugs.length < MAX_COMPARE
+      ? <div className={styles.controls}><label><span>{cmp.add}</span>
+        <select ref={select} value={waiting} onPointerDown={() => { byKey.current = false }}
+          onKeyDown={event => { byKey.current = true; if (event.key === 'Enter' && waiting) { event.preventDefault(); add(waiting) } }}
+          onChange={event => { if (byKey.current) setWaiting(event.target.value); else if (event.target.value) add(event.target.value) }}>
+          <option value="">{cmp.choose}</option>
+          <optgroup label={cmp.professions}>{options(PROFESSION_NAMES)}</optgroup>
+          {languages.length > 0 && <optgroup label={t.shell.professionPage.languagesTitle}>{options(languages)}</optgroup>}
+        </select></label>
+        {waiting && <button type="button" className={own.pickerAdd} onClick={() => add(waiting)}>{cmp.addChosen}</button>}</div>
+      : <p className={styles.muted}>{cmp.full(MAX_COMPARE)}</p>}
+    {slugs.length === 0 && <div className={own.pickerPairs}><span>{cmp.pairs}</span>
+      {pairs.map(pair => <button key={pair.join()} type="button" onClick={() => change(pair)}>{pair.map(label).join(cmp.versus)}</button>)}
+    </div>}
+    {slugs.length === 1 && <p className={styles.muted}>{cmp.oneMore}</p>}
+  </section>
+}
+
+// The market of the page, kept in the address (?country=ru) and in the links between the profession pages.
+// The professions of the summary, then its languages: only those with enough vacancies are there.
+const overviewRows = data => [...data.items, ...(data.languages || [])]
+const offeredLanguages = overview => overview.status === 'done' ? (overview.data.languages || []).map(row => row.profession) : LANGUAGE_NAMES
+// «Бэкенд-разработчик» и «Инженер-программист», in English “Backend Developer” and “Software Engineer”
+const languageProfessions = (t, text) => LANGUAGE_PROFESSIONS.map(name => text.quoted(t.professions[name] || name)).join(` ${text.and} `)
 
 const pageText = (t, country) => (country === 'RU' ? { ...t.shell.professionPage, ...t.shell.professionPage.russia } : t.shell.professionPage)
 
-function CountrySwitch({ country, onChange }) {
-  const { t } = useApp()
-  const text = t.shell.marketPage
-  return <div className={styles.controls}><div className={styles.filter}><span>{text.countryLabel}</span>
-    <div className={styles.periods} role="group" aria-label={text.countryLabel}>
-      {MARKET_COUNTRIES.map(code => <button key={code} type="button" aria-pressed={country === code}
-        onClick={() => onChange(code)}>{text.countries[code]}</button>)}
-    </div></div></div>
-}
-
-function Salaries({ profession, country }) {
-  const { t, lang } = useApp()
+function Salaries({ profession, country, withCountry }) {
+  const { t, link } = useApp()
   const text = t.shell.professionPage
   const salaries = useMarketSalaries(profession, country)
   const data = salaries.status === 'done' ? salaries.data : null
-  return <section className={styles.card} aria-labelledby="profession-salaries">
+  return <><section className={styles.card} aria-labelledby="profession-salaries">
     <h2 id="profession-salaries">{text.salaryTitle}</h2>
     {salaries.status === 'loading' && <SkeletonLines lines={2} label={t.shell.loading} />}
     {salaries.status === 'error' && <p className={styles.muted} role="alert">{text.salaryError}</p>}
-    {data && !data.groups.length && <p className={styles.muted}>{text.salaryNone}</p>}
-    {data && data.groups.length > 0 && <div className={own.salaryGrid}>
-      {data.groups.map(group => <div key={group.currency} className={own.salary}>
-        <p className={own.median}>{money(group.median, group.currency, lang)} <span>{text.salaryPerMonth}, {text.salaryMedian}</span></p>
-        <p>{text.salaryRange}: {money(group.p25, group.currency, lang)} – {money(group.p75, group.currency, lang)}</p>
-        <p className={styles.muted}>{text.salarySample(formatCount(group.count, lang), formatCount(data.open, lang))}</p>
-      </div>)}
-    </div>}
-    {data && data.groups.length > 0 && <p className={styles.muted}>{text.salaryNote}</p>}
+    {data && <SalaryCards data={data} />}
   </section>
+  {data && <LevelsTable levels={data.levels} country={country} href={level => withCountry(link(`/market?${new URLSearchParams({ profession, level })}`))} />}</>
 }
 
 // All professions with links to their pages, enriched with cached market summary (open now, median salary, junior share, top 3 skills).
 export function ProfessionIndex() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [country, setCountry, withCountry] = useCountry()
   const text = pageText(t, country)
   const cmp = text.compare
-  const [selected, setSelected] = useState([])
+  const [selected, setSelected] = useCompareSlugs()
   const overview = useMarketProfessions(country)
   const market = useMarket(overview.status === 'error' ? '' : null, 30, countryParam(country))
   const byName = Object.fromEntries(
     overview.status === 'done'
-      ? overview.data.items.map(row => [row.profession, row])
+      ? overviewRows(overview.data).map(row => [row.profession, row])
       : market.status === 'done'
         ? market.data.professions.map(row => [row.profession, { profession: row.profession, open: row.open }])
         : []
   )
+  // The cards are in the order of the numbers, so they wait for them. A page built for search engines links every profession at once.
+  const loading = !import.meta.env.SSR && (overview.status === 'loading' || market.status === 'loading')
   const names = [...PROFESSION_NAMES].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
   const toggleCompare = slug => {
     setSelected(prev => {
@@ -119,47 +156,58 @@ export function ProfessionIndex() {
       return [...prev, slug]
     })
   }
-  const bySlug = Object.fromEntries(PROFESSION_NAMES.map(name => [professionSlug(name), name]))
-  const compareHref = withCountry(`${localizedPath('/professions/compare', lang)}?p=${selected.join(',')}`)
+  const bySlug = Object.fromEntries(PAGE_NAMES.map(name => [professionSlug(name), name]))
+  const compareHref = withCountry(`${link('/professions/compare')}?p=${selected.join(',')}`)
+  const languages = [...offeredLanguages(overview)].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
+  const card = name => {
+    const slug = professionSlug(name)
+    const info = byName[name]
+    const openCount = info?.open || 0
+    const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
+    const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
+    const topSkills = info?.top_skills || []
+    const isSelected = selected.includes(slug)
+    const disabled = !isSelected && selected.length >= MAX_COMPARE
+    return <li key={name} className={`${own.indexCard}${isSelected ? ` ${own.indexCardSelected}` : ''}`}>
+      <div className={own.indexHead}>
+        <a className={own.indexLink} href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}</a>
+        {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
+      </div>
+      {(medianText || juniorPct != null) && <div className={own.indexStats}>
+        {medianText && <strong>{medianText}</strong>}
+        {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
+      </div>}
+      {topSkills.length > 0 && <p role="group" className={own.indexSkills} aria-label={text.topSkillsLabel}>
+        {topSkills.map(skill => <span key={skill}>{skillLabel(skill, lang)}</span>)}
+      </p>}
+      <div className={own.indexFooter}>
+        <label className={own.compareCheck}>
+          <input
+            type="checkbox"
+            checked={isSelected}
+            disabled={disabled}
+            aria-label={`${cmp.checkbox}: ${t.professions[name] || name}`}
+            onChange={() => toggleCompare(slug)}
+          />
+          <span>{cmp.checkbox}</span>
+        </label>
+      </div>
+    </li>
+  }
 
   return <main id="main" className={styles.page}>
+    <MarketNav current="professions" />
     <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
     <CountrySwitch country={country} onChange={setCountry} />
-    <ul className={own.index}>{names.map(name => {
-      const slug = professionSlug(name)
-      const info = byName[name]
-      const openCount = info?.open || 0
-      const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
-      const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
-      const topSkills = info?.top_skills || []
-      const isSelected = selected.includes(slug)
-      const disabled = !isSelected && selected.length >= MAX_COMPARE
-      return <li key={name} className={`${own.indexCard}${isSelected ? ` ${own.indexCardSelected}` : ''}`}>
-        <div className={own.indexHead}>
-          <a className={own.indexLink} href={withCountry(professionPath(name))}>{t.professions[name] || name}</a>
-          {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
-        </div>
-        {(medianText || juniorPct != null) && <div className={own.indexStats}>
-          {medianText && <strong>{medianText}</strong>}
-          {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
-        </div>}
-        {topSkills.length > 0 && <p className={own.indexSkills} aria-label={text.topSkillsLabel}>
-          {topSkills.map(skill => <span key={skill}>{skillLabel(skill)}</span>)}
-        </p>}
-        <div className={own.indexFooter}>
-          <label className={own.compareCheck}>
-            <input
-              type="checkbox"
-              checked={isSelected}
-              disabled={disabled}
-              aria-label={`${cmp.checkbox}: ${t.professions[name] || name}`}
-              onChange={() => toggleCompare(slug)}
-            />
-            <span>{cmp.checkbox}</span>
-          </label>
-        </div>
-      </li>
-    })}</ul>
+    <p className={styles.muted}><a href={withCountry(link('/professions/compare'))}>{cmp.title}</a></p>
+    {overview.status === 'error' && market.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={() => { overview.retry(); market.retry() }} />}
+    {loading ? <SkeletonCards count={8} rows={2} label={t.shell.loading} />
+      : <ul className={own.index}>{names.map(card)}</ul>}
+    {languages.length > 0 && <section className={own.languages} aria-labelledby="professions-languages">
+      <h2 id="professions-languages">{text.languagesTitle}</h2>
+      <p className={styles.muted}>{text.languagesNote(languageProfessions(t, text))}</p>
+      <ul className={own.index}>{languages.map(card)}</ul>
+    </section>}
     {selected.length >= 2 && <div className={own.compareBar} role="region" aria-label={cmp.title}>
       <div className={own.compareBarNames}>
         {selected.map(slug => <span key={slug} className={own.compareBarChip}>{t.professions[bySlug[slug]] || bySlug[slug]}</span>)}
@@ -174,8 +222,9 @@ export function ProfessionIndex() {
 }
 
 export function ProfessionCompare() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [country, setCountry, withCountry] = useCountry()
+  const [slugs, setSlugs] = useCompareSlugs()
   const text = pageText(t, country)
   const cmp = { ...text.compare, ...(country === 'RU' ? { intro: text.compareIntro } : {}) }
   const medianLabel = country === 'RU' ? text.medianLabel : cmp.rows.medianKzt
@@ -185,10 +234,9 @@ export function ProfessionCompare() {
     return country === 'RU' ? money(Math.round(kzt / KZT_PER_RUB), 'RUB', lang) : money(kzt, 'KZT', lang)
   }
   const overview = useMarketProfessions(country)
-  const slugs = readCompareSlugs()
-  const bySlug = Object.fromEntries(PROFESSION_NAMES.map(name => [professionSlug(name), name]))
+  const bySlug = Object.fromEntries(PAGE_NAMES.map(name => [professionSlug(name), name]))
   const itemsBySlug = overview.status === 'done'
-    ? Object.fromEntries(overview.data.items.map(row => [row.slug, row]))
+    ? Object.fromEntries(overviewRows(overview.data).map(row => [row.slug, row]))
     : {}
   const rows = slugs.map(slug => {
     const name = bySlug[slug]
@@ -201,9 +249,10 @@ export function ProfessionCompare() {
     ? [...skillSets[0]].filter(skill => skillSets.every(set => set.has(skill)))
     : []
   const commonSet = new Set(commonSkills)
-  const professionsHref = withCountry(localizedPath('/professions', lang))
+  const professionsHref = withCountry(link('/professions'))
 
   return <main id="main" className={styles.page}>
+    <MarketNav current="professions" inside />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}>
       <a href={professionsHref}>{text.breadcrumb}</a> / <span>{cmp.title}</span>
     </nav>
@@ -212,16 +261,10 @@ export function ProfessionCompare() {
       <p>{cmp.intro}</p>
     </header>
     <CountrySwitch country={country} onChange={setCountry} />
+    <ComparePicker slugs={slugs} onChange={setSlugs} bySlug={bySlug} languages={offeredLanguages(overview)} />
 
     {overview.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={overview.retry} />}
     {overview.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
-
-    {overview.status === 'done' && rows.length < 2 && (
-      <section className={styles.card}>
-        <p className={styles.muted}>{cmp.needMore}</p>
-        <p style={{ marginTop: 12 }}><a className={styles.ctaButton} href={professionsHref}>{text.allProfessions}</a></p>
-      </section>
-    )}
 
     {overview.status === 'done' && rows.length >= 2 && <>
       <section className={styles.card} aria-labelledby="compare-table-heading">
@@ -233,7 +276,7 @@ export function ProfessionCompare() {
                 <td />
                 {rows.map(row => (
                   <th key={row.slug} scope="col">
-                    <a href={withCountry(localizedPath(professionPath(row.name), lang))}>{row.label}</a>
+                    <a href={withCountry(link(professionPath(row.name)))}>{row.label}</a>
                   </th>
                 ))}
               </tr>
@@ -263,7 +306,7 @@ export function ProfessionCompare() {
                     <div className={own.compareSkillList}>
                       {list.length ? list.map(skill => (
                         <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
-                          {skillLabel(skill)}
+                          {skillLabel(skill, lang)}
                         </span>
                       )) : '—'}
                     </div>
@@ -276,7 +319,7 @@ export function ProfessionCompare() {
                   {commonSkills.length ? (
                     <div className={own.compareSkillList}>
                       {commonSkills.map(skill => (
-                        <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                        <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill, lang)}</span>
                       ))}
                     </div>
                   ) : <span className={styles.muted}>{cmp.noCommon}</span>}
@@ -291,7 +334,7 @@ export function ProfessionCompare() {
             const list = row.info.skills?.length ? row.info.skills.slice(0, 6) : (row.info.top_skills || [])
             return (
               <article key={row.slug} className={own.compareCard}>
-                <h2><a href={withCountry(localizedPath(professionPath(row.name), lang))}>{row.label}</a></h2>
+                <h2><a href={withCountry(link(professionPath(row.name)))}>{row.label}</a></h2>
                 <dl className={own.compareDl}>
                   <div><dt>{cmp.rows.open}</dt><dd>{formatCount(row.info.open || 0, lang)}</dd></div>
                   <div><dt>{cmp.rows.new7d}</dt><dd>{row.info.new_7d != null ? `+${formatCount(row.info.new_7d, lang)}` : '—'}</dd></div>
@@ -302,7 +345,7 @@ export function ProfessionCompare() {
                   <div className={own.compareSkillList}>
                     {list.map(skill => (
                       <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
-                        {skillLabel(skill)}
+                        {skillLabel(skill, lang)}
                       </span>
                     ))}
                   </div>
@@ -315,7 +358,7 @@ export function ProfessionCompare() {
             {commonSkills.length ? (
               <div className={own.compareSkillList}>
                 {commonSkills.map(skill => (
-                  <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                  <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill, lang)}</span>
                 ))}
               </div>
             ) : <p className={styles.muted}>{cmp.noCommon}</p>}
@@ -327,9 +370,28 @@ export function ProfessionCompare() {
   </main>
 }
 
+// Links to the pages of single languages: on the pages of the professions they are counted in and on their own.
+function Languages({ profession, country, withCountry }) {
+  const { t, lang, link } = useApp()
+  const text = t.shell.professionPage
+  const isLanguage = LANGUAGE_NAMES.includes(profession)
+  const shown = isLanguage || LANGUAGE_PROFESSIONS.includes(profession)
+  const overview = useMarketProfessions(shown ? country : null)
+  const open = Object.fromEntries(overview.status === 'done' ? (overview.data.languages || []).map(row => [row.profession, row.open]) : [])
+  const names = offeredLanguages(overview).filter(name => name !== profession)
+  if (!shown || (!isLanguage && !names.length)) return null
+  return <section className={styles.card} aria-labelledby="profession-languages">
+    <h2 id="profession-languages">{text.languagesTitle}</h2>
+    <p className={styles.muted}>{(isLanguage ? text.languageNote : text.languagesNote)(languageProfessions(t, text))}</p>
+    <ul className={own.languageLinks}>{[...(isLanguage ? LANGUAGE_PROFESSIONS : []), ...names].map(name => <li key={name}>
+      <a href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}{open[name] ? <span>{formatCount(open[name], lang)}</span> : null}</a>
+    </li>)}</ul>
+  </section>
+}
+
 // One profession: demand by day, the skills its vacancies ask for, stated salaries and open postings.
 export default function ProfessionPage({ page }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [companySearch, setCompanySearch] = useState(null)
   const selectCompany = company => setCompanySearch({ value: company, nonce: Date.now() })
   const [country, setCountry, withCountry] = useCountry()
@@ -342,9 +404,10 @@ export default function ProfessionPage({ page }) {
   const name = t.professions[profession] || profession
   const data = market.status === 'done' ? market.data : null
   return <main id="main" className={styles.page}>
-    <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry('/professions')}>{text.breadcrumb}</a> / <span>{name}</span></nav>
+    <MarketNav current="professions" inside />
+    <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/professions'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
     <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
-    <CountrySwitch country={country} onChange={setCountry} />
+    <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />
     {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
     {market.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
     {data && <>
@@ -355,9 +418,10 @@ export default function ProfessionPage({ page }) {
       </dl>
       <section className={styles.card} aria-labelledby="profession-trend">
         <h2 id="profession-trend" className={own.hidden}>{text.trendTitle}</h2>
-        <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} />
+        <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} country={country} />
       </section>
-      <Salaries profession={profession} country={country} />
+      <Languages profession={profession} country={country} withCountry={withCountry} />
+      <Salaries profession={profession} country={country} withCountry={withCountry} />
       <SkillTrendsCard
         id="profession-skills"
         title={text.skillsTitle}
@@ -365,17 +429,19 @@ export default function ProfessionPage({ page }) {
         days={30}
         profession={profession}
         country={country}
+        wide
       />
+      <RelatedProfessions profession={profession} country={country} withCountry={withCountry} />
       <HiringCompanies profession={profession} country={country} onSelectCompany={selectCompany} />
       <MarketVacancyList key={country} country={country} profession={profession} place={null} level={null} externalSearch={companySearch} />
       <TelegramFollow profession={profession} country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
-        <a className={styles.ctaButton} href="/#profile">{marketText.ctaButton}</a>
+        <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
       </section>
     </>}
     <p className={styles.muted}>
-      <a href={withCountry(`/market?${new URLSearchParams({ profession })}`)}>{text.marketLink}</a> · <a href={withCountry('/professions')}>{text.allProfessions}</a>
+      <a href={withCountry(link(`/market?${new URLSearchParams({ profession })}`))}>{text.marketLink}</a> · <a href={withCountry(link('/professions'))}>{text.allProfessions}</a>
     </p>
     <p className={styles.muted}>{marketText.sourcesNote}</p>
   </main>

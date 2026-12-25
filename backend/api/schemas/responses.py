@@ -58,6 +58,7 @@ class CourseResponse(BaseModel):
     price: float | None = None
     access: str | None = None  # 'audit': free to study, certificate paid (Coursera)
     checked_at: str | None = None  # date the free-course refresh last found the link alive
+    hours: int | float | None = None  # how long the course takes, when its source says
 
 
 class SkillCourses(BaseModel):
@@ -72,6 +73,7 @@ class RoadmapSummary(BaseModel):
     full: SkillGroups
     gap: SkillGroups
     roadmap_with_courses: RoadmapCourses
+    instead: dict[str, str] = Field(default_factory=dict)  # a skill the plan leaves out -> the one that does its job
 
 
 class DemandScore(BaseModel):
@@ -102,6 +104,7 @@ class RecommendationResponse(BaseModel):
     context: str
     # Skills of the profile nothing can match; results saved before this field have none.
     unrecognized_skills: list[str] = Field(default_factory=list)
+    skill_suggestions: dict[str, str] = Field(default_factory=dict)
     form_data: StudentProfile = Field(alias='_formData')
     persistent: bool = False
 
@@ -120,7 +123,10 @@ class VacancyMatch(BaseModel):
     worldwide: bool
     is_remote: bool = True
     location_country: str | None = None
-    eligibility: Literal['kz', 'worldwide', 'kz_listed'] | None = None  # why a resident of Kazakhstan can apply
+    location_city: str | None = None
+    other_cities: list[str] = []  # of a job open in several
+    work_format: str | None = None
+    eligibility: Literal['kz', 'ru', 'worldwide', 'kz_listed', 'ru_listed'] | None = None  # why a resident of the market's country can apply
     published_at: datetime | None = None
     matched_skills: list[str]
     missing_skills: list[str]
@@ -161,6 +167,7 @@ class WeeklyLearn(BaseModel):
 class WeeklySummaryResponse(BaseModel):
     profile: bool  # false: the user has no saved result yet, and nothing else is returned
     profession: str | None = None
+    country: str | None = None
     days: int | None = None
     since: date | None = None
     new: int = 0  # the profession's open vacancies first seen this week
@@ -223,6 +230,7 @@ class MarketResponse(BaseModel):
     updated: date | None = None
     counted_since: date | None = None  # first day counted on the day itself; earlier days are reconstructed
     compared_from: date | None = None  # changes compare the last day with this one (see application.market_history)
+    skills_compared_from: date | None = None  # the same for skills: the last day itself when their change cannot be measured
     series: list[MarketDay]
     professions: list[MarketProfession]
     skills: list[MarketSkillTrend]

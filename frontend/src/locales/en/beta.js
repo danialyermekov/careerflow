@@ -1,6 +1,10 @@
+import { plural } from '../plural'
+
 export default {
   pageError: 'This page could not be loaded. Check your connection and try again.',
-  saveError: 'Could not load or save progress. Refresh and try again; changes may not be saved.',
+  saveError: 'The latest changes are not saved yet. They will be sent as soon as there is a connection.',
+  saveNow: 'Save now',
+  progressLoadError: 'Your saved marks could not be loaded, so new ones are not being saved.',
   beta: 'Public Beta', about: 'About', contact: 'Contact', privacy: 'Privacy Policy', terms: 'Terms', disclaimer: 'Disclaimer', feedback: 'Send feedback',
   login: 'Sign in', account: 'Account', logout: 'Sign out', google: 'Continue with Google', github: 'Continue with GitHub', guest: 'Continue as Guest',
   welcome: 'Welcome to CareerFlow', loginSubtitle: 'Sign in to save your recommendations and learning progress.',
@@ -14,6 +18,8 @@ export default {
   telegramStatus: 'Telegram',
   telegramLinked: 'Linked',
   telegramNotLinked: 'Not linked',
+  telegramUnknown: 'Could not check',
+  clearHistoryError: 'The history was not cleared. Try again.',
   telegramConnect: 'Link Telegram',
   telegramManage: 'Manage in applications',
   deleteItem: 'Delete',
@@ -23,14 +29,14 @@ export default {
   authError: 'Sign-in failed. Try again, or continue as a guest.', loading: 'Loading…',
   notFoundTitle: 'Page not found', notFoundNote: 'There is no page at this address. Return to the home page or start a new skill analysis.', backHome: 'Back to home',
   authUnavailable: 'Sign-in is unavailable in this environment. Continue as a guest.',
-  historyNote: 'Your account history is private. Guest results are temporary and are not added to an account automatically.',
+  historyNote: 'Your account history is private. A guest result from this tab moves to your account when you sign in and open it; other guest results are temporary.',
   rating: 'Usefulness (1–5)', noRating: 'Choose a rating', message: 'Your feedback (optional)', category: 'Category',
   suggestion: 'Suggestion', bug: 'Bug', general: 'General feedback', submit: 'Submit feedback',
   feedbackThanks: 'Thank you. Your feedback has been received.', feedbackError: 'Could not submit feedback. Check your rating or message and try again shortly.',
   feedbackNote: 'A rating or message is required. Do not include confidential information. Anonymous feedback is welcome.',
-  deleteAccount: 'Delete account', deleteConfirm: 'Permanently delete your account, recommendations, progress and associated feedback?',
+  deleteAccount: 'Delete account', deleteConfirm: 'Permanently delete your account with everything in it: results, plan progress, applications, saved searches, CLI access and feedback?',
   deleteError: 'Deletion could not be completed. Retry, or contact contact@careerflow.live. Server configuration may be required.',
-  loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: 'completed steps', fullPrivacy: 'Read the full Privacy Policy',
+  loadError: 'Could not load your account history. Please try again.', emptyHistory: 'No saved recommendations yet.', savedProgress: n => `${n} ${plural('en', n, ['completed step', 'completed steps'])}`, fullPrivacy: 'Read the full Privacy Policy',
   aboutText: [
     'CareerFlow helps people exploring or switching into technical roles compare IT professions found in current vacancies. Enter your skills, compare matching signals, inspect explanations and receive a learning roadmap with courses.',
     'Recommendations compare your skills with what vacancies collected every day ask for in each profession, weigh in each profession’s share of those vacancies, and build rule-based roadmaps. FastAPI and React serve the product; Supabase provides PostgreSQL and authentication. Claude and Gemini are optional assistants using your own API key.',

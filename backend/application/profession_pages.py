@@ -1,6 +1,6 @@
 """Public pages of single professions: their address and the salaries their open postings state.
 
-Every profession the classifier can assign gets a page at /professions/<slug>. The slug is derived from the
+Every profession the classifier can assign, and every language of domain.languages, gets a page at /professions/<slug>. The slug is derived from the
 profession's name, so the frontend's list (frontend/src/data/professionPages.js) must produce the same slugs;
 tests/test_profession_pages.py checks that.
 
@@ -15,7 +15,8 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from statistics import median
 
-from domain.postings import is_junior
+from domain.languages import LANGUAGE_MIN_JOBS, LANGUAGES, counted_as
+from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, is_junior, matches_level
 from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
@@ -28,11 +29,13 @@ def _aware(value: datetime) -> datetime:
 
 
 def profession_slug(name: str) -> str:
-    """'UI/UX Designer' -> 'ui-ux-designer', '1C Developer' -> '1c-developer'."""
-    return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
+    """'UI/UX Designer' -> 'ui-ux-designer', '1C Developer' -> '1c-developer', 'C# Developer' -> 'csharp-developer'."""
+    return re.sub(r'[^a-z0-9]+', '-', name.lower().replace('+', 'p').replace('#', 'sharp')).strip('-')
 
 
 PROFESSIONS_BY_SLUG = {profession_slug(name): name for name, _ in PROFESSION_RULES}
+LANGUAGES_BY_SLUG = {profession_slug(name): name for name in LANGUAGES}
+PAGES_BY_SLUG = PROFESSIONS_BY_SLUG | LANGUAGES_BY_SLUG
 
 
 def _monthly(row: dict) -> float | None:
@@ -71,6 +74,17 @@ def salary_summary(rows: list[dict]) -> dict:
             'period': 'month', 'groups': groups}
 
 
+def market_salary(postings: list[dict], country: str) -> dict | None:
+    """The stated salaries in the currency of the market, when enough postings state one."""
+    return next((group for group in salary_summary(postings)['groups'] if group['currency'] == MARKET_CURRENCY[country]), None)
+
+
+def salaries_by_level(rows: list[dict]) -> list[dict]:
+    """`salary_summary` of every level, picked as the level filter of the vacancies picks it: a posting for "junior/middle"
+    is in both, one that states no level is in none."""
+    return [{'level': level, **salary_summary([row for row in rows if matches_level(row, level)])} for level in VACANCY_LEVELS]
+
+
 def _median_kzt(groups: list[dict]) -> int | None:
     for group in groups:
         if group['currency'] == 'KZT':
@@ -82,28 +96,30 @@ def _median_kzt(groups: list[dict]) -> int | None:
     return None
 
 
-def professions_overview(rows: Iterable[dict], now: datetime | None = None) -> list[dict]:
-    """Per-profession summary over already-loaded open postings: open count, new_7d, median monthly salary (if enough
+def newly_posted(rows: Iterable[dict], now: datetime) -> int:
+    """How many of the open postings were first seen in the last seven days."""
+    since = _aware(now) - timedelta(days=7)
+    return sum(isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= since for row in rows)
+
+
+def professions_overview(rows: Iterable[dict], now: datetime | None = None,
+                         names: Iterable[str] = tuple(PROFESSIONS_BY_SLUG.values())) -> list[dict]:
+    """Per-profession (or per-language, with `names`) summary over already-loaded open postings: open count, new_7d, median monthly salary (if enough
     postings state one), KZT median, junior share and top required skills."""
     all_rows = list(rows)
     ref_now = _aware(now) if now is not None else max(
         (_aware(row['last_seen_at']) for row in all_rows if isinstance(row.get('last_seen_at'), datetime)),
         default=datetime.now(timezone.utc),
     )
-    cutoff_7d = ref_now - timedelta(days=7)
 
-    by_profession: dict[str, list[dict]] = {name: [] for name in PROFESSIONS_BY_SLUG.values()}
+    by_profession: dict[str, list[dict]] = {name: [] for name in names}
     for row in all_rows:
-        profession = row.get('profession')
-        if profession in by_profession:
-            by_profession[profession].append(row)
+        for name in counted_as(row):
+            if name in by_profession:
+                by_profession[name].append(row)
     items = []
     for name, prof_rows in by_profession.items():
         open_count = len(prof_rows)
-        new_7d = sum(
-            1 for row in prof_rows
-            if isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= cutoff_7d
-        )
         junior_count = sum(1 for row in prof_rows if is_junior(row))
         skills = Counter(skill for row in prof_rows for skill in set(row.get('skills') or []))
         ranked_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))]
@@ -113,7 +129,7 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None) -> l
             'profession': name,
             'slug': profession_slug(name),
             'open': open_count,
-            'new_7d': new_7d,
+            'new_7d': newly_posted(prof_rows, ref_now),
             'junior': junior_count,
             'junior_share': round(junior_count / open_count, 3) if open_count else None,
             'top_skills': top_skills,
@@ -123,3 +139,9 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None) -> l
         })
     items.sort(key=lambda item: (-item['open'], item['profession']))
     return items
+
+
+def languages_overview(rows: Iterable[dict]) -> list[dict]:
+    """`professions_overview` of the languages with enough open postings to show. A posting counts under every language it
+    names and under its profession, so these do not add up with the professions."""
+    return [item for item in professions_overview(rows, names=LANGUAGES) if item['open'] >= LANGUAGE_MIN_JOBS]

@@ -4,7 +4,7 @@ import sqlalchemy as sa
 
 from application.job_applications import summary
 from conftest import TEST_PROFILE
-from infrastructure import database
+from infrastructure import account_store, database, tables
 import pytest
 from fastapi import HTTPException
 
@@ -27,7 +27,7 @@ AT = datetime(2026, 12, 17, tzinfo=timezone.utc)
 def store_vacancy(source='hh', source_id='101', title='Data Analyst', skills=('sql', 'python', 'tableau'),
                   description=None):
     with database.get_connection() as conn:
-        conn.execute(database.vacancies.insert().values(
+        conn.execute(tables.vacancies.insert().values(
             source=source, source_id=source_id, title=title, company='Kaspi.kz', url=f'https://hh.kz/vacancy/{source_id}',
             profession='Data Analyst', skills=list(skills), nice_skills=[], location_country='KZ', is_remote=False,
             worldwide=False, eligible_countries=['KZ'], description=description, first_seen_at=AT, last_seen_at=AT))
@@ -51,7 +51,7 @@ def test_tracking_a_collected_vacancy_copies_it_and_records_each_status(client, 
 
     # The posting closes and leaves the vacancies table; the user's copy stays.
     with database.get_connection() as conn:
-        conn.execute(sa.delete(database.vacancies))
+        conn.execute(sa.delete(tables.vacancies))
     moved = client.patch(f"/applications/{item['id']}", json={'status': 'interview'}, headers=a).json()
     assert [event['status'] for event in moved['history']] == ['applied', 'interview']
     rejected = client.patch(f"/applications/{item['id']}", json={'status': 'rejected', 'reason': 'skills', 'note': ' SQL test '},
@@ -69,7 +69,21 @@ def test_tracking_a_collected_vacancy_copies_it_and_records_each_status(client, 
     assert client.delete(f"/applications/{item['id']}", headers=a).json()['deleted'] is True
     assert client.get('/applications', headers=a).json()['items'] == []
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.job_application_events)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.job_application_events)) == 0
+
+
+def test_a_note_changed_elsewhere_is_not_replaced_unseen(client, identities):
+    a, _ = identities
+    path = f"/applications/{client.post('/applications', json={'title': 'QA', 'note': 'First'}, headers=a).json()['id']}"
+    assert client.patch(path, json={'note': 'Second', 'note_was': ' First '}, headers=a).json()['note'] == 'Second'
+    # Another tab still shows the first note.
+    assert client.patch(path, json={'note': 'Third', 'note_was': 'First'}, headers=a).status_code == 409
+    assert client.get('/applications', headers=a).json()['items'][0]['note'] == 'Second'
+    # The same text twice, a status with an old note beside it, and a client that does not send the old note.
+    assert client.patch(path, json={'note': 'Second', 'note_was': 'First'}, headers=a).status_code == 200
+    assert client.patch(path, json={'status': 'interview', 'note_was': 'First'}, headers=a).json()['status'] == 'interview'
+    assert client.patch(path, json={'note': ''}, headers=a).json()['note'] is None
+    assert client.patch(path, json={'note': 'Again', 'note_was': ''}, headers=a).json()['note'] == 'Again'
 
 
 def test_a_typed_in_vacancy_and_invalid_input(client, identities):
@@ -90,9 +104,9 @@ def test_deleting_the_account_deletes_the_applications(client, identities):
     a, _ = identities
     client.post('/applications', json={'title': 'Data Analyst'}, headers=a)
     user_id = a['Authorization'].split()[1]
-    database.delete_application_user(user_id)
+    account_store.delete_application_user(user_id)
     with database.get_connection() as conn:
-        assert conn.scalar(sa.select(sa.func.count()).select_from(database.job_applications)) == 0
+        assert conn.scalar(sa.select(sa.func.count()).select_from(tables.job_applications)) == 0
 
 
 def test_summary_counts_the_funnel_and_the_skills_rejections_asked_for(client, identities):

@@ -1,14 +1,16 @@
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from conftest import store_daily
 import httpx
 from pydantic import SecretStr
 
 from api.routes import telegram as route
 from application.market_history import build
-from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
+from application.telegram_bot import (JUNIORS, LOCAL_NAMES, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, Store, digest_text, handle_update,
                                       keyboard, webhook_secret)
-from infrastructure import database
+from infrastructure import database, tables, telegram_store
 from ingestion import digest_card, telegram_digest
 from ingestion.classify import PROFESSION_RULES
 
@@ -30,17 +32,19 @@ def test_every_profession_has_a_slug_and_local_names():
     assert set(PROFESSIONS_BY_SLUG.values()) == {name for name, _ in PROFESSION_RULES}
     assert PROFESSIONS_BY_SLUG['ui-ux-designer'] == 'UI/UX Designer'
     for lang, names in LOCAL_NAMES.items():
-        assert set(names) - {JUNIORS} == (set(PROFESSIONS_BY_SLUG.values()) if lang != 'en' else set())
+        assert set(names) - {JUNIORS} == (set(PAGES_BY_SLUG.values()) if lang != 'en' else set())
         assert JUNIORS in names
     rows = keyboard('ru')['inline_keyboard']
     assert [button['callback_data'] for button in rows[0]] == ['market:KZ', 'market:RU']
     assert rows[1] == [{'text': 'Вакансии для джуниоров', 'callback_data': 'follow:juniors'}]
     buttons = [button for row in rows[2:] for button in row]
-    assert len(buttons) == len(PROFESSION_RULES) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
+    assert len(buttons) == len(PAGES_BY_SLUG) and all(len(button['callback_data'].encode()) <= 64 for button in buttons)
 
 
 def test_start_with_a_profession_follows_it_and_stop_unfollows():
     chats, store = memory_store()
+    handle_update(message('/start ru-cpp-developer'), store)
+    assert chats == {42: ('RU:C++ Developer', 'ru')}
     reply = handle_update(message('/start data-analyst'), store)
     assert chats == {42: ('Data Analyst', 'ru')}
     assert reply is not None and reply['method'] == 'sendMessage' and reply['text'].startswith('Аналитик данных')
@@ -65,17 +69,20 @@ def test_start_without_a_profession_offers_the_keyboard_and_a_button_follows():
     assert edited is not None and edited['method'] == 'editMessageText' and edited['message_id'] == 7
 
 
-def test_groups_and_plain_text_are_ignored():
+def test_groups_are_ignored_and_unknown_text_gets_the_help():
     chats, store = memory_store()
     assert handle_update(message('/start data-analyst', chat_type='group'), store) is None
-    assert handle_update(message('hello'), store) is None
+    assert handle_update(message('java', chat_type='group'), store) is None
+    assert '/now' in handle_update(message('hello'), store)['text']
+    assert '/now' in handle_update(message('x' * 5000), store)['text']
+    assert handle_update({'message': {'chat': {'id': 42, 'type': 'private'}, 'sticker': {}}}, store) is None
     assert handle_update({'edited_message': {}}, store) is None
     assert chats == {}
     help_reply = handle_update(message('/help@careerflow_bot'), store)
     assert help_reply is not None and '/stop' in help_reply['text']
 
 
-# A week before RULES_SINCE (19 December 2026): a week across it shows no change.
+# A week before RULES_SINCE: a week across it shows no change.
 def week():
     totals = [{'day': date(2026, 12, 8), 'profession': 'Data Analyst', 'open_vacancies': 100, 'new_vacancies': 5, 'reconstructed': False},
               {'day': date(2026, 12, 14), 'profession': 'Data Analyst', 'open_vacancies': 112, 'new_vacancies': 4, 'reconstructed': False}]
@@ -97,9 +104,9 @@ def test_digest_text_is_escaped_and_complete():
     assert '<a href="https://example.org/1?a=1&amp;b=2">BI &lt;Analyst&gt;</a> · Kaspi &amp; Co' in text
     assert '• Junior Analyst' in text and 'javascript:' not in text
     assert 'В Казахстане: 20 · удалённо: 92' in text
-    assert 'https://careerflow.live/professions/data-analyst' in text and text.endswith('/stop')
+    assert 'https://careerflow.live/ru/professions/data-analyst' in text and text.endswith('/stop')
     empty = digest_text('Data Analyst', 'en', build([], [], {'open': 0}, 7), [], 'https://careerflow.live')
-    assert 'No open vacancies' in empty
+    assert 'No open vacancies' in empty and 'https://careerflow.live/professions/data-analyst' in empty
 
 
 def test_send_digests_computes_each_profession_once_and_drops_blocked_chats():
@@ -179,12 +186,13 @@ def test_webhook_saves_the_subscription_and_replies_in_the_response(client, monk
     headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
     response = client.post('/telegram/webhook', json=message('/start backend-developer', lang='en'), headers=headers)
     assert response.status_code == 200 and response.json()['method'] == 'sendMessage'
-    assert database.get_telegram_subscription(42)['profession'] == 'Backend Developer'
-    database.mark_telegram_sent(42, NOW)
-    assert [row['chat_id'] for row in database.list_telegram_subscriptions()] == [42]
-    assert client.post('/telegram/webhook', json=message('hello'), headers=headers).content == b''
+    assert telegram_store.get_telegram_subscription(42)['profession'] == 'Backend Developer'
+    telegram_store.mark_telegram_sent(42, NOW)
+    assert [row['chat_id'] for row in telegram_store.list_telegram_subscriptions()] == [42]
+    group = client.post('/telegram/webhook', json=message('hello', chat_type='group'), headers=headers)
+    assert group.status_code == 200 and group.content == b''
     client.post('/telegram/webhook', json=message('/stop'), headers=headers)
-    assert database.get_telegram_subscription(42) is None
+    assert telegram_store.get_telegram_subscription(42) is None
 
 
 def test_a_pressed_button_is_answered_so_its_spinner_stops(client, monkeypatch):
@@ -195,7 +203,7 @@ def test_a_pressed_button_is_answered_so_its_spinner_stops(client, monkeypatch):
                                    'message': {'message_id': 5, 'chat': {'id': 43, 'type': 'private'}}}}
     response = client.post('/telegram/webhook', json=callback, headers={'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)})
     assert response.json()['method'] == 'editMessageText' and answered == [(TOKEN, '777')]
-    assert database.get_telegram_subscription(43)['profession'] == 'QA Engineer'
+    assert telegram_store.get_telegram_subscription(43)['profession'] == 'QA Engineer'
 
 
 def test_webhook_is_not_limited_like_a_public_form(client, monkeypatch):
@@ -303,7 +311,7 @@ def test_profile_fits_telegram_limits_and_is_set_in_every_language():
     assert set(PROFILE) == {None, 'en', 'kk'}
     for profile in PROFILE.values():
         assert len(profile['description']) <= 512 and len(profile['short']) <= 120
-        assert set(profile['commands']) == {'start', 'stop'} and all(len(hint) <= 256 for hint in profile['commands'].values())
+        assert set(profile['commands']) == {'start', 'now', 'stop'} and all(len(hint) <= 256 for hint in profile['commands'].values())
     calls = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -392,7 +400,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
 
     monkeypatch.setattr(database, 'now', lambda: NOW)
     with isolated_db.begin() as conn:
-        conn.execute(sa.insert(database.vacancies), [
+        conn.execute(sa.insert(tables.vacancies), [
             {'source': 'freehire', 'source_id': '1', 'profession': 'Data Analyst', 'title': 'Junior Data Analyst',
              'company': 'Acme', 'skills': ['sql', 'python'], 'seniority': 'Entry-level', 'experience': None,
              'location_country': 'KZ', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['KZ'],
@@ -406,7 +414,7 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
              'first_seen_at': datetime(2026, 12, 17, 15, tzinfo=timezone.utc),
              'last_seen_at': datetime(2026, 12, 21, 4, tzinfo=timezone.utc)},
         ])
-        conn.execute(sa.insert(database.vacancy_daily), [
+        store_daily(conn, [
             {'day': date(2026, 12, 15), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 1, 'new_vacancies': 1, 'reconstructed': False},
             {'day': date(2026, 12, 21), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
@@ -429,8 +437,8 @@ def test_market_week_and_junior_week_flag_a_new_source_in_the_db(isolated_db, mo
     later = NOW + timedelta(days=7)
     monkeypatch.setattr(database, 'now', lambda: later)
     with isolated_db.begin() as conn:
-        conn.execute(sa.update(database.vacancies).values(last_seen_at=later))
-        conn.execute(sa.insert(database.vacancy_daily), [
+        conn.execute(sa.update(tables.vacancies).values(last_seen_at=later))
+        store_daily(conn, [
             {'day': date(2026, 12, 22), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
              'open_vacancies': 2, 'new_vacancies': 0, 'reconstructed': False},
             {'day': date(2026, 12, 28), 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
@@ -462,7 +470,7 @@ def test_the_russian_digest_names_its_market_and_links_to_it(monkeypatch):
     postings = [{'title': 'Аналитик', 'url': 'https://freehire.me/1', 'source': 'freehire', 'location_country': 'RU'}]
     text = digest_text('RU:Data Analyst', 'ru', {**market, 'new_sources': ['hh']}, postings, 'https://careerflow.live')
     assert 'Аналитик данных (Россия)' in text and 'В России:' in text and '· Россия' in text and 'hh.ru' in text
-    assert 'https://careerflow.live/professions/data-analyst?country=ru' in text and 'Казахстан' not in text
+    assert 'https://careerflow.live/ru/professions/data-analyst?country=ru' in text and 'Казахстан' not in text
     page = digest_card.card_html('RU:Data Analyst', 'ru', market, 7)
     assert 'рынок России' in page and 'Казахстан' not in page
     asked = []
@@ -471,3 +479,85 @@ def test_the_russian_digest_names_its_market_and_links_to_it(monkeypatch):
     for followed in ('Data Analyst', 'RU:Data Analyst', JUNIORS, f'RU:{JUNIORS}'):
         telegram_digest.followed_week(followed, NOW)
     assert asked == [('Data Analyst', 'KZ'), ('Data Analyst', 'RU'), (JUNIORS, 'KZ'), (JUNIORS, 'RU')]
+
+
+def test_now_shows_the_market_of_the_followed_profession_and_of_any_named_one():
+    chats, store = memory_store()
+    asked = []
+    store = replace(store, origin='https://careerflow.live', followed=lambda chat: chats.get(chat, (None,))[0],
+                    week=lambda followed: asked.append(followed) or week())
+
+    def press(data):
+        return handle_update({'callback_query': {'data': data, 'from': {'language_code': 'ru'},
+                                                 'message': {'message_id': 7, 'chat': {'id': 42, 'type': 'private'}}}}, store)
+
+    assert 'keyboard' in str(handle_update(message('/now'), store)) and asked == []  # follows nothing yet: the choice of professions
+    offered = handle_update(message(' Аналитик  данных '), store)
+    assert offered['text'].startswith('<b>Аналитик данных</b>') and '/stop' not in offered['text'] and chats == {}
+    follow = offered['reply_markup']['inline_keyboard'][0][0]
+    assert follow == {'text': 'Присылать по понедельникам', 'callback_data': 'add:data-analyst'}
+    added = press(follow['callback_data'])
+    assert added['method'] == 'sendMessage' and chats == {42: ('Data Analyst', 'ru')}  # the digest above stays
+    assert added['reply_markup']['inline_keyboard'][0][0]['callback_data'] == 'now'
+    mine = press('now')
+    assert mine['method'] == 'sendMessage' and 'reply_markup' not in mine and mine['text'].endswith('/stop')
+    chats[42] = ('RU:Data Analyst', 'ru')  # a named profession is looked up in the market the chat follows
+    asked.clear()
+    for text in ('java', 'QA Engineer', 'деректер аналитигі', 'джуниор'):
+        handle_update(message(text), store)
+    assert asked == ['RU:Java Developer', 'RU:QA Engineer', 'RU:Data Analyst', f'RU:{JUNIORS}']
+
+
+def test_a_change_over_fewer_days_is_not_called_a_weeks():
+    market, postings = week()
+    market = {**market, 'series': [{**market['series'][0], 'day': date(2026, 12, 8)}, {**market['series'][0], 'day': date(2026, 12, 11)},
+                                   market['series'][-1]], 'compared_from': date(2026, 12, 11), 'skills_compared_from': date(2026, 12, 11)}
+    text = digest_text('Data Analyst', 'ru', market, postings, '')
+    assert 'с 11.12)' in text and 'за 7 дней' not in text and '<b>Растут с 11.12</b>' in text and 'Растут за неделю' not in text
+    assert ' с 11.12</small>' in digest_card.card_html('Data Analyst', 'ru', market, 2)
+
+
+def test_the_web_service_answers_now_from_its_own_data(client, isolated_db, monkeypatch):
+    configure(monkeypatch, TOKEN)
+    headers = {'X-Telegram-Bot-Api-Secret-Token': webhook_secret(TOKEN)}
+    for text in ('/start ru-juniors', '/start java-developer', '/start data-analyst'):
+        client.post('/telegram/webhook', json=message(text), headers=headers)
+        reply = client.post('/telegram/webhook', json=message('/now'), headers=headers)
+        assert reply.status_code == 200 and reply.json()['parse_mode'] == 'HTML' and '/stop' in reply.json()['text']
+
+
+def answering(statuses: list[int], calls: list):
+    def handler(request: httpx.Request) -> httpx.Response:
+        method = request.url.path.rsplit('/', 1)[1]
+        calls.append(method)
+        return httpx.Response(statuses.pop(0) if statuses and method == 'sendMessage' else 200, json={})
+    return telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+
+
+def test_a_profession_that_cannot_be_read_leaves_the_other_chats_their_digest():
+    def week_of(profession):
+        if profession == 'QA Engineer':
+            raise RuntimeError('unreadable')
+        return week()
+
+    calls, marked = [], []
+    chats = [{'chat_id': index, 'profession': name, 'lang': 'ru'}
+             for index, name in enumerate(['Data Analyst', 'QA Engineer', 'QA Engineer', 'Data Engineer'])]
+    counts = telegram_digest.send_digests(answering([], calls), chats, week_of, '', lambda chat: None, marked.append, sleep=lambda _: None)
+    assert counts['sent'] == 2 and counts['failed'] == 2 and marked == [0, 3]
+
+
+def test_a_text_telegram_failed_on_is_tried_again_without_a_second_picture():
+    calls, marked = [], []
+    counts = telegram_digest.send_digests(answering([502], calls), [{'chat_id': 1, 'profession': 'Data Analyst', 'lang': 'ru'}],
+                                          lambda profession: week(), '', lambda chat: None, marked.append, sleep=lambda _: None,
+                                          picture=lambda *_: b'png')
+    assert calls == ['sendPhoto', 'sendMessage', 'sendMessage'] and marked == [1] and counts['sent'] == 1
+
+
+def test_a_collection_that_crosses_midnight_utc_is_one_day():
+    def posting(at):
+        return {'source': 'freehire', 'title': 'Junior Analyst', 'seniority': 'junior', 'published_at': None, 'first_seen_at': at, 'last_seen_at': at}
+    late, early = datetime(2026, 12, 20, 23, 30, tzinfo=timezone.utc), datetime(2026, 12, 21, 1, tzinfo=timezone.utc)
+    market, new = telegram_digest.summarise([posting(late), posting(late), posting(early)], late - timedelta(days=7))
+    assert market['junior_open'] == 3 and len(new) == 3

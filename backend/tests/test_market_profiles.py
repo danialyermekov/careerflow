@@ -38,8 +38,8 @@ def test_demand_smooths_the_market_share():
 def test_roadmap_groups_the_top_skills_and_lists_the_missing_ones():
     frontend = build_profiles(ROWS, min_jobs=25)['Frontend Developer']
     plan = roadmap(frontend, {'javascript', 'git'})
-    assert plan['full'] == {'programming': ['javascript'], 'webframeworks': ['css', 'react.js', 'vue.js'], 'other': ['git']}
-    assert plan['gap'] == {'webframeworks': ['css', 'react.js', 'vue.js']}
+    assert plan['full'] == {'programming': ['javascript'], 'webframeworks': ['css', 'react.js'], 'other': ['git']}
+    assert plan['gap'] == {'webframeworks': ['css', 'react.js']}  # Vue does the same job as React
 
 
 def test_profiles_are_cached_and_survive_a_failed_reload():
@@ -127,7 +127,7 @@ def test_recommendation_ranks_live_professions_without_trend(client, monkeypatch
     instances = main.app.state.runtime.instances
     monkeypatch.setitem(instances, 'market', FixedMarket())
     monkeypatch.setitem(instances, 'course_finder', courses)
-    response = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Git'], 'lang': 'en'})
+    response = client.post('/recommend', json={'skills': ['JavaScript', 'Git'], 'lang': 'en'})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body['top_profession'] == 'Frontend Developer'
@@ -137,7 +137,56 @@ def test_recommendation_ranks_live_professions_without_trend(client, monkeypatch
     assert body['demand_scores']['Frontend Developer']['vacancies'] == 30
     assert 'trend_score' not in body['demand_scores']['Frontend Developer']
     assert list(body['roadmap_with_courses']) == ['webframeworks']
-    assert list(body['roadmap_with_courses']['webframeworks']) == ['css', 'vue.js']
+    assert list(body['roadmap_with_courses']['webframeworks']) == ['css', 'react.js']
     assert body['roadmap_with_courses']['webframeworks']['css']['courses'][0]['title'] == 'css course'
-    assert body['full_roadmap']['webframeworks'] == ['css', 'react.js', 'vue.js']
-    assert sorted(courses.looked_up) == ['agile', 'css', 'vue.js']  # each missing skill looked up once
+    assert body['full_roadmap']['webframeworks'] == ['css', 'react.js']
+    assert sorted(courses.looked_up) == ['agile', 'css', 'react.js']  # each missing skill looked up once
+
+
+def _many(profession, shares, jobs=100):
+    return [{'profession': profession, 'skills': [skill for skill, share in shares.items() if index < share]} for index in range(jobs)]
+
+
+# Shares in percent, close to those of the collected market.
+MARKET = build_profiles(
+    _many('Software Engineer', {'sql': 26, 'git': 24, 'linux': 22, 'c++': 20, 'python': 19, 'java': 14, 'c#': 9, 'php': 4}, 400)
+    + _many('Backend Developer', {'sql': 40, 'python': 33, 'java': 30, 'postgresql': 45, 'docker': 38, 'git': 30, 'go': 22, 'php': 9, 'laravel': 6,
+                                  'c#': 8, 'mysql': 9, 'spring': 9})
+    + _many('Frontend Developer', {'javascript': 70, 'react.js': 60, 'typescript': 55, 'html': 45, 'css': 44, 'vue.js': 25, 'angular.js': 14, 'git': 30})
+    + _many('Data Analyst', {'sql': 72, 'python': 53, 'excel': 25, 'powerbi': 21, 'tableau': 20, 'c#': 1}))
+
+
+def _best(*skills):
+    from application.vacancy_matches import known_skills
+    known = known_skills(skills)
+    return max(MARKET, key=lambda name: fit(MARKET[name], known)), known
+
+
+def test_skills_a_profession_asks_for_less_often_still_count():
+    assert _best('PHP', 'Laravel', 'MySQL')[0] == 'Backend Developer'
+    assert _best('php')[0] == 'Backend Developer' and fit(MARKET['Backend Developer'], {'php'}) > 0
+    assert _best('Spring Boot', 'Hibernate') == ('Backend Developer', {'spring', 'hibernate', 'java'})
+    assert _best('Питон', 'SQL', 'эксель')[0] == 'Data Analyst'
+
+
+def test_a_plan_asks_for_one_of_the_technologies_that_do_the_same_job():
+    def missing(profession, *skills):
+        return {skill for group in roadmap(MARKET[profession], _best(*skills)[1])['gap'].values() for skill in group}
+
+    assert missing('Frontend Developer', 'React', 'TypeScript') == {'git'}
+    assert not {'react.js', 'angular.js'} & missing('Frontend Developer', 'Vue')
+    assert not {'python', 'go', 'c++'} & missing('Backend Developer', 'Java')
+    assert not {'python', 'java', 'go'} & missing('Backend Developer', 'PHP')
+    assert roadmap(MARKET['Backend Developer'], {'php'})['full']['programming'][0] == 'php'  # known: one of the plan's skills
+    assert roadmap(MARKET['Frontend Developer'], {'react.js'})['instead'] == {'vue.js': 'react.js', 'angular.js': 'react.js'}
+    assert roadmap(MARKET['Backend Developer'], {'php'})['instead']['java'] == 'php'
+    beginner = missing('Backend Developer')
+    assert 'python' in beginner and not {'java', 'go'} & beginner
+    assert 'python' in missing('Data Analyst', 'PHP')  # PHP does not do Python's job there
+
+
+def test_a_java_developer_still_learns_kotlin_for_mobile():
+    mobile = build_profiles(_many('Mobile Developer', {'kotlin': 50, 'android': 45, 'swift': 40, 'ios': 38, 'java': 15, 'git': 30}))['Mobile Developer']
+    missing = {skill for group in roadmap(mobile, {'java'})['gap'].values() for skill in group}
+    assert missing == {'kotlin', 'android', 'git'}
+    assert {skill for group in roadmap(mobile, {'swift'})['gap'].values() for skill in group} == {'ios', 'java', 'git'}

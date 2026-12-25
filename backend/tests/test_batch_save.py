@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 from api import auth
 from application.market_profiles import build_profiles
-from infrastructure import database
+from infrastructure import account_store, content_store, database, tables
 import main
 from scripts.bench_recommend import synthetic_vacancy_rows
 
@@ -21,7 +21,7 @@ def test_signed_in_live_recommendation_preserves_history_state_and_progress_upda
             return profiles
 
     all_skills = sorted({skill for item in profiles.values() for skill in item.shares})
-    database.upsert_skill_courses([
+    content_store.upsert_skill_courses([
         (skill, 'en', [{'title': f'{skill} 101', 'platform': 'Coursera', 'rating': 4.8,
                         'reviews': 100, 'course_url': f'https://example.com/{skill}'}])
         for skill in all_skills
@@ -36,7 +36,7 @@ def test_signed_in_live_recommendation_preserves_history_state_and_progress_upda
             insert_statements += 1
 
     # Ensure user exists first so only POST /recommend inserts are counted.
-    database.ensure_user({'id': user_id, 'display_name': 'Live User'})
+    account_store.ensure_user({'id': user_id, 'display_name': 'Live User'})
     sa.event.listen(isolated_db, 'before_cursor_execute', count_inserts)
     try:
         headers = {'Authorization': 'Bearer signed-in-user'}
@@ -82,19 +82,19 @@ def test_signed_in_live_recommendation_preserves_history_state_and_progress_upda
 
 
 def test_a_result_is_one_row_and_old_results_go(isolated_db, monkeypatch):
-    monkeypatch.setattr(database, 'MAX_RECOMMENDATIONS', 3)
+    monkeypatch.setattr(account_store, 'MAX_RECOMMENDATIONS', 3)
     owner, other = str(uuid4()), str(uuid4())
     for user_id in (owner, other):
-        database.ensure_user({'id': user_id, 'display_name': 'Someone'})
+        account_store.ensure_user({'id': user_id, 'display_name': 'Someone'})
     saved = []
     for user_id in (other, *[owner] * 5):
         saved.append(str(uuid4()))
-        database.save_recommendation_session(session_id=saved[-1], user_id=user_id, profile={'skills': ['sql']},
+        account_store.save_recommendation_session(session_id=saved[-1], user_id=user_id, profile={'skills': ['sql']},
                                              result_payload={'top_profession': 'Data Analyst', 'final_scores': {'Data Analyst': 1.0}})
-    assert [item['id'] for item in database.list_recommendation_history(owner, limit=100)] == saved[:2:-1]
-    assert [item['id'] for item in database.list_recommendation_history(other)] == saved[:1]
+    assert [item['id'] for item in account_store.list_recommendation_history(owner, limit=100)] == saved[:2:-1]
+    assert [item['id'] for item in account_store.list_recommendation_history(other)] == saved[:1]
     with database.get_connection() as conn:
-        for table in (database.scores, database.gaps, database.roadmap, database.course_progress):
+        for table in (tables.scores, tables.gaps, tables.roadmap, tables.course_progress):
             assert conn.scalar(sa.select(sa.func.count()).select_from(table)) == 0
 
 

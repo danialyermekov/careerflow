@@ -9,7 +9,7 @@ FastAPI service behind [careerflow.live](https://careerflow.live): ranking, mark
 | `api/` | routes and Pydantic request/response schemas |
 | `application/` | ranking (`market_profiles.py`), market history and vacancy lists, learning plans, assistant tools, course lookup |
 | `domain/` | deterministic rules: skills taxonomy, roadmap order, posting freshness and junior detection |
-| `infrastructure/` | PostgreSQL access (`database.py`), LLM providers (`llm.py`), course catalog, guest sessions, preview quotas |
+| `infrastructure/` | PostgreSQL connection (`database.py`), tables (`tables.py`) and queries (`*_store.py`), LLM providers (`llm.py`), course catalog, guest sessions, preview quotas |
 | `ingestion/` | daily vacancy collection, classification and history |
 | `core/` | typed settings, logging, request limits |
 | `migrations/` | Alembic schema versions for the `careerflow` schema |
@@ -27,12 +27,14 @@ Profiles are rebuilt at most once an hour from vacancies of the last 30 days. Ev
 
 ## Vacancy collection
 
-`ingestion/` collects current vacancies once a day into `careerflow.vacancies` and the daily counts into `careerflow.vacancy_daily`.
+`ingestion/` collects current vacancies once a day into `careerflow.vacancies` and the daily counts into `careerflow.vacancy_days`: a row per market, day and profession, with the counts per skill inside.
 
-- **Sources** (`ingestion/sources/`): `hh` (IT vacancies in Kazakhstan from the hh.kz API, with CareerFlow's approved application; needs `HH_ACCESS_TOKEN` and `HH_CONTACT_EMAIL`, otherwise skipped), `freehire` (tech postings for Kazakhstan, remote and on-site, shown with the maintainer's permission), `himalayas` and `remoteok` (remote jobs open to Kazakhstan). The last three need no key. hh's terms: every posting links to hh.kz, postings closed on hh are deleted on the next full run, and single hh postings are never sent to the AI assistant's model or to Telegram (`domain.postings.RESTRICTED_SOURCES`); counts include them. Himalayas and Remote OK require a visible credit and a link back to the job wherever it is shown; Himalayas also forbids passing jobs to other boards.
+- **Sources** (`ingestion/sources/`): `hh` (IT vacancies in Kazakhstan and Russia from the hh API, with CareerFlow's approved application; needs `HH_ACCESS_TOKEN` and `HH_CONTACT_EMAIL`, otherwise skipped), `freehire` (tech postings for Kazakhstan, remote and on-site, shown with the maintainer's permission), `himalayas` and `remoteok` (remote jobs open to Kazakhstan). The last three need no key. hh's terms: every posting links to hh.kz or hh.ru, postings closed on hh are deleted on the next full run, and single hh postings are never sent to the AI assistant's model or to Telegram (`domain.postings.RESTRICTED_SOURCES`); counts include them. Himalayas and Remote OK require a visible credit and a link back to the job wherever it is shown; Himalayas also forbids passing jobs to other boards.
+- **A failing source**: the others are stored and the run ends with an error. The postings the source listed last time stay open for up to three days, so a broken night is not shown as a fall of the market. An empty or partial answer of hh counts as a failure too: closed postings are deleted only after a full read.
 - **Classification** (`ingestion/classify.py`): the title decides the profession or drops the posting. Skills are matched in the title, tags and description; lines under "Nice to have" / «Будет плюсом» go to `nice_skills`, which never count as missing.
+- **Languages** (`domain/languages.py`): Backend Developer and Software Engineer postings are also counted as Java, Python, Go, C#, PHP or C++ developers, from the title or, when it names no technology, from the only language among the skills. Sums over all professions leave these rows out.
 - **Storage:** upsert by `(source, source_id)`, keeping `first_seen_at`; rows unseen for 90 days are deleted, while daily counts stay.
-- **Schedule:** [`collect-vacancies.yml`](../.github/workflows/collect-vacancies.yml) runs at 02:30 UTC with the `DATABASE_URL` repository secret.
+- **Schedule:** [`collect-vacancies.yml`](../.github/workflows/collect-vacancies.yml) runs at 22:50 UTC (GitHub often starts it a few hours late) with the `DATABASE_URL` repository secret.
 - **Dry run without a database:** `uv run --locked python -m ingestion.run --dry-run` prints what each source returned and how it was classified.
 - **Adding a source:** a module with `NAME`, `fetch()` and `parse()`, registered in `ingestion/run.py`.
 

@@ -11,7 +11,7 @@ from api import auth
 from api.routes import telegram as route
 from application.application_reminders import PER_RUN, due
 from application.telegram_bot import Store, handle_update, link_code_hash, reminder_message, webhook_secret
-from infrastructure import database
+from infrastructure import application_store, database, telegram_store
 from ingestion import telegram_digest, telegram_reminders
 from test_public_beta import A, B
 
@@ -137,15 +137,15 @@ def test_linking_a_chat_and_answering_a_reminder_through_the_api(client, identit
     client.post('/telegram/webhook', json=text(f'/start {code_b}'), headers=HOOK)
     assert client.get('/telegram/link', headers=a).json()['linked'] is False
     assert client.delete('/telegram/link', headers=b).status_code == 204
-    assert database.list_telegram_links() == []
+    assert telegram_store.list_telegram_links() == []
 
 
 def test_an_expired_code_links_nothing(client, identities):
     a, _ = identities
     code = client.post('/telegram/link', headers=a).json()['url'].split('start=link-')[1]
-    database.create_telegram_link_code(A, link_code_hash(code), database.now() - timedelta(seconds=1))
-    assert database.redeem_telegram_link_code(link_code_hash(code), 42, 'en') is None
-    assert database.list_telegram_links() == []
+    telegram_store.create_telegram_link_code(A, link_code_hash(code), database.now() - timedelta(seconds=1))
+    assert telegram_store.redeem_telegram_link_code(link_code_hash(code), 42, 'en') is None
+    assert telegram_store.list_telegram_links() == []
 
 
 def test_linking_needs_a_configured_bot(client, identities, monkeypatch):
@@ -183,6 +183,29 @@ def test_reminders_job_does_nothing_without_a_token(monkeypatch, capsys):
 def test_reminder_bookkeeping_in_the_database(client, identities):
     a, _ = identities
     item = client.post('/applications', json={'title': 'Data Analyst'}, headers=a).json()
-    assert database.list_applications_for_reminders(A)[0]['reminded_at'] is None
-    database.mark_application_reminded(item['id'], NOW)
-    assert database.list_applications_for_reminders(A)[0]['reminded_at'] == NOW
+    assert application_store.list_applications_for_reminders(A)[0]['reminded_at'] is None
+    application_store.mark_application_reminded(item['id'], NOW)
+    assert application_store.list_applications_for_reminders(A)[0]['reminded_at'] == NOW
+
+
+def test_a_reminder_names_the_day_and_never_a_posting_of_hh():
+    old = reminder_message(1, application(days=90), 'ru')['text']
+    assert old == 'Отклик от 22.09: <b>Data Analyst</b> · Kaspi. Ответили?'
+    message = reminder_message(1, {**application(), 'source': 'hh'}, 'ru', 'https://site')
+    assert message['text'] == 'Отклик от 13.12: <b>вакансия с hh</b>. Ответили?'
+    assert message['reply_markup']['inline_keyboard'][-1][0]['url'] == 'https://site/ru#applications'
+    store = Store(save=lambda *args: None, delete=lambda chat: False, link=lambda *args: False, unlink=lambda chat: True,
+                  application=lambda *args: {'id': 'a1', 'title': 'Data Analyst', 'source': 'hh'}, origin='https://site')
+    assert 'Data Analyst' not in handle_update(press('app:a1:interview'), store)['text']
+
+
+def test_one_unreadable_account_does_not_stop_the_reminders_of_the_next():
+    def applications(user):
+        if user == 'broken':
+            raise RuntimeError('unreadable')
+        return [application()]
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={}))))
+    links = [{'user_id': 'broken', 'chat_id': 1, 'lang': 'ru'}, {'user_id': 'u', 'chat_id': 2, 'lang': 'ru'}]
+    counts = telegram_reminders.send_reminders(telegram, links, applications, lambda *_: None, lambda chat: None, NOW, sleep=lambda _: None)
+    assert counts['sent'] == 1 and counts['failed'] == 1

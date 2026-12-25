@@ -4,18 +4,18 @@ import { useMarketCompanies } from '../utils/useMarketData'
 import { ErrorState } from './DataState'
 import { formatCount } from './MarketChart'
 import { SkeletonLines } from './Skeleton'
-import { skillLabel } from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import styles from '../pages/MarketPage.module.css'
 
 const PHONE_ROWS = 5
 const DESKTOP_ROWS = 10
 
-// Top hiring companies for /market and /professions/<slug>. Clicking a company filters the vacancy list below.
-export default function HiringCompanies({ profession = null, place = '', level = '', country = 'KZ', onSelectCompany }) {
+// Top hiring companies for /market, /professions/<slug>, /skills/<slug> and /cities/<slug>. Clicking a company filters the vacancy list below.
+export default function HiringCompanies({ profession = null, skill = '', city = '', place = '', level = '', country = 'KZ', onSelectCompany }) {
   const { t, lang } = useApp()
   const text = t.shell.marketPage
   const [expanded, setExpanded] = useState(false)
-  const companies = useMarketCompanies(profession, { place, level, ...(country !== 'KZ' ? { country } : {}) }, 30)
+  const companies = useMarketCompanies(profession, { ...(skill ? { skill } : {}), ...(city ? { city } : {}), place, level, ...(country !== 'KZ' ? { country } : {}) }, 30)
   const items = companies.status === 'done' ? companies.data.items : []
 
   if (companies.status !== 'done') return (
@@ -60,7 +60,7 @@ export default function HiringCompanies({ profession = null, place = '', level =
                 <td>{formatCount(row.open, lang)}</td>
                 <td>{formatCount(row.with_salary, lang)}</td>
                 <td className={styles.companySkillsCell}>
-                  {row.top_skills?.length ? row.top_skills.map(skillLabel).join(', ') : '—'}
+                  {row.top_skills?.length ? row.top_skills.map(skill => skillLabel(skill, lang)).join(', ') : '—'}
                 </td>
               </tr>
             ))}

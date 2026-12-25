@@ -150,8 +150,9 @@
 }
 .guestNotice { flex: 1; min-width: 0; color: var(--text-2); }
 .guestSignIn { color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; white-space: nowrap; }
-.guestSignIn:hover { text-decoration-color: currentColor; }
-.profileNotice { margin: 0; padding: 16px 24px; border-top: 1px solid var(--border); color: var(--text-2); line-height: var(--leading-body); }
+.noticeButton { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.guestSignIn:hover, .noticeButton:hover { text-decoration-color: currentColor; }
+.profileNotice { margin: 0 0 24px; color: var(--text-2); line-height: var(--leading-body); }
 .methodNote { max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); margin: 12px 0; }
 
 .primaryAction, .secondaryAction {

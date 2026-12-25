@@ -6,16 +6,14 @@ import { preloadAllPages } from './pages'
 import { DEMO_PROFILE, isDemoSession } from './utils/demoProfile'
 import * as api from './utils/api'
 import { translations } from './i18n'
-import seo from './data/seo.json'
+import { localizedPath } from './data/seoLocalized'
+import seo from './data/seo'
 
 vi.mock('./utils/api')
 let mockUser = null
 vi.mock('./context/AuthContext', async () => {
   const actual = await vi.importActual('./context/AuthContext')
   return { ...actual, useAuth: () => mockUser ? { ...actual.useAuth(), user: mockUser } : actual.useAuth() }
-})
-vi.mock('framer-motion', () => {
-  return { AnimatePresence: ({ children }) => <>{children}</>, motion: { main: ({ children }) => <main>{children}</main>, div: ({ children }) => <div>{children}</div> }, useReducedMotion: () => false }
 })
 
 const result = {
@@ -302,7 +300,7 @@ test('edited demo profile keeps demo ownership and a failed submission leaves in
   expect(container.querySelector('button[type="submit"][aria-busy="true"]').disabled).toBe(true)
   expect(api.getRecommendation).toHaveBeenCalledWith({ ...DEMO_PROFILE, lang: 'en' }, { demo: true })
   await act(async () => rejectRecommendation(new Error('Service unavailable')))
-  expect(container.querySelector('.appError').textContent).toBeTruthy()
+  expect(container.querySelector('#career-profile [role="alert"]').textContent).toContain('Could not prepare the demo') // beside the button
   expect(container.querySelector('button[aria-label="Remove skill: Pandas"]')).not.toBeNull()
   expect(container.querySelector('button[type="submit"][aria-busy="false"]').disabled).toBe(false)
   await act(async () => button('Reset form').click())
@@ -392,9 +390,9 @@ test.each(['en', 'ru', 'kk'])('compact footer retains unique public destinations
   const footer = container.querySelector('footer')
   expect(footer.textContent).toContain(`© ${new Date().getFullYear()} CareerFlow`)
   expect([...footer.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
-    '/', '/about', '/market', '/juniors', '/professions', '/learn', '/learn/python', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
-  ])
-  expect(footer.querySelectorAll('nav h2')).toHaveLength(2)
+    '/', '/market', '/professions', '/skills', '/cities', '/salaries', '/juniors', '/about', '/learn', '/learn/python', '/tools', '/changelog', '/roadmap', 'https://github.com/danialyermekov/careerflow', '/contact', '/privacy', '/terms', '/disclaimer',
+  ].map(href => href.startsWith('/') ? localizedPath(href, lang) : href))
+  expect(footer.querySelectorAll('nav h2')).toHaveLength(3)
   const github = footer.querySelector('a[target="_blank"]')
   expect(github.rel).toBe('noopener noreferrer')
   expect(container.querySelector('nav').textContent).not.toContain(translations[lang].beta.beta)
@@ -413,24 +411,29 @@ test.each(['en', 'ru', 'kk'])('public updates distinguish verified availability 
   window.history.replaceState({}, '', '/changelog')
   await act(async () => root.render(<App />))
   const entries = [...container.querySelectorAll('.releaseTimeline > li')]
-  expect(entries).toHaveLength(6)
-  expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-16', '2026-12-16', '2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
+  expect(entries).toHaveLength(8)
+  expect(entries.map(entry => entry.querySelector('time').dateTime)).toEqual(['2026-12-24', '2026-12-20', '2026-12-16', '2026-12-16', '2026-12-16', '2026-10-14', '2026-10-09', '2026-10-07'])
   const text = translations[lang].product
-  expect(entries[0].textContent).toContain(text.progressRelease)
-  expect([...entries[0].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.progressChanges)
-  expect(entries[1].textContent).toContain(text.practiceRelease)
-  expect([...entries[1].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.practiceChanges)
-  expect(entries[2].textContent).toContain(text.marketRelease)
-  expect([...entries[2].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.marketChanges)
-  expect(entries[3].textContent).toContain(text.availabilityVerified)
-  expect(entries[3].textContent).toContain(text.redesignRelease)
-  expect([...entries[3].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.redesignChanges)
-  expect(entries[4].textContent).toContain(text.accountRelease)
-  expect(entries[5].textContent).toContain(text.launchDate)
-  expect(entries[0].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/022d52bb086ec8c4aa8c78ba0a321141a7545131')
-  expect(entries[1].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/e532fdbdf04b1d2cbaf593bfae83dd1519be0319')
-  expect(entries[2].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/bdf99efe3c8328e3b799f59581fba7c5fec89c75')
-  expect(entries[3].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/6be6e3505c35e6d16f01a20f4edbc5600f523f0b')
+  for (const [at, title, changes] of [[0, text.languagesRelease, text.languagesChanges], [1, text.trackerRelease, text.trackerChanges]]) {
+    expect(entries[at].textContent).toContain(text.changedOn)
+    expect(entries[at].textContent).toContain(title)
+    expect([...entries[at].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(changes)
+  }
+  expect(entries[2].textContent).toContain(text.progressRelease)
+  expect([...entries[2].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.progressChanges)
+  expect(entries[3].textContent).toContain(text.practiceRelease)
+  expect([...entries[3].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.practiceChanges)
+  expect(entries[4].textContent).toContain(text.marketRelease)
+  expect([...entries[4].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.marketChanges)
+  expect(entries[5].textContent).toContain(text.availabilityVerified)
+  expect(entries[5].textContent).toContain(text.redesignRelease)
+  expect([...entries[5].querySelectorAll('ul > li')].map(item => item.textContent)).toEqual(text.redesignChanges)
+  expect(entries[6].textContent).toContain(text.accountRelease)
+  expect(entries[7].textContent).toContain(text.launchDate)
+  expect(entries[2].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/022d52bb086ec8c4aa8c78ba0a321141a7545131')
+  expect(entries[3].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/e532fdbdf04b1d2cbaf593bfae83dd1519be0319')
+  expect(entries[4].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/bdf99efe3c8328e3b799f59581fba7c5fec89c75')
+  expect(entries[5].querySelector('a').href).toBe('https://github.com/danialyermekov/careerflow/commit/6be6e3505c35e6d16f01a20f4edbc5600f523f0b')
 })
 
 test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and exploratory ideas without the released redesign in %s', async lang => {
@@ -440,7 +443,9 @@ test.each(['en', 'ru', 'kk'])('roadmap keeps completed capabilities and explorat
   const groups = [...container.querySelectorAll('.roadmapGroup')]
   const text = translations[lang].product
   expect(groups.map(group => group.querySelector('h2').firstChild.textContent.trim())).toEqual([text.roadmapPlanned, text.completed, text.exploring])
-  expect(groups[0].querySelector('#telegram-digest h3').textContent).toBe(text.roadmapItems['telegram-digest'])
+  expect([...groups[0].querySelectorAll('.roadmapCard')].map(card => card.id)).toEqual(['more-sources'])
+  expect(groups[1].querySelector('#application-tracker')).not.toBeNull()
+  expect(groups[1].querySelector('#telegram-digest h3').textContent).toBe(text.roadmapItems['telegram-digest'])
   expect(groups[1].querySelector('#return-visit h3').textContent).toBe(text.roadmapItems['return-visit'])
   expect(groups[1].querySelector('#return-visit p').textContent).toBe(text.roadmapDetails['return-visit'])
   expect(groups[1].querySelector('#python-practice h3').textContent).toBe(text.roadmapItems['python-practice'])
@@ -489,7 +494,7 @@ test('About AI CTA enters the real recommendation and advisor flow without sendi
   expect(api.sendChatStream).not.toHaveBeenCalled()
 })
 
-test.each([404, 500])('unavailable result link (%s) explains recovery and starts a clean calculation', async status => {
+test.each([404, 403])('unavailable result link (%s) explains recovery and starts a clean calculation', async status => {
   window.history.replaceState({}, '', '/#results/missing-result')
   api.getRecommendationState.mockRejectedValue(Object.assign(new Error('Unavailable'), { status }))
   await act(async () => root.render(<App />))
@@ -501,6 +506,59 @@ test.each([404, 500])('unavailable result link (%s) explains recovery and starts
   expect(skillInput()).not.toBeNull()
   expect(container.querySelector('[role="alert"]')).toBeNull()
   expect(api.getRecommendation).not.toHaveBeenCalled()
+})
+
+test.each([500, 429, undefined])('a server that does not answer (%s) loses no result: it opens on another try', async status => {
+  const saved = JSON.stringify({ profile: { skills: ['Python'], lang: 'en' }, demo: false })
+  sessionStorage.setItem(`careerflow-guest-profile:${result.session_id}`, saved)
+  window.history.replaceState({}, '', `/#results/${result.session_id}`)
+  api.getRecommendationState.mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { status }))
+  await act(async () => root.render(<App />))
+  expect(container.querySelector('[role="alert"]').textContent).toContain('cannot be opened yet')
+  expect(container.querySelector('nav a[aria-label="CareerFlow"]')).not.toBeNull()
+  expect(api.getRecommendation).not.toHaveBeenCalled()
+  expect(sessionStorage.getItem(`careerflow-guest-profile:${result.session_id}`)).toBe(saved)
+  api.getRecommendationState.mockResolvedValue({ results: result, progress: {}, filters: {} })
+  await act(async () => button('Try again').click())
+  expect(container.querySelector('[role="tablist"]')).not.toBeNull()
+})
+
+test('a session the server does not accept does not lose the result', async () => {
+  sessionStorage.setItem('careerflow-last-result', 'review-test-session')
+  window.history.replaceState({}, '', '/#results/review-test-session')
+  api.getRecommendationState.mockRejectedValue(Object.assign(new Error('401'), { status: 401 }))
+  await act(async () => root.render(<App />))
+  expect(container.querySelector('[role="alert"]').textContent).toContain(translations.en.review.resultWaitingTitle)
+  expect(sessionStorage.getItem('careerflow-last-result')).toBe('review-test-session')
+})
+
+test('a signed-out visitor who opens an account result is offered to sign in and come back to it', async () => {
+  window.history.replaceState({}, '', '/#results/account-session')
+  api.getRecommendationState.mockRejectedValue(Object.assign(new Error('404'), { status: 404 }))
+  await act(async () => root.render(<App />))
+  const alert = container.querySelector('[role="alert"]')
+  expect(alert.textContent).toContain(translations.en.review.resultSignInNote)
+  container.addEventListener('click', event => event.preventDefault()) // stay here: the next test starts on its own address
+  await act(async () => alert.querySelector('a').click())
+  expect(sessionStorage.getItem('careerflow-auth-return')).toBe('#results/account-session')
+})
+
+test('Back from a result returns to the filled form, and from its plan to the overview', async () => {
+  window.history.replaceState({}, '', '/#profile')
+  await act(async () => root.render(<App />))
+  await act(async () => Simulate.change(skillInput(), { target: { value: 'Python, SQL; Docker' } }))
+  await act(async () => Simulate.submit(container.querySelector('#career-profile')))
+  expect(api.getRecommendation.mock.calls[0][0].skills).toEqual(['Python', 'SQL', 'Docker'])
+  const selected = () => container.querySelector('[role="tab"][aria-selected="true"]').id
+  expect(selected()).toBe('results-tab-best')
+  await act(async () => container.querySelector('#results-tab-roadmap').click())
+  expect([selected(), window.history.state.resultsTab]).toEqual(['results-tab-roadmap', 'roadmap'])
+  const back = async state => act(async () => { window.history.replaceState(state, '', window.location.href); window.dispatchEvent(new PopStateEvent('popstate', { state })) })
+  await back({})
+  expect(selected()).toBe('results-tab-best')
+  window.history.replaceState({}, '', '/#profile')
+  await act(async () => window.dispatchEvent(new PopStateEvent('popstate')))
+  expect(container.querySelector('button[aria-label="Remove skill: Docker"]')).not.toBeNull()
 })
 
 test('a guest result the server forgot is calculated again from the profile and restores saved doneSkills', async () => {
@@ -543,7 +601,7 @@ describe('a result calculated before signing in', () => {
   })
 
   test('is calculated again when the server no longer has it', async () => {
-    api.claimGuestResult.mockRejectedValue(new Error('API error: 404'))
+    api.claimGuestResult.mockRejectedValue(Object.assign(new Error('API error: 404'), { status: 404 }))
     await act(async () => root.render(<App />))
     expect(api.getRecommendation).toHaveBeenCalledWith(profile, { demo: false })
     expect(api.saveRoadmapProgress).toHaveBeenCalledWith(result.session_id, progress)

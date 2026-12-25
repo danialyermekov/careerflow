@@ -1,10 +1,13 @@
 """Stale postings and reposts are left out of demand counts, the market snapshot and vacancy lists."""
 from datetime import date, datetime, timedelta, timezone
 
+from conftest import store_daily
 import sqlalchemy as sa
 
-from domain.postings import STALE_AFTER, distinct_postings, is_fresh, market_day
-from infrastructure import database
+from application.market_vacancies import MarketVacancies
+from domain.postings import STALE_AFTER, distinct_postings, every_city, in_city, is_fresh, market_day
+from infrastructure import database, market_store, tables
+from infrastructure.market_rows import VacancyRow
 from ingestion import history
 
 NOW = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
@@ -53,13 +56,13 @@ def test_queries_leave_out_stale_postings_and_reposts(isolated_db):
             row('stale', company='Evergreen', published=now - timedelta(days=200), first_seen_at=now, last_seen_at=now),
             row('other', company='Beta', first_seen_at=now, last_seen_at=now)]
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), rows)
+        connection.execute(sa.insert(tables.vacancies), rows)
 
     since = now - timedelta(days=30)
-    listed = database.list_recent_vacancies('Data Analyst', 'KZ', since)
+    listed = market_store.list_recent_vacancies('Data Analyst', 'KZ', since)
     assert sorted(item['source_id'] for item in listed) == ['fresh', 'other']
-    assert database.list_vacancy_skills('KZ', since) == [{'profession': 'Data Analyst', 'skills': ['sql']}] * 2
-    _, _, snapshot = database.list_market('KZ', None, now.date() - timedelta(days=7))
+    assert market_store.list_vacancy_skills('KZ', since) == [{'profession': 'Data Analyst', 'skills': ['sql']}] * 2
+    _, _, snapshot = market_store.list_market('KZ', None, now.date() - timedelta(days=7))
     assert snapshot['open'] == 2
 
 
@@ -67,18 +70,18 @@ def test_rebuild_recounts_stored_days(isolated_db):
     now = database.now()
     yesterday = market_day(now) - timedelta(days=1)
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), [
+        connection.execute(sa.insert(tables.vacancies), [
             row('a', published=now - timedelta(days=2), first_seen_at=now - timedelta(days=1), last_seen_at=now),
             row('b', company='Evergreen', published=now - timedelta(days=300),
                 first_seen_at=now - timedelta(days=1), last_seen_at=now)])
-        connection.execute(sa.insert(database.vacancy_daily), {
+        store_daily(connection, [{
             'day': yesterday, 'country': 'KZ', 'profession': 'Data Analyst', 'skill': '',
-            'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False})
+            'open_vacancies': 2, 'new_vacancies': 2, 'reconstructed': False}])
 
     def stored():
         with isolated_db.connect() as connection:
-            return connection.scalar(sa.select(database.vacancy_daily.c.open_vacancies).where(
-                database.vacancy_daily.c.day == yesterday, database.vacancy_daily.c.skill == ''))
+            return connection.scalar(sa.select(tables.vacancy_days.c.open_vacancies).where(
+                tables.vacancy_days.c.day == yesterday))
 
     with isolated_db.begin() as connection:
         history.record(connection, ['KZ'], now)
@@ -98,12 +101,12 @@ def test_every_count_uses_the_postings_open_on_the_latest_day(isolated_db):
             row('old copy', company='Beta', published=now - timedelta(days=1), first_seen_at=yesterday, last_seen_at=yesterday),
             row('beta', company='Beta', published=now - timedelta(days=4), first_seen_at=yesterday, last_seen_at=now)]
     with isolated_db.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), rows)
+        connection.execute(sa.insert(tables.vacancies), rows)
     since = now - timedelta(days=30)
-    listed = sorted(item['source_id'] for item in database.list_recent_vacancies(None, 'KZ', since))
+    listed = sorted(item['source_id'] for item in market_store.list_recent_vacancies(None, 'KZ', since))
     assert listed == ['beta', 'today']
-    assert len(database.list_vacancy_skills('KZ', since)) == 2
-    _, _, snapshot = database.list_market('KZ', 'Data Analyst', market_day(now) - timedelta(days=7))
+    assert len(market_store.list_vacancy_skills('KZ', since)) == 2
+    _, _, snapshot = market_store.list_market('KZ', 'Data Analyst', market_day(now) - timedelta(days=7))
     assert snapshot['open'] == 2
     counts = history.daily_counts([dict(item) for item in rows], market_day(now))
     assert counts[('Data Analyst', history.TOTAL)][0] == 2
@@ -116,3 +119,44 @@ def test_a_collect_after_midnight_in_kazakhstan_counts_for_the_day_that_started(
     assert market_day(night) == date(2026, 12, 19)
     assert day_start(date(2026, 12, 19)) == datetime(2026, 12, 18, 19, tzinfo=timezone.utc)
     assert market_day(datetime(2026, 12, 18, 18, 59)) == date(2026, 12, 18)  # a time without a zone is UTC
+
+
+def test_reposts_are_looked_for_once_however_many_pages_ask():
+    rows = [row('1', company='Kaspi'), row('2', company='ТОО Kaspi', title='Data  analyst')]
+    kept = distinct_postings(rows)
+    assert len(kept) == 1 and distinct_postings(kept) is kept and distinct_postings([*kept, *rows]) == kept
+    market = MarketVacancies(load=lambda _: distinct_postings(rows))
+    assert market.cached_view('same', lambda found: distinct_postings(found) is found)
+
+
+def test_a_job_open_in_two_cities_is_one_job_and_each_city_has_it():
+    now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+    job = {'profession': 'DevOps / Cloud Engineer', 'company': 'Kaspi', 'title': 'DevOps', 'first_seen_at': now, 'last_seen_at': now}
+    rows = [{**job, 'source_id': 'old', 'location_city': 'almaty', 'published_at': now - timedelta(days=9)},
+            {**job, 'source_id': 'almaty', 'location_city': 'almaty', 'published_at': now - timedelta(days=2)},
+            {**job, 'source_id': 'astana', 'location_city': 'astana', 'published_at': now},
+            {**job, 'source_id': 'nowhere', 'location_city': None, 'published_at': now - timedelta(days=1)}]
+    for given in (rows, rows[::-1], [VacancyRow({**dict.fromkeys(VacancyRow._FIELDS), **row}) for row in rows]):
+        listed = distinct_postings(given)
+        assert [row['source_id'] for row in listed] == ['astana']
+        assert [row['source_id'] for row in in_city(listed, 'almaty')] == ['almaty']
+        assert [row['source_id'] for row in in_city(listed, 'astana')] == ['astana'] and in_city(listed, 'oral') == []
+        assert [row['source_id'] for row in every_city(listed[0])] == ['astana', 'almaty']
+    assert 'elsewhere' not in rows[2]  # counted again for another day
+    assert 'elsewhere' not in distinct_postings(rows[:2])[0]
+
+
+def test_every_count_keeps_the_same_of_two_copies_published_at_one_moment(isolated_db):
+    now = database.now()
+    copies = [row(name, published=now - timedelta(days=3), first_seen_at=now, last_seen_at=now, skills=[skill])
+              for name, skill in (('second', 'python'), ('first', 'sql'))]  # stored in the other order
+    with isolated_db.begin() as connection:
+        connection.execute(sa.insert(tables.vacancies), copies)
+        history.record(connection, ['KZ'], now)
+    since = now - timedelta(days=30)
+    _, daily, _ = market_store.list_market('KZ', None, market_day(now))
+    assert [item['skill'] for item in daily] == ['sql']
+    for listed in (market_store.list_recent_vacancies(None, 'KZ', since), market_store.list_vacancy_skills('KZ', since),
+                   distinct_postings(market_store.list_market_postings('KZ', since)),
+                   distinct_postings(market_store.list_analytics_postings('KZ'))):
+        assert [list(item['skills']) for item in listed] == [['sql']]

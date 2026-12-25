@@ -23,9 +23,28 @@
 }
 .median span { color: var(--text-3); font-family: var(--font-sans); font-size: var(--text-caption); font-weight: 400; }
 
+.sample { color: var(--text-3); white-space: nowrap; }
+
 /* /professions index catalog */
 /* Twenty cards: whole rows with 4, 2 or 1 in each. */
 .index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.languages { display: grid; gap: 12px; margin-top: var(--space-5); }
+.languages h2 { margin: 0; }
+.languages .index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.languageLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.languageLinks a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-caption);
+  text-decoration: none;
+}
+.languageLinks a:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
+.languageLinks span { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .indexCard {
   position: relative;
   display: flex;
@@ -216,10 +235,65 @@
 .compareDl dt { color: var(--text-3); font-size: var(--text-caption); }
 .compareDl dd { margin: 0; font-size: var(--text-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) {
-  .index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .index, .languages .index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .index { grid-template-columns: minmax(0, 1fr); }
+  .index, .languages .index { grid-template-columns: minmax(0, 1fr); }
   .compareTableWrap { display: none; }
   .compareCards { display: grid; }
 }
+
+.picker { display: grid; justify-items: start; gap: 12px; margin-bottom: 24px; }
+.pickerChosen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pickerChosen li {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 12px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-ui);
+}
+.pickerChosen button {
+  min-width: var(--control-md);
+  min-height: var(--control-md);
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pickerChosen button:hover { color: var(--text); }
+.levelBand { width: 38%; padding-left: 32px !important; text-align: left !important; }
+@media (max-width: 767px) { .levelBand { display: none; } }
+.compare { font-size: var(--text-ui); }
+.pickerAdd {
+  align-self: end;
+  min-height: var(--control-md);
+  padding: 0 14px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+.pickerAdd:hover { background: var(--bg-elevated); border-color: var(--border-hover); }
+.pickerPairs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-3); font-size: var(--text-ui); }
+.pickerPairs button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border-control);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pickerPairs button:hover { text-decoration-color: currentColor; }

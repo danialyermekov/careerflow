@@ -14,6 +14,7 @@ The daily history, the market snapshot and the juniors page use this one rule, s
 """
 import re
 from collections.abc import Iterable
+from copy import copy
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 
@@ -73,13 +74,20 @@ CITY_ALIASES: dict[str, str] = {
     'ekibastuz': 'ekibastuz', 'экибастуз': 'ekibastuz', 'екібастұз': 'ekibastuz',
     'temirtau': 'temirtau', 'темиртау': 'temirtau', 'теміртау': 'temirtau',
     'konaev': 'konaev', 'конаев': 'konaev', 'қонаев': 'konaev',
+    'kapchagay': 'konaev', 'капчагай': 'konaev', 'капшагай': 'konaev', 'қапшағай': 'konaev',
+    'rudny': 'rudny', 'rudnyi': 'rudny', 'рудный': 'rudny',
+    'zhanaozen': 'zhanaozen', 'janaozen': 'zhanaozen', 'жанаозен': 'zhanaozen', 'жаңаөзен': 'zhanaozen',
+    'balkhash': 'balkhash', 'balqash': 'balkhash', 'балхаш': 'balkhash', 'балқаш': 'balkhash',
+    'satpayev': 'satpayev', 'satpaev': 'satpayev', 'сатпаев': 'satpayev', 'сәтбаев': 'satpayev',
+    'stepnogorsk': 'stepnogorsk', 'степногорск': 'stepnogorsk',
+    'ridder': 'ridder', 'риддер': 'ridder',
 }
 # Russia's largest IT cities (EN and RU names), for the Russian market collected from hh.ru and freehire.
 RU_CITY_ALIASES: dict[str, str] = {
-    'moscow': 'moscow', 'москва': 'moscow',
+    'moscow': 'moscow', 'москва': 'moscow', 'moskva': 'moscow', 'мск': 'moscow', 'мәскеу': 'moscow',
     'saint petersburg': 'saint-petersburg', 'st. petersburg': 'saint-petersburg', 'st petersburg': 'saint-petersburg',
     'saint-petersburg': 'saint-petersburg', 'санкт-петербург': 'saint-petersburg', 'петербург': 'saint-petersburg',
-    'спб': 'saint-petersburg',
+    'спб': 'saint-petersburg', 'spb': 'saint-petersburg', 'питер': 'saint-petersburg',
     'novosibirsk': 'novosibirsk', 'новосибирск': 'novosibirsk',
     'yekaterinburg': 'yekaterinburg', 'ekaterinburg': 'yekaterinburg', 'екатеринбург': 'yekaterinburg',
     'kazan': 'kazan', 'казань': 'kazan',
@@ -103,6 +111,31 @@ RU_CITY_ALIASES: dict[str, str] = {
     'irkutsk': 'irkutsk', 'иркутск': 'irkutsk',
     'vladivostok': 'vladivostok', 'владивосток': 'vladivostok',
     'khabarovsk': 'khabarovsk', 'хабаровск': 'khabarovsk',
+    'yaroslavl': 'yaroslavl', 'ярославль': 'yaroslavl',
+    'tula': 'tula', 'тула': 'tula',
+    'ryazan': 'ryazan', 'рязань': 'ryazan',
+    'penza': 'penza', 'пенза': 'penza',
+    'ulyanovsk': 'ulyanovsk', 'ульяновск': 'ulyanovsk',
+    'barnaul': 'barnaul', 'барнаул': 'barnaul',
+    'taganrog': 'taganrog', 'таганрог': 'taganrog',
+    'belgorod': 'belgorod', 'белгород': 'belgorod',
+    'kaluga': 'kaluga', 'калуга': 'kaluga',
+    'tver': 'tver', 'тверь': 'tver',
+    'ivanovo': 'ivanovo', 'иваново': 'ivanovo',
+    'zelenograd': 'zelenograd', 'зеленоград': 'zelenograd',
+    'orenburg': 'orenburg', 'оренбург': 'orenburg',
+    'lipetsk': 'lipetsk', 'липецк': 'lipetsk',
+    'tolyatti': 'tolyatti', 'togliatti': 'tolyatti', 'тольятти': 'tolyatti',
+    'naberezhnye chelny': 'naberezhnye-chelny', 'набережные челны': 'naberezhnye-chelny',
+    'cheboksary': 'cheboksary', 'чебоксары': 'cheboksary',
+    'kemerovo': 'kemerovo', 'кемерово': 'kemerovo',
+    'sochi': 'sochi', 'сочи': 'sochi',
+    'stavropol': 'stavropol', 'ставрополь': 'stavropol',
+    'astrakhan': 'astrakhan', 'астрахань': 'astrakhan',
+    'vladimir': 'vladimir', 'владимир': 'vladimir',
+    'smolensk': 'smolensk', 'смоленск': 'smolensk',
+    'kirov': 'kirov', 'киров': 'kirov',
+    'obninsk': 'obninsk', 'обнинск': 'obninsk',
 }
 CITY_TABLES = {'KZ': CITY_ALIASES, 'RU': RU_CITY_ALIASES}
 _COUNTRY_NAMES = {'kazakhstan', 'казахстан', 'қазақстан', 'kz', 'russia', 'россия', 'рф', 'ru', 'remote', 'удалённо',
@@ -120,8 +153,8 @@ def normalize_city(raw: str | None, country: str = 'KZ') -> str | None:
         return None
     if cleaned in aliases:
         return aliases[cleaned]
-    # Handle strings like "Астана, Казахстан" or "Almaty, KZ".
-    first = cleaned.split(',', 1)[0].strip()
+    # Handle strings like "Астана, Казахстан", "Almaty, KZ" or hh's "Киров (Кировская область)".
+    first = re.split(r'[,(]', cleaned, maxsplit=1)[0].strip()
     if first in aliases:
         return aliases[first]
     return None
@@ -142,6 +175,7 @@ def eligibility(row: dict, country: str) -> str | None:
 
 
 MARKETS = ('KZ', 'RU')  # candidate markets the site and the CLI can show
+COUNTRY_NAMES = {'KZ': 'Kazakhstan', 'RU': 'Russia'}
 MARKET_CURRENCY = {'KZ': 'KZT', 'RU': 'RUB'}  # the currency a market's salary threshold is given in
 
 
@@ -274,20 +308,75 @@ def posting_key(row: dict) -> tuple[str, str, str]:
     return row.get('profession') or '', company_key(row.get('company')), _loose(row.get('title') or '')
 
 
+class DistinctPostings(list):
+    """Postings without reposts, or a part of them. The mark spares every page of the site another pass over the market."""
+
+
 def distinct_postings(rows: Iterable[dict]) -> list[dict]:
     """One row per (profession, company, title), the most recently published; order of first appearance kept.
 
-    Rows without a company are never merged: their titles alone cannot tell two employers apart.
+    Rows without a company are never merged: their titles alone cannot tell two employers apart. A job open in several cities is
+    one job, but every one of them has it: the newest posting of each other city stays with the row as `elsewhere` (`in_city`).
     """
+    if isinstance(rows, DistinctPostings):
+        return rows
     kept: dict[tuple, dict] = {}
+    by_city: dict[tuple, dict[str, dict]] = {}  # of the merged ones
+    listed: dict[tuple, datetime] = {}  # when a merged job was first collected in each of its cities
     for index, row in enumerate(rows):
         key = posting_key(row)
         if not key[1]:
             key = ('', '', str(index))
         current = kept.get(key)
+        if current is not None:
+            for posting in (current, row):
+                place = (key, posting.get('location_city'))
+                listed[place] = min(listed.get(place) or listed_at(posting), listed_at(posting))
+            cities = by_city.setdefault(key, {})
+            for posting in (current, row):
+                city = posting.get('location_city')
+                if city and (city not in cities or _published(posting) > _published(cities[city])):
+                    cities[city] = posting
         if current is None or _published(row) > _published(current):
             kept[key] = row
-    return list(kept.values())
+    for key, cities in by_city.items():
+        others = tuple(cities[city] for city in sorted(cities) if city != kept[key].get('location_city'))
+        if others:
+            kept[key] = _with(kept[key], elsewhere=others)
+    for (key, city), first in listed.items():
+        if kept[key].get('location_city') == city and first < listed_at(kept[key]):
+            kept[key] = _with(kept[key], first_listed_at=first)
+    return DistinctPostings(kept.values())
+
+
+def listed_at(row: dict) -> datetime:
+    """When the job was first collected: by an older copy of it in the same city, if it had one (`distinct_postings`). A repost
+    is not a new job to someone who has seen the first one."""
+    at = row.get('first_listed_at') or row['first_seen_at']
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def _with(row: dict, **fields) -> dict:
+    """A copy: the same row is merged with other postings when another day is counted."""
+    if isinstance(row, dict):
+        return {**row, **fields}
+    twin = copy(row)
+    for name, value in fields.items():
+        setattr(twin, name, value)
+    return twin
+
+
+def every_city(row: dict) -> tuple[dict, ...]:
+    """The posting and, for a job open in several cities, its postings in the others. When only an older copy names the city,
+    that one alone: the job is not also somewhere unknown."""
+    others = tuple(row.get('elsewhere') or ())
+    return (row, *others) if row.get('location_city') or not others else others
+
+
+def in_city(rows: Iterable[dict], city: str) -> list[dict]:
+    """The postings of `rows` in one city, a job open in several cities by its posting there; newest first."""
+    found = [posting for row in rows for posting in every_city(row) if posting.get('location_city') == city]
+    return sorted(found, key=_published, reverse=True)
 
 
 def _published(row: dict) -> datetime:
@@ -305,3 +394,10 @@ def week_change(market: dict) -> int | None:
         return counted[-1]['open'] - counted[0]['open'] if len(counted) >= 2 else None
     start = next((point for point in series if point['day'] == base), None)
     return None if start is None or start is series[-1] else series[-1]['open'] - start['open']
+
+
+def compared_since(market: dict, key: str = 'compared_from') -> date | None:
+    """The day changes are counted from when that is later than the window's first day (a source joined or the counting
+    rules changed): the change then covers fewer days than the window and must not be called a week's."""
+    series, base = market.get('series') or [], market.get(key)
+    return base if series and base is not None and base != series[0]['day'] else None

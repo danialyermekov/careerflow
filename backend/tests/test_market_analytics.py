@@ -6,7 +6,7 @@ import sqlalchemy as sa
 
 from api.routes import vacancies as vacancy_routes
 from application.market_analytics import MarketAnalytics
-from infrastructure import database
+from infrastructure import database, market_store, tables
 from ingestion.analytics import (
     CLOSE_GRACE_DAYS,
     compute_breakdown_daily,
@@ -59,7 +59,7 @@ def _posting(
 
 def _insert_vacancies(engine, rows: list[dict]) -> None:
     with engine.begin() as conn:
-        conn.execute(sa.insert(database.vacancies), rows)
+        conn.execute(sa.insert(tables.vacancies), rows)
 
 
 @pytest.fixture
@@ -67,14 +67,14 @@ def fresh_analytics(monkeypatch):
     service = MarketAnalytics(
         'KZ',
         today=lambda: database.now().date(),
-        load_salary_daily=lambda prof, lvl, since, cur: database.list_salary_daily('KZ', prof, lvl, since, cur),
-        load_breakdown_daily=lambda dim, prof, since: database.list_market_breakdown_daily('KZ', dim, prof, since),
-        load_metrics_daily=lambda prof, since: database.list_profession_metrics_daily('KZ', prof, since),
-        load_company_weekly=lambda since_week: database.list_company_weekly('KZ', since_week),
-        load_postings=lambda: database.list_analytics_postings('KZ'),
+        load_salary_daily=lambda prof, lvl, since, cur: market_store.list_salary_daily('KZ', prof, lvl, since, cur),
+        load_breakdown_daily=lambda dim, prof, since: market_store.list_market_breakdown_daily('KZ', dim, prof, since),
+        load_metrics_daily=lambda prof, since: market_store.list_profession_metrics_daily('KZ', prof, since),
+        load_company_weekly=lambda since_week: market_store.list_company_weekly('KZ', since_week),
+        load_postings=lambda: market_store.list_analytics_postings('KZ'),
     )
     monkeypatch.setattr(vacancy_routes, 'market_analytics', service)
-    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
     monkeypatch.setattr('application.market_analytics.RUSSIA_SINCE', date(2026, 1, 1))
     return service
 
@@ -127,12 +127,17 @@ def test_compute_breakdown_daily_covers_six_dimensions_and_caps_cities():
     out = compute_breakdown_daily(rows, day, 'KZ', reconstructed=False)
     all_rows = [r for r in out if r['profession'] == '']
     dims = {r['dimension'] for r in all_rows}
-    assert dims == {'level', 'experience', 'work_format', 'eligibility', 'city', 'source'}
+    assert dims == {'level', 'experience', 'work_format', 'eligibility', 'city', 'source', 'segment'}
 
     city_vals = {r['value']: r['open_vacancies'] for r in all_rows if r['dimension'] == 'city'}
     assert 'other' in city_vals
     assert len(city_vals) == 16  # 15 named cities + 'other'
     assert sum(city_vals.values()) == len(rows)
+    # A city with a page keeps its row outside the top; within a profession, which has no city pages, it does not.
+    rows += [_posting(f'd-{i}-{n}', day, location_city=f'city-{i:02d}') for i in range(18) for n in range(2)] + [_posting('c-taraz', day, location_city='Тараз')]
+    out = [r for r in compute_breakdown_daily(rows, day, 'KZ', reconstructed=False) if r['dimension'] == 'city']
+    assert {'almaty', 'taraz', 'other'} <= {r['value'] for r in out if r['profession'] == ''} and sum(r['open_vacancies'] for r in out if r['profession'] == '') == len(rows)
+    assert not {'almaty', 'taraz'} & {r['value'] for r in out if r['profession'] != ''}
 
     wf_vals = {r['value']: r['open_vacancies'] for r in all_rows if r['dimension'] == 'work_format'}
     assert wf_vals == {'hybrid': 1, 'remote': 18}
@@ -213,7 +218,7 @@ def test_record_analytics_writes_all_four_tables_and_preserves_past_days(isolate
     assert counts['metrics'] > 0
     assert counts['companies'] > 0
 
-    sal_rows = database.list_salary_daily('KZ', '', '', yesterday)
+    sal_rows = market_store.list_salary_daily('KZ', '', '', yesterday)
     reconstructed_flags = {r['day']: r['reconstructed'] for r in sal_rows if r['currency'] == ''}
     assert reconstructed_flags == {yesterday: True, today: False}
 
@@ -229,7 +234,7 @@ def test_analytics_endpoints_enforce_requested_days_threshold_and_return_snapsho
             open_c = 10 if step == 0 else (12 if step == 6 else 11)
             remote_c = 4 if step == 0 else (6 if step == 6 else 5)
             closed_c = 2
-            conn.execute(sa.insert(database.salary_daily), [
+            conn.execute(sa.insert(tables.salary_daily), [
                 {'day': day, 'country': 'KZ', 'profession': '', 'level': '', 'currency': '',
                  'sample_count': 6, 'p25': None, 'median': None, 'p75': None,
                  'hourly_count': 1, 'with_salary_count': 7, 'open_count': open_c, 'reconstructed': False},
@@ -237,13 +242,13 @@ def test_analytics_endpoints_enforce_requested_days_threshold_and_return_snapsho
                  'sample_count': 6, 'p25': med - 100_000, 'median': med, 'p75': med + 100_000,
                  'hourly_count': 1, 'with_salary_count': 7, 'open_count': open_c, 'reconstructed': False},
             ])
-            conn.execute(sa.insert(database.market_breakdown_daily), [
+            conn.execute(sa.insert(tables.market_breakdown_daily), [
                 {'day': day, 'country': 'KZ', 'profession': '', 'dimension': 'work_format', 'value': 'remote',
                  'open_vacancies': remote_c, 'new_vacancies': 2, 'reconstructed': False},
                 {'day': day, 'country': 'KZ', 'profession': '', 'dimension': 'work_format', 'value': 'office',
                  'open_vacancies': open_c - remote_c, 'new_vacancies': 1, 'reconstructed': False},
             ])
-            conn.execute(sa.insert(database.profession_metrics_daily), {
+            conn.execute(sa.insert(tables.profession_metrics_daily), {
                 'day': day, 'country': 'KZ', 'profession': '', 'open_vacancies': open_c,
                 'new_vacancies': 4, 'closed_vacancies': closed_c, 'median_days_open': 9.5,
                 'unique_companies': open_c - 2, 'reconstructed': False,
@@ -251,7 +256,7 @@ def test_analytics_endpoints_enforce_requested_days_threshold_and_return_snapsho
         # Two completed weeks (ending <= today)
         w1 = week_monday(today) - timedelta(days=14)
         w2 = week_monday(today) - timedelta(days=7)
-        conn.execute(sa.insert(database.company_weekly), [
+        conn.execute(sa.insert(tables.company_weekly), [
             {'week_start': w1, 'country': 'KZ', 'company': 'Kaspi.kz', 'open_vacancies': 20,
              'with_salary_count': 5, 'top_professions_json': ['Backend Developer'], 'reconstructed': False},
             {'week_start': w2, 'country': 'KZ', 'company': 'Kaspi.kz', 'open_vacancies': 25,
@@ -379,8 +384,9 @@ def test_analytics_endpoints_report_503_on_database_outage(client, monkeypatch):
     assert client.get('/market/companies/weekly').status_code == 503
 
 
-def test_a_missed_collection_does_not_switch_the_monthly_trend_off():
+def test_a_missed_collection_does_not_switch_the_monthly_trend_off(monkeypatch):
     from application.market_analytics import RUSSIA_SINCE, build_metrics_history
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
 
     def rows(days, reconstructed=()):
         return [{'day': RUSSIA_SINCE + timedelta(days=offset), 'country': 'KZ', 'profession': '', 'open_vacancies': 100 + offset,

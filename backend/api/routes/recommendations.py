@@ -17,9 +17,10 @@ from api.schemas.responses import (
     ProgressResponse, RecommendationResponse, RecommendationStateResponse, ResumeResponse,
 )
 from application.recommendations import RecommendationService
+from application.skill_pages import resolve_skill
 from core.errors import ServiceError
 from core.logging import format_server_timing, log_failure, log_recommend_timing
-from infrastructure import database, guest_sessions
+from infrastructure import account_store, content_store, guest_sessions
 
 router = APIRouter()
 # One file at a time: a large one takes over 100 MB while it is read, and the host has 512. The others wait outside
@@ -66,7 +67,7 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
         if user is None:
             guest_sessions.save(result['session_id'], guest, result)
         else:
-            database.save_recommendation_session(
+            account_store.save_recommendation_session(
                 session_id=result['session_id'], user_id=user['id'], profile=profile_data,
                 result_payload=result,
             )
@@ -87,14 +88,18 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
 @router.post('/courses/filter', response_model=CoursesResponse, response_model_exclude_unset=True)
 def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_finder)):
     from infrastructure.ml.course_finder import course_matches_filters
-    found = courses.update_courses_by_filters(skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)
+    # A person asks for "Power BI" or "Go" (`careerflow courses`): the catalog and the stored courses know "powerbi" and "go".
+    names = {skill: resolve_skill(skill) or skill for skill in payload.skills_gaps}
+    by_name = courses.update_courses_by_filters(skills_gaps=list(dict.fromkeys(names.values())), lang=payload.lang, filters=payload.filters)
+    if not payload.filters.get('price_types'):  # the plan itself offers no paid courses: a filter by language must not bring them in
+        by_name = {name: [course for course in items or [] if course.get('price_type') != 'paid'] for name, items in by_name.items()}
     # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
-    stored = database.get_skill_courses(payload.skills_gaps, payload.lang) or {}
-    for skill, items in stored.items():
-        free = [course for course in items or [] if course.get('price_type') == 'free'
+    stored = content_store.get_skill_courses([*names, *names.values()], payload.lang) or {}
+    found = {}
+    for skill, name in names.items():
+        free = [course for course in stored.get(skill) or stored.get(name) or [] if course.get('price_type') == 'free'
                 and course_matches_filters(course, payload.filters or {})]
-        if free:
-            found[skill] = free
+        found[skill] = free or by_name.get(name) or []
     return {'courses_by_skills': found}
 
 
@@ -133,17 +138,17 @@ def recommendation_learning_path(
 
 @router.get('/recommendation/history', response_model=HistoryResponse, response_model_exclude_unset=True)
 def recommendation_history(limit: int = Query(12, ge=1, le=100), user=Depends(require_user)):
-    return {'items': database.list_recommendation_history(user_id=user['id'], limit=limit)}
+    return {'items': account_store.list_recommendation_history(user_id=user['id'], limit=limit)}
 
 
 @router.delete('/recommendation/history', response_model=DeletedResponse)
 def clear_recommendation_history(user=Depends(require_user)):
-    return database.delete_recommendation_history(user_id=user['id'])
+    return account_store.delete_recommendation_history(user_id=user['id'])
 
 
 @router.delete('/recommendation/history/{session_id}', response_model=DeletedResponse)
 def delete_recommendation_session(session_id: str, user=Depends(require_user)):
-    if not database.delete_recommendation_session(session_id=session_id, user_id=user['id']):
+    if not account_store.delete_recommendation_session(session_id=session_id, user_id=user['id']):
         raise HTTPException(404, 'Recommendation session not found.')
     return {'deleted': True}
 
@@ -152,7 +157,7 @@ def delete_recommendation_session(session_id: str, user=Depends(require_user)):
 def recommendation_state(session_id: str, request: Request, user=Depends(optional_user)):
     if user is None:
         return guest_sessions.state(session_id, guest_sessions.guest_owner(request))
-    state = database.get_recommendation_state(session_id=session_id, user_id=user['id'])
+    state = account_store.get_recommendation_state(session_id=session_id, user_id=user['id'])
     if state is None:
         raise HTTPException(404, 'Recommendation session not found.')
     return state
@@ -164,18 +169,18 @@ def claim_guest_recommendation(session_id: str, request: Request, user=Depends(r
     guest = guest_sessions.guest_owner(request)
     state = guest_sessions.state(session_id, guest)
     result, progress, filters = {**state['results'], 'persistent': True}, state['progress'], state['filters']
-    database.save_recommendation_session(
+    account_store.save_recommendation_session(
         session_id=session_id, user_id=user['id'], profile=result['_formData'], result_payload=result,
     )
     if progress:
         saved = RoadmapProgressRequest.model_validate(progress)
-        progress = database.update_recommendation_progress(
+        progress = account_store.update_recommendation_progress(
             session_id=session_id, user_id=user['id'], done_skills=saved.doneSkills, category_order=saved.categoryOrder,
             skill_orders=saved.skillOrders, selected_profession=saved.selectedProfession,
-            plan={key: getattr(saved, key) for key in database.PLAN_DEFAULTS},
+            plan={key: getattr(saved, key) for key in account_store.PLAN_DEFAULTS},
         )['progress']
     if filters:
-        database.save_course_filter_preferences(session_id=session_id, user_id=user['id'], filters=filters)
+        account_store.save_course_filter_preferences(session_id=session_id, user_id=user['id'], filters=filters)
     guest_sessions.forget(session_id, guest)
     return {'results': result, 'progress': progress, 'filters': filters}
 
@@ -186,11 +191,11 @@ def save_roadmap_progress(session_id: str, request: RoadmapProgressRequest,
     if user is None:
         guest_sessions.state(session_id, guest_sessions.guest_owner(http_request), progress=request.model_dump())
         return {'saved': True, 'persistent': False, 'progress': request.model_dump()}
-    saved = database.update_recommendation_progress(
+    saved = account_store.update_recommendation_progress(
         session_id=session_id, user_id=user['id'], done_skills=request.doneSkills,
         category_order=request.categoryOrder, skill_orders=request.skillOrders,
         selected_profession=request.selectedProfession,
-        plan={key: getattr(request, key) for key in database.PLAN_DEFAULTS if key in request.model_fields_set},
+        plan={key: getattr(request, key) for key in account_store.PLAN_DEFAULTS if key in request.model_fields_set},
     )
     if not saved.get('saved'):
         raise HTTPException(404, 'Recommendation session not found.')
@@ -203,7 +208,7 @@ def save_course_filters(session_id: str, request: CourseFilterPreferencesRequest
     if user is None:
         guest_sessions.state(session_id, guest_sessions.guest_owner(http_request), filters=request.filters)
         return {'saved': True, 'persistent': False, 'filters': request.filters}
-    saved = database.save_course_filter_preferences(session_id=session_id, user_id=user['id'], filters=request.filters)
+    saved = account_store.save_course_filter_preferences(session_id=session_id, user_id=user['id'], filters=request.filters)
     if not saved.get('saved'):
         raise HTTPException(404, 'Recommendation session not found.')
     return saved

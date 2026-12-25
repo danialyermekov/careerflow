@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
+import MarketNav from '../components/MarketNav'
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
-import { useMarket } from '../utils/useMarketData'
+import { useMarket, useMarketProfessions } from '../utils/useMarketData'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import MarketVacancyList from '../components/MarketVacancyList'
@@ -11,14 +12,14 @@ import HiringCompanies from '../components/HiringCompanies'
 import SkillTrendsCard from '../components/SkillTrendsCard'
 import TelegramFollow from '../components/TelegramFollow'
 import { professionFromLink, professionPath } from '../data/professionPages'
-import { MARKET_COUNTRIES, initialCountry, marketText } from '../data/marketText'
+import { MARKET_COUNTRIES, VACANCIES_ID, initialCountry, marketText, profileRoute, setCountryInAddress } from '../data/marketText'
 import styles from './MarketPage.module.css'
 
 const PERIODS = [7, 14, 30]
 const PHONE_ROWS = 5
 const DESKTOP_ROWS = 10
 const PLACES = ['', 'country', 'remote']
-const LEVELS = ['', 'junior', 'junior-1-3']
+const LEVELS = ['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead']
 
 // Filters live in the address so a filtered view can be shared: /market?place=country&level=junior.
 function initialFilter(name, allowed) {
@@ -38,7 +39,7 @@ function Segmented({ label, options, value, onChange, labels, className }) {
 export default function MarketPage() {
   // One column puts the vacancies below every table, so on a phone they come before them. Decided once: moving the list would reset it.
   const [phone] = useState(isPhone)
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const [country, setCountry] = useState(initialCountry)
   const text = marketText(t.shell.marketPage, country)
   const [days, setDays] = useState(30)
@@ -69,6 +70,12 @@ export default function MarketPage() {
   if (current.status === 'done') kept.current = { view, data: current.data }
   const changingPeriod = current.status === 'loading' && kept.current?.view === view
   const data = current.status === 'done' ? current.data : changingPeriod ? kept.current.data : null
+  const chooseCountry = value => {
+    setCountryInAddress(value, companySearch?.value)
+    setCompanySearch(null) // the list of the other market starts without a company clicked in this one
+    setCountry(value)
+    track('market_filtered', 'market', `country:${value.toLowerCase()}`)
+  }
   const setFilter = (name, value) => {
     const query = new URLSearchParams(window.location.search)
     if (value) query.set(name, value)
@@ -76,11 +83,12 @@ export default function MarketPage() {
     const search = query.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
     if (name === 'profession') setProfessionState(value)
-    else if (name === 'country') setCountry((value || 'KZ').toUpperCase())
     else (name === 'place' ? setPlace : setLevel)(value)
     track('market_filtered', 'market', `${name}:${value || 'all'}`)
   }
   const setProfession = value => setFilter('profession', value)
+  const overview = useMarketProfessions(country)
+  const languages = overview.status === 'done' ? overview.data.languages || [] : []
   const professions = overall.status === 'done' ? overall.data.professions : []
   const count = value => formatCount(value, lang)
   const name = value => t.professions[value] || value
@@ -94,13 +102,29 @@ export default function MarketPage() {
   const shortHistory = !!comparedFrom && !showChange
   const professionChange = row => row.series[row.series.length - 1] - row.series[baseIndex]
   const showProfessionChange = showChange
-  const showSkillChange = showChange
+  // A filtered view keeps no daily skill counts, so the server names a later day, or the last one, for skills.
+  const skillsFrom = data?.skills_compared_from || comparedFrom
+  const showSkillChange = showChange && skillsFrom !== data.series[data.series.length - 1].day
   // With a week of history or less, 7, 14 and 30 days show the same thing.
   const fewDays = days === 30 && overall.status === 'done' && overall.data.series.length <= 7
 
+  // A link from a city's or a skill's page filters only the vacancies: the reader is taken to them once the page has its height.
+  const settled = current.status !== 'loading'
+  useEffect(() => {
+    if (!settled || window.location.hash !== `#${VACANCIES_ID}`) return undefined
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(VACANCIES_ID)?.scrollIntoView?.({ block: 'start' })
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search) // once: later filters stay where they are
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settled])
+
   const vacancies = <MarketVacancyList key={country} profession={profession || null} place={place || null} level={level || null} country={country} externalSearch={companySearch} />
 
+  const juniorsQuery = [country === 'RU' && 'country=ru', level === 'junior-1-3' && 'experience=1-3'].filter(Boolean).join('&')
+  const juniorsRoute = `/juniors${juniorsQuery && `?${juniorsQuery}`}`
   return <main id="main" className={styles.page}>
+    <MarketNav current="market" />
     <header className={styles.header}>
       <h1>{text.title}</h1>
       <p>{text.intro}</p>
@@ -109,22 +133,27 @@ export default function MarketPage() {
     <div className={styles.controls}>
       <div className={styles.filter}><span>{text.countryLabel}</span>
         <Segmented className={styles.periods} label={text.countryLabel} options={MARKET_COUNTRIES} value={country}
-          labels={text.countries} onChange={value => setFilter('country', value === 'KZ' ? '' : value.toLowerCase())} /></div>
+          labels={text.countries} onChange={chooseCountry} /></div>
       <label>{text.profession}
         <select value={profession} onChange={event => setProfession(event.target.value)}>
           <option value="">{text.allProfessions}</option>
-          {profession && !professions.some(row => row.profession === profession) && <option value={profession}>{name(profession)}</option>}
+          {profession && ![...professions, ...languages].some(row => row.profession === profession) && <option value={profession}>{name(profession)}</option>}
           {professions.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
+          {languages.length > 0 && <optgroup label={t.shell.professionPage.languagesTitle}>
+            {languages.map(row => <option key={row.profession} value={row.profession}>{name(row.profession)}</option>)}
+          </optgroup>}
         </select>
       </label>
       <div className={styles.filter}><span>{text.place}</span>
         <Segmented className={styles.periods} label={text.place} options={PLACES} value={place} labels={text.places}
           onChange={value => setFilter('place', value)} /></div>
-      <div className={styles.filter}><span>{text.level}</span>
-        <Segmented className={styles.periods} label={text.level} options={LEVELS} value={level} labels={text.levels}
-          onChange={value => setFilter('level', value)} /></div>
+      <label className={styles.short}>{text.level}
+        <select value={level} onChange={event => setFilter('level', event.target.value)}>
+          {LEVELS.map(option => <option key={option} value={option}>{text.levels[option || 'all']}</option>)}
+        </select>
+      </label>
     </div>
-    {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={level === 'junior-1-3' ? '/juniors?experience=1-3' : '/juniors'}>{t.shell.juniorsPage.title} →</a></p>}
+    {(level === 'junior' || level === 'junior-1-3') && <p className={styles.muted}>{level === 'junior-1-3' ? text.juniorPlusNote : text.juniorNote} <a href={link(juniorsRoute)}>{t.shell.juniorsPage.title} →</a></p>}
 
     {current.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={current.retry} />}
     {current.status === 'loading' && !changingPeriod && <SkeletonCards count={3} rows={3} label={t.shell.loading} />}
@@ -138,7 +167,7 @@ export default function MarketPage() {
       </dl>
       {data.updated && <p className={styles.muted}>{text.statsBase(count(data.snapshot.open), formatDay(String(data.updated).slice(0, 10), lang))}</p>}
       <section className={styles.card} aria-busy={changingPeriod || undefined}>
-        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes}
+        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes} country={country}
           controls={!fewDays && <div className={styles.periods} role="group" aria-label={text.period}>
             {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
           </div>} />
@@ -153,7 +182,7 @@ export default function MarketPage() {
           <table className={styles.table} data-collapsed={!opened.has('professions') || undefined} data-desktop-collapsed={!opened.has('professions') && data.professions.length > DESKTOP_ROWS ? 'true' : undefined}>
             <thead><tr><th scope="col">{text.columns.profession}</th><th scope="col">{text.columns.open}</th>{showProfessionChange && <th scope="col">{text.columns.change}</th>}</tr></thead>
             <tbody>{data.professions.map(row => <tr key={row.profession}>
-              <th scope="row"><a className={styles.rowLink} href={`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`}>{name(row.profession)}</a></th>
+              <th scope="row"><a className={styles.rowLink} href={link(`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`)}>{name(row.profession)}</a></th>
               <td>{count(row.open)}</td>
               {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
             </tr>)}</tbody>
@@ -174,7 +203,7 @@ export default function MarketPage() {
           collapsedPhone={!opened.has('skills')}
           collapsedDesktop={!opened.has('skills') && data.skills.length > DESKTOP_ROWS}
           moreRows={moreRows('skills', data.skills.length)}
-          changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(comparedFrom, lang))}</p>}
+          changeNote={showSkillChange && <p className={styles.muted}>{text.changeNote(formatDay(skillsFrom, lang))}</p>}
         />
       </div>
     </>}
@@ -184,8 +213,8 @@ export default function MarketPage() {
     {profession && <TelegramFollow profession={profession} country={country} />}
     <section className={`${styles.card} ${styles.cta}`} aria-labelledby="market-cta">
       <div><h2 id="market-cta">{text.ctaTitle}</h2><p>{text.ctaText}</p></div>
-      <a className={styles.ctaButton} href="/#profile">{text.ctaButton}</a>
+      <a className={styles.ctaButton} href={link(profileRoute(country))}>{text.ctaButton}</a>
     </section>
-    <p className={styles.muted}>{text.sourcesNote} <a href="/about#methodology">{text.methodLink}</a></p>
+    <p className={styles.muted}>{text.sourcesNote} <a href={link('/about#methodology')}>{text.methodLink}</a></p>
   </main>
 }

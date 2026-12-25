@@ -4,14 +4,14 @@ import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import Form, { completeSkill, skillsInText } from './Form'
+import Form, { suggestSkills, completeSkill, skillsInText } from './Form'
 
 vi.mock('../utils/api')
 
 let root, container
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true
-  localStorage.setItem('lang', 'en')
+  localStorage.setItem('lang', 'en'); sessionStorage.clear(); window.history.replaceState({}, '', '/')
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.resetAllMocks() })
@@ -58,6 +58,14 @@ test.each([[400, 'unreadable'], [503, 'failed']])('a resume the server answers %
   expect(chips()).toEqual([])
 })
 
+test('the profession of a resume is named in the language of the page and its skills are offered', async () => {
+  api.parseResume.mockResolvedValue({ skills: ['SQL'], role: 'Data Analyst' })
+  await render()
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'resume.pdf')] } }))
+  expect(chips()).toEqual(['SQL'])
+  expect(container.querySelector('#target-profession').value).toBe('Data Analyst')
+})
+
 test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
   expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
   expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])
@@ -76,4 +84,71 @@ test('the skill still in the field is sent with the profile', async () => {
   await act(async () => Simulate.change(container.querySelector('input[role="combobox"]'), { target: { value: 'эксель' } }))
   await act(async () => Simulate.submit(container.querySelector('form')))
   expect(onSubmit.mock.calls[0][0].skills).toEqual(['Python', 'Excel'])
+})
+
+test('the market is Kazakhstan until another is chosen, and the profile carries the choice', async () => {
+  api.getMarket.mockResolvedValue({ series: [], skills: [] })
+  const onSubmit = vi.fn()
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))
+  await type('Python')
+  const submit = () => act(async () => Simulate.submit(container.querySelector('form')))
+  await submit()
+  expect(onSubmit.mock.calls[0][0]).toEqual({ skills: ['Python'], lang: 'en' })
+  await act(async () => Simulate.change(container.querySelector('#search-country'), { target: { value: 'RU' } }))
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Analyst' } }))
+  expect(api.getMarket).toHaveBeenLastCalledWith('Data Analyst', 30, { place: '', level: '', country: 'RU' })
+  await submit()
+  expect(onSubmit.mock.calls[1][0]).toEqual({ skills: ['Python'], lang: 'en', country: 'RU' })
+})
+
+test('the form keeps the market of the profile being edited and of the page it was opened from', async () => {
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={vi.fn()} initialProfile={{ skills: ['Go'], country: 'RU' }} /></AppProvider>))
+  expect(container.querySelector('#search-country').value).toBe('RU')
+  act(() => root.unmount()); root = createRoot(container)
+  window.history.replaceState({}, '', '/?country=ru#profile')
+  await render()
+  expect(container.querySelector('#search-country').value).toBe('RU')
+  window.history.replaceState({}, '', '/')
+})
+
+test('a pasted list becomes several skills, and a long one is not refused by the server', async () => {
+  await render()
+  const input = container.querySelector('input[role="combobox"]')
+  const paste = text => act(async () => Simulate.paste(input, { clipboardData: { getData: () => text } }))
+  await paste('Python, sql;\nExcel\n• Docker, python')
+  expect(chips().map(chip => chip.replace(/×$/, '').trim())).toEqual(['Python', 'SQL', 'Excel', 'Docker'])
+  await type('x'.repeat(300))
+  expect(Math.max(...chips().map(chip => chip.length))).toBeLessThanOrEqual(101)
+})
+
+test('suggestions start with the skill typed in full, then those it begins', () => {
+  expect(suggestSkills('r', [])[0]).toBe('R')
+  // By the name on the page too; the list keeps the English one, which every page and the server know.
+  expect(suggestSkills('сет', [], 8, 'ru')).toEqual(['Networking', 'Firewalls'])
+  expect(suggestSkills('requirem', [], 8, 'ru')).toEqual(['Requirements analysis'])
+  expect(completeSkill('Монитор', ['Monitoring', 'Networking'], 'ru')).toBe('Monitoring')
+  expect(completeSkill('Желілер', ['Monitoring', 'Networking'], 'kk')).toBe('Networking')
+  expect(suggestSkills('sq', [])[0]).toBe('SQL')
+  expect(suggestSkills('sql', ['SQL'])).not.toContain('SQL')
+  expect(suggestSkills(' ', [])).toEqual([])
+})
+
+test('the profile being filled in is still there after a refresh, and gone after a reset', async () => {
+  await render()
+  await type('Python')
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render()
+  expect(chips()).toHaveLength(1)
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Reset form').click())
+  expect(sessionStorage.getItem('careerflow-profile-draft')).toBeNull()
+})
+
+test('Back to a profile opened from a result finds what was added to it', async () => {
+  const container = document.createElement('div'); document.body.appendChild(container)
+  sessionStorage.setItem('careerflow-profile-draft', JSON.stringify({ skills: ['Python', 'Docker'], country: 'KZ' }))
+  const root = createRoot(container)
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={() => {}} initialProfile={{ skills: ['Python'], country: 'KZ' }} /></AppProvider>))
+  expect(container.textContent).toContain('Docker')
+  act(() => root.unmount()); container.remove(); sessionStorage.clear()
 })

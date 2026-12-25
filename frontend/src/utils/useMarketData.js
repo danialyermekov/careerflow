@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSkillsHistory, getVacancyMatches } from './api'
+import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSalariesOverview, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getSkillCourses, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
   const [attempt, setAttempt] = useState(0)
-  const [state, setState] = useState({ status: key == null ? 'idle' : 'loading' })
+  const [loaded, setState] = useState({ status: 'loading' })
   useEffect(() => {
     if (key == null) return undefined
     let active = true
@@ -13,19 +13,22 @@ function useLoad(load, key, valid) {
       .then(data => {
         if (!active) return
         if (!valid(data)) throw new Error('Unexpected response')
-        setState({ status: 'done', data })
+        setState({ status: 'done', data, key })
       })
-      .catch(() => active && setState({ status: 'error' }))
+      .catch(() => active && setState({ status: 'error', key }))
     return () => { active = false }
   }, [key, attempt]) // load and valid change with key
-  return { ...state, retry: () => setAttempt(n => n + 1) }
+  // An answer to another question is not shown under this one, not even until the effect above runs.
+  const state = key == null ? { status: 'idle' } : loaded.key === key ? loaded : { status: 'loading' }
+  return { status: state.status, data: state.data, retry: () => setAttempt(n => n + 1) }
 }
 
 // Vacancies of a profession matched against the user's skills. Pass profession null to skip loading.
-export function useVacancyMatches(profession, skills) {
+export function useVacancyMatches(profession, skills, country = 'KZ') {
   const skillKey = (skills || []).join('\u0000')
-  return useLoad(() => getVacancyMatches(profession, skillKey ? skillKey.split('\u0000') : []),
-    profession == null ? null : `${profession}\u0001${skillKey}`,
+  const list = skillKey ? skillKey.split('\u0000') : []
+  return useLoad(() => (country === 'KZ' ? getVacancyMatches(profession, list) : getVacancyMatches(profession, list, country)),
+    profession == null ? null : `${profession}\u0001${skillKey}\u0001${country}`,
     data => !!data && Array.isArray(data.ready) && Array.isArray(data.almost))
 }
 
@@ -49,15 +52,48 @@ export function useJuniorMarket(experience = '', country = 'KZ') {
 }
 
 // Per-profession summary for /professions (open count, median salary, junior share, top 3 skills).
+// `languages` in it holds the same for the languages with enough vacancies. Pass country null to skip loading.
 export function useMarketProfessions(country = 'KZ') {
-  return useLoad(() => (country === 'KZ' ? getMarketProfessions() : getMarketProfessions(country)), `market-professions\u0001${country}`,
+  return useLoad(() => (country === 'KZ' ? getMarketProfessions() : getMarketProfessions(country)), country == null ? null : `market-professions\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 
-// Top hiring companies for /market and /professions/<slug>.
-export function useMarketCompanies(profession, { place = '', level = '', country = 'KZ' } = {}, limit = 30) {
-  return useLoad(() => getMarketCompanies({ profession: profession || undefined, place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
-    `companies\u0001${profession || ''}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
+// The skills with pages and how many vacancies ask for each.
+export function useMarketSkills(country = 'KZ') {
+  return useLoad(() => getMarketSkills(country), `market-skills\u0001${country}`, data => !!data && Array.isArray(data.items))
+}
+
+// One skill's page. Pass skill null to skip loading.
+export function useMarketSkill(skill, country = 'KZ') {
+  return useLoad(() => getMarketSkill(skill, country), skill == null ? null : `market-skill\u0001${skill}\u0001${country}`,
+    data => !!data && Array.isArray(data.professions) && Array.isArray(data.with) && Array.isArray(data.groups))
+}
+
+// Free courses for one skill in the reader's language: { title, platform, language, level, hours, access, url }.
+export function useSkillCourses(skill, lang) {
+  return useLoad(() => getSkillCourses(skill, lang), skill == null ? null : `skill-courses\u0001${skill}\u0001${lang}`, data => !!data && Array.isArray(data.items))
+}
+
+// Salaries of professions, levels, skills and cities side by side: { currency, salary, levels, professions, skills, cities }.
+export function useMarketSalariesOverview(country = 'KZ') {
+  return useLoad(() => getMarketSalariesOverview(country), `market-salaries\u0001${country}`, data => !!data && Array.isArray(data.professions) && !!data.levels)
+}
+
+// The cities with pages and how many of the country's vacancies are in each.
+export function useMarketCities(country = 'KZ') {
+  return useLoad(() => getMarketCities(country), `market-cities\u0001${country}`, data => !!data && Array.isArray(data.items))
+}
+
+// One city's page. Pass city null to skip loading.
+export function useMarketCity(city) {
+  return useLoad(() => getMarketCity(city), city == null ? null : `market-city\u0001${city}`,
+    data => !!data && Array.isArray(data.professions) && Array.isArray(data.skills) && Array.isArray(data.groups))
+}
+
+// Top hiring companies for /market, /professions/<slug>, /skills/<slug> and /cities/<slug>.
+export function useMarketCompanies(profession, { skill = '', city = '', place = '', level = '', country = 'KZ' } = {}, limit = 30) {
+  return useLoad(() => getMarketCompanies({ profession: profession || undefined, ...(skill ? { skill } : {}), ...(city ? { city } : {}), place: place || undefined, level: level || undefined, limit, ...(country !== 'KZ' ? { country } : {}) }),
+    `companies\u0001${profession || ''}\u0001${skill}\u0001${city}\u0001${place}\u0001${level}\u0001${limit}\u0001${country}`,
     data => !!data && Array.isArray(data.items))
 }
 

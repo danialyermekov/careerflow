@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
-import { getAuthHeaders } from '../utils/supabase'
+import { ErrorState } from '../components/DataState'
+import { cliAuthRequest } from '../utils/api'
 import { CLI_RETURN_KEY } from '../utils/authReturn'
 import { formatDate } from '../utils/scoring'
 import styles from './CliLogin.module.css'
@@ -31,6 +32,7 @@ const COPY = {
     devicesNote: 'Devices signed in through careerflow login. Tokens expire after 90 days or immediately when disconnected.',
     devicesEmpty: 'No CLI devices connected. Run careerflow login in your terminal to link this account.',
     devicesError: 'Could not load connected CLI devices.',
+    disconnectError: 'Could not disconnect this device. Try again.',
     disconnect: 'Disconnect',
     disconnecting: 'Disconnecting…',
     added: 'Added',
@@ -61,6 +63,7 @@ const COPY = {
     devicesNote: 'Устройства, подключённые через careerflow login. Токен действует 90 дней или до отключения.',
     devicesEmpty: 'Подключённых устройств CLI нет. Запустите careerflow login в терминале, чтобы привязать аккаунт.',
     devicesError: 'Не удалось загрузить список подключённых CLI-устройств.',
+    disconnectError: 'Не удалось отключить устройство. Попробуйте ещё раз.',
     disconnect: 'Отключить',
     disconnecting: 'Отключение…',
     added: 'Подключено',
@@ -91,6 +94,7 @@ const COPY = {
     devicesNote: 'careerflow login арқылы қосылған құрылғылар. Токен 90 күн немесе ажыратылғанға дейін жарамды.',
     devicesEmpty: 'Қосылған CLI құрылғылары жоқ. Аккаунтты байланыстыру үшін терминалда careerflow login іске қосыңыз.',
     devicesError: 'Қосылған CLI құрылғыларын жүктеу мүмкін болмады.',
+    disconnectError: 'Құрылғыны ажырату мүмкін болмады. Қайталап көріңіз.',
     disconnect: 'Ажырату',
     disconnecting: 'Ажыратылуда…',
     added: 'Қосылған',
@@ -99,37 +103,13 @@ const COPY = {
   },
 }
 
-function getBaseUrl() {
-  if (import.meta.env.REACT_APP_API_URL) return import.meta.env.REACT_APP_API_URL
-  if (import.meta.env.DEV && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-    if (window.location.port !== '8000' && window.location.port !== '') return 'http://localhost:8000'
-  }
-  return ''
-}
-
 function formatUserCode(raw) {
   const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
   return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
 }
 
-async function cliFetch(path, options = {}) {
-  const headers = await getAuthHeaders()
-  const res = await fetch(`${getBaseUrl()}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-      ...headers,
-    },
-  })
-  if (!res.ok) {
-    throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
-  }
-  return res.json()
-}
-
 export default function CliLogin() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user, signIn, error: authError, configured, loading: authLoading } = useAuth()
   const copy = COPY[lang] || COPY.en
 
@@ -140,6 +120,9 @@ export default function CliLogin() {
   const [info, setInfo] = useState(null)
   const [phase, setPhase] = useState('idle') // idle | loading | ready | approving | approved | denied | error
   const [errorMsg, setErrorMsg] = useState('')
+  const [wrongCode, setWrongCode] = useState(false) // the code itself is refused, so it can be typed again
+  const [typed, setTyped] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   const rememberReturnPath = currentCode => {
     try {
@@ -166,10 +149,11 @@ export default function CliLogin() {
     }
     setPhase('loading')
     setErrorMsg('')
-    cliFetch(`/cli/auth/code/${encodeURIComponent(clean)}`)
+    cliAuthRequest(`/code/${encodeURIComponent(clean)}`)
       .then(data => {
         if (!active) return
         setInfo(data)
+        setWrongCode(data.status !== 'pending')
         if (data.status === 'expired') {
           setErrorMsg(copy.expired)
           setPhase('error')
@@ -183,11 +167,12 @@ export default function CliLogin() {
       .catch(err => {
         if (!active) return
         setInfo(null)
+        setWrongCode(err?.status === 404)
         setErrorMsg(err?.status === 404 ? copy.notFound : copy.loadError)
         setPhase('error')
       })
     return () => { active = false }
-  }, [user, code, copy.expired, copy.alreadyUsed, copy.notFound, copy.loadError])
+  }, [user, code, attempt, copy.expired, copy.alreadyUsed, copy.notFound, copy.loadError])
 
   const handleSignIn = provider => {
     rememberReturnPath(formatUserCode(code))
@@ -200,13 +185,14 @@ export default function CliLogin() {
     setPhase('approving')
     setErrorMsg('')
     try {
-      await cliFetch(`/cli/auth/${action}`, {
+      await cliAuthRequest(`/${action}`, {
         method: 'POST',
         body: JSON.stringify({ user_code: clean }),
       })
       try { sessionStorage.removeItem(CLI_RETURN_KEY) } catch {}
       setPhase(action === 'approve' ? 'approved' : 'denied')
     } catch (err) {
+      setWrongCode([404, 409, 410].includes(err?.status))
       if (err?.status === 410) setErrorMsg(copy.expired)
       else if (err?.status === 409) setErrorMsg(copy.alreadyUsed)
       else if (err?.status === 404) setErrorMsg(copy.notFound)
@@ -225,7 +211,7 @@ export default function CliLogin() {
           </div>
         </header>
         <section className={`betaCard ${styles.codeCard}`}>
-          {code && <div className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>}
+          {code && <div role="group" className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>}
           <div className="loginOAuthGroup">
             <button
               type="button"
@@ -268,7 +254,7 @@ export default function CliLogin() {
           <h2 className={styles.statusOk}>{copy.approvedTitle}</h2>
           <p>{copy.approvedNote}</p>
           <div className="betaActions">
-            <a href="/#account">{copy.openAccount}</a>
+            <a href={link('/#account')}>{copy.openAccount}</a>
           </div>
         </section>
       )}
@@ -282,8 +268,8 @@ export default function CliLogin() {
 
       {phase !== 'approved' && phase !== 'denied' && (
         <section className={`betaCard ${styles.codeCard}`}>
-          {initialCode ? (
-            <div className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>
+          {initialCode && !wrongCode && !typed ? (
+            <div role="group" className={styles.codeBox} aria-label={copy.codeLabel}>{code}</div>
           ) : (
             <label>
               <span>{copy.codeLabel}</span>
@@ -293,7 +279,7 @@ export default function CliLogin() {
                 value={code}
                 placeholder={copy.codePlaceholder}
                 maxLength={9}
-                onChange={event => setCode(formatUserCode(event.target.value))}
+                onChange={event => { setCode(formatUserCode(event.target.value)); setTyped(true) }}
               />
             </label>
           )}
@@ -309,6 +295,9 @@ export default function CliLogin() {
           {errorMsg && <p className="v3ErrorText" role="alert">{errorMsg}</p>}
 
           <div className="betaActions">
+            {phase === 'error' && !wrongCode && (
+              <button type="button" onClick={() => setAttempt(n => n + 1)}>{t.product.retry}</button>
+            )}
             <button
               type="button"
               className="v3PrimaryBtn"
@@ -332,18 +321,20 @@ export default function CliLogin() {
 }
 
 export function CliDevicesSection() {
-  const { lang } = useApp()
+  const { t, lang } = useApp()
   const { user } = useAuth()
   const copy = COPY[lang] || COPY.en
   const [devices, setDevices] = useState([])
   const [status, setStatus] = useState('idle') // idle | loading | ready | error
   const [revokingId, setRevokingId] = useState('')
+  const [failed, setFailed] = useState(false) // to disconnect a device
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
     if (!user || typeof fetch !== 'function') return undefined
     setStatus('loading')
-    cliFetch('/cli/auth/tokens')
+    cliAuthRequest('/tokens')
       .then(data => {
         if (!active) return
         setDevices(Array.isArray(data?.items) ? data.items : [])
@@ -353,17 +344,17 @@ export function CliDevicesSection() {
         if (active) setStatus('error')
       })
     return () => { active = false }
-  }, [user])
+  }, [user, attempt])
 
   if (!user) return null
 
   const disconnect = async id => {
-    setRevokingId(id)
+    setRevokingId(id); setFailed(false)
     try {
-      await cliFetch(`/cli/auth/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      await cliAuthRequest(`/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' })
       setDevices(prev => prev.filter(item => item.id !== id))
     } catch {
-      setStatus('error')
+      setFailed(true)
     } finally {
       setRevokingId('')
     }
@@ -373,7 +364,8 @@ export function CliDevicesSection() {
     <section className="betaCard" aria-labelledby="account-cli-devices-title">
       <h2 id="account-cli-devices-title">{copy.devicesTitle}</h2>
       <p className="publicNote">{copy.devicesNote}</p>
-      {status === 'error' && <p className="v3ErrorText" role="alert">{copy.devicesError}</p>}
+      {status === 'error' && <ErrorState message={copy.devicesError} retryLabel={t.product.retry} onRetry={() => setAttempt(n => n + 1)} />}
+      {failed && <p className="v3ErrorText" role="alert">{copy.disconnectError}</p>}
       {status === 'ready' && devices.length === 0 && <p className="publicNote">{copy.devicesEmpty}</p>}
       {devices.length > 0 && (
         <ul className={styles.deviceList}>

@@ -26,7 +26,7 @@ CLIENT_EVENTS = {'page_view', 'form_started', 'plan_opened', 'vacancy_opened', '
                  'application_added'}
 # Recorded by the server when the step succeeds.
 SERVER_EVENTS = {'recommendation', 'demo_opened', 'assistant_message', 'mcp_tool', 'cli_market'}
-PAGES = {'landing', 'form', 'results', 'market', 'juniors', 'professions', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'applications', 'mcp', 'other'}
+PAGES = {'landing', 'form', 'results', 'market', 'juniors', 'professions', 'skills', 'cities', 'salaries', 'tools', 'learn', 'account', 'history', 'login', 'feedback', 'about', 'applications', 'mcp', 'other'}
 DETAIL = re.compile(r'^[A-Za-z0-9 ._:/+#-]{1,100}$')  # profession names, tab names, filter values
 FUNNEL = ('page_view', 'form_started', 'recommendation', 'plan_opened', 'vacancy_opened', 'course_opened',
           'assistant_message')

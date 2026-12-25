@@ -90,3 +90,10 @@ test('a title that starts like a formula is written as text, a number stays a nu
   for (const start of ['+', '-', '@', '\t']) expect(escapeCsvCell(`${start}cmd`)).toBe(`'${start}cmd`)
   expect(escapeCsvCell(-5)).toBe('-5')
 })
+
+test('a job open in several cities names each of them', () => {
+  const text = translations.ru.shell.marketPage
+  const md = serializeVacanciesMarkdown([job('DevOps', { other_cities: ['astana', 'moscow'] })],
+    { lang: 'ru', marketText: text, professionsMap: {}, labels: text.export.columns, skillMatch: false })
+  expect(md).toContain('| Алматы, Астана, Москва |')
+})

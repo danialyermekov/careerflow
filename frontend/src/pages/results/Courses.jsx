@@ -27,7 +27,7 @@ export function CourseCard({ course, t, onOpen, onCopy, copied, primary = false 
           {course.rating > 0 && <span className={styles.courseRating}>★ {t.review.pointsValue(Number(course.rating))}</span>}
           {course.reviews > 0 && (
             <span className={styles.courseReviews}>
-              {formatNumber(course.reviews, lang)} {t.results.reviews}
+              {formatNumber(course.reviews, lang)} {t.results.reviews(course.reviews)}
             </span>
           )}
           {course.hasLanguage !== false && <span className={styles.courseReviews}>{t.results.courseLanguages?.[course.language] || course.language}</span>}

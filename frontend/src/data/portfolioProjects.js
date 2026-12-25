@@ -3,9 +3,9 @@
 const PROJECTS = {
   'Data Analyst': {
     skills: ['sql', 'excel', 'power bi'],
-    en: ['A dashboard of IT vacancies in Kazakhstan', 'Collect a few hundred postings into a table, clean them with SQL, and build a Power BI dashboard: vacancies by city, skill and month. End with three conclusions in plain words.'],
-    ru: ['Дашборд IT-вакансий Казахстана', 'Соберите несколько сотен вакансий в таблицу, почистите их SQL-запросами и постройте дашборд в Power BI: вакансии по городам, навыкам и месяцам. В конце — три вывода простыми словами.'],
-    kk: ['Қазақстандағы IT бос орындарының дашборды', 'Бірнеше жүз бос орынды кестеге жинап, SQL арқылы тазалаңыз да, Power BI-да дашборд құрыңыз: қалалар, дағдылар және айлар бойынша бос орындар. Соңында үш қорытындыны қарапайым тілмен жазыңыз.'],
+    en: ['A dashboard of IT vacancies', 'Collect a few hundred postings into a table, clean them with SQL, and build a Power BI dashboard: vacancies by city, skill and month. End with three conclusions in plain words.'],
+    ru: ['Дашборд IT-вакансий', 'Соберите несколько сотен вакансий в таблицу, почистите их SQL-запросами и постройте дашборд в Power BI: вакансии по городам, навыкам и месяцам. В конце — три вывода простыми словами.'],
+    kk: ['IT бос орындарының дашборды', 'Бірнеше жүз бос орынды кестеге жинап, SQL арқылы тазалаңыз да, Power BI-да дашборд құрыңыз: қалалар, дағдылар және айлар бойынша бос орындар. Соңында үш қорытындыны қарапайым тілмен жазыңыз.'],
   },
   'Data Scientist': {
     skills: ['python', 'pandas', 'scikit-learn'],
@@ -15,9 +15,9 @@ const PROJECTS = {
   },
   'Data Engineer': {
     skills: ['python', 'sql', 'airflow'],
-    en: ['A daily pipeline for exchange rates', 'Load the National Bank exchange rates every day with an Airflow job, store them in PostgreSQL, and keep a clean table for analysts. Add a check that fails the run when a day is missing.'],
-    ru: ['Ежедневный пайплайн курсов валют', 'Загружайте курсы Нацбанка каждый день задачей Airflow, храните их в PostgreSQL и ведите чистую таблицу для аналитиков. Добавьте проверку, которая роняет запуск, если пропущен день.'],
-    kk: ['Валюта бағамдарының күнделікті пайплайны', 'Ұлттық банк бағамдарын Airflow тапсырмасымен күн сайын жүктеп, PostgreSQL-да сақтаңыз және аналитиктерге таза кесте жүргізіңіз. Бір күн түсіп қалса, іске қосуды тоқтататын тексеріс қосыңыз.'],
+    en: ['A daily pipeline for exchange rates', 'Load the central bank exchange rates every day with an Airflow job, store them in PostgreSQL, and keep a clean table for analysts. Add a check that fails the run when a day is missing.'],
+    ru: ['Ежедневный пайплайн курсов валют', 'Загружайте курсы валют центрального банка каждый день задачей Airflow, храните их в PostgreSQL и ведите чистую таблицу для аналитиков. Добавьте проверку, которая роняет запуск, если пропущен день.'],
+    kk: ['Валюта бағамдарының күнделікті пайплайны', 'Орталық банктің валюта бағамдарын Airflow тапсырмасымен күн сайын жүктеп, PostgreSQL-да сақтаңыз және аналитиктерге таза кесте жүргізіңіз. Бір күн түсіп қалса, іске қосуды тоқтататын тексеріс қосыңыз.'],
   },
   'Business Analyst': {
     skills: ['requirements', 'bpmn', 'sql'],

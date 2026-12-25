@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { countryParam, marketText, sourceSite } from '../data/marketText'
+import { SOURCE_NAMES, VACANCIES_ID, countryParam, marketText, sourceName, sourceSite } from '../data/marketText'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { createSavedSearch, getMarketVacancies, markSavedSearchSeen, matchMarketVacancies } from '../utils/api'
@@ -15,12 +15,13 @@ import {
 import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from './MarketChart'
-import { salaryText, skillLabel } from './VacancyMatches'
+import { salaryText } from '../utils/salaryText'
+import { ownSkill, skillLabel } from '../data/skillLabels'
 import { SkeletonLines } from './Skeleton'
 import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
 import styles from '../pages/MarketPage.module.css'
-import { cityName } from '../data/cities'
+import { cityName, cityTag } from '../data/cities'
 import { formatNumber } from '../utils/scoring'
 import {
   exportFilename,
@@ -33,16 +34,18 @@ import {
 const PAGE = 20
 // A row takes a third of a phone screen: the rest of the loaded page waits for "show more".
 const PHONE_ROWS = 8
-const SOURCE_NAMES = { hh: 'hh.kz', freehire: 'freehire.me', himalayas: 'Himalayas', remoteok: 'Remote OK' }
 // Both markets list the same sources: Himalayas and Remote OK postings open worldwide count in Russia too.
 const SOURCES = ['hh', 'freehire', 'himalayas', 'remoteok']
+// The server refuses longer ones (backend/api/schemas/requests.py).
+const SEARCH_LENGTH = 100
+const EXCLUDE_LENGTH = 200
 const WORK_FORMATS = ['office', 'hybrid', 'remote']
 const ELIGIBILITIES = ['kz', 'worldwide', 'kz_listed', 'ru', 'ru_listed']
 const eligibilityOptions = country => (country === 'RU' ? ['ru', 'worldwide', 'ru_listed'] : ['kz', 'worldwide', 'kz_listed'])
 const FRESH_OPTIONS = ['1', '3', '7']
 const MISSING_OPTIONS = ['0', '1', '2', '3']
 const BUCKETS = ['all', 'matched', 'exact', 'one', 'almost']
-const SKILL_SUGGESTIONS = CANONICAL_SKILLS.map(skillLabel)
+const SKILL_SUGGESTIONS = CANONICAL_SKILLS.map(skill => skillLabel(skill))
 
 function parseExcludeWords(raw) {
   if (!raw) return []
@@ -68,14 +71,16 @@ function parseThousandsToKzt(raw) {
 
 function readInitialUrlFilters() {
   const empty = {
-    q: '', city: '', workFormat: '', source: '', hasSalary: false,
+    q: '', skill: '', city: '', workFormat: '', source: '', hasSalary: false,
     freshDays: '', eligibility: '', minSalaryInput: '', minSalaryKzt: null,
     exclude: '', sort: 'newest', missingMax: '', hideApplied: false,
     newSince: '', searchId: '',
   }
   if (typeof window === 'undefined') return empty
   const params = new URLSearchParams(window.location.search)
-  const q = (params.get('q') || '').trim()
+  const q = (params.get('q') || '').trim().slice(0, SEARCH_LENGTH)
+  const rawSkill = (params.get('skill') || '').trim().toLowerCase()
+  const skill = CANONICAL_SKILLS.find(name => name === rawSkill || skillLabel(name).toLowerCase() === rawSkill) || ''
   const city = (params.get('city') || '').trim().toLowerCase()
   const rawFormat = (params.get('work_format') || params.get('format') || '').trim().toLowerCase()
   const workFormat = WORK_FORMATS.includes(rawFormat) ? rawFormat : ''
@@ -89,7 +94,7 @@ function readInitialUrlFilters() {
   const rawMinSal = Number.parseInt(params.get('min_salary') || '', 10)
   const minSalaryKzt = Number.isFinite(rawMinSal) && rawMinSal > 0 ? rawMinSal : null
   const minSalaryInput = minSalaryKzt ? String(Math.max(1, Math.round(minSalaryKzt / 1000))) : ''
-  const exclude = parseExcludeWords(params.get('exclude') || '').join(',')
+  const exclude = parseExcludeWords((params.get('exclude') || '').slice(0, EXCLUDE_LENGTH)).join(',')
   const rawSort = (params.get('sort') || '').trim().toLowerCase()
   const sort = ['newest', 'salary', 'fit'].includes(rawSort) ? rawSort : 'newest'
   const rawMissing = (params.get('missing_max') || '').trim()
@@ -98,7 +103,7 @@ function readInitialUrlFilters() {
   const newSince = (params.get('new_since') || '').trim()
   const searchId = (params.get('search_id') || '').trim()
   return {
-    q, city, workFormat, source, hasSalary,
+    q, skill, city, workFormat, source, hasSalary,
     freshDays, eligibility, minSalaryInput, minSalaryKzt,
     exclude, sort, missingMax, hideApplied, newSince, searchId,
   }
@@ -125,17 +130,15 @@ function formatVacancyDate(publishedAt, lang, text) {
 }
 
 function buildLocationTag(job, lang, text, country = 'KZ') {
-  const cityText = job.location_city ? cityName(job.location_city, lang) : ''
-  const formatText = job.work_format && job.work_format !== 'remote' ? text.formats[job.work_format] : ''
-  if (cityText && formatText) return `${cityText} · ${formatText}`
-  if (cityText) return cityText
+  const inCity = cityTag(job, lang, text.formats)
+  if (inCity) return inCity
   if (job.location_country && job.location_country === country) return text.places.country
   return text.places.remote
 }
 
 // The open postings behind the market page's numbers, newest first, with server-side search, filters, skill matching and pagination.
-export default function MarketVacancyList({ profession, place, level, country = 'KZ', externalSearch = null }) {
-  const { t, lang } = useApp()
+export default function MarketVacancyList({ profession, place, level, skill: pageSkill = '', city: pageCity = '', country = 'KZ', externalSearch = null }) {
+  const { t, lang, link } = useApp()
   const { user } = useAuth()
   const applications = useApplications(user?.id)
   const text = marketText(t.shell.marketPage, country)
@@ -147,11 +150,14 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const initial = useMemo(() => readInitialUrlFilters(), [])
   const [searchInput, setSearchInput] = useState(initial.q)
   const [q, setQ] = useState(initial.q)
+  // The one skill every vacancy of the list asks for: the page's own, or the one a link to the market names.
+  const [chosenSkill, setChosenSkill] = useState(initial.skill)
+  const skill = pageSkill || chosenSkill
   const [hasSalary, setHasSalary] = useState(initial.hasSalary)
   const [source, setSource] = useState(initial.source)
   const [chosenCity, setCity] = useState(initial.city)
   // Remote vacancies have no city: a city chosen before switching to remote does not apply.
-  const city = place === 'remote' ? '' : chosenCity
+  const city = pageCity || (place === 'remote' ? '' : chosenCity)
   const [workFormat, setWorkFormat] = useState(initial.workFormat)
   const [freshDays, setFreshDays] = useState(initial.freshDays)
   const [eligibility, setEligibility] = useState(eligibilities.includes(initial.eligibility) ? initial.eligibility : '')
@@ -256,8 +262,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
     const term = skillInput.trim().toLowerCase()
     if (!term) return []
     const existing = new Set(skills.map(s => s.toLowerCase()))
-    return SKILL_SUGGESTIONS.filter(s => s.toLowerCase().includes(term) && !existing.has(s.toLowerCase())).slice(0, 6)
-  }, [skillInput, skills])
+    return SKILL_SUGGESTIONS.filter(s => (s.toLowerCase().includes(term) || ownSkill(s, lang).toLowerCase().includes(term)) && !existing.has(s.toLowerCase())).slice(0, 6)
+  }, [skillInput, skills, lang])
 
   const acShown = acOpen && suggestions.length > 0
 
@@ -321,7 +327,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
       else query.delete(key)
     }
     sync('q', q)
-    sync('city', city)
+    sync('skill', pageSkill ? '' : chosenSkill)
+    sync('city', pageCity ? '' : city)
     sync('work_format', workFormat)
     query.delete('format')
     sync('source', source)
@@ -338,10 +345,10 @@ export default function MarketVacancyList({ profession, place, level, country = 
     if (nextSearch !== window.location.search) {
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${nextSearch}${window.location.hash}`)
     }
-  }, [q, city, workFormat, source, hasSalary, freshDays, eligibility, minSalary, exclude, effectiveSort, effectiveMissingMax, hideApplied, user])
+  }, [q, chosenSkill, city, workFormat, source, hasSalary, freshDays, eligibility, minSalary, exclude, effectiveSort, effectiveMissingMax, hideApplied, user])
 
   const filterKey = [
-    profession || '', place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
+    profession || '', skill, place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
     freshDays, eligibility, minSalary || '', exclude, effectiveSort, effectiveMissingMax, skillsKey, activeBucket,
   ].join('\u0001')
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
@@ -363,6 +370,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     const params = {
       profession, place, level, offset, limit: PAGE, ...countryParam(country),
       ...(q ? { q } : {}),
+      ...(skill ? { skill } : {}),
       ...(hasSalary ? { hasSalary: true } : {}),
       ...(source ? { source } : {}),
       ...(city ? { city } : {}),
@@ -372,7 +380,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       ...(exclude ? { exclude } : {}),
       ...(minSalary ? { minSalary } : {}),
       ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
-      ...(newSince ? { newSince } : {}),
+      ...(newSince ? { newSince, onlyNew } : {}),
     }
     const request = useSkillMatching
       ? matchMarketVacancies({
@@ -393,9 +401,9 @@ export default function MarketVacancyList({ profession, place, level, country = 
       .catch(() => active && setState(previous => ({ ...previous, status: 'error' })))
     return () => { active = false }
   }, [
-    profession, place, level, q, hasSalary, source, city, workFormat,
+    profession, skill, place, level, q, hasSalary, source, city, workFormat,
     eligibility, freshDays, exclude, minSalary, effectiveSort, effectiveMissingMax,
-    skillsKey, activeBucket, offset, useSkillMatching, attempt,
+    skillsKey, activeBucket, offset, useSkillMatching, attempt, onlyNew,
   ])
 
   const appliedKeys = useMemo(() => {
@@ -419,11 +427,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
         return true
       })
     }
-    if (newSince && onlyNew) {
-      list = list.filter(job => Boolean(job.is_new))
-    }
     return list
-  }, [items, appliedKeys, newSince, onlyNew])
+  }, [items, appliedKeys])
   const shownItems = phone && unfolded !== filterKey ? visibleItems.slice(0, PHONE_ROWS) : visibleItems
   const foldedCount = visibleItems.length - shownItems.length
   const hiddenAppliedCount = appliedKeys && appliedKeys.size > 0
@@ -447,9 +452,10 @@ export default function MarketVacancyList({ profession, place, level, country = 
 
   const activeChips = []
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
-  if (city) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
+  if (chosenSkill && !pageSkill) activeChips.push({ key: 'skill', label: skillLabel(chosenSkill, lang), remove: () => setChosenSkill('') })
+  if (city && !pageCity) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
-  if (source) activeChips.push({ key: 'source', label: SOURCE_NAMES[source] || source, remove: () => setSource('') })
+  if (source) activeChips.push({ key: 'source', label: sourceName(source, country), remove: () => setSource('') })
   if (hasSalary) activeChips.push({ key: 'hasSalary', label: text.withSalary, remove: () => setHasSalary(false) })
   if (freshDays) activeChips.push({ key: 'freshDays', label: ef.freshDays(Number(freshDays)), remove: () => setFreshDays('') })
   if (eligibility) activeChips.push({ key: 'eligibility', label: ef.eligibilityOptions[eligibility] || eligibility, remove: () => setEligibility('') })
@@ -471,11 +477,12 @@ export default function MarketVacancyList({ profession, place, level, country = 
     Boolean(user && hideApplied),
   ].filter(Boolean).length
 
-  const activeControlCount = [city, workFormat, source, hasSalary].filter(Boolean).length + extraFilterCount
+  const activeControlCount = [!pageCity && city, workFormat, source, hasSalary].filter(Boolean).length + extraFilterCount
 
   const resetAllFilters = () => {
     setSearchInput('')
     setQ('')
+    setChosenSkill('')
     setCity('')
     setWorkFormat('')
     setSource('')
@@ -495,12 +502,13 @@ export default function MarketVacancyList({ profession, place, level, country = 
   const buildDefaultSearchName = () => {
     const parts = []
     if (profession) parts.push(name(profession))
+    if (skill) parts.push(skillLabel(skill, lang))
     if (city) parts.push(cityName(city, lang))
     else if (place && text.places[place]) parts.push(text.places[place])
     if (workFormat && text.formats[workFormat]) parts.push(text.formats[workFormat])
     if (level && text.levels[level]) parts.push(text.levels[level])
     if (q) parts.push(q)
-    if (!parts.length && source) parts.push(SOURCE_NAMES[source] || source)
+    if (!parts.length && source) parts.push(sourceName(source, country))
     return (parts.join(' · ') || ss.defaultNameAll).slice(0, 80)
   }
 
@@ -520,6 +528,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     const filters = {
       ...countryParam(country),
       ...(profession ? { profession } : {}),
+      ...(skill ? { skill } : {}),
       ...(place ? { place } : {}),
       ...(level ? { level } : {}),
       ...(city ? { city } : {}),
@@ -536,7 +545,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     try {
       await createSavedSearch({ name: cleanName, filters })
       setSaveState({ status: 'saved', message: ss.savedMsg })
-      track('search_saved', profession ? 'professions' : 'market')
+      track('search_saved', pageCity ? 'cities' : pageSkill ? 'skills' : profession ? 'professions' : 'market')
     } catch (err) {
       const detail = String(err?.detail || '').toLowerCase()
       const msg = err?.status === 409
@@ -554,6 +563,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
       const baseParams = {
         profession, place, level, ...countryParam(country),
         ...(q ? { q } : {}),
+        ...(skill ? { skill } : {}),
         ...(hasSalary ? { hasSalary: true } : {}),
         ...(source ? { source } : {}),
         ...(city ? { city } : {}),
@@ -595,7 +605,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         : serializeVacanciesCsv(rows, options)
       const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/csv;charset=utf-8'
       triggerFileDownload(content, exportFilename(format), mime)
-      track('vacancies_exported', profession ? 'professions' : 'market', format)
+      track('vacancies_exported', pageCity ? 'cities' : pageSkill ? 'skills' : profession ? 'professions' : 'market', format)
       setExportState({ status: 'idle', error: '' })
     } catch {
       setExportState({ status: 'error', error: exp.error })
@@ -611,11 +621,11 @@ export default function MarketVacancyList({ profession, place, level, country = 
 
   return <section ref={sectionRef} className={styles.card} aria-labelledby="market-vacancies">
     <header className={styles.cardHead}>
-      <h2 id="market-vacancies">{text.vacanciesTitle}</h2>
+      <h2 id={VACANCIES_ID}>{text.vacanciesTitle}</h2>
       <div className={styles.cardHeadRight}>
         {/* Always here, so that a screen reader hears how many are left after a filter. */}
         <span className={styles.muted} role="status">{status === 'done' || items.length ? <>
-          {text.vacanciesCount(formatCount(total, lang))}
+          {text.vacanciesCount(formatCount(total, lang), effectiveSort === 'newest')}
           {hiddenAppliedCount > 0 ? ` · ${ef.hiddenApplied(hiddenAppliedCount)}` : ''}
         </> : null}</span>
         <button type="button" className={styles.saveSearchBtn} aria-expanded={saveOpen} onClick={openSaveBox}>
@@ -629,7 +639,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         saveState.status === 'saved' ? (
           <div className={styles.saveSearchFeedback}>
             <span>{saveState.message}</span>
-            <a href="/#account">{ss.viewInAccount} →</a>
+            <a href={link('/#account')}>{ss.viewInAccount} →</a>
           </div>
         ) : (
           <form className={styles.saveSearchForm} onSubmit={submitSavedSearch}>
@@ -647,18 +657,19 @@ export default function MarketVacancyList({ profession, place, level, country = 
               </button>
               <button type="button" className={styles.skillBarClear} onClick={() => setSaveOpen(false)}>{ss.cancel}</button>
             </div>
+            {(bucket !== 'all' || missingMax !== '' || hideApplied) && <p className={`${styles.muted} ${styles.saveSearchNote}`}>{ss.matchNote}</p>}
             {saveState.status === 'error' && <p className={styles.error} role="alert">{saveState.message}</p>}
           </form>
         )
       ) : (
         <div className={styles.saveSearchFeedback}>
           <span>{ss.signInPrompt}</span>
-          <a href="/#login" className={styles.skillBarBtn} onClick={() => rememberReturn()}>{ss.signInAction}</a>
+          <a href={link('/#login')} className={styles.skillBarBtn} onClick={() => rememberReturn()}>{ss.signInAction}</a>
         </div>
       )}
     </div>}
 
-    <div className={styles.skillBar} aria-label={sm.title}>
+    <div role="group" className={styles.skillBar} aria-label={sm.title}>
       <div className={styles.skillBarTop}>
         <span className={styles.skillBarTitle}>{sm.title}</span>
         {skillsSource === 'profile' && skills.length > 0 && <span className={styles.skillBarBadge}>{sm.fromProfile}</span>}
@@ -689,7 +700,9 @@ export default function MarketVacancyList({ profession, place, level, country = 
                 addSkill(suggestions[acIndex])
               } else if (event.key === 'Enter' || event.key === ',') {
                 event.preventDefault()
-                addSkill(suggestions[0] && skillInput.trim() && suggestions[0].toLowerCase().startsWith(skillInput.trim().toLowerCase()) ? suggestions[0] : skillInput)
+                const typed = skillInput.trim().toLowerCase()
+                const first = suggestions[0]
+                addSkill(first && typed && [first, ownSkill(first, lang)].some(name => name.toLowerCase().startsWith(typed)) ? first : skillInput)
               } else if (event.key === 'Escape') {
                 setAcOpen(false)
               }
@@ -698,7 +711,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
           {acShown && <div id="market-skill-options" className={styles.skillSuggestions} role="listbox" aria-label={sm.title}>
             {suggestions.map((item, index) => <button key={item} type="button" id={`market-skill-option-${index}`} role="option"
               aria-selected={index === acIndex} tabIndex={-1} onMouseEnter={() => setAcIndex(index)}
-              onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{item}</button>)}
+              onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{ownSkill(item, lang)}</button>)}
           </div>}
         </div>
         <button type="button" className={styles.skillAddBtn} disabled={!skillInput.trim()} onClick={() => addSkill(skillInput)}>{sm.add}</button>
@@ -707,8 +720,8 @@ export default function MarketVacancyList({ profession, place, level, country = 
       {skills.length > 0 ? <>
         <ul className={styles.skillChips} aria-label={sm.title}>
           {skills.map(skill => <li key={skill} className={styles.skillChip}>
-            <span>{skillLabel(skill)}</span>
-            <button type="button" aria-label={`${t.review.removeSkill}: ${skillLabel(skill)}`} onClick={() => removeSkill(skill)}>×</button>
+            <span>{skillLabel(skill, lang)}</span>
+            <button type="button" aria-label={`${t.review.removeSkill}: ${skillLabel(skill, lang)}`} onClick={() => removeSkill(skill)}>×</button>
           </li>)}
         </ul>
         {counts && <div className={styles.bucketToggle} role="group" aria-label={sm.title}>
@@ -725,6 +738,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
           className={styles.jobSearch}
           aria-label={text.searchLabel}
           placeholder={text.searchPlaceholder}
+          maxLength={SEARCH_LENGTH}
           value={searchInput}
           onChange={event => setSearchInput(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') setQ(searchInput.trim()) }}
@@ -739,7 +753,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </button>
       </div>
       <div className={styles.jobFiltersRow} data-mobile-open={mobileFiltersOpen || undefined}>
-        {(cityOptions.length > 0 || city) && place !== 'remote' && (
+        {!pageCity && (cityOptions.length > 0 || city) && place !== 'remote' && (
           <select className={styles.jobSelect} aria-label={text.cityLabel} value={city} onChange={event => setCity(event.target.value)}>
             <option value="">{text.allCities}</option>
             {cityOptions.map(item => <option key={item.city} value={item.city}>{cityName(item.city, lang)} ({formatNumber(item.count, lang)})</option>)}
@@ -751,7 +765,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </select>
         <select className={styles.jobSelect} aria-label={text.sourceLabel} value={source} onChange={event => setSource(event.target.value)}>
           <option value="">{text.allSources}</option>
-          {SOURCES.map(key => <option key={key} value={key}>{country === 'RU' && key === 'hh' ? 'hh.ru' : SOURCE_NAMES[key]}</option>)}
+          {SOURCES.map(key => <option key={key} value={key}>{sourceName(key, country)}</option>)}
         </select>
         <label className={styles.jobCheck}>
           <input type="checkbox" checked={hasSalary} onChange={event => setHasSalary(event.target.checked)} />
@@ -812,6 +826,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
             className={styles.jobInput}
             aria-label={ef.excludeLabel}
             placeholder={ef.excludePlaceholder}
+            maxLength={EXCLUDE_LENGTH}
             value={excludeInput}
             onChange={event => setExcludeInput(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter') setExclude(parseExcludeWords(excludeInput).join(',')) }}
@@ -844,7 +859,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
         </label>}
       </div>}
 
-      {activeChips.length > 0 && <div className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
+      {activeChips.length > 0 && <div role="group" className={styles.activeChips} aria-label={text.filtersBtn(activeChips.length)}>
         {activeChips.map(chip => (
           <button key={chip.key} type="button" className={styles.filterChip} onClick={chip.remove}>
             <span>{chip.label}</span>
@@ -856,7 +871,7 @@ export default function MarketVacancyList({ profession, place, level, country = 
     </div>
 
     {!items.length && status === 'loading' && <SkeletonLines lines={4} label={t.shell.loading} />}
-    {!user && !!visibleItems.length && <p className={styles.signIn}><a href="/#login" onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
+    {!user && !!visibleItems.length && <p className={styles.signIn}><a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></p>}
     {!!visibleItems.length && <ul className={styles.jobs}>{shownItems.map(job => {
       const salary = salaryText(job, lang, vacText)
       const matchedSkills = Array.isArray(job.matched_skills) ? job.matched_skills : []
@@ -881,15 +896,15 @@ export default function MarketVacancyList({ profession, place, level, country = 
             {eligibilityTag && <span className={styles.jobTag}>{eligibilityTag}</span>}
           </div>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>
-            {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skillLabel).join(', ')}</p>}
+            {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skill => skillLabel(skill, lang)).join(', ')}</p>}
             {job.matchable && missingSkills.length === 0
               ? <span className={styles.jobExact}>{vacText.nothingToLearn}</span>
               : missingSkills.length > 0 && <div className={styles.jobMissingRow}>
                   <span className={styles.jobMissingLabel}>{vacText.learn}:</span>
-                  {missingSkills.slice(0, 6).map(skill => <span key={skill} className={styles.jobMissingBadge}>{skillLabel(skill)}</span>)}
+                  {missingSkills.slice(0, 6).map(skill => <span key={skill} className={styles.jobMissingBadge}>{skillLabel(skill, lang)}</span>)}
                   {missingSkills.length > 6 && <span className={styles.jobMissingMore}>+{missingSkills.length - 6}</span>}
                 </div>}
-          </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skillLabel).join(', ')}</p>)}
+          </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skill => skillLabel(skill, lang)).join(', ')}</p>)}
         </div>
         <div className={styles.jobSide}>
           {salary && <span className={styles.jobSalary}>{salary}</span>}

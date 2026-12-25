@@ -163,7 +163,9 @@ def isolated_sqlite_for_writes(database_mod: Any, simulated_rtt_ms: float = 0.0)
             if simulated_rtt_ms > 0:
                 time.sleep(simulated_rtt_ms / 1000.0)
 
-    database_mod.metadata.create_all(engine)
+    from infrastructure import tables
+
+    tables.metadata.create_all(engine)
     original_get_engine = database_mod.get_engine
     database_mod.get_engine = lambda: engine
     try:
@@ -200,8 +202,9 @@ def configure_local_env(env_file: Path | None) -> bool:
 _BENCH_FINDER: Any = None
 
 
-def seed_sqlite_skill_courses(database_mod: Any, profiles: dict[str, Any] | None, lang: str) -> None:
+def seed_sqlite_skill_courses(profiles: dict[str, Any] | None, lang: str) -> None:
     global _BENCH_FINDER
+    from infrastructure import content_store
     from infrastructure.ml.course_finder import CourseFinderService
 
     skills = sorted({skill for item in (profiles or {}).values() for skill in item.shares})
@@ -210,7 +213,7 @@ def seed_sqlite_skill_courses(database_mod: Any, profiles: dict[str, Any] | None
     if _BENCH_FINDER is None:
         _BENCH_FINDER = CourseFinderService()
     entries = [(skill, lang, _BENCH_FINDER.find_courses(skill, lang)) for skill in skills]
-    database_mod.upsert_skill_courses(entries)
+    content_store.upsert_skill_courses(entries)
 
 
 def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: float,
@@ -222,7 +225,7 @@ def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: floa
     from api import auth
     from application import market_profiles
     from core import security, settings as settings_mod
-    from infrastructure import database, guest_sessions
+    from infrastructure import account_store, database, guest_sessions
     import main as app_main
 
     original_load_recent = market_profiles._load_recent
@@ -245,7 +248,7 @@ def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: floa
         if precomputed_sqlite:
             stack.enter_context(isolated_sqlite_for_writes(database, simulated_rtt_ms=0.0))
             built = market_profiles.build_profiles(market_profiles._load_recent())
-            seed_sqlite_skill_courses(database, built, BENCH_PROFILE['lang'])
+            seed_sqlite_skill_courses(built, BENCH_PROFILE['lang'])
 
         app = app_main.create_app()
         try:
@@ -301,8 +304,8 @@ def run_local_benchmark(runs: int, env_file: Path | None, simulated_rtt_ms: floa
                             continue
                         with isolated_sqlite_for_writes(database, simulated_rtt_ms=rtt) as sql_counter:
                             app.state.runtime.skill_courses_retry_at = 0.0
-                            seed_sqlite_skill_courses(database, current_profiles, BENCH_PROFILE['lang'])
-                            database.ensure_user(test_user)
+                            seed_sqlite_skill_courses(current_profiles, BENCH_PROFILE['lang'])
+                            account_store.ensure_user(test_user)
                             security.buckets.clear()
                             sql_counter['statements'] = 0
                             sql_counter['active'] = True

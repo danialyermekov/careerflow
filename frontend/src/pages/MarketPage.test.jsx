@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import { skillLabel } from '../components/VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 import { Simulate } from 'react-dom/test-utils'
 import MarketPage from './MarketPage'
 import Hero from './Hero'
@@ -50,6 +50,9 @@ test('shows today, the daily line and per-skill shares with readable names', asy
   expect(api.getMarket).toHaveBeenCalledWith(null, 30, { place: '', level: '' })
 })
 
+const levelSelect = () => [...container.querySelectorAll('select')].find(node => node.querySelector('option[value="senior"]'))
+const choose = (select, value) => act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+
 test('filters by place and entry level, keeps them in the address and explains the level', async () => {
   window.history.replaceState({}, '', '/market?level=junior')
   api.getMarket.mockImplementation(async (profession, days, filters = {}) => filters.place === 'remote'
@@ -61,12 +64,13 @@ test('filters by place and entry level, keeps them in the address and explains t
   expect(container.textContent).toContain(text.juniorNote)
   expect(container.querySelector('dd').textContent).toBe('33')
   const button = label => [...container.querySelectorAll('button')].find(node => node.textContent === label)
-  expect(button(text.levels.junior).getAttribute('aria-pressed')).toBe('true')
+  expect(levelSelect().value).toBe('junior')
+  expect([...levelSelect().options].map(option => option.value)).toEqual(['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead'])
   await act(async () => button(text.places.remote).click())
   expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: 'remote', level: 'junior' })
   expect(window.location.search).toBe('?level=junior&place=remote')
   expect(container.textContent).toContain(text.emptyFiltered)
-  await act(async () => button(text.levels.all).click())
+  await choose(levelSelect(), '')
   await act(async () => button(text.places.all).click())
   expect(window.location.search).toBe('')
   expect(container.textContent).not.toContain(text.juniorNote)
@@ -117,7 +121,7 @@ test('each profession in the table links to its own page', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   await render(<MarketPage />, 'ru')
   const links = [...container.querySelectorAll('[aria-labelledby="market-professions"] tbody th a')]
-  expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
+  expect(links.map(link => link.getAttribute('href'))).toContain('/ru/professions/data-analyst')
 })
 
 test('choosing a profession loads its own history and the period can be changed', async () => {
@@ -155,7 +159,7 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.textContent).toContain(text.ctaNote)
   expect(container.textContent).toContain(text.sources)
   expect(container.querySelector('h1').textContent).toBe(translations[lang].hero.title)
-  expect(container.querySelector('a[href="/market"]')).toBeTruthy()
+  expect(container.querySelector(`a[href="${lang === 'en' ? '' : `/${lang}`}/market"]`)).toBeTruthy()
 })
 
 test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries and remote by day in %s', async lang => {
@@ -168,13 +172,13 @@ test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries a
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
   const text = translations[lang].shell
   const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
-  expect([...container.querySelectorAll('#market dl dd')].map(node => node.textContent)).toEqual([15877, 777, 11900, 3200].map(format))
+  expect([...container.querySelectorAll('#market dl:first-of-type dd')].map(node => node.textContent)).toEqual([15877, 777, 11900, 3200].map(format))
   const chart = container.querySelector('#market figure')
   expect(chart.querySelectorAll('path')).toHaveLength(3)
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(15877))
   expect(chart.textContent).toContain(text.chartNoteRussia)
   expect(chart.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(chart.textContent).not.toContain(text.chartNoteRules)
+  expect(chart.textContent).not.toContain(text.chartNoteRules('2026-12-19'))
   await act(async () => chart.querySelector('svg').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(2246))
   expect(chart.querySelector('ul').textContent).toContain(`${text.chartPlaces.kazakhstan} ${format(819)}`)
@@ -265,9 +269,7 @@ test('supports Junior + 1-3 years experience filter on /market and updates URL, 
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 500)]))
   await render(<MarketPage />, 'ru')
   const text = translations.ru.shell.marketPage
-  const btn = [...container.querySelectorAll('button')].find(node => node.textContent === text.levels['junior-1-3'])
-  expect(btn).not.toBeUndefined()
-  await act(async () => btn.click())
+  await choose(levelSelect(), 'junior-1-3')
   expect(window.location.search).toBe('?level=junior-1-3')
   expect(api.getMarket).toHaveBeenLastCalledWith(null, 30, { place: '', level: 'junior-1-3' })
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'junior-1-3' }))
@@ -536,6 +538,24 @@ test("the country switch shows Russia's market: its requests, wording, cities, e
 })
 
 
+test('another market starts without the city, the salary and the company chosen in this one', async () => {
+  window.history.replaceState({}, '', '/market?city=almaty&min_salary=500000&source=hh')
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketVacancies.mockResolvedValue({ total: 1, offset: 0, cities: [{ city: 'almaty', count: 1 }], items: [job('Analyst')] })
+  api.getMarketCompanies.mockResolvedValue({ country: 'KZ', items: [{ company: 'Kaspi', open: 12, with_salary: 3, top_skills: ['sql'] }] })
+  await render(<MarketPage />)
+  const text = translations.en.shell.marketPage
+  const press = async name => act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === name).click())
+  await press('Kaspi')
+  expect(api.getMarketVacancies.mock.calls.at(-1)[0]).toMatchObject({ q: 'Kaspi', city: 'almaty' })
+  await act(async () => container.querySelector('.filterResetBtn, [class*="filterResetBtn"]').click())
+  await press(text.countries.RU)
+  const last = api.getMarketVacancies.mock.calls.at(-1)[0]
+  expect(last).toMatchObject({ country: 'RU' })
+  expect([last.q, last.city, last.minSalary].filter(Boolean)).toEqual([])
+  window.history.replaceState({}, '', '/')
+})
+
 test('a link names the profession in any case', async () => {
   window.history.replaceState({}, '', '/market?profession=data%20analyst')
   api.getMarket.mockResolvedValue(market([day('2026-12-15', 100), day('2026-12-16', 103)]))
@@ -620,4 +640,16 @@ test('on a phone the vacancies come before the tables, eight rows first', async 
     expect(list.querySelectorAll('li')).toHaveLength(20)
     expect(api.getMarketVacancies.mock.calls).toHaveLength(calls)
   } finally { delete window.matchMedia }
+})
+
+test('the profession menu lists the languages apart and filters by one', async () => {
+  api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
+  api.getMarketProfessions.mockResolvedValue({ country: 'KZ', items: [], languages: [{ profession: 'Java Developer', open: 90 }] })
+  await render(<MarketPage />, 'ru')
+  const group = container.querySelector('select optgroup')
+  expect(group.label).toBe(translations.ru.shell.professionPage.languagesTitle)
+  expect([...group.children].map(option => option.textContent)).toEqual(['Java-разработчик'])
+  await act(async () => Simulate.change(container.querySelector('select'), { target: { value: 'Java Developer' } }))
+  expect(api.getMarket).toHaveBeenLastCalledWith('Java Developer', 30, { place: '', level: '' })
+  expect(window.location.search).toBe('?profession=Java+Developer')
 })

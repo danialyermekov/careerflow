@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppContext'
 export default function PublicPage({ page }) {
-  const { t } = useApp()
+  const { t, link } = useApp()
   const text = t.beta
   return <main id="main" className="betaPage readingPage">
     <header className="publicHeading"><h1>{text[page]}</h1></header>
@@ -10,13 +10,13 @@ export default function PublicPage({ page }) {
       {page === 'privacy' && <section className="legalSection"><h2>{text.privacyTelegramHeading}</h2><p>{text.privacyTelegram}</p></section>}
       {page === 'terms' && <p>{t.experience.contact} <a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>}
       {page === 'contact' && <>
-        <p><a href="https://github.com/danialyermekov/Career-Recommendation-System" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+        <p><a href="https://github.com/danialyermekov/careerflow" target="_blank" rel="noopener noreferrer">GitHub</a></p>
       </>}
       {page === 'contact' && <>
         <p><a href="mailto:contact@careerflow.live">contact@careerflow.live</a></p>
         <p><a href="https://www.linkedin.com/in/danial-yermekov/" target="_blank" rel="noopener noreferrer">LinkedIn · Danial Yermekov</a></p>
-        <p><a href="https://github.com/danialyermekov/Career-Recommendation-System/issues" target="_blank" rel="noopener noreferrer">{text.issues}</a></p>
-        <a href="/feedback">{t.product.feedback}</a>
+        <p><a href="https://github.com/danialyermekov/careerflow/issues" target="_blank" rel="noopener noreferrer">{text.issues}</a></p>
+        <a href={link('/feedback')}>{t.product.feedback}</a>
       </>}
     </article>
   </main>

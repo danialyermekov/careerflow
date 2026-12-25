@@ -1,6 +1,8 @@
 """Learning plans: content is complete in three languages, solutions run, the page gets no solutions."""
 import json
+import re
 import sqlite3
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -69,6 +71,13 @@ def test_every_solution_runs_and_matches_its_own_result(skill):
                 for actual, expected_case in zip(outputs, task['expected_cases']):
                     assert learning.python_matches(expected_case['expected'], actual), task['id']
                     assert not learning.python_matches(expected_case['expected'], '__wrong_sentinel__'), task['id']
+
+
+def test_the_plan_of_a_result_counts_as_many_tasks_as_there_are():
+    # The site takes the number without loading the plans (frontend/src/utils/practiceProgress.js).
+    source = (Path(__file__).parents[2] / 'frontend/src/utils/practiceProgress.js').read_text(encoding='utf-8')
+    written = dict(re.findall(r'(\w+): (\d+)', source.split('PRACTICE_TASKS = {')[1].split('}')[0]))
+    assert written == {skill: str(sum(len(topic['tasks']) for topic in raw(skill)['topics'])) for skill in PLANS}
 
 
 def test_matching_rules():

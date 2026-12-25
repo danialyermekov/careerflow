@@ -72,6 +72,50 @@ def test_fetch_reads_only_new_it_postings_in_full(monkeypatch):
     assert parsed is not None and {'python', 'django', 'postgresql'} <= set(parsed.skills)
 
 
+def reread(handler, stored, ids, **options):
+    deferred = Counter()
+    found = {vacancy['id']: hh.parse(vacancy)
+             for vacancy in hh.fetch(api_for(handler, []), stored, reread=ids, deferred=deferred, **options)}
+    return found, deferred
+
+
+def test_postings_stored_under_older_rules_are_read_in_full_once_more(monkeypatch):
+    monkeypatch.setattr(hh, 'ROLES', ('96',))
+    old = {'1': (('python',), (), ('KZ',)), '2': (('python',), (), ('KZ',))}
+
+    def handler(request):
+        if request.url.path == '/vacancies':
+            return httpx.Response(200, json={'found': 2, 'pages': 1, 'items': [item('1'), item('2')]})
+        return httpx.Response(200, json={**item(request.url.path.rsplit('/', 1)[1]), 'description': 'Python, REST, межсетевые экраны'})
+
+    # Beside the limit on new postings, which is spent here.
+    found, deferred = reread(handler, old, {'1'}, new_limit=0, partial=True)
+    assert set(found['1'].skills) == {'python', 'rest api', 'firewalls'} and not found['1'].skills_partial
+    assert found['2'].skills == ('python',) and not found['2'].skills_partial and not deferred
+
+
+def test_a_posting_that_cannot_be_read_again_keeps_its_skills_and_waits_for_a_later_run(monkeypatch):
+    monkeypatch.setattr(hh, 'ROLES', ('96',))
+    ids = [str(number) for number in range(1, 9)]
+    old = {number: (('python', 'sql'), ('kafka',), ('KZ',)) for number in ids}
+    opened = []
+
+    def handler(request):
+        if request.url.path == '/vacancies':
+            return httpx.Response(200, json={'found': 8, 'pages': 1, 'items': [item(number) for number in ids]})
+        opened.append(request.url.path)
+        return httpx.Response(403, json={})
+
+    found, deferred = reread(handler, old, set(ids), partial=True)
+    assert all((job.skills, job.nice_skills, job.skills_partial) == (('python', 'sql'), ('kafka',), True) for job in found.values())
+    assert deferred == {'KZ': 8} and len(opened) == hh.MAX_REFUSED
+    # Out of time: nothing is opened, nothing is lost.
+    opened.clear()
+    ticks = iter(range(0, 10 ** 9, hh.REREAD_SECONDS + 1))
+    found, deferred = reread(handler, old, set(ids), partial=True, clock=lambda: next(ticks))
+    assert len(found) == 8 and deferred == {'KZ': 8} and opened == []
+
+
 def test_parse_maps_place_salary_level_and_link():
     remote = hh.parse({**item('7', 'Аналитик данных'), 'work_format': [{'id': 'REMOTE'}], 'experience': {'id': 'moreThan6'},
                        'salary_range': {'from': 600000, 'to': 900000, 'currency': 'KZT', 'gross': False, 'mode': {'id': 'MONTH'}},

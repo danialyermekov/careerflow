@@ -93,7 +93,7 @@ export function Login() {
 }
 
 export default function Account() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user, signOut } = useAuth()
   const [items, setItems] = useState([])
   const [status, setStatus] = useState('loading')
@@ -101,6 +101,8 @@ export default function Account() {
   const [busy, setBusy] = useState(false)
   const [deletingId, setDeletingId] = useState('')
   const [telegram, setTelegram] = useState(null)
+  const [telegramFailed, setTelegramFailed] = useState(false)
+  const [historyVersion, setHistoryVersion] = useState(0) // the week's vacancies are counted from the latest result
   const [telegramConnecting, setTelegramConnecting] = useState(false)
   const [telegramUrl, setTelegramUrl] = useState('')
   const [error, setError] = useState('')
@@ -110,11 +112,18 @@ export default function Account() {
       setStatus('loading')
       getRecommendationHistory().then(data => { if (active) { setItems(data.items); setStatus('ready') } }).catch(() => { if (active) setStatus('error') })
       Promise.resolve(typeof getTelegramLink === 'function' ? getTelegramLink() : null)
-        .then(data => { if (active && data) setTelegram(data) })
-        .catch(() => {})
+        .then(data => { if (active && data) { setTelegram(data); setTelegramFailed(false) } })
+        .catch(() => { if (active) setTelegramFailed(true) })
     }
     return () => { active = false }
   }, [user, revision])
+  // The chat is linked in Telegram: the page asks again when the person comes back from it.
+  useEffect(() => {
+    if (!telegramUrl || telegram?.linked) return undefined
+    const onFocus = () => getTelegramLink().then(setTelegram).catch(() => {})
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [telegramUrl, telegram?.linked])
   if (!user) return <Login />
   const remove = async () => {
     if (!window.confirm(t.beta.deleteConfirm)) return
@@ -124,7 +133,11 @@ export default function Account() {
   }
   const clear = async () => {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
-    try { await clearRecommendationHistory(); setItems([]); clearLastResult(); notifyHistoryCleared() } catch { setError(t.beta.loadError) }
+    setError('')
+    try {
+      await clearRecommendationHistory()
+      setItems([]); clearLastResult(); notifyHistoryCleared(); setHistoryVersion(n => n + 1)
+    } catch { setError(t.beta.clearHistoryError) }
   }
   const removeItem = async item => {
     if (!window.confirm(t.beta.deleteHistoryItemConfirm)) return
@@ -137,6 +150,7 @@ export default function Account() {
         if (!next.length) notifyHistoryCleared()
         return next
       })
+      setHistoryVersion(n => n + 1)
     } catch { setError(t.beta.deleteHistoryError) }
     finally { setDeletingId('') }
   }
@@ -159,12 +173,12 @@ export default function Account() {
           <h1>{t.beta.account}</h1>
           <p>{displayName}{user.email && displayName !== user.email ? ` · ${user.email}` : ''}</p>
         </div>
-        <a href="/#profile" className="v3PrimaryBtn">{t.results.newAnalysis}</a>
+        <a href={link('/#profile')} className="v3PrimaryBtn">{t.results.newAnalysis}</a>
       </header>
 
-      <WeeklySummary resultHref={items[0]?.results?.session_id ? `/#results/${items[0].results.session_id}` : null} />
+      <WeeklySummary key={historyVersion} resultHref={items[0]?.results?.session_id ? link(`/#results/${items[0].results.session_id}`) : null} />
 
-      <SavedSearches telegramLinked={Boolean(telegram?.linked)} />
+      <SavedSearches telegramLinked={Boolean(telegram?.linked)} telegramAvailable={Boolean(telegram?.available)} />
 
       <section className="betaCard" aria-label={t.beta.account}>
         <dl className="accountDetails">
@@ -172,19 +186,24 @@ export default function Account() {
             <dt>{t.beta.signInMethod}</dt>
             <dd>{provider}</dd>
           </div>
-          <div>
+          {(telegramFailed || telegram?.linked || telegram?.available) && <div>
             <dt>{t.beta.telegramStatus}</dt>
             <dd>
-              <span>{telegram?.linked ? t.beta.telegramLinked : t.beta.telegramNotLinked}</span>
-              {telegram?.linked
-                ? <a href="/#applications">{t.beta.telegramManage}</a>
-                : telegram?.available
-                  ? <button type="button" className="accountInlineBtn" disabled={telegramConnecting} onClick={connectTelegram}>
-                      {telegramConnecting ? t.beta.loading : t.beta.telegramConnect}
-                    </button>
-                  : <a href="/#applications">{t.beta.telegramConnect}</a>}
+              {telegramFailed
+                ? <>
+                    <span>{t.beta.telegramUnknown}</span>
+                    <button type="button" className="accountInlineBtn" onClick={() => setRevision(n => n + 1)}>{t.product.retry}</button>
+                  </>
+                : <>
+                    <span>{telegram.linked ? t.beta.telegramLinked : t.beta.telegramNotLinked}</span>
+                    {telegram.linked
+                      ? <a href={link('/#applications')}>{t.beta.telegramManage}</a>
+                      : <button type="button" className="accountInlineBtn" disabled={telegramConnecting} onClick={connectTelegram}>
+                          {telegramConnecting ? t.beta.loading : t.beta.telegramConnect}
+                        </button>}
+                  </>}
             </dd>
-          </div>
+          </div>}
         </dl>
         {telegramUrl && !telegram?.linked && (
           <p className="accountTelegramLink">
@@ -212,15 +231,16 @@ export default function Account() {
               return (
                 <li key={item.id} className="accountHistoryRow">
                   <div className="accountHistoryMain">
-                    <a className="accountHistoryLink" href={`/#results/${item.results.session_id}`}>
+                    <a className="accountHistoryLink" href={link(`/#results/${item.results.session_id}`)}>
                       {t.professions[profession] || profession}
                     </a>
                     {hasValidDate && <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>}
                   </div>
                   <span className="accountHistoryMeta">
                     {skillsCount != null && <span>{t.shell.skillsCount(skillsCount)}</span>}
+                    {item.results?._formData?.country === 'RU' && <span>{t.shell.marketPage.countries.RU}</span>}
                     {typeof score === 'number' && <strong>{formatMatchScore(score, lang)}</strong>}
-                    <span>{doneCount} {t.beta.savedProgress}</span>
+                    <span>{t.beta.savedProgress(doneCount)}</span>
                     <button
                       type="button"
                       className="accountHistoryDelete"

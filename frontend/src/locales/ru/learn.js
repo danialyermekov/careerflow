@@ -1,4 +1,6 @@
 // Texts of the practice page (/learn). Plan content (topics, materials, tasks) comes from the API.
+import { plural } from '../plural'
+
 export default {
   nav: 'Практика',
   eyebrow: 'Практика',
@@ -26,7 +28,7 @@ export default {
   solved: 'Решено',
   verdict: {
     columns: (got, want) => `Пока нет: столбцов в результате — ${got}, а нужно ${want}.`,
-    rows: (got, want) => `Пока нет: запрос вернул ${got} строк, а нужно ${want}.`,
+    rows: (got, want) => `Пока нет: запрос вернул ${got} ${plural('ru', got, ['строку', 'строки', 'строк'])}, а нужно ${want}.`,
     order: 'Строки верные, но порядок не тот, что просит задача: проверьте ORDER BY.',
     values: 'Пока нет: число строк совпадает, но значения другие.',
   },

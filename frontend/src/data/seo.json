@@ -136,13 +136,47 @@
       "description": "Open Software Engineer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
       "image": "https://careerflow.live/og/software-engineer.png"
     },
+    "/professions/java-developer": {
+      "title": "Java Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Java developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/java-developer.png"
+    },
+    "/professions/python-developer": {
+      "title": "Python Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Python developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/python-developer.png"
+    },
+    "/professions/go-developer": {
+      "title": "Go Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Go developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/go-developer.png"
+    },
+    "/professions/csharp-developer": {
+      "title": "C# Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open C# developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/csharp-developer.png"
+    },
+    "/professions/php-developer": {
+      "title": "PHP Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open PHP developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/php-developer.png"
+    },
+    "/professions/cpp-developer": {
+      "title": "C++ Developer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open C++ developer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/cpp-developer.png"
+    },
     "/learn": {
       "title": "SQL Practice with Free Lessons | CareerFlow",
       "description": "Learn SQL topic by topic with free lessons and practice tasks checked right in your browser on a small online shop database."
     },
+    "/tools": {
+      "title": "IT Job Market Data in Claude, ChatGPT and Your Terminal | CareerFlow",
+      "description": "Ask Claude, ChatGPT or Cursor about open IT vacancies, salaries and skills in Kazakhstan and Russia, or read them in a terminal. Free, with no key and no account."
+    },
     "/learn/python": {
       "title": "Python Practice with Free Lessons | CareerFlow",
-      "description": "Learn Python from core types and collections to files, classes and pandas with free lessons and 20 coding tasks checked right in your browser."
+      "description": "Learn Python from core types and collections to files, classes and pandas with free lessons and 24 coding tasks checked right in your browser."
     },
     "/privacy": {
       "title": "Privacy Policy | CareerFlow",
@@ -159,6 +193,21 @@
     "/disclaimer": {
       "title": "Career Guidance Disclaimer | CareerFlow",
       "description": "Understand CareerFlow's limitations: exploratory rankings, historical market estimates, external course information and optional AI advice."
+    },
+    "/skills": {
+      "title": "IT Skills in Demand in Kazakhstan: Vacancies by Skill | CareerFlow",
+      "description": "How many open IT vacancies available from Kazakhstan ask for each skill, from SQL and Python to Kubernetes and Figma. Counted every day.",
+      "image": "https://careerflow.live/og/skills.png"
+    },
+    "/cities": {
+      "title": "IT Jobs by City in Kazakhstan and Russia: Where Hiring Happens | CareerFlow",
+      "description": "How many IT vacancies are open in Almaty, Astana and other cities of Kazakhstan and Russia, with roles, skills and stated salaries. Counted every day.",
+      "image": "https://careerflow.live/og/cities.png"
+    },
+    "/salaries": {
+      "title": "IT Salaries in Kazakhstan by Profession, Level and City | CareerFlow",
+      "description": "What open IT vacancies in Kazakhstan pay: the median and the range of every profession for junior, middle, senior and lead, by skill and by city. Counted every day.",
+      "image": "https://careerflow.live/og/salaries.png"
     }
   }
 }

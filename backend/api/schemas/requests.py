@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+import json
+
+from pydantic import AfterValidator, BeforeValidator, BaseModel, Field, ConfigDict, field_validator, model_validator
 from typing import Optional, Literal, Annotated, Any
 from datetime import datetime
 from uuid import UUID
@@ -24,6 +26,10 @@ def parse_exclude_terms(raw: str | None) -> list[str]:
     return terms
 
 
+# A market's code in any case.
+Market = Annotated[Literal['KZ', 'RU'], BeforeValidator(lambda value: value.upper() if isinstance(value, str) else value)]
+
+
 class MarketVacancyFilters(BaseModel):
     profession: Optional[str] = Field(default=None, min_length=1, max_length=100)
     place: Optional[Literal['country', 'remote']] = None
@@ -38,14 +44,10 @@ class MarketVacancyFilters(BaseModel):
     has_salary: bool = False
     min_salary: Optional[int] = Field(default=None, ge=1, le=100_000_000)
     source: Optional[Literal['hh', 'freehire', 'himalayas', 'remoteok']] = None
+    skill: Optional[str] = Field(default=None, max_length=60)
     sort: Optional[Literal['newest', 'salary', 'fit']] = None
     # The market: Kazakhstan's (default) or Russia's. Saved searches keep it among their filters.
-    country: Literal['KZ', 'RU'] = 'KZ'
-
-    @field_validator('country', mode='before')
-    @classmethod
-    def upper_country(cls, value):
-        return value.upper() if isinstance(value, str) else value
+    country: Market = 'KZ'
 
     @model_validator(mode='after')
     def eligibility_of_the_market(self):
@@ -60,11 +62,26 @@ class MarketVacancyFilters(BaseModel):
             parse_exclude_terms(value)
         return value
 
+def _small(filters: dict[str, Any]) -> dict[str, Any]:
+    # Kept in memory for guests and as a cache key: a megabyte of nested lists takes 27 MB there. NaN cannot be stored.
+    try:
+        size = len(json.dumps(filters, allow_nan=False))
+    except RecursionError:
+        size = None
+    if size is None or size > 4000:
+        raise ValueError('Too many filters.')
+    return filters
+
+
+Filters = Annotated[dict[str, Any], AfterValidator(_small)]
+
+
 class StudentProfile(BaseModel):
     # Skills drive skill matching, the roadmap and the course search. Fields that older clients still
     # send (GPA, study field, self-ratings) are ignored.
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
+    country: Market = 'KZ'  # the market the professions, the plan and the vacancies are taken from
 
 class UsageEventRequest(BaseModel):
     name: str = Field(min_length=1, max_length=40)
@@ -74,7 +91,7 @@ class UsageEventRequest(BaseModel):
 class VacancyMatchRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=200)
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class MarketVacancyMatchRequest(MarketVacancyFilters):
@@ -84,6 +101,7 @@ class MarketVacancyMatchRequest(MarketVacancyFilters):
     # Skills of `skills` being tried out: with missing_max, only the postings that do not fit without them.
     unlocked_by: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     new_since: Optional[datetime] = None
+    only_new: bool = False  # only the postings first seen after new_since
     offset: int = Field(default=0, ge=0, le=10000)
     limit: int = Field(default=20, ge=1, le=50)
 
@@ -172,25 +190,25 @@ class ProgressImpactRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     done_skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class LearningPathRequest(BaseModel):
     profession: str = Field(min_length=1, max_length=100)
     skills: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default_factory=list, max_length=200)
     lang: Literal['en', 'ru', 'kk'] = 'en'
-    country: Literal['KZ'] = 'KZ'
+    country: Market = 'KZ'
 
 
 class CourseFilterPreferencesRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    filters: dict[str, Any] = Field(default_factory=dict)
+    filters: Filters = Field(default_factory=dict)
 
 
 class CourseFilterRequest(BaseModel):
-    skills_gaps: list[str]
-    lang: str = 'en'
-    filters: dict[str, Any]
+    skills_gaps: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=100)  # one plan's; each is a catalog search
+    lang: Literal['en', 'ru', 'kk'] = 'en'
+    filters: Filters
 
 class FeedbackRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -253,3 +271,5 @@ class JobApplicationUpdate(BaseModel):
     status: Optional[ApplicationStatus] = None
     reason: Optional[RejectionReason] = None
     note: Optional[str] = Field(default=None, max_length=2000)
+    # The note this change was written over: another one saved since then answers 409 instead of being lost.
+    note_was: Optional[str] = Field(default=None, max_length=2000)

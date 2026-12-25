@@ -69,6 +69,8 @@
 .acItem:hover, .acItemActive { background: var(--bg-tertiary); }
 .acItem:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: -2px; }
 .targetRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-size: var(--text-caption); color: var(--text-2); }
+.countryRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--space-3); }
+.countryRow .hint { flex-basis: 100%; margin: 0; }
 .targetSelect { min-height: var(--control-sm); padding: 0 8px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; }
 .skillQuick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-3); }
 .skillQuickBtn { min-height: var(--control-sm); padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-2); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); cursor: pointer; transition: border-color var(--transition), background var(--transition), color var(--transition); }
@@ -81,6 +83,7 @@
 .resumeParsedHeader { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--text-2); font-size: var(--text-caption); }
 .resumeParsedHeader button { min-height: var(--control-sm); padding: 0 10px; background: var(--bg-tertiary); color: var(--text-2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-caption); cursor: pointer; }
 .resumeParsedHeader button:hover { color: var(--text); border-color: var(--border-hover); }
+.sendError { margin: 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: var(--radius-md); background: var(--color-error-highlight); color: var(--color-error); font-size: var(--text-ui); line-height: var(--leading-ui); }
 .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; }
 .resetButton { border-color: transparent; background: transparent; color: var(--text-3); padding-inline: 8px; }
 .resetButton:hover:not(:disabled) { color: var(--text); background: transparent; }

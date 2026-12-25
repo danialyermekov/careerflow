@@ -18,7 +18,7 @@
 .note { max-width: var(--measure); margin-top: 6px; font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-3); }
 
 /* What the result says, then the chart: numbers side by side, no cells. */
-.stats { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 48px; }
+.stats { display: flex; flex-wrap: wrap; align-items: flex-end; align-items: last baseline; gap: 20px 48px; }
 .stat { display: flex; flex-direction: column-reverse; gap: 6px; min-width: 0; }
 .chartCell { flex: 1 1 100%; min-width: 0; padding-top: 16px; }
 .stat strong {

@@ -1,7 +1,11 @@
 // Public pages also exist in Russian and Kazakh at /ru/... and /kk/... (English stays without a prefix), so people
-// searching in those languages find a page written in theirs. seo.json holds the English titles; this file builds the
+// searching in those languages find a page written in theirs. seo.js holds the English titles; this file builds the
 // Russian and Kazakh ones from the app's own translations, for the prerendered HTML and for the running app alike.
-import seo from './seo.json'
+import seo from './seo'
+import { professionFromPage } from './professionPages'
+import { skillFromPage } from './skillPages'
+import { cityFromPage, inCity } from './cityPages'
+import { skillLabel } from './skillLabels'
 
 export const PAGE_LANGS = ['ru', 'kk']
 export const ALL_LANGS = ['en', ...PAGE_LANGS]
@@ -14,7 +18,14 @@ export function splitLangPath(pathname) {
 }
 
 // The address of a public route in a language: localizedPath('/market', 'ru') -> '/ru/market'.
-export const localizedPath = (route, lang) => lang === 'en' || !lang ? route : route === '/' ? `/${lang}` : `/${lang}${route}`
+export const localizedPath = (route, lang) => lang === 'en' || !lang ? route : /^\/($|#)/.test(route) ? `/${lang}${route.slice(1)}` : `/${lang}${route}`
+
+// A link inside the site. Private views live in the hash of the home page ('/#login'): from the home page itself they
+// open without loading it again, whatever language its address has, since a load would drop what is kept in memory only.
+export function pageLink(route, lang) {
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname // none while the pages are built
+  return /^\/(\?[^#]*)?#/.test(route) && pathname && splitLangPath(pathname).route === '/' ? pathname + route.slice(1) : localizedPath(route, lang)
+}
 
 const BRAND = ' | CareerFlow'
 
@@ -30,6 +41,16 @@ const TEXT = {
       'Все IT-профессии на одной странице: сколько вакансий открыто в Казахстане и удалённо, какие навыки требуют и какие зарплаты указывают.'],
     profession: name => [`${name}: вакансии в Казахстане, навыки и зарплаты`,
       `Сколько открыто вакансий «${name}» в Казахстане и удалённо, какие навыки в них требуют и какие зарплаты указывают. Обновляется каждый день.`],
+    skills: ['IT-навыки, которые требуют в Казахстане: вакансии по каждому',
+      'Сколько открытых IT-вакансий в Казахстане и удалённо требуют каждый навык, от SQL и Python до Kubernetes и Figma. Считаем каждый день.'],
+    skill: name => [`Вакансии с ${name} в Казахстане: профессии и зарплаты`,
+      `Сколько открытых вакансий в Казахстане и удалённо требуют ${name}, в каких профессиях, вместе с какими навыками и какие зарплаты указывают. Обновляется каждый день.`],
+    salaries: ['Зарплаты в IT в Казахстане: по профессиям, уровням и городам',
+      'Сколько платят в открытых IT-вакансиях Казахстана: медиана и разброс по каждой профессии для junior, middle, senior и lead, по навыкам и городам. Считаем каждый день.'],
+    cities: ['IT-вакансии по городам Казахстана и России: где нанимают',
+      'Сколько IT-вакансий открыто в Алматы, Астане и других городах Казахстана и России, какие нужны профессии и навыки и какие зарплаты указывают. Считаем каждый день.'],
+    city: inside => [`IT-вакансии ${inside}: профессии, навыки и зарплаты`,
+      `Сколько IT-вакансий открыто ${inside}, кто нужен, какие навыки требуют, в офисе или удалённо и сколько платят. Обновляется каждый день.`],
     about: ['О CareerFlow: как считается рынок IT-вакансий',
       'Как CareerFlow сравнивает ваши навыки с ежедневными IT-вакансиями, откуда берутся вакансии и как считаются цифры рынка.'],
   },
@@ -44,6 +65,16 @@ const TEXT = {
       'Барлық IT мамандықтары бір бетте: Қазақстанда және қашықтан қанша бос орын ашық, қандай дағдылар талап етіледі және қандай жалақы көрсетіледі.'],
     profession: name => [`${name}: Қазақстандағы бос орындар, дағдылар мен жалақылар`,
       `Қазақстанда және қашықтан «${name}» бойынша қанша бос орын ашық, қандай дағдылар талап етіледі және қандай жалақы көрсетіледі. Күн сайын жаңартылады.`],
+    skills: ['Қазақстанда талап етілетін IT дағдылары: әрқайсысы бойынша бос орындар',
+      'SQL мен Python-нан Kubernetes пен Figma-ға дейін: Қазақстанда және қашықтан қанша ашық IT бос орны әр дағдыны талап етеді. Күн сайын саналады.'],
+    skill: name => [`${name} талап етілетін Қазақстандағы бос орындар: мамандықтар мен жалақы`,
+      `Қазақстанда және қашықтан қанша ашық бос орын ${name} талап етеді, қай мамандықтарда, қандай дағдылармен бірге және қандай жалақы көрсетіледі. Күн сайын жаңартылады.`],
+    salaries: ['Қазақстандағы IT жалақылары: мамандықтар, деңгейлер мен қалалар бойынша',
+      'Қазақстанның ашық IT бос орындарында қанша төленеді: junior, middle, senior және lead үшін әр мамандықтың медианасы мен аралығы, дағдылар мен қалалар бойынша. Күн сайын саналады.'],
+    cities: ['Қазақстан мен Ресей қалаларындағы IT бос орындары: қай жерде жұмысқа алады',
+      'Алматыда, Астанада және Қазақстан мен Ресейдің басқа қалаларында қанша IT бос орны ашық, қандай мамандықтар мен дағдылар керек және қандай жалақы көрсетіледі. Күн сайын саналады.'],
+    city: inside => [`${inside} IT бос орындары: мамандықтар, дағдылар мен жалақылар`,
+      `${inside} ашық IT бос орындары: қаншасы ашық, кімдер керек, қандай дағдылар талап етіледі, кеңседе ме, қашықтан ба және қанша төленеді. Күн сайын жаңартылады.`],
     about: ['CareerFlow туралы: IT бос орындар нарығы қалай есептеледі',
       'CareerFlow дағдыларыңызды күнделікті IT бос орындарымен қалай салыстырады, бос орындар қайдан алынады және нарық сандары қалай есептеледі.'],
   },
@@ -52,7 +83,7 @@ const TEXT = {
 // The link preview of a route in a language: '/og/juniors.png' is English, '/og/ru-juniors.png' its Russian version.
 const localizedImage = (image, lang) => image && lang !== 'en' ? image.replace('/og/', `/og/${lang}-`) : image
 
-// { title, description, image } of a public route (from seo.json) in `lang`; `t` is that language's translations.
+// { title, description, image } of a public route (from seo.js) in `lang`; `t` is that language's translations.
 export function pageMetadata(route, lang, t) {
   const english = seo.pages[route]
   if (!english) return null
@@ -63,11 +94,15 @@ export function pageMetadata(route, lang, t) {
   if (route === '/') pair = text.home
   else if (text[page] && typeof text[page] !== 'function') pair = text[page]
   else if (page.startsWith('professions/')) {
-    const name = Object.keys(t.professions || {}).find(key => `professions/${key.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}` === page)
-    pair = text.profession((name && t.professions[name]) || name || page)
+    const name = professionFromPage(page)
+    pair = text.profession(t.professions?.[name] || name || page)
+  } else if (page.startsWith('skills/')) {
+    pair = text.skill(skillLabel(skillFromPage(page), lang))
+  } else if (page.startsWith('cities/')) {
+    pair = text.city(inCity(cityFromPage(page), lang))
   } else {
-    const titles = { learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
-    const descriptions = { learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }
+    const titles = { tools: t.shell.toolsPage.title, learn: t.learn.title, 'learn/python': t.learn.python.title, feedback: t.product.feedback, changelog: t.product.changelog, roadmap: t.product.roadmap }
+    const descriptions = { tools: t.shell.toolsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle }
     const title = titles[page] || t.product[page] || t.beta[page] || page
     // Legal and contact pages have no intro of their own; their title keeps the description unique.
     pair = [title, descriptions[page] || `${title}. ${t.product.whatText}`]

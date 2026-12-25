@@ -982,6 +982,58 @@
             "ru": "Используйте генератор словаря по users.items(), оставляя только непустые строки email (isinstance и strip()).",
             "kk": "users.items() бойынша сөздік генераторын қолданып, тек бос емес email жолдарын (isinstance және strip()) қалдырыңыз."
           }
+        },
+        {
+          "id": "comp-transpose",
+          "prompt": {
+            "en": "Write transpose(rows) that turns a table given as a list of rows into a list of its columns: [[1, 2], [3, 4], [5, 6]] becomes [[1, 3, 5], [2, 4, 6]]. For an empty table return [].",
+            "ru": "Напишите функцию transpose(rows), которая превращает таблицу, заданную списком строк, в список её столбцов: из [[1, 2], [3, 4], [5, 6]] получается [[1, 3, 5], [2, 4, 6]]. Для пустой таблицы верните [].",
+            "kk": "Жолдар тізімі түрінде берілген кестені оның бағандарының тізіміне айналдыратын transpose(rows) функциясын жазыңыз: [[1, 2], [3, 4], [5, 6]] кестесінен [[1, 3, 5], [2, 4, 6]] шығады. Бос кесте үшін [] қайтарыңыз."
+          },
+          "function": "transpose",
+          "starter": "def transpose(rows):\n    pass\n",
+          "solution": "def transpose(rows):\n    if not rows:\n        return []\n    return [[row[i] for row in rows] for i in range(len(rows[0]))]\n",
+          "cases": [
+            {
+              "args": [
+                [
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    3,
+                    4
+                  ],
+                  [
+                    5,
+                    6
+                  ]
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            },
+            {
+              "args": [
+                [
+                  [
+                    "Almaty",
+                    4,
+                    true
+                  ]
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "A comprehension inside a comprehension: the outer one goes over column numbers, the inner one takes row[i] from every row. list(zip(*rows)) is close, but gives tuples.",
+            "ru": "Генератор внутри генератора: внешний идёт по номерам столбцов, внутренний берёт row[i] из каждой строки. list(zip(*rows)) почти то же, но даёт кортежи.",
+            "kk": "Генератор ішіндегі генератор: сыртқысы баған нөмірлерімен жүреді, ішкісі әр жолдан row[i] алады. list(zip(*rows)) соған ұқсас, бірақ кортеждер береді."
+          }
         }
       ]
     },
@@ -1065,6 +1117,49 @@
             "en": "Wrap int(str(item).strip()) in try/except (ValueError, TypeError) and append only values >= 0.",
             "ru": "Оберните int(str(item).strip()) в try/except (ValueError, TypeError) и добавляйте только значения >= 0.",
             "kk": "int(str(item).strip()) өрнегін try/except (ValueError, TypeError) ішіне алып, тек >= 0 мәндерін қосыңыз."
+          }
+        },
+        {
+          "id": "exceptions-parse-settings",
+          "prompt": {
+            "en": "Write parse_settings(lines) that reads lines like 'timeout = 30' into {'settings': {name: number}, 'errors': [...]}. Names are trimmed, values are integers. A line without '=' or with a value that is not an integer goes into errors as its number, counting from 1; the rest is still read.",
+            "ru": "Напишите функцию parse_settings(lines), которая читает строки вида 'timeout = 30' в {'settings': {имя: число}, 'errors': [...]}. Имена без крайних пробелов, значения целые. Если в строке нет '=' или значение не целое число, в errors попадает её номер, считая с 1, а остальные строки всё равно читаются.",
+            "kk": "'timeout = 30' түріндегі жолдарды {'settings': {атауы: сан}, 'errors': [...]} құрылымына оқитын parse_settings(lines) функциясын жазыңыз. Атаулардың шетінде бос орын болмайды, мәндер бүтін сан. Жолда '=' болмаса немесе мәні бүтін сан болмаса, errors тізіміне оның 1-ден басталатын нөмірі түседі, ал қалған жолдар бәрібір оқылады."
+          },
+          "function": "parse_settings",
+          "starter": "def parse_settings(lines):\n    settings, errors = {}, []\n    return {'settings': settings, 'errors': errors}\n",
+          "solution": "def parse_settings(lines):\n    settings, errors = {}, []\n    for number, line in enumerate(lines, 1):\n        try:\n            name, value = line.split('=', 1)\n            settings[name.strip()] = int(value)\n        except ValueError:\n            errors.append(number)\n    return {'settings': settings, 'errors': errors}\n",
+          "cases": [
+            {
+              "args": [
+                [
+                  "timeout = 30",
+                  "retries=3",
+                  "debug",
+                  "limit = ten",
+                  " port = 8080 "
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            },
+            {
+              "args": [
+                [
+                  "a = 1",
+                  "a = 2",
+                  "= ="
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "name, value = line.split('=', 1) raises ValueError when there is no '=', and int(value) raises it for text: one except ValueError covers both. enumerate(lines, 1) gives the numbers.",
+            "ru": "name, value = line.split('=', 1) вызывает ValueError, когда нет '=', а int(value) вызывает его для текста: хватит одного except ValueError. Номера даёт enumerate(lines, 1).",
+            "kk": "'=' болмаса name, value = line.split('=', 1) ValueError береді, мәтін үшін int(value) да соны береді: бір except ValueError жеткілікті. Нөмірлерді enumerate(lines, 1) береді."
           }
         }
       ]
@@ -1258,6 +1353,49 @@
             "ru": "Считайте каждый навык один раз на вакансию через Counter и set(skills), затем отсортируйте по (-count, skill) и возьмите [:limit].",
             "kk": "Әр бос орындағы дағдыны Counter және set(skills) арқылы бір рет санап, (-count, skill) бойынша сұрыптап [:limit] алыңыз."
           }
+        },
+        {
+          "id": "collections-group-anagrams",
+          "prompt": {
+            "en": "Write group_anagrams(words) that puts words made of the same letters into one group: ['listen', 'note', 'silent', 'tone'] becomes [['listen', 'silent'], ['note', 'tone']]. Groups go in the order of their first word, words keep their order.",
+            "ru": "Напишите функцию group_anagrams(words), которая собирает слова из одинаковых букв в группы: из ['listen', 'note', 'silent', 'tone'] получается [['listen', 'silent'], ['note', 'tone']]. Группы идут в порядке первого слова, слова внутри сохраняют порядок.",
+            "kk": "Бірдей әріптерден құралған сөздерді бір топқа жинайтын group_anagrams(words) функциясын жазыңыз: ['listen', 'note', 'silent', 'tone'] тізімінен [['listen', 'silent'], ['note', 'tone']] шығады. Топтар бірінші сөзінің ретімен тұрады, топ ішінде сөздердің реті сақталады."
+          },
+          "function": "group_anagrams",
+          "starter": "from collections import defaultdict\n\ndef group_anagrams(words):\n    pass\n",
+          "solution": "from collections import defaultdict\n\ndef group_anagrams(words):\n    groups = defaultdict(list)\n    for word in words:\n        groups[''.join(sorted(word))].append(word)\n    return list(groups.values())\n",
+          "cases": [
+            {
+              "args": [
+                [
+                  "listen",
+                  "note",
+                  "silent",
+                  "tone",
+                  "data"
+                ]
+              ]
+            },
+            {
+              "args": [
+                []
+              ]
+            },
+            {
+              "args": [
+                [
+                  "aab",
+                  "abb",
+                  "aba"
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "Anagrams have the same sorted letters: use ''.join(sorted(word)) as the key of a defaultdict(list). A dict keeps the order in which keys appeared.",
+            "ru": "У анаграмм одинаковы отсортированные буквы: возьмите ''.join(sorted(word)) ключом в defaultdict(list). Словарь помнит порядок появления ключей.",
+            "kk": "Анаграммалардың сұрыпталған әріптері бірдей: defaultdict(list) кілті ретінде ''.join(sorted(word)) алыңыз. Сөздік кілттердің пайда болу ретін сақтайды."
+          }
         }
       ]
     },
@@ -1381,6 +1519,162 @@
             "en": "Store self.balance in __init__, add in deposit, and check amount <= self.balance in spend before subtracting.",
             "ru": "Храните self.balance в __init__, прибавляйте в deposit, а в spend проверяйте amount <= self.balance перед списанием.",
             "kk": "__init__ ішінде self.balance сақтап, deposit-те қосыңыз, ал spend-те алудан бұрын amount <= self.balance екенін тексеріңіз."
+          }
+        },
+        {
+          "id": "classes-lru-cache",
+          "prompt": {
+            "en": "Write a class LRUCache with __init__(self, size), get(self, key) that returns the value or None, and put(self, key, value). When a new key does not fit into size, the key that was not used for the longest time is thrown out. Both get and put count as use.",
+            "ru": "Напишите класс LRUCache с конструктором __init__(self, size), методом get(self, key), который возвращает значение или None, и методом put(self, key, value). Когда новый ключ не помещается в size, выбрасывается тот, которым дольше всего не пользовались. Использованием считаются и get, и put.",
+            "kk": "__init__(self, size) конструкторы, мәнді немесе None қайтаратын get(self, key) әдісі және put(self, key, value) әдісі бар LRUCache класын жазыңыз. Жаңа кілт size ішіне сыймаса, ең ұзақ уақыт қолданылмаған кілт шығарылады. get те, put та қолдану болып саналады."
+          },
+          "function": "LRUCache",
+          "starter": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, size):\n        self.size = size\n        self.items = OrderedDict()\n\n    def get(self, key):\n        pass\n\n    def put(self, key, value):\n        pass\n",
+          "solution": "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, size):\n        self.size = size\n        self.items = OrderedDict()\n\n    def get(self, key):\n        if key not in self.items:\n            return None\n        self.items.move_to_end(key)\n        return self.items[key]\n\n    def put(self, key, value):\n        self.items[key] = value\n        self.items.move_to_end(key)\n        if len(self.items) > self.size:\n            self.items.popitem(last=False)\n",
+          "cases": [
+            {
+              "args": [
+                2
+              ],
+              "methods": [
+                [
+                  "put",
+                  [
+                    "a",
+                    1
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "b",
+                    2
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "a"
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "c",
+                    3
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "b"
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "a"
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "c"
+                  ]
+                ]
+              ]
+            },
+            {
+              "args": [
+                2
+              ],
+              "methods": [
+                [
+                  "put",
+                  [
+                    "a",
+                    1
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "b",
+                    2
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "a",
+                    10
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "c",
+                    3
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "a"
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "b"
+                  ]
+                ]
+              ]
+            },
+            {
+              "args": [
+                1
+              ],
+              "methods": [
+                [
+                  "get",
+                  [
+                    "x"
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "x",
+                    0
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "x"
+                  ]
+                ],
+                [
+                  "put",
+                  [
+                    "y",
+                    5
+                  ]
+                ],
+                [
+                  "get",
+                  [
+                    "x"
+                  ]
+                ]
+              ]
+            }
+          ],
+          "hint": {
+            "en": "OrderedDict has move_to_end(key) to mark a key as just used and popitem(last=False) to throw out the oldest one. Often asked at interviews.",
+            "ru": "У OrderedDict есть move_to_end(key), чтобы отметить ключ как только что использованный, и popitem(last=False), чтобы выбросить самый старый. Частая задача на собеседованиях.",
+            "kk": "OrderedDict-те кілтті жаңа ғана қолданылған деп белгілейтін move_to_end(key) және ең ескісін шығаратын popitem(last=False) бар. Сұхбаттарда жиі беріледі."
           }
         }
       ]

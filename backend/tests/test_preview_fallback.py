@@ -70,8 +70,8 @@ class Runtime:
 
 
 def test_assistant_courses_never_load_the_catalog(monkeypatch):
-    from infrastructure import database
-    monkeypatch.setattr(database, 'get_skill_courses', lambda skills, lang: {'sql': [{'title': 'SQL'}]})
+    from infrastructure import content_store
+    monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: {'sql': [{'title': 'SQL'}]})
     runtime = Runtime()
     assert StoredCourses(runtime).find_courses('sql', 'ru') == [{'title': 'SQL'}]
     assert StoredCourses(runtime).find_courses('power bi', 'ru') == []
@@ -84,9 +84,9 @@ def test_assistant_courses_never_load_the_catalog(monkeypatch):
 
 
 def test_assistant_courses_fall_back_to_another_language(monkeypatch):
-    from infrastructure import database
+    from infrastructure import content_store
     stored = {'en': {'powerbi': []}, 'ru': {'powerbi': [{'title': 'Power BI по-русски'}]}}
-    monkeypatch.setattr(database, 'get_skill_courses', lambda skills, lang: stored.get(lang, {}))
+    monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: stored.get(lang, {}))
     assert StoredCourses(Runtime()).find_courses('powerbi', 'en') == [{'title': 'Power BI по-русски'}]
     stored['ru'] = {'powerbi': []}
     assert StoredCourses(Runtime()).find_courses('powerbi', 'en') == []

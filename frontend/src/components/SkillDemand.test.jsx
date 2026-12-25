@@ -24,8 +24,9 @@ test.each(['en', 'ru', 'kk'])('lists required skills with shares, owned and miss
   await render(<SkillDemand matches={matches([
     { skill: 'sql', share: .82, known: true, vacancies: 33, unlocks: 0 },
     { skill: 'airflow', share: .54, known: false, vacancies: 22, unlocks: 9 },
-  ])} />, lang)
+  ])} country="RU" />, lang)
   const rows = [...container.querySelectorAll('tbody tr')]
+  expect(rows[0].querySelector('a').getAttribute('href')).toBe(`${lang === 'en' ? '' : `/${lang}`}/skills/sql?country=ru`)
   expect(rows.map(row => row.querySelector('th').firstChild.textContent)).toEqual(['SQL', 'Airflow'])
   expect(rows.map(row => row.dataset.known)).toEqual(['true', 'false'])
   expect(rows[0].textContent).toContain('82%')
@@ -80,7 +81,7 @@ test('the chart explains a missing history', async () => {
 test('counts agree with each language', () => {
   expect([1, 2, 5, 11, 21, 22, 25].map(n => plural('ru', n, ['вакансия', 'вакансии', 'вакансий'])))
     .toEqual(['вакансия', 'вакансии', 'вакансий', 'вакансий', 'вакансия', 'вакансии', 'вакансий'])
-  expect(translations.ru.shell.nextUnlock('Tableau', 9)).toBe('Выучите Tableau: это единственный недостающий навык ещё в 9 вакансиях.')
+  expect(translations.ru.shell.nextUnlock('Tableau', 9)).toBe('Выучите навык «Tableau»: это единственный недостающий навык ещё в 9 вакансиях.')
   expect(translations.ru.shell.nextUnlock('Tableau', 1)).toContain('в 1 вакансии')
   expect(translations.en.shell.vacanciesCount(1)).toBe('1 vacancy')
   for (const lang of ['ru', 'kk']) {
@@ -94,12 +95,27 @@ test.each(['en', 'ru', 'kk'])('the chart marks days when a source joined or the 
     { day: '2026-12-17', open: 3440, new: 0, reconstructed: false },
     { day: '2026-12-18', open: 2992, new: 0, reconstructed: false },
     { day: '2026-12-19', open: 2200, new: 0, reconstructed: false },
+    { day: '2026-12-25', open: 2300, new: 0, reconstructed: false },
   ]
-  const notes = [{ day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null },
+  const notes = [{ day: '2026-12-25', kind: 'rules', source: null }, { day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null },
     { day: '2026-12-17', kind: 'source', source: 'freehire' }]
   await render(<MarketChart series={series} title="Open" countedSince="2026-12-17" notes={notes} />, lang)
-  expect(container.querySelectorAll('svg line[class*="noteLine"]')).toHaveLength(2)
+  expect(container.querySelectorAll('svg line[class*="noteLine"]')).toHaveLength(3)
   expect(container.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(container.textContent).toContain(text.chartNoteRules)
+  const rules = ['2026-12-19', '2026-12-25', '2027-01-01'].map(text.chartNoteRules)
+  expect(new Set(rules).size).toBe(3)
+  expect(container.textContent).toContain(rules[0])
+  expect(container.textContent).toContain(rules[1])
   expect(container.textContent).not.toContain(text.chartNoteSource('freehire.me'))
+})
+
+test('a skill whose job another one does is not called missing', async () => {
+  const text = translations.en.shell
+  await render(<SkillDemand matches={matches([
+    { skill: 'php', share: 0.1, known: true, unlocks: 0 }, { skill: 'java', share: 0.3, known: false, unlocks: 0 }, { skill: 'git', share: 0.3, known: false, unlocks: 0 },
+  ])} instead={{ java: 'php' }} />)
+  const rows = [...container.querySelectorAll('tbody tr')].map(row => row.textContent)
+  expect(rows[1]).toContain(text.instead('PHP'))
+  expect(rows[1]).not.toContain(text.missing)
+  expect(rows[2]).toContain(text.missing)
 })

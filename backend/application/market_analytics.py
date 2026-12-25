@@ -13,7 +13,7 @@ from threading import Lock
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from application.data_version import DataVersion
-from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, comparable_day, enough_history
+from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, chart_notes, comparable_day, enough_history
 from application.profession_pages import MIN_SAMPLE
 from domain.postings import market_day
 from ingestion.analytics import (
@@ -106,7 +106,7 @@ def build_salary_history(
     ]
     meta = _history_meta(series_meta_input, days=days, sources_since=sources_since)
     base_day = meta.pop('_base_day', None)
-    meta.pop('_last_day', None)
+    last_day = meta.pop('_last_day', None)
 
     transparency: list[dict] = []
     for day in ordered_days:
@@ -134,6 +134,8 @@ def build_salary_history(
         if wanted_cur and cur != wanted_cur:
             continue
         cur_days = sorted(day_map)
+        if cur_days[-1] != last_day:  # no posting names this currency any more: its last figure is not today's
+            continue
         cur_series = []
         for day in cur_days:
             r = day_map[day]
@@ -189,6 +191,9 @@ def build_salary_history(
     }
 
 
+COUNTED_ONCE = 'source'  # a dimension that names every job once
+
+
 def build_breakdown_history(
     rows: list[dict],
     *,
@@ -197,8 +202,10 @@ def build_breakdown_history(
     profession: str | None,
     days: int,
     sources_since: dict[str, date] | None = None,
+    counted_once: list[dict] | None = None,
 ) -> dict:
-    """Build `/market/breakdown/history` payload from `market_breakdown_daily` rows."""
+    """Build `/market/breakdown/history` payload from `market_breakdown_daily` rows. `counted_once`: the rows of a dimension that
+    names every job once, for the totals and shares of cities, where a job open in several is in each."""
     day_totals: dict[date, int] = defaultdict(int)
     day_reconstructed: dict[date, bool] = {}
     by_value: dict[str, dict[date, tuple[int, int]]] = defaultdict(dict)
@@ -211,6 +218,11 @@ def build_breakdown_history(
         day_totals[day] += open_v
         day_reconstructed[day] = day_reconstructed.get(day, False) or bool(row.get('reconstructed'))
         by_value[val][day] = (open_v, new_v)
+
+    jobs: dict[date, int] = defaultdict(int)
+    for row in counted_once or ():
+        jobs[row['day']] += int(row['open_vacancies'])
+    day_totals.update({day: count for day, count in jobs.items() if day in day_totals})
 
     ordered_days = sorted(day_totals)
     series_meta_input = [{'day': day, 'reconstructed': day_reconstructed[day]} for day in ordered_days]
@@ -258,6 +270,7 @@ def build_breakdown_history(
         'profession': profession,
         'days': days,
         **meta,
+        'notes': [{**note, 'day': note['day'].isoformat()} for note in chart_notes(ordered_days, sources_since or {})],  # MCP sends this as JSON
         'dates': [d.isoformat() for d in ordered_days],
         'totals': [day_totals[d] for d in ordered_days],
         'reconstructed': [day_reconstructed[d] for d in ordered_days],
@@ -468,9 +481,9 @@ class MarketAnalytics:
             if entry is None or entry[0] <= now:
                 return None
             cached_version = self._versions.get(key)
-        if cached_version is not None and self._version() != cached_version:
-            return None
-        return entry[1]
+        current = self._version() if cached_version is not None else None
+        # None: the database did not answer, and the copy is better than an error.
+        return entry[1] if current is None or current == cached_version else None
 
     def _store(self, key: tuple, value: dict, version: object) -> None:
         now = self._clock()
@@ -566,15 +579,16 @@ class MarketAnalytics:
         today = self._today()
         since = today - timedelta(days=days - 1)
         rows = self._safe_load(lambda: self._load_breakdown_daily(dimension, prof_key, since))
+        counted_once = self._safe_load(lambda: self._load_breakdown_daily(COUNTED_ONCE, prof_key, since)) if dimension == 'city' else []
         if not rows and self._load_postings is not None:
             postings = self._load_postings()
             rebuilt: list[dict] = []
             for day in self._fallback_days(postings, since, today):
                 open_rows = open_on(postings, day)
-                for r in compute_breakdown_daily(open_rows, day, self._country, reconstructed=(day != today)):
-                    if r['dimension'] == dimension and r['profession'] == prof_key:
-                        rebuilt.append(r)
-            rows = rebuilt
+                rebuilt += [r for r in compute_breakdown_daily(open_rows, day, self._country, reconstructed=(day != today))
+                            if r['profession'] == prof_key]
+            rows = [r for r in rebuilt if r['dimension'] == dimension]
+            counted_once = [r for r in rebuilt if r['dimension'] == COUNTED_ONCE] if dimension == 'city' else []
         result = build_breakdown_history(
             rows,
             country=self._country,
@@ -582,6 +596,7 @@ class MarketAnalytics:
             profession=profession,
             days=days,
             sources_since=self._sources(),
+            counted_once=counted_once,
         )
         self._store(key, result, version)
         return result

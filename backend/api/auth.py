@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from application import cli_auth
 from core.config import SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
-from infrastructure import database
+from infrastructure import account_store
 
 TOKEN_CACHE_TTL = 60.0
 TOKEN_CACHE_MAX_SIZE = 1024
@@ -102,7 +102,8 @@ def verify_access_token(token: str) -> dict:
             raise HTTPException(503, "Authentication is temporarily unavailable.")
         data = response.json()
         user_id = str(UUID(data["id"]))
-        name = data.get("user_metadata", {}).get("full_name") or data.get("user_metadata", {}).get("name") or "CareerFlow user"
+        metadata = data.get("user_metadata") or {}
+        name = metadata.get("full_name") or metadata.get("name") or "CareerFlow user"
         user = {"id": user_id, "display_name": str(name)[:200]}
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(503, "Authentication is temporarily unavailable.") from None
@@ -134,8 +135,8 @@ def optional_user(request: Request):
         deleting = verified["deletion_pending"]
     else:
         user = verify_access_token(token)
-        deleting = database.ensure_user(user)
-    if deleting and request.url.path != "/account":
+        deleting = account_store.ensure_user(user)
+    if deleting and request.scope["path"] != "/account":
         raise HTTPException(403, "Account deletion is pending. Retry deletion from your account page.")
     return user
 

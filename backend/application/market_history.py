@@ -1,6 +1,6 @@
 """The market page: daily history of open vacancies, per profession and per required skill.
 
-The history comes from `vacancy_daily` (written by the collector each morning). Days before the table
+The history comes from `vacancy_days` (written by the collector each morning). Days before the table
 existed are reconstructed from stored vacancies and flagged, because they undercount vacancies already
 purged. A profession's or skill's change compares the last day with the first comparable day of the window
 (`compared_from`): the first counted day, or the day a new source was first collected if that is later, since
@@ -9,8 +9,9 @@ snapshot splits today's open vacancies by place (in the country or remote) and b
 vacancies table itself. Results are cached in the process: the data changes once a day.
 
 Filtered views (only postings located in the country or only remote ones, only postings open to juniors) are
-counted from the stored postings themselves with the same daily rule as `vacancy_daily`. Postings are kept 90
-days after they were last seen, so a window of up to 30 days is counted exactly.
+counted from the stored postings themselves with the same daily rule as `vacancy_days`. hh's postings are deleted as
+soon as they close, so only the last day is exact; for the earlier ones the collector keeps the daily totals of each
+filter (SEGMENTS, in `market_breakdown_daily`), and days without them are flagged as reconstructed.
 """
 import logging
 import time
@@ -19,10 +20,11 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock, Thread
 
+from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
 )
-from ingestion.classify import RULES_SINCE
+from ingestion.classify import RULES_CHANGES
 from ingestion.history import TOTAL
 
 log = logging.getLogger(__name__)
@@ -40,20 +42,34 @@ MAX_COUNTS = 4
 
 PLACES = ('country', 'remote')
 LEVELS = VACANCY_LEVELS
+# The filtered views whose daily numbers the collector keeps (ingestion.analytics); a place and a level together are not kept.
+SEGMENTS: tuple[tuple[str | None, str | None], ...] = (*((place, None) for place in PLACES), *((None, level) for level in LEVELS))
 
 
-def segment(rows: list[dict], country: str, profession: str | None, place: str | None, level: str | None) -> list[dict]:
-    """Postings of one profession (or all), place and level; None keeps every posting for that filter."""
+def segment_name(place: str | None, level: str | None) -> str:
+    return f'place:{place}' if place else f'level:{level}'
+
+
+def in_segment(row: dict, country: str, place: str | None, level: str | None) -> bool:
+    return ((place is None or (row['location_country'] == country) == (place == 'country'))
+            and (level is None or matches_level(row, level)))
+
+
+def segment(rows: list[dict], country: str, profession: str | tuple[str, ...] | None, place: str | None, level: str | None) -> list[dict]:
+    """Postings of one profession or language (or all), place and level; None keeps every posting for that filter."""
     return [row for row in rows
-            if (profession is None or row['profession'] == profession)
-            and (place is None or (row['location_country'] == country) == (place == 'country'))
-            and (level is None or matches_level(row, level))]
+            if (profession is None or is_counted_as(row, profession)) and in_segment(row, country, place, level)]
 
 
-def counted_tables(rows: list[dict], country: str, since: date, today: date) -> tuple[list[dict], list[dict], dict]:
-    """The (totals, skills, snapshot) that `list_market` reads from `vacancy_daily`, counted from postings."""
+def counted_tables(rows: list[dict], country: str, since: date, today: date,
+                   keep: Callable[[dict], bool] = lambda row: True) -> tuple[list[dict], list[dict], dict]:
+    """The (totals, skills, snapshot) that `list_market` reads from `vacancy_days`, counted from postings.
+
+    `keep` picks what the filter lets through, after the copies of a posting are merged: which copy stands for them
+    must not depend on the filter, or the chart shows more than the list under it. Only the last day is whole: hh postings are deleted as soon as they close, so an earlier day misses those that have
+    closed since, and growth measured from it would be made up. Such days are marked `reconstructed`."""
     if not rows:
-        return [], [], _snapshot(rows, country, today)
+        return [], [], _snapshot(rows, country, today, keep)
 
     parsed_days: list[tuple[date, date, date, dict]] = []
     max_seen: date | None = None
@@ -67,7 +83,7 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
 
     last_day = min(max_seen, today) if max_seen is not None else today
     if since > last_day:
-        return [], [], _snapshot(rows, country, last_day)
+        return [], [], _snapshot(rows, country, last_day, keep)
 
     num_days = (last_day - since).days + 1
     days = [since + timedelta(days=offset) for offset in range(num_days)]
@@ -109,7 +125,7 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
 
     # Group rows by dedup key; unique keys (~97% of postings) apply in O(1) via difference arrays.
     # Duplicate keys resolve the most-recently-published copy per day identically to distinct_postings.
-    groups: dict[tuple[str, str, str], list[tuple[int, int, int, object, str, tuple[str, ...]]]] = {}
+    groups: dict[tuple[str, str, str], list[tuple[int, int, int, object, str, tuple[str, ...], dict]]] = {}
     for first_day, seen_day, posted_day, row in parsed_days:
         start_day = first_day if first_day > since else since
         end_day = seen_day if seen_day < last_day else last_day
@@ -125,15 +141,17 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
         unique_skills = tuple(dict.fromkeys(row['skills'] or ()))
         key = posting_key(row)
         if not key[1]:
-            add_span(profession, unique_skills, start_i, end_i, first_i)
+            if keep(row):
+                add_span(profession, unique_skills, start_i, end_i, first_i)
         else:
             pub = row.get('published_at') or row['first_seen_at']
-            groups.setdefault(key, []).append((start_i, end_i, first_i, pub, profession, unique_skills))
+            groups.setdefault(key, []).append((start_i, end_i, first_i, pub, profession, unique_skills, row))
 
     for items in groups.values():
         if len(items) == 1:
-            start_i, end_i, first_i, _, profession, unique_skills = items[0]
-            add_span(profession, unique_skills, start_i, end_i, first_i)
+            start_i, end_i, first_i, _, profession, unique_skills, row = items[0]
+            if keep(row):
+                add_span(profession, unique_skills, start_i, end_i, first_i)
             continue
         g_start = min(item[0] for item in items)
         g_end = max(item[1] for item in items)
@@ -143,7 +161,7 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
                 if item[0] <= day_i <= item[1]:
                     if best is None or item[3] > best[3]:  # type: ignore[operator]
                         best = item
-            if best is not None:
+            if best is not None and keep(best[6]):
                 add_span(best[4], best[5], day_i, day_i, best[2])
 
     totals: list[dict] = []
@@ -158,7 +176,7 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
                     'profession': profession,
                     'open_vacancies': running,
                     'new_vacancies': p_new[day_i] if p_new is not None else 0,
-                    'reconstructed': False,
+                    'reconstructed': day < last_day,
                 })
 
     skill_rows: list[dict] = []
@@ -169,16 +187,28 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date) -> 
             if running:
                 skill_rows.append({'day': day, 'skill': skill, 'open_vacancies': running})
 
-    return totals, skill_rows, _snapshot(rows, country, last_day)
+    return totals, skill_rows, _snapshot(rows, country, last_day, keep)
 
 
-def _snapshot(rows: list[dict], country: str, day: date) -> dict:
+def _as_one(totals: list[dict], language: str) -> list[dict]:
+    """A language's daily totals under its own name: its postings belong to several professions."""
+    days: dict[date, dict] = {}
+    for row in totals:
+        day = days.setdefault(row['day'], {**row, 'profession': language, 'open_vacancies': 0, 'new_vacancies': 0})
+        day['open_vacancies'] += row['open_vacancies']
+        day['new_vacancies'] += row['new_vacancies']
+    return list(days.values())
+
+
+def _snapshot(rows: list[dict], country: str, day: date, keep: Callable[[dict], bool] = lambda row: True) -> dict:
     snapshot: dict = {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}
     if not rows:
         return snapshot
     latest = max(row['last_seen_at'] for row in rows if market_day(row['last_seen_at']) <= day)
     current = [row for row in rows if market_day(row['last_seen_at']) == day and is_fresh(row, latest)]
     for row in distinct_postings(current):
+        if not keep(row):
+            continue
         snapshot['open'] += 1
         snapshot['country' if row['location_country'] == country else 'remote'] += 1
         snapshot['sources'][row['source']] = snapshot['sources'].get(row['source'], 0) + 1
@@ -186,10 +216,11 @@ def _snapshot(rows: list[dict], country: str, day: date) -> dict:
 
 
 def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
-          sources_since: dict[str, date] | None = None) -> dict:
+          sources_since: dict[str, date] | None = None, whole_skills: bool = True) -> dict:
     """`totals`: rows (day, profession, open_vacancies, new_vacancies, reconstructed) with skill ''.
     `skills`: rows (day, skill, open_vacancies) summed over the professions asked for.
-    `sources_since`: the day each source was first collected."""
+    `sources_since`: the day each source was first collected.
+    `whole_skills`: whether `skills` count every posting of the earlier days; if not, their change is not measured."""
     by_day: dict[date, dict] = {}
     professions: dict[str, dict[date, int]] = defaultdict(dict)
     for row in totals:
@@ -200,19 +231,21 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
         professions[row['profession']][row['day']] = row['open_vacancies']
     series = [by_day[day] for day in sorted(by_day)]
     if not series:
-        return {'days': days, 'updated': None, 'counted_since': None, 'compared_from': None, 'series': [],
+        return {'days': days, 'updated': None, 'counted_since': None, 'compared_from': None, 'skills_compared_from': None, 'series': [],
                 'professions': [], 'skills': [], 'snapshot': snapshot, 'notes': []}
     last = series[-1]['day']
     counted = [point['day'] for point in series if not point['reconstructed']]
     base = comparable_day(series, sources_since or {})
+    skills_base = base if whole_skills else last
     return {
         'days': days,
         'updated': last,
         'counted_since': counted[0] if counted else None,
         'compared_from': base,
+        'skills_compared_from': skills_base,
         'series': series,
         'professions': _professions(professions, [point['day'] for point in series], base),
-        'skills': _skills(skills, base, last, by_day[base]['open'], by_day[last]['open']),
+        'skills': _skills(skills, skills_base, last, by_day[skills_base]['open'], by_day[last]['open']),
         'snapshot': snapshot,
         'notes': chart_notes([point['day'] for point in series], sources_since or {}),
     }
@@ -220,24 +253,23 @@ def build(totals: list[dict], skills: list[dict], snapshot: dict, days: int,
 
 def chart_notes(days: list[date], sources_since: dict[str, date]) -> list[dict]:
     """Days inside the series where counts jump for a reason other than the market: a source was first collected
-    (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_SINCE). Charts mark them."""
+    (kind 'source', with its name) or the counting rules changed (kind 'rules', RULES_CHANGES). Charts mark them."""
     if not days:
         return []
     notes = [{'day': joined, 'kind': 'source', 'source': source}
              for source, joined in sources_since.items() if days[0] < joined <= days[-1]]
-    if days[0] < RULES_SINCE <= days[-1]:
-        notes.append({'day': RULES_SINCE, 'kind': 'rules', 'source': None})
+    notes += [{'day': changed, 'kind': 'rules', 'source': None} for changed in RULES_CHANGES if days[0] < changed <= days[-1]]
     return sorted(notes, key=lambda note: (note['day'], note['kind'], note['source'] or ''))
 
 
 def comparable_day(series: list[dict], sources_since: dict[str, date]) -> date:
     """The first day changes are measured from: the first counted (not reconstructed) day, moved to the day a
-    source was first collected, or the classification rules changed (RULES_SINCE), when that falls later in the
+    source was first collected, or the classification rules changed (RULES_CHANGES), when that falls later in the
     window. The last day when nothing is comparable."""
     days = [point['day'] for point in series]
     counted = [point['day'] for point in series if not point['reconstructed']]
     base = counted[0] if counted else days[-1]
-    for joined in [*sources_since.values(), RULES_SINCE]:
+    for joined in [*sources_since.values(), *RULES_CHANGES]:
         if days[0] < joined <= days[-1]:
             base = max(base, joined)
     return min((day for day in days if day >= base), default=days[-1])
@@ -293,11 +325,14 @@ class MarketHistory:
                  load_postings: Callable[[date], list[dict]] | None = None, country: str = 'KZ',
                  load_sources: Callable[[], dict[str, date]] | None = None,
                  load_places: Callable[[date, date], list[dict]] | None = None,
+                 load_segment: Callable[[str | None, str, date], list[dict]] | None = None,
                  version: Callable[[], object | None] | None = None) -> None:
-        """`load_places(since, today)` gives the open postings of all markets by day and place. With `version`
+        """`load_places(since, today)` gives the open postings of all markets by day and place;
+        `load_segment(profession, segment_name, since)` the daily totals the collector kept for a filtered view. With `version`
         (application.data_version) an expired result is kept while the data is the same, and served while one thread
         rebuilds it when it changed."""
         self._load_places = load_places
+        self._load_segment = load_segment
         self._data_version = version
         self._versions: dict[tuple, object] = {}
         self._refreshing: set[tuple] = set()
@@ -388,17 +423,32 @@ class MarketHistory:
         key = (today, self._version(), profession, days, place, level)
         if key in self._counts:
             return self._counts[key][1]
-        rows = segment(self._load_postings(since), self._country, profession, place, level)
-        tables = counted_tables(rows, self._country, since, today)
+        rows = segment(self._load_postings(since), self._country, profession, None, None)
+        totals, skills, snapshot = counted_tables(rows, self._country, since, today,
+                                                  lambda row: in_segment(row, self._country, place, level))
+        tables = (_as_one(totals, profession) if profession in LANGUAGES else totals), skills, snapshot
         while len(self._counts) >= MAX_COUNTS:
             del self._counts[next(iter(self._counts))]
         self._counts[key] = (self._clock() + COUNTS_SECONDS, tables)
         return tables
 
+    def _with_kept_days(self, totals: list[dict], profession: str | None, days: int, place: str | None,
+                        level: str | None) -> list[dict]:
+        """`totals` of a filtered view with the days the collector counted in place of the reconstructed ones."""
+        if self._load_segment is None or (place, level) not in SEGMENTS or not totals:
+            return totals
+        last = max(row['day'] for row in totals)
+        kept = [row for row in self._load_segment(profession, segment_name(place, level), self._today() - timedelta(days=days - 1))
+                if not row['reconstructed'] and row['day'] < last]
+        kept_days = {row['day'] for row in kept}
+        return kept + [row for row in totals if row['day'] not in kept_days]
+
     def _build(self, key: tuple, profession: str | None, days: int, place: str | None, level: str | None) -> dict:
         version = self._version()  # before the data, so a change in between is noticed
         totals, skills, snapshot = self._tables(profession, days, place, level)
-        result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None)
+        totals = self._with_kept_days(totals, profession, days, place, level)
+        result = build(totals, skills, snapshot, days, self._load_sources() if self._load_sources else None,
+                       whole_skills=not (place or level))
         if self._load_places and not (profession or place or level):
             today = self._today()
             result['everywhere'] = self._load_places(today - timedelta(days=days - 1), today)
@@ -414,7 +464,7 @@ class MarketHistory:
         place: str | None = None,
         level: str | None = None,
     ) -> dict:
-        """Daily open counts and shares per skill from `vacancy_daily` (or postings when filtered by place/level)."""
+        """Daily open counts and shares per skill from `vacancy_days` (or postings when filtered by place/level)."""
         key = ('skills_history', profession, days, place, level, skills_filter, limit)
         if (cached := self._cached(key, lambda: self._build_skills(
                 key, profession, days, skills_filter, limit, place, level))) is not None:
@@ -449,7 +499,7 @@ def build_skills_history(
     limit: int = 10,
     sources_since: dict[str, date] | None = None,
 ) -> dict:
-    """Daily series per skill (counts and share of open postings) from `vacancy_daily`."""
+    """Daily series per skill (counts and share of open postings) from `vacancy_days`."""
     by_day: dict[date, dict] = {}
     for row in totals:
         entry = by_day.setdefault(row['day'], {'day': row['day'], 'open': 0, 'reconstructed': False})

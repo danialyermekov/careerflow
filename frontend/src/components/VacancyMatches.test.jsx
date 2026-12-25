@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import VacancyMatches, { skillLabel } from './VacancyMatches'
+import VacancyMatches from './VacancyMatches'
+import { skillLabel } from '../data/skillLabels'
 
 vi.mock('../utils/api')
 
@@ -128,6 +129,18 @@ test('names freehire and tells remote jobs from office jobs in Kazakhstan', asyn
   expect(container.textContent).toContain('freehire.me')
 })
 
+test('names the city of an office job, and every city of a job open in several', async () => {
+  const office = { source: 'hh', is_remote: false, location_country: 'KZ', location_city: 'almaty', work_format: 'office' }
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 3, days: 30, almost: [],
+    ready: [job('one', office), job('two', { ...office, other_cities: ['astana'], work_format: 'hybrid' }),
+      job('abroad', { is_remote: true, worldwide: true, location_country: 'DE', location_city: 'berlin' })],
+    market: { sample: 3, reliable: false, coverage: null, skills: [] } })
+  await render('ru')
+  const text = translations.ru.vacancies
+  expect([...container.querySelectorAll('.place')].map(place => place.textContent))
+    .toEqual(['Алматы · Офис', 'Алматы, Астана · Гибрид', text.worldwide])
+})
+
 test.each(['en', 'ru', 'kk'])('paginates all matching jobs by 10 with real tab counts, keyboard-accessible controls and focus transfer in %s', async lang => {
   HTMLElement.prototype.scrollIntoView = vi.fn()
   const ready = Array.from({ length: 47 }, (_, index) => job(`ready-${index + 1}`))
@@ -197,4 +210,18 @@ test.each(['en', 'ru', 'kk'])('renders column headers, nothing-to-learn label, v
   const companyEl = container.querySelector(`span[title="${longCompany}"]`)
   expect(companyEl).not.toBeNull()
   expect(companyEl.textContent).toBe(longCompany)
+})
+
+test.each(['en', 'ru', 'kk'])('the Russian market has its own wording and places in %s', async lang => {
+  const text = translations[lang].vacancies
+  api.getVacancyMatches.mockResolvedValue({ profession: 'Data Engineer', total: 2, days: 30, almost: [],
+    ready: [job('office', { source: 'hh', url: 'https://hh.ru/vacancy/1', is_remote: false, location_country: 'RU', eligibility: 'ru' }),
+      job('listed', { is_remote: true, eligibility: 'ru_listed' })] })
+  await act(async () => root.render(<AppProvider initialLanguage={lang}>
+    <VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['SQL']} country="RU" /></AppProvider>))
+  expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['SQL'], 'RU')
+  for (const part of [text.russia.summary(2, 'Data Engineer', 30), text.russia.onsiteKz, text.russia.kzListed, text.russia.sourceNote, 'hh.ru']) {
+    expect(container.textContent).toContain(part)
+  }
+  expect(container.textContent).not.toMatch(/Kazakhstan|Казахстан|Қазақстан|hh\.kz/)
 })

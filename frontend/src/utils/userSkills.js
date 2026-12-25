@@ -1,6 +1,7 @@
 import { getRecommendationHistory, getRecommendationState } from './api'
 import { readGuestProfile } from './guestResults'
 import { readLastResult } from './lastResult'
+import { isDemoSession } from './demoProfile'
 
 const MARKET_SKILLS_KEY = 'careerflow-market-skills'
 const PROFILE_SKILLS_KEY = 'careerflow-profile-skills'
@@ -63,7 +64,8 @@ export async function loadProfileSkills(user) {
   const cached = readProfileSkillsCache()
   if (cached.length) return cached
 
-  const lastId = readLastResult()
+  const lastResult = readLastResult()
+  const lastId = lastResult && !isDemoSession(lastResult) ? lastResult : null
   if (lastId) {
     const guest = readGuestProfile(lastId)
     const guestSkills = normalizeList(guest?.profile?.skills)

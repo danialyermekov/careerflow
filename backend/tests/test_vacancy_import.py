@@ -171,3 +171,11 @@ def test_slow_pages_end_and_never_take_every_thread(monkeypatch):
     with web_page.AT_ONCE, pytest.raises(web_page.PageError, match='Too many'):
         web_page.fetch('https://x.kz/', page_client(b'x'), resolve)
     assert web_page.fetch('https://x.kz/', page_client(b'x'), resolve)[1] == 'x'  # each read gives its place back
+
+
+def test_a_page_of_unclosed_tags_is_read_at_once():
+    import time
+    started = time.perf_counter()
+    for piece in ('<meta ', '<script type=', '<title', '<li ', '<p'):
+        vacancy_import.from_page(piece * 100_000)
+    assert time.perf_counter() - started < 5

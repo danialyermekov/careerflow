@@ -63,8 +63,9 @@ class Market:
             size = self.size(name)
             shares = sorted(((skill, seen / size) for skill, seen in counts.items() if seen / size >= MARKET_MIN_SHARE),
                             key=lambda item: (-item[1], item[0]))[:PROFILE_TOP]
-            related = frozenset(skill for skill, seen in counts.items() if seen / size >= RELATED_MIN_SHARE)
-            profile = ProfessionProfile(name, size, {skill: round(share, 3) for skill, share in shares}, related)
+            top = {skill: round(share, 3) for skill, share in shares}
+            related = {skill: round(seen / size, 3) for skill, seen in counts.items() if skill not in top and seen / size >= RELATED_MIN_SHARE}
+            profile = ProfessionProfile(name, size, top, related)
             if held:
                 return profile
             self._cache[name] = profile

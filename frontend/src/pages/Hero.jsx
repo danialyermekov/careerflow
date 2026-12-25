@@ -4,7 +4,7 @@ import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { useMarket, useVacancyMatches } from '../utils/useMarketData'
-import { ButtonSpinner } from '../components/Skeleton'
+import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { professionPath } from '../data/professionPages'
 import styles from './Hero.module.css'
 
@@ -17,7 +17,7 @@ const tracks = ['Software Engineer', 'Backend Developer', 'Frontend Developer', 
 const PREVIEW_PROFESSION = 'Data Analyst'
 
 export default function Hero({ onStart, onDemo, demoLoading = false, error = '' }) {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const text = t.shell.landing
   const market = useMarket('')
   const preview = useVacancyMatches(PREVIEW_PROFESSION, DEMO_PROFILE.skills)
@@ -59,6 +59,12 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
   const professionCount = data?.professions?.length || tracks.length
 
+  const links = [
+    [t.shell.nav.market, [['/market', t.shell.marketOverview], ['/salaries', t.shell.salariesPage.nav], ['/cities', t.shell.cityPage.breadcrumb],
+      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav]]],
+    [t.product.footerProduct, [['/learn', t.learn.title], ['/learn/python', t.learn.python.title], ['/tools', t.shell.toolsPage.nav]]],
+  ]
+
   return <>
     <span className="visuallyHidden" role="status">{demoLoading ? t.experience.preparingDemo : ''}</span>
     <div className={styles.landing} aria-busy={demoLoading}>
@@ -74,7 +80,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       </div>
       <aside className={styles.preview} id="interactive-preview" aria-label={text.previewTitle}>
         <p className={styles.previewHead}><strong>{t.professions[PREVIEW_PROFESSION]}</strong>
-          {previewOpen != null && <span>{count(previewOpen)} {t.shell.openVacancies}</span>}</p>
+          {previewOpen != null ? <span>{count(previewOpen)} {t.shell.openVacancies(previewOpen)}</span>
+            : market.status === 'loading' && <span className={styles.awaited} aria-hidden="true">000 {t.shell.openVacancies(0)}</span>}</p>
         <p className={styles.previewSkills}>{text.previewProfile}: {DEMO_PROFILE.skills.join(', ')}</p>
         <SkillDemand matches={preview} visible={5} compact />
       </aside>
@@ -82,24 +89,22 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
       <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      {latest ? <dl className={styles.marketStats}>
-        <div><dt>{text.bothMarkets}</dt><dd>{count(latest.open)}</dd></div>
-        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{count(latest[part.key])}</dd></div>)}
+      {latest || market.status === 'loading' ? <dl className={styles.marketStats}>
+        <div><dt>{text.bothMarkets}</dt><dd>{latest ? count(latest.open) : '—'}</dd></div>
+        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{latest ? count(latest[part.key]) : '—'}</dd></div>)}
       </dl> : snapshot && <dl className={styles.marketStats}>
         <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
         <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
         <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
         <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
       </dl>}
-      <div className={styles.marketChart}>{everywhere
+      <div className={styles.marketChart} aria-busy={market.status === 'loading' || undefined}>{market.status === 'loading' ? <SkeletonLines lines={4} label={t.shell.loading} /> : everywhere
         ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
-        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} />}</div>
-      <p className={styles.marketLinks}><a className={styles.textLink} href="/market">{text.marketLink} →</a>
-        <a className={styles.textLink} href="/juniors">{t.shell.juniorsPage.title} →</a>
-        <a className={styles.textLink} href="/learn">{t.learn.title} →</a>
-        <a className={styles.textLink} href="/learn/python">{t.learn.python.title} →</a></p>
+        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
+      <dl className={styles.marketLinks}>{links.map(([label, items]) => <div key={label}><dt>{label}</dt>
+        {items.map(([path, name]) => <dd key={path}><a className={styles.textLink} href={link(path)}>{name}</a></dd>)}</div>)}</dl>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="how-it-works">
@@ -110,7 +115,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
     <section className={`${styles.container} ${styles.section}`} id="career-tracks" tabIndex={-1}>
       <header className={styles.sectionHeader}><h2>{t.hero.tracksTitle}</h2><p>{t.review.tracksNote}</p></header>
       <div className={styles.trackGrid}>{tracks.map(track => <article key={track}>
-        <h3><a className={styles.trackLink} href={professionPath(track)}>{t.professions[track]}</a></h3>
+        <h3><a className={styles.trackLink} href={link(professionPath(track))}>{t.professions[track]}</a></h3>
         <p>{t.hero.professionDescriptions[track]}</p>
       </article>)}</div>
     </section>
@@ -120,7 +125,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
       <div className={styles.columns}>
         {t.review.signals.map(([title, body]) => <article key={title} data-signal><h3>{title}</h3><p>{body}</p></article>)}
         <article><h3>{t.review.jobsTitle}</h3><p>{t.review.jobsText}</p><a className={styles.textLink} href="https://freehire.me" target="_blank" rel="noopener noreferrer">freehire.me ↗</a></article>
-        <article><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a className={styles.textLink} href="/privacy">{t.beta.fullPrivacy}</a></article>
+        <article><h3>{t.hero.privacyTitle}</h3><p>{t.hero.privacyText}</p><a className={styles.textLink} href={link('/privacy')}>{t.beta.fullPrivacy}</a></article>
         <article><h3>{t.hero.noAiKey}</h3><p>{t.experience.byokText}</p></article>
       </div>
       <p className={styles.note}>{t.review.inspectNote}</p>

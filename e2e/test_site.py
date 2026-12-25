@@ -31,6 +31,7 @@ def visitor(browser, server, **device):
     opened = context.new_page()
     errors: list[str] = []
     opened.on('pageerror', lambda error: errors.append(str(error)))
+    opened.on('console', lambda message: errors.append(message.text) if 'Content Security Policy' in message.text else None)
     yield opened
     context.close()
     assert errors == []
@@ -48,6 +49,13 @@ def phone(browser, server):
         yield opened
 
 
+def open_home(page) -> None:
+    """The home page moves itself from / to /ru once its texts are there. Playwright takes that for the arrival of a goto()
+    started meanwhile, and the next step then runs on the old page."""
+    page.goto('/')
+    expect(page).to_have_url(re.compile(r'/ru$'), timeout=15_000)
+
+
 def sign_in(page, token: str) -> None:
     """The session Supabase leaves in the browser after its login page."""
     session = {'access_token': token, 'refresh_token': 'r', 'token_type': 'bearer', 'expires_in': 9999,
@@ -55,10 +63,10 @@ def sign_in(page, token: str) -> None:
     page.evaluate("session => localStorage.setItem('sb-build-fixture-auth-token', session)", json.dumps(session))
 
 
-def recommend(page) -> str:
+def recommend(page, address: str = '/#profile') -> str:
     """Fills the form and returns the address of the result."""
-    page.goto('/#profile')
-    field = page.get_by_role('combobox').first
+    page.goto(address)
+    field = page.locator('input[role=combobox]')
     for skill in ('питон', 'SQL'):
         field.fill(skill)
         field.press('Enter')
@@ -91,11 +99,19 @@ def test_the_russian_market_stays_russian_through_its_links(page):
     expect(page.locator('a[href^="https://hh.ru/vacancy/"]').first).to_be_visible()
 
 
+def test_a_result_for_russia_shows_russian_vacancies(page):
+    recommend(page, '/ru?country=ru#profile')
+    vacancies = page.locator('section[aria-labelledby=vacancy-matches-title]')
+    expect(vacancies).to_contain_text('доступных из России', timeout=15_000)
+    expect(vacancies.locator('a[href^="https://hh.ru/vacancy/"]').first).to_be_visible()
+    expect(vacancies.locator('a[href^="https://hh.kz/"]')).to_have_count(0)
+
+
 def test_a_saved_search_of_the_account_opens_its_market(page, server):
     created = httpx.post(f'{server}/account/searches', headers={'Authorization': 'Bearer user-searches'}, json={
         'name': 'Аналитик Москва', 'filters': {'country': 'RU', 'profession': 'Data Analyst', 'city': 'moscow', 'fresh_days': 30}})
     assert created.status_code == 201 and created.json()['open'] > 0
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-searches')
     page.goto('/#account')
     page.reload()
@@ -106,6 +122,84 @@ def test_a_saved_search_of_the_account_opens_its_market(page, server):
     assert listing.value.json()['total'] == created.json()['open']
 
 
+def test_a_level_of_a_profession_opens_its_vacancies(page):
+    page.goto('/ru/professions/data-analyst')
+    row = page.locator('[aria-labelledby=market-levels] tbody tr').filter(has=page.get_by_role('link', name='Middle'))
+    count = row.locator('td').first.inner_text()
+    row.get_by_role('link').click()
+    expect(page.get_by_label('Уровень')).to_have_value('middle')
+    expect(page.locator('dd').first).to_have_text(count)
+
+
+def test_a_skill_leads_from_the_market_to_its_vacancies(page):
+    page.goto('/ru/market')
+    page.locator('[aria-labelledby=market-skills] tbody').get_by_role('link', name='SQL', exact=True).click()
+    page.wait_for_url(re.compile(r'/ru/skills/sql$'))
+    expect(page.get_by_role('heading', level=1)).to_contain_text('SQL')
+    count = page.locator('dd').first
+    expect(count).to_be_visible()
+    asked = int(re.sub(r'\D', '', count.inner_text()))
+    assert asked > 0
+    level = page.locator('[aria-labelledby=market-levels]').get_by_role('link', name='Middle')
+    with page.expect_response(re.compile(r'/market/vacancies\?(?=.*skill=sql)(?=.*level=middle)')) as listing:
+        level.click()
+    assert 0 < listing.value.json()['total'] <= asked
+    assert all('sql' in row['skills'] for row in listing.value.json()['items'] if len(row['skills']) < 6)
+    expect(page.locator('[aria-labelledby=market-vacancies]').get_by_role('button', name=re.compile('SQL'))).to_be_visible()
+
+
+def test_a_city_leads_from_the_market_to_its_vacancies(page):
+    page.goto('/ru/market')
+    page.get_by_role('navigation', name='Разделы рынка').get_by_role('link', name='Города').click()
+    page.wait_for_url(re.compile(r'/ru/cities$'))
+    row = page.locator('[aria-labelledby=cities-list] tbody tr').first
+    expect(row.locator('td').first).to_have_text(re.compile(r'\d'))
+    row.get_by_role('link').click()
+    page.wait_for_url(re.compile(r'/ru/cities/[a-z]+$'))
+    slug = page.url.rsplit('/', 1)[1]
+    count = page.locator('dd').first
+    expect(count).to_be_visible()
+    here = int(re.sub(r'\D', '', count.inner_text()))
+    assert here > 0
+    with page.expect_response(re.compile(rf'/market/vacancies\?(?=.*city={slug})(?=.*profession=)')) as listing:
+        page.locator('[aria-labelledby=city-professions]').get_by_role('link').first.click()
+    found = listing.value.json()
+    assert 0 < found['total'] <= here and {row['location_city'] for row in found['items']} == {slug}
+    expect(page.locator('#market-vacancies')).to_be_in_viewport()  # not at the numbers of the whole market
+
+
+def test_salaries_are_compared_for_a_level(page):
+    page.goto('/ru/market')
+    page.locator('main').get_by_role('link', name='Зарплаты', exact=True).click()
+    page.wait_for_url(re.compile(r'/ru/salaries$'))
+    card = page.locator('[aria-labelledby=salaries-professions]')
+    everyone = card.locator('tbody tr')
+    expect(everyone.first).to_be_visible()
+    before = everyone.count()
+    card.get_by_role('button', name='Middle').click()
+    expect(card.get_by_role('button', name='Middle')).to_have_attribute('aria-pressed', 'true')
+    assert everyone.count() <= before
+    page.locator('[aria-labelledby=salaries-cities]').get_by_role('link').first.click()
+    page.wait_for_url(re.compile(r'/ru/cities/[a-z]+$'))
+
+
+def test_a_strangers_script_in_a_page_does_not_run(browser, server):
+    context = browser.new_context(base_url=server)
+    page = context.new_page()
+    page.goto('/market')
+    assert page.evaluate("document.documentElement.dataset.theme") in ('light', 'dark')  # the page's own inline script ran
+    page.evaluate("""() => {
+        const image = document.createElement('div')
+        image.innerHTML = '<img src="/none.png" onerror="window.stolen = 1">'
+        const script = document.createElement('script')
+        script.textContent = 'window.stolen = 2'
+        document.body.append(image, script)
+    }""")
+    page.wait_for_timeout(300)
+    assert page.evaluate('window.stolen') is None
+    context.close()
+
+
 def test_a_query_that_never_ends_does_not_hang_the_practice(page):
     page.goto('/ru/learn')
     page.locator('textarea').first.fill('WITH RECURSIVE t(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM t) SELECT count(*) FROM t')
@@ -114,7 +208,7 @@ def test_a_query_that_never_ends_does_not_hang_the_practice(page):
 
 
 def test_an_application_goes_from_the_market_to_the_tracker(page):
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-applications')
     page.goto('/ru/market')
     row = page.locator('[aria-labelledby="market-vacancies"] li').first
@@ -141,7 +235,7 @@ def test_an_application_goes_from_the_market_to_the_tracker(page):
 
 
 def test_a_finished_step_of_the_plan_is_kept_in_the_account(page, browser, server):
-    page.goto('/')
+    open_home(page)
     sign_in(page, 'user-plan')
     page.reload()
     result = recommend(page)
@@ -154,7 +248,7 @@ def test_a_finished_step_of_the_plan_is_kept_in_the_account(page, browser, serve
     assert saved.value.ok
     # Another computer: nothing in the browser but the sign-in.
     with visitor(browser, server, viewport={'width': 1280, 'height': 900}) as other:
-        other.goto('/')
+        open_home(other)
         sign_in(other, 'user-plan')
         other.goto(result)
         other.reload()
@@ -186,7 +280,7 @@ def test_the_exported_file_has_every_vacancy_of_the_filter(page):
     assert len(rows) - 1 == listing.value.json()['total'] > 20  # more than the page shows
 
 
-PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'learn', 'about', 'feedback')
+PAGES = ('', 'market', 'juniors', 'professions', 'professions/data-analyst', 'skills', 'skills/sql', 'cities', 'cities/almaty', 'salaries', 'tools', 'learn', 'about', 'feedback')
 
 
 @pytest.mark.parametrize('path', PAGES)

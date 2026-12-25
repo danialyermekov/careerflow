@@ -1,0 +1,7 @@
+.fields { margin-top: var(--space-4); }
+.fields input { min-height: var(--control-md); width: 100%; padding: 6px 10px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font-family: var(--font-sans); font-size: var(--text-ui); font-weight: 500; font-variant-numeric: tabular-nums; line-height: var(--leading-ui); }
+.fields input:focus { border-color: var(--border-focus); outline: none; }
+.answer { max-width: var(--measure); }
+.answer p { margin: var(--space-4) 0 14px; font-size: var(--text-body); }
+.answer .detail { margin: 14px 0 0; color: var(--text-2); font-size: var(--text-caption); }
+.link { margin: var(--space-4) 0 0; font-size: var(--text-ui); }

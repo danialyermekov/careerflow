@@ -2,17 +2,19 @@
 import sys
 from collections.abc import Iterable
 from dataclasses import asdict, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError
 
-from infrastructure.database import vacancies
+from domain.postings import day_start, market_day
+from infrastructure.tables import vacancies
 from ingestion.record import Vacancy
 
 RETENTION = timedelta(days=90)
 BATCH = 500
+CARRY_DAYS = 3  # as analytics.CLOSE_GRACE_DAYS: a posting unseen for longer is taken for closed
 
 
 def merge_duplicates(items: Iterable[Vacancy]) -> list[Vacancy]:
@@ -81,6 +83,44 @@ def purge_unseen(connection: sa.Connection, source: str, seen_at: datetime, url_
     return result.rowcount or 0
 
 
+def read_in_full(connection: sa.Connection, source: str, seen_at: datetime, url_prefixes: Iterable[str]) -> bool:
+    """Whether this run saw at least half as many postings of every site as were stored before it. A market does not halve
+    in a night: fewer means that the source answered in part, and `purge_unseen` would delete postings that are open."""
+    for prefix in url_prefixes:
+        seen, before = connection.execute(sa.select(
+            sa.func.count().filter(vacancies.c.last_seen_at >= seen_at),
+            sa.func.count().filter(vacancies.c.first_seen_at < seen_at),
+        ).where(vacancies.c.source == source, vacancies.c.url.startswith(prefix))).one()
+        if seen < before / 2:
+            return False
+    return True
+
+
+def carry_over(connection: sa.Connection, source: str, now: datetime, reread_before: date | None = None) -> int:
+    """Count the postings of a `source` that failed today as open for one more day: those of the last day it was read.
+    Without this a night of a broken source is stored as a fall of the market, and the site loses its postings for a day.
+
+    At most CARRY_DAYS days in a row. How many have passed is kept in the microseconds of `last_seen_at`: a run writes whole
+    seconds, a carried posting has 1, 2 or 3 microseconds on top. Of postings last seen before `reread_before` the text is
+    still to be read by newer rules, so they are marked partial. Returns how many were carried."""
+    latest = connection.scalar(sa.select(sa.func.max(vacancies.c.last_seen_at)).where(
+        vacancies.c.source == source, vacancies.c.last_seen_at < now))
+    if latest is None or market_day(latest) == market_day(now):
+        return 0
+    of_day = (vacancies.c.source == source, vacancies.c.last_seen_at >= day_start(market_day(latest)), vacancies.c.last_seen_at < now)
+    carried = 0
+    for seen in connection.scalars(sa.select(vacancies.c.last_seen_at).where(*of_day).distinct()).all():
+        days = seen.microsecond if seen.microsecond <= CARRY_DAYS else 0
+        if days == CARRY_DAYS:
+            continue
+        values: dict = {'last_seen_at': now + timedelta(microseconds=days + 1)}
+        if reread_before and market_day(seen) < reread_before:
+            values['skills_partial'] = True
+        carried += connection.execute(
+            sa.update(vacancies).where(vacancies.c.source == source, vacancies.c.last_seen_at == seen).values(**values)).rowcount or 0
+    return carried
+
+
 def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tuple[str, ...], ...]]:
     """source_id -> (skills, nice skills, countries that may apply) of `source`'s stored postings, so a run reads only
     new postings in full and keeps what was read from the text of the others."""
@@ -90,6 +130,12 @@ def stored_skills(connection: sa.Connection, source: str) -> dict[str, tuple[tup
         query = query.where(vacancies.c.skills_partial.is_(False))
     return {row.source_id: (tuple(row.skills or ()), tuple(row.nice_skills or ()), tuple(row.eligible_countries or ()))
             for row in connection.execute(query)}
+
+
+def stored_before(connection: sa.Connection, source: str, day: date) -> set[str]:
+    """source_id of `source`'s postings no run has seen since `day`: their skills were found by the rules before it."""
+    rows = connection.execute(sa.select(vacancies.c.source_id, vacancies.c.last_seen_at).where(vacancies.c.source == source))
+    return {row.source_id for row in rows if market_day(row.last_seen_at) < day}
 
 
 def _row(item: Vacancy, seen_at: datetime) -> dict:

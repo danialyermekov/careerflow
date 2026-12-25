@@ -1,12 +1,13 @@
-"""The market page: history built from vacancy_daily and the /market endpoint."""
+"""The market page: history built from vacancy_days and the /market endpoint."""
 from datetime import date, datetime, timedelta, timezone
 
+from conftest import store_daily
 import pytest
 import sqlalchemy as sa
 
 from api.routes import vacancies as vacancy_routes
 from application.market_history import MarketHistory, build
-from infrastructure import database
+from infrastructure import database, market_store, tables
 
 D1, D2, D3 = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)
 
@@ -53,19 +54,24 @@ def test_a_source_joining_inside_the_window_moves_the_comparison_to_its_first_da
 
 
 def test_charts_mark_days_when_a_source_joined_or_the_rules_changed():
-    from application.market_history import chart_notes
-    from ingestion.classify import RULES_SINCE
+    from application.market_history import chart_notes, comparable_day
+    from ingestion.classify import RULES_CHANGES, RULES_SINCE
     days = [RULES_SINCE - timedelta(days=offset) for offset in range(5, -1, -1)]
     notes = chart_notes(days, {'freehire': days[0] - timedelta(days=40), 'hh': days[2]})
     assert notes == [{'day': days[2], 'kind': 'source', 'source': 'hh'},
                      {'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
+    # An earlier change of the rules stays marked after a new one, and is not measured across either.
+    earlier = RULES_CHANGES[0]
+    before = [earlier + timedelta(days=offset) for offset in range(-2, 3)]
+    assert chart_notes(before, {}) == [{'day': earlier, 'kind': 'rules', 'source': None}]
+    assert comparable_day([{'day': day, 'reconstructed': False} for day in before], {}) == earlier
     # A change on the first shown day is not a jump inside the chart.
     assert chart_notes(days[2:], {'hh': days[2]}) == [{'day': RULES_SINCE, 'kind': 'rules', 'source': None}]
     assert chart_notes([], {'hh': days[2]}) == []
 
 
 def test_build_without_history():
-    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None,
+    assert build([], [], {'open': 0}, 7) == {'days': 7, 'updated': None, 'counted_since': None, 'compared_from': None, 'skills_compared_from': None,
                                              'series': [], 'professions': [], 'skills': [], 'snapshot': {'open': 0},
                                              'notes': []}
 
@@ -88,18 +94,18 @@ def test_history_is_cached_per_profession_and_window():
 
 @pytest.fixture
 def fresh_history(monkeypatch):
-    history = MarketHistory(lambda profession, since: database.list_market('KZ', profession, since),
+    history = MarketHistory(lambda profession, since: market_store.list_market('KZ', profession, since),
                             lambda: database.now().date())
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
     # These tests count yesterday and today; the day the counting rules changed must not fall between them.
-    monkeypatch.setattr('application.market_history.RULES_SINCE', date(2026, 1, 1))
+    monkeypatch.setattr('application.market_history.RULES_CHANGES', (date(2026, 1, 1),))
 
 
 def add_daily(engine, day, profession, skill_name, open_, new=0, country='KZ'):
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancy_daily), {
+        store_daily(connection, [{
             'day': day, 'country': country, 'profession': profession, 'skill': skill_name,
-            'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False})
+            'open_vacancies': open_, 'new_vacancies': new, 'reconstructed': False}])
 
 
 def add_vacancy(engine, source_id, last_seen, **extra):
@@ -108,7 +114,7 @@ def add_vacancy(engine, source_id, last_seen, **extra):
            'is_remote': True, 'worldwide': True, 'eligible_countries': [], 'first_seen_at': last_seen,
            'last_seen_at': last_seen, **extra}
     with engine.begin() as connection:
-        connection.execute(sa.insert(database.vacancies), row)
+        connection.execute(sa.insert(tables.vacancies), row)
 
 
 def test_market_endpoint(client, isolated_db, fresh_history):
@@ -149,9 +155,9 @@ def test_market_endpoint_validates_and_reports_outage(client, monkeypatch):
 
 def test_market_filters_by_place_and_junior_level(client, isolated_db, monkeypatch):
     history = MarketHistory(
-        lambda profession, since: database.list_market('KZ', profession, since),
+        lambda profession, since: market_store.list_market('KZ', profession, since),
         lambda: database.now().date(),
-        load_postings=lambda since: database.list_market_postings(
+        load_postings=lambda since: market_store.list_market_postings(
             'KZ', datetime.combine(since, datetime.min.time(), timezone.utc)),
         country='KZ')
     monkeypatch.setattr(vacancy_routes, 'market_history', history)
