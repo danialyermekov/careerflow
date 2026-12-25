@@ -38,6 +38,8 @@ test('shows junior counts, easier professions, skills, salaries, employers and j
   expect(text).toContain('Kaspi.kz')
   expect(text).toMatch(/350,000/)
   expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ profession: null, level: 'junior' }))
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Kaspi.kz').click())
+  expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Kaspi.kz', level: 'junior' }))
 })
 
 test('says when too few junior vacancies state a salary and hides an empty employer list', async () => {
