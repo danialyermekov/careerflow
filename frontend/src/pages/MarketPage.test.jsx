@@ -172,7 +172,7 @@ test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries a
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
   const text = translations[lang].shell
   const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
-  expect([...container.querySelectorAll('#market dl dd')].map(node => node.textContent)).toEqual([15877, 777, 11900, 3200].map(format))
+  expect([...container.querySelectorAll('#market dl:first-of-type dd')].map(node => node.textContent)).toEqual([15877, 777, 11900, 3200].map(format))
   const chart = container.querySelector('#market figure')
   expect(chart.querySelectorAll('path')).toHaveLength(3)
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(15877))

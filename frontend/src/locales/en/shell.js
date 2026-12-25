@@ -15,7 +15,6 @@ const landing = {
   sources: 'Vacancies from hh.kz, freehire.me, Himalayas and Remote OK · updated every day',
   marketTitle: 'The market changes every day',
   marketIntro: 'Every morning CareerFlow counts open vacancies, new vacancies and the skills they ask for.',
-  marketLink: 'Open the market',
   professions: 'professions in the ranking',
 }
 
@@ -70,7 +69,7 @@ const marketPage = {
   ctaTitle: 'Which of these skills do you already have?', ctaText: 'Enter your skills to see which vacancies you can apply to now and what to learn first.', ctaButton: 'Check my skills',
   vacanciesTitle: 'Open vacancies', vacanciesCount: (n, newest = true) => `${n} open now${newest ? ' · newest first' : ''}`, showMore: n => `Show ${n} more`, showLess: 'Show fewer',
   searchLabel: 'Search vacancies', searchPlaceholder: 'Title or company', withSalary: 'With salary', sourceLabel: 'Source', allSources: 'All sources',
-  byCity: 'IT vacancies by city', cityLabel: 'City', allCities: 'All cities', formatLabel: 'Work format', anyFormat: 'Any format', formats: { office: 'Office', hybrid: 'Hybrid', remote: 'Remote' },
+  cityLabel: 'City', allCities: 'All cities', formatLabel: 'Work format', anyFormat: 'Any format', formats: { office: 'Office', hybrid: 'Hybrid', remote: 'Remote' },
   filtersBtn: n => (n ? `Filters (${n})` : 'Filters'),
   moreFiltersBtn: n => (n ? `More filters (${n})` : 'More filters'),
   resetFilters: 'Reset all',

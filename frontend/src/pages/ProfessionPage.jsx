@@ -429,6 +429,7 @@ export default function ProfessionPage({ page }) {
         days={30}
         profession={profession}
         country={country}
+        wide
       />
       <RelatedProfessions profession={profession} country={country} withCountry={withCountry} />
       <HiringCompanies profession={profession} country={country} onSelectCompany={selectCompany} />

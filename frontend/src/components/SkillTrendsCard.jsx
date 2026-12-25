@@ -200,6 +200,7 @@ export default function SkillTrendsCard({
   collapsedDesktop = false,
   moreRows = null,
   changeNote = null,
+  wide = false,
 }) {
   const { t, lang, link } = useApp()
   const text = t.shell.marketPage
@@ -251,7 +252,7 @@ export default function SkillTrendsCard({
   const pointsOf = value => Math.round(value * 1000) / 10
 
   return (
-    <section className={styles.card} aria-labelledby={id}>
+    <section className={`${styles.card}${wide ? ` ${own.wide}` : ''}`} aria-labelledby={id}>
       <div className={own.head}>
         <h2 id={id}>{title}</h2>
         <div className={styles.periods} role="group" aria-label={st.viewLabel}>

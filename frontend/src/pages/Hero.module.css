@@ -4,7 +4,10 @@
 .note { max-width: var(--measure); color: var(--text-3); font-size: var(--text-caption); line-height: var(--leading-body); }
 .textLink { padding: 3px 0; color: var(--text); font-size: var(--text-ui); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 4px; }
 .textLink:hover { text-decoration-color: currentColor; }
-.marketLinks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.marketLinks { display: grid; gap: 8px; margin: 0; }
+.marketLinks div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.marketLinks dt { min-width: 5.5em; color: var(--text-3); font-size: var(--text-ui); }
+.marketLinks dd { margin: 0; }
 
 .cta, .secondaryCta {
   display: inline-flex;
@@ -118,6 +121,8 @@
   .marketStats div:first-child { flex-basis: 100%; }
   .preview, .marketChart { padding: 16px; }
   .marketChart[aria-busy] { min-height: 391px; }
+  .marketLinks { gap: 16px; }
+  .marketLinks dt { flex-basis: 100%; }
   .closing { padding-top: 56px; padding-bottom: 48px; }
   .footer { grid-template-columns: 1fr; }
   .footer a, .footer nav a { min-height: 44px; }
