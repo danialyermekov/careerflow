@@ -8,17 +8,25 @@ a long one goes first. A skill waits for its prerequisites (PREREQUISITES) when 
 from collections import Counter
 from collections.abc import Callable, Iterable
 
-from application.vacancy_matches import MIN_JOB_SKILLS, READY_MAX_MISSING, canonical_skills
+from application.vacancy_matches import MIN_JOB_SKILLS, READY_MAX_MISSING, known_skills
 from application.skill_hours import step_hours
 
 
 PREREQUISITES: dict[str, tuple[str, ...]] = {
-    'pandas': ('python',), 'numpy': ('python',), 'scikit-learn': ('python',), 'pytorch': ('python',),
-    'tensorflow': ('python',), 'fastapi': ('python',), 'django': ('python',), 'flask': ('python',),
+    'css': ('html',), 'javascript': ('html',), 'pandas': ('python',), 'numpy': ('python',), 'scikit-learn': ('python',), 'pytorch': ('python', 'machine learning'),
+    'tensorflow': ('python', 'machine learning'), 'fastapi': ('python',), 'django': ('python',), 'flask': ('python',),
     'airflow': ('python',), 'spark': ('python', 'sql'), 'dbt': ('sql',), 'tableau': ('sql',), 'powerbi': ('sql',),
-    'machine learning': ('python',), 'deep learning': ('machine learning',),
-    'typescript': ('javascript',), 'react.js': ('javascript',), 'vue.js': ('javascript',), 'angular.js': ('javascript',),
+    'machine learning': ('python', 'statistics'), 'deep learning': ('machine learning',), 'llm': ('python',), 'rag': ('llm',),
+    'nlp': ('machine learning',), 'computer vision': ('machine learning',), 'gradient boosting': ('machine learning',), 'mlops': ('docker',),
+    'typescript': ('javascript',), 'react.js': ('javascript', 'html', 'css'), 'vue.js': ('javascript', 'html', 'css'),
+    'angular.js': ('javascript', 'html', 'css'),
     'node.js': ('javascript',), 'next.js': ('react.js',), 'kubernetes': ('docker',), 'helm': ('kubernetes',),
+    'android': ('kotlin',), 'ios': ('swift',), 'flutter': ('dart',), 'react native': ('react.js',), 'spring': ('java',), 'laravel': ('php',),
+    'hibernate': ('java',), 'entity framework': ('c#',), 'postgresql': ('sql',), 'clickhouse': ('sql',), 'etl': ('sql',), 'dwh': ('sql',),
+    'ci/cd': ('git',), 'docker': ('linux',), 'terraform': ('linux',), 'ansible': ('linux',), 'monitoring': ('linux',), 'zabbix': ('linux',),
+    'vpn': ('networking',), 'cisco': ('networking',), 'firewalls': ('networking',), 'siem': ('linux', 'networking'),
+    'soc': ('linux', 'networking'), 'vulnerability management': ('linux', 'networking'), 'penetration testing': ('linux', 'networking'),
+    'test automation': ('manual testing',), 'selenium': ('manual testing',), 'playwright': ('manual testing',),
 }
 
 
@@ -37,7 +45,7 @@ def learning_path(rows: Iterable[dict], user_skills: Iterable[str], steps: Itera
     vacancies open to the learner before the first step and after each one."""
     jobs = _jobs(rows)
     total = len(jobs)
-    known = set(canonical_skills(user_skills))
+    known = set(known_skills(user_skills))
     remaining = list(dict.fromkeys(steps))
     hours = {skill: step_hours(skill, main_course(skill)) for _, skill in remaining}
     asked = Counter(skill for job in jobs for skill in job)

@@ -21,7 +21,7 @@ from application.vacancy_import import text_of
 from domain.postings import CITY_ALIASES, RU_CITY_ALIASES, normalize_city
 from ingestion.classify import SKILL_PATTERNS, extract_skill_sections, extract_skills, profession_for_title, stated_level
 from ingestion.eligibility import title_names_elsewhere
-from ingestion.record import Vacancy
+from ingestion.record import SALARY_PERIODS, Vacancy
 
 NAME = 'freehire'
 SEARCH_URL = 'https://freehire.me/api/v1/agent/jobs/search'
@@ -33,8 +33,6 @@ COLLECTED_DIRECTLY = {'himalayas', 'remoteok'}
 MAX_ID = 200  # vacancies.source_id
 SENIORITY = {'intern': 'Intern', 'junior': 'Entry-level', 'middle': 'Mid-level', 'senior': 'Senior',
              'lead': 'Senior', 'staff': 'Senior', 'principal': 'Senior'}
-PERIODS = {'year': 'annual', 'yearly': 'annual', 'annual': 'annual', 'month': 'month', 'monthly': 'month',
-           'hour': 'hour', 'hourly': 'hour'}
 
 
 def fetch(client: httpx.Client, country: str, pause: float = 1.0, skip_sources: Collection[str] = ()) -> Iterator[dict]:
@@ -130,7 +128,7 @@ def parse(job: dict, skip_sources: set[str] = COLLECTED_DIRECTLY) -> Vacancy | N
         salary_min=_int(enrichment.get('salary_min')),
         salary_max=_int(enrichment.get('salary_max')),
         salary_currency=(enrichment.get('salary_currency') or '').upper()[:3] or None,
-        salary_period=PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
+        salary_period=SALARY_PERIODS.get(str(enrichment.get('salary_period') or '').lower()),
         published_at=_date(job.get('posted_at')),
     )
 

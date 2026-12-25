@@ -122,6 +122,7 @@
 .saveSearchForm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .saveSearchForm input { flex: 1 1 240px; min-width: 0; }
 .saveSearchActions { display: inline-flex; align-items: center; gap: 8px; }
+.saveSearchNote { flex-basis: 100%; margin: 0; }
 .saveSearchFeedback {
   display: flex;
   flex-wrap: wrap;

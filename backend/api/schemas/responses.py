@@ -73,6 +73,7 @@ class RoadmapSummary(BaseModel):
     full: SkillGroups
     gap: SkillGroups
     roadmap_with_courses: RoadmapCourses
+    instead: dict[str, str] = Field(default_factory=dict)  # a skill the plan leaves out -> the one that does its job
 
 
 class DemandScore(BaseModel):
@@ -103,6 +104,7 @@ class RecommendationResponse(BaseModel):
     context: str
     # Skills of the profile nothing can match; results saved before this field have none.
     unrecognized_skills: list[str] = Field(default_factory=list)
+    skill_suggestions: dict[str, str] = Field(default_factory=dict)
     form_data: StudentProfile = Field(alias='_formData')
     persistent: bool = False
 

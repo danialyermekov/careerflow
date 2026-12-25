@@ -38,7 +38,7 @@ from application.mcp_catalog import VACANCY_SOURCES
 from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
 from application.profession_pages import MIN_SAMPLE, languages_overview, newly_posted, salaries_by_level, salary_summary
 from application.skill_pages import resolve_skill, skill_overview
-from application.vacancy_matches import canonical_skills
+from application.vacancy_matches import canonical_skills, known_skills
 from domain.languages import LANGUAGES
 from domain.postings import (
     effective_work_format,
@@ -987,7 +987,7 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
     targets = _targets(profs)
     before = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
     after = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
-    added = canonical_skills(effective_add) - canonical_skills(base_skills)
+    added = known_skills(combined) - known_skills(base_skills)
     after_items: list[dict] = []
     updated = None
 

@@ -4,7 +4,8 @@ on Mondays the next step of a learning plan whose owner turned the weekly remind
 Run by .github/workflows/telegram-reminders.yml for chats linked to an account. Without TELEGRAM_BOT_TOKEN it does
 nothing and exits successfully. An application is marked reminded only after Telegram accepted the message, so a
 rerun after a failure sends what is missing and nothing twice. A chat that blocked the bot (403) is unlinked. The
-messages carry application titles and companies, so the log prints counts only.
+messages carry application titles and companies (not those of hh, see domain.postings.RESTRICTED_SOURCES), so the log
+prints counts only.
 """
 import time
 from collections.abc import Callable
@@ -21,13 +22,19 @@ from ingestion.telegram_digest import PAUSE, Telegram
 
 def send_reminders(telegram: Telegram, links: list[dict], applications: Callable[[str], list[dict]],
                    mark_reminded: Callable[[str, datetime], object], unlink: Callable[[int], object], now: datetime,
-                   sleep: Callable[[float], None] = time.sleep) -> dict:
+                   sleep: Callable[[float], None] = time.sleep, origin: str = '') -> dict:
     counts = {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 0}
     for link in links:
         reminded = False
-        for item in due(applications(link['user_id']), now):
+        try:
+            items = due(applications(link['user_id']), now)
+        except Exception as error:  # one unreadable account must not stop the messages of everyone after it
+            log_failure('Application reminder', error)
+            counts['failed'] += 1
+            continue
+        for item in items:
             try:
-                response = telegram.call('sendMessage', reminder_message(link['chat_id'], item, link['lang']))
+                response = telegram.call('sendMessage', reminder_message(link['chat_id'], item, link['lang'], origin))
             except httpx.HTTPError:
                 counts['failed'] += 1
                 continue
@@ -58,9 +65,14 @@ def send_plan_reminders(telegram: Telegram, links: list[dict], plans: Callable[[
         if not plan_reminders.due(plan, now):
             continue
         market = (plan['profession'], plan['country'])
-        if market not in rows:
-            rows[market] = vacancies(*market)
-        progress = plan_reminders.next_step(plan, rows[market])
+        try:
+            if market not in rows:
+                rows[market] = vacancies(*market)
+            progress = plan_reminders.next_step(plan, rows[market])
+        except Exception as error:  # nor one unreadable plan
+            log_failure('Plan reminder', error)
+            counts['failed'] += 1
+            continue
         if progress['step'] is None:
             continue
         link = chats[plan['user_id']]
@@ -186,7 +198,7 @@ def main() -> int:
         telegram = Telegram(token, client)
         counts = _part('Application reminders', lambda: send_reminders(
             telegram, telegram_store.list_telegram_links(), application_store.list_applications_for_reminders,
-            application_store.mark_application_reminded, unlink, now))
+            application_store.mark_application_reminded, unlink, now, origin=settings.canonical_origin))
         plans = _part('Plan reminders', lambda: send_plan_reminders(
             telegram, telegram_store.list_telegram_links(), account_store.list_weekly_plans, vacancies,
             account_store.mark_plan_reminded, unlink, now, settings.canonical_origin))

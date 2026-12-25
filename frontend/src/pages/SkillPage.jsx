@@ -36,7 +36,7 @@ function SkillIndex() {
     <section className={styles.card} aria-labelledby="skills-list" aria-busy={skills.status === 'loading' || undefined}>
       <h2 id="skills-list" className={own.hidden}>{text.breadcrumb}</h2>
       <ul className={own.index}>{rows.map(row => <li key={row.skill}>
-        <a href={withCountry(link(skillPath(row.skill)))}>{skillLabel(row.skill)}</a>
+        <a href={withCountry(link(skillPath(row.skill)))}>{skillLabel(row.skill, lang)}</a>
         <span>{row.open != null && formatCount(row.open, lang)}</span>
         <span className={own.share}>{row.share != null && percentOf(row.share)}</span>
       </li>)}</ul>
@@ -76,7 +76,7 @@ export default function SkillPage({ page }) {
   const text = pageText(t, country)
   const marketText = textFor(t.shell.marketPage, country)
   const columns = marketText.columns
-  const name = skillLabel(skill)
+  const name = skillLabel(skill, lang)
   const data = state.status === 'done' ? state.data : null
   const everySalary = data?.market_salary
   const courses = learning.status === 'done' ? learning.data.items : []
@@ -104,7 +104,7 @@ export default function SkillPage({ page }) {
         <ShareTable id="skill-professions" title={text.professionsTitle(name)} note={text.professionsNote(name)} head={[columns.profession, text.professionsShare]}
           rows={data.professions.map(row => ({ ...row, name: t.professions[row.profession] || row.profession, href: withCountry(link(professionPath(row.profession))) }))} />
         <ShareTable id="skill-with" title={text.withTitle(name)} note={text.withNote(name)} head={[columns.skill, text.withShare(name)]}
-          rows={data.with.map(row => ({ ...row, name: skillLabel(row.skill), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />
+          rows={data.with.map(row => ({ ...row, name: skillLabel(row.skill, lang), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />
       </div>
       <div className={styles.grid}>
         <section className={styles.card} aria-labelledby="skill-salaries">

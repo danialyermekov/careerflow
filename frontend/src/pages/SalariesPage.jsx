@@ -88,7 +88,7 @@ export default function SalariesPage() {
       <SalaryCheck key={country} data={data} country={country} />
       <div className={styles.grid}>
         <SalaryTable id="salaries-skills" title={text.skillsTitle} note={text.skillsNote} head={marketText.columns.skill} currency={currency}
-          rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />
+          rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill, lang), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />
         <SalaryTable id="salaries-cities" title={text.citiesTitle} note={text.citiesNote} head={marketText.cityLabel} currency={currency}
           rows={data.cities.map(row => ({ ...row, name: cityName(row.city, lang), href: link(cityPath(row.city)) }))} />
       </div>

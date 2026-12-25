@@ -1,4 +1,6 @@
 """Saved vacancy searches for signed-in users: CRUD, new-vacancy badges and seen tracking."""
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -7,7 +9,7 @@ from api.routes import vacancies as market_routes
 from api.schemas.requests import SavedSearchCreate, SavedSearchUpdate
 from application.profession_names import resolve_profession
 from core.logging import log_failure
-from infrastructure import search_store
+from infrastructure import database, search_store
 
 router = APIRouter()
 
@@ -31,12 +33,25 @@ def _format_search(row: dict, open_count: int, new_count: int) -> dict:
     }
 
 
+def _market(filters: dict | None):
+    country = str((filters or {}).get('country') or 'KZ').upper()
+    return market_routes._postings(country if country in market_routes.MARKETS else 'KZ')
+
+
+def _seen_at(filters: dict | None) -> datetime:
+    """How far the person has seen the list: up to the collection it is from, not to this minute. While a night's vacancies
+    arrive, the site still shows the old ones, and the new ones are dated a few minutes back."""
+    now = database.now()
+    try:
+        return min(now, _market(filters).collected_at() or now)
+    except (SQLAlchemyError, RuntimeError):  # the market cannot be read: the search is still saved or marked
+        return now
+
+
 def _count(row: dict) -> tuple[int, int]:
     """Open and new postings of a saved search, in the market it was saved in (Kazakhstan's for older ones)."""
     filters = row['filters'] or {}
-    country = str(filters.get('country') or 'KZ').upper()
-    market = market_routes._postings(country if country in market_routes.MARKETS else 'KZ')
-    return market.count_saved_search(filters, row['last_seen_at'])
+    return _market(filters).count_saved_search(filters, row['last_seen_at'])
 
 
 @router.get('/account/searches')
@@ -63,7 +78,7 @@ def create_search(payload: SavedSearchCreate, user=Depends(require_user)):
         raise HTTPException(422, str(error)) from None
     try:
         row, err = search_store.create_saved_search(
-            user['id'], payload.name, filters, notify_telegram=payload.notify_telegram,
+            user['id'], payload.name, filters, notify_telegram=payload.notify_telegram, seen_at=_seen_at(filters),
         )
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
@@ -116,7 +131,8 @@ def delete_search(search_id: str, user=Depends(require_user)):
 @router.post('/account/searches/{search_id}/seen')
 def mark_search_seen(search_id: str, user=Depends(require_user)):
     try:
-        row = search_store.mark_saved_search_seen(search_id, user['id'])
+        search = search_store.get_saved_search(search_id, user['id'])
+        row = search and search_store.mark_saved_search_seen(search_id, user['id'], _seen_at(search['filters']))
     except (SQLAlchemyError, RuntimeError) as error:
         raise _unavailable(error) from None
     if row is None:

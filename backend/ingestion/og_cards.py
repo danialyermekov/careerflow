@@ -205,7 +205,7 @@ def home_html(data: dict, lang: str = 'en') -> str:
 def juniors_html(data: dict, lang: str = 'en') -> str:
     """1200x630 Open Graph HTML card for /juniors."""
     text = TEXT[lang]
-    skills = [(skill_label(row['skill']), row['share'], f'{round(row["share"] * 100)}%') for row in (data.get('skills') or [])[:SKILLS_SHOWN]]
+    skills = [(skill_label(row['skill'], lang), row['share'], f'{round(row["share"] * 100)}%') for row in (data.get('skills') or [])[:SKILLS_SHOWN]]
     body = (f'<div class="grid-juniors"><div class="stack">{_open_block(text, text["open_junior"], "metric-md", data.get("junior", 0), data)}'
             f'{_salary_block(text, data.get("salary"), compact=True)}</div>{_bars(text["skills"], skills, text["no_skills"])}</div>')
     return _document(lang, text['juniors'], text['juniors_note'], body, '/juniors', data.get('updated'))
@@ -225,7 +225,7 @@ def salaries_html(data: dict, lang: str = 'en') -> str:
 def skills_html(data: dict, skills: list[dict], lang: str = 'en') -> str:
     """1200x630 Open Graph HTML card for /skills; `skills`: the items of application.skill_pages.skills_overview."""
     text = TEXT[lang]
-    rows = [(skill_label(row['skill']), row['share'], f'{round(row["share"] * 100)}%') for row in skills[:SKILLS_SHOWN] if row['open']]
+    rows = [(skill_label(row['skill'], lang), row['share'], f'{round(row["share"] * 100)}%') for row in skills[:SKILLS_SHOWN] if row['open']]
     body = f'<div class="grid-juniors">{_open_block(text, text["open"], "metric", data["open"], data)}{_bars(text["share"], rows, text["no_skills"])}</div>'
     return _document(lang, text['skills_page'], text['skills_note'], body, '/skills', data.get('updated'))
 

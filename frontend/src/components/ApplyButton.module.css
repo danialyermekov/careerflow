@@ -27,3 +27,6 @@
 .signIn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--control-sm); height: var(--control-sm); margin-right: -6px; border-radius: var(--radius-sm); color: var(--text-3); }
 .signIn:hover { background: var(--bg-elevated); color: var(--text); }
 .done:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pair { display: inline-flex; flex-direction: column; align-items: flex-end;  }
+.before { padding: 5px 0; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-tight); text-decoration: underline; text-underline-offset: 3px; }
+.before:hover { color: var(--text); }

@@ -186,3 +186,26 @@ def test_reminder_bookkeeping_in_the_database(client, identities):
     assert application_store.list_applications_for_reminders(A)[0]['reminded_at'] is None
     application_store.mark_application_reminded(item['id'], NOW)
     assert application_store.list_applications_for_reminders(A)[0]['reminded_at'] == NOW
+
+
+def test_a_reminder_names_the_day_and_never_a_posting_of_hh():
+    old = reminder_message(1, application(days=90), 'ru')['text']
+    assert old == 'Отклик от 22.09: <b>Data Analyst</b> · Kaspi. Ответили?'
+    message = reminder_message(1, {**application(), 'source': 'hh'}, 'ru', 'https://site')
+    assert message['text'] == 'Отклик от 13.12: <b>вакансия с hh</b>. Ответили?'
+    assert message['reply_markup']['inline_keyboard'][-1][0]['url'] == 'https://site/ru#applications'
+    store = Store(save=lambda *args: None, delete=lambda chat: False, link=lambda *args: False, unlink=lambda chat: True,
+                  application=lambda *args: {'id': 'a1', 'title': 'Data Analyst', 'source': 'hh'}, origin='https://site')
+    assert 'Data Analyst' not in handle_update(press('app:a1:interview'), store)['text']
+
+
+def test_one_unreadable_account_does_not_stop_the_reminders_of_the_next():
+    def applications(user):
+        if user == 'broken':
+            raise RuntimeError('unreadable')
+        return [application()]
+
+    telegram = telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={}))))
+    links = [{'user_id': 'broken', 'chat_id': 1, 'lang': 'ru'}, {'user_id': 'u', 'chat_id': 2, 'lang': 'ru'}]
+    counts = telegram_reminders.send_reminders(telegram, links, applications, lambda *_: None, lambda chat: None, NOW, sleep=lambda _: None)
+    assert counts['sent'] == 1 and counts['failed'] == 1

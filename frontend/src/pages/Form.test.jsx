@@ -58,6 +58,14 @@ test.each([[400, 'unreadable'], [503, 'failed']])('a resume the server answers %
   expect(chips()).toEqual([])
 })
 
+test('the profession of a resume is named in the language of the page and its skills are offered', async () => {
+  api.parseResume.mockResolvedValue({ skills: ['SQL'], role: 'Data Analyst' })
+  await render()
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'resume.pdf')] } }))
+  expect(chips()).toEqual(['SQL'])
+  expect(container.querySelector('#target-profession').value).toBe('Data Analyst')
+})
+
 test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
   expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
   expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])
@@ -115,6 +123,11 @@ test('a pasted list becomes several skills, and a long one is not refused by the
 
 test('suggestions start with the skill typed in full, then those it begins', () => {
   expect(suggestSkills('r', [])[0]).toBe('R')
+  // By the name on the page too; the list keeps the English one, which every page and the server know.
+  expect(suggestSkills('сет', [], 8, 'ru')).toEqual(['Networking', 'Firewalls'])
+  expect(suggestSkills('requirem', [], 8, 'ru')).toEqual(['Requirements analysis'])
+  expect(completeSkill('Монитор', ['Monitoring', 'Networking'], 'ru')).toBe('Monitoring')
+  expect(completeSkill('Желілер', ['Monitoring', 'Networking'], 'kk')).toBe('Networking')
   expect(suggestSkills('sq', [])[0]).toBe('SQL')
   expect(suggestSkills('sql', ['SQL'])).not.toContain('SQL')
   expect(suggestSkills(' ', [])).toEqual([])

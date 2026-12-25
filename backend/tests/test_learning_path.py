@@ -74,7 +74,7 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
         assert response.status_code == 200, response.text
         body = response.json()
         assert body['profession'] == 'Data Analyst' and body['total'] == 3 and body['ready_before'] == 1
-        assert {step['skill'] for step in body['steps']} == {'powerbi', 'tableau', 'excel'}
+        assert {step['skill'] for step in body['steps']} == {'powerbi', 'excel'}
         powerbi = next(step for step in body['steps'] if step['skill'] == 'powerbi')
         assert powerbi['hours'] == 7 and powerbi['hours_estimated'] is False  # the paid course is not the main one
         unknown = client.post('/recommendation/learning-path', json={'profession': 'Astronaut', 'skills': []}).json()
@@ -82,3 +82,13 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
         assert client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'lang': 'de'}).status_code == 422
     finally:
         client.app.dependency_overrides.pop(get_recommendation_service, None)
+
+
+def test_the_result_page_shows_the_same_prerequisites():
+    import re
+    from pathlib import Path
+
+    from application.learning_path import PREREQUISITES
+    source = (Path(__file__).parents[2] / 'frontend/src/data/prerequisites.js').read_text(encoding='utf-8')
+    table = {skill: tuple(re.findall(r"'([^']+)'", needed)) for skill, needed in re.findall(r"^  '([^']+)': \[(.*)\],$", source, re.MULTILINE)}
+    assert table == PREREQUISITES

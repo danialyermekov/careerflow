@@ -524,3 +524,40 @@ def test_the_web_service_answers_now_from_its_own_data(client, isolated_db, monk
         client.post('/telegram/webhook', json=message(text), headers=headers)
         reply = client.post('/telegram/webhook', json=message('/now'), headers=headers)
         assert reply.status_code == 200 and reply.json()['parse_mode'] == 'HTML' and '/stop' in reply.json()['text']
+
+
+def answering(statuses: list[int], calls: list):
+    def handler(request: httpx.Request) -> httpx.Response:
+        method = request.url.path.rsplit('/', 1)[1]
+        calls.append(method)
+        return httpx.Response(statuses.pop(0) if statuses and method == 'sendMessage' else 200, json={})
+    return telegram_digest.Telegram(TOKEN, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+
+
+def test_a_profession_that_cannot_be_read_leaves_the_other_chats_their_digest():
+    def week_of(profession):
+        if profession == 'QA Engineer':
+            raise RuntimeError('unreadable')
+        return week()
+
+    calls, marked = [], []
+    chats = [{'chat_id': index, 'profession': name, 'lang': 'ru'}
+             for index, name in enumerate(['Data Analyst', 'QA Engineer', 'QA Engineer', 'Data Engineer'])]
+    counts = telegram_digest.send_digests(answering([], calls), chats, week_of, '', lambda chat: None, marked.append, sleep=lambda _: None)
+    assert counts['sent'] == 2 and counts['failed'] == 2 and marked == [0, 3]
+
+
+def test_a_text_telegram_failed_on_is_tried_again_without_a_second_picture():
+    calls, marked = [], []
+    counts = telegram_digest.send_digests(answering([502], calls), [{'chat_id': 1, 'profession': 'Data Analyst', 'lang': 'ru'}],
+                                          lambda profession: week(), '', lambda chat: None, marked.append, sleep=lambda _: None,
+                                          picture=lambda *_: b'png')
+    assert calls == ['sendPhoto', 'sendMessage', 'sendMessage'] and marked == [1] and counts['sent'] == 1
+
+
+def test_a_collection_that_crosses_midnight_utc_is_one_day():
+    def posting(at):
+        return {'source': 'freehire', 'title': 'Junior Analyst', 'seniority': 'junior', 'published_at': None, 'first_seen_at': at, 'last_seen_at': at}
+    late, early = datetime(2026, 12, 20, 23, 30, tzinfo=timezone.utc), datetime(2026, 12, 21, 1, tzinfo=timezone.utc)
+    market, new = telegram_digest.summarise([posting(late), posting(late), posting(early)], late - timedelta(days=7))
+    assert market['junior_open'] == 3 and len(new) == 3

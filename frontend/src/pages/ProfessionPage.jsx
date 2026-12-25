@@ -177,8 +177,8 @@ export function ProfessionIndex() {
         {medianText && <strong>{medianText}</strong>}
         {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
       </div>}
-      {topSkills.length > 0 && <p className={own.indexSkills} aria-label={text.topSkillsLabel}>
-        {topSkills.map(skill => <span key={skill}>{skillLabel(skill)}</span>)}
+      {topSkills.length > 0 && <p role="group" className={own.indexSkills} aria-label={text.topSkillsLabel}>
+        {topSkills.map(skill => <span key={skill}>{skillLabel(skill, lang)}</span>)}
       </p>}
       <div className={own.indexFooter}>
         <label className={own.compareCheck}>
@@ -306,7 +306,7 @@ export function ProfessionCompare() {
                     <div className={own.compareSkillList}>
                       {list.length ? list.map(skill => (
                         <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
-                          {skillLabel(skill)}
+                          {skillLabel(skill, lang)}
                         </span>
                       )) : '—'}
                     </div>
@@ -319,7 +319,7 @@ export function ProfessionCompare() {
                   {commonSkills.length ? (
                     <div className={own.compareSkillList}>
                       {commonSkills.map(skill => (
-                        <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                        <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill, lang)}</span>
                       ))}
                     </div>
                   ) : <span className={styles.muted}>{cmp.noCommon}</span>}
@@ -345,7 +345,7 @@ export function ProfessionCompare() {
                   <div className={own.compareSkillList}>
                     {list.map(skill => (
                       <span key={skill} className={`${own.compareSkillTag}${commonSet.has(skill.toLowerCase()) ? ` ${own.compareSkillCommon}` : ''}`}>
-                        {skillLabel(skill)}
+                        {skillLabel(skill, lang)}
                       </span>
                     ))}
                   </div>
@@ -358,7 +358,7 @@ export function ProfessionCompare() {
             {commonSkills.length ? (
               <div className={own.compareSkillList}>
                 {commonSkills.map(skill => (
-                  <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill)}</span>
+                  <span key={skill} className={`${own.compareSkillTag} ${own.compareSkillCommon}`}>{skillLabel(skill, lang)}</span>
                 ))}
               </div>
             ) : <p className={styles.muted}>{cmp.noCommon}</p>}

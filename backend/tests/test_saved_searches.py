@@ -269,3 +269,29 @@ def test_a_failure_in_one_kind_of_reminder_does_not_stop_the_others(monkeypatch)
         raise RuntimeError('unreadable row')
     assert telegram_reminders._part('Plans', broken) == {'sent': 0, 'chats': 0, 'unlinked': 0, 'failed': 1, 'broken': True}
     assert telegram_reminders._part('Plans', lambda: {'sent': 2}) == {'sent': 2}
+
+
+def test_a_repost_is_not_a_new_vacancy_but_the_job_in_another_city_is():
+    from application.market_vacancies import MarketVacancies
+    from domain.postings import distinct_postings
+    since = NOW - timedelta(hours=24)
+
+    def counted(*rows):
+        return MarketVacancies(lambda profession: distinct_postings(rows), 'KZ', now=lambda: NOW).count_saved_search({'profession': 'Data Analyst'}, since)
+
+    old = _posting('Analyst', first_seen_offset_hours=100, source='freehire')
+    assert counted(old, _posting('Analyst', first_seen_offset_hours=1)) == (1, 0)
+    assert counted(old, _posting('Analyst', first_seen_offset_hours=1, location_city='astana')) == (1, 1)
+    assert counted(_posting('Analyst', first_seen_offset_hours=1)) == (1, 1)
+
+
+def test_a_search_opened_while_the_night_is_being_stored_still_reports_it(client, isolated_searches, monkeypatch):
+    main.app.dependency_overrides[require_user] = lambda: USER_A
+    monkeypatch.setattr(database, 'now', lambda: NOW + timedelta(minutes=15))
+    try:
+        created = client.post('/account/searches', json={'name': 'Night', 'filters': {'profession': 'Data Analyst'}}).json()
+        assert created['last_seen_at'] == NOW.isoformat()  # the collection on the page, not the moment of the visit
+        seen = client.post(f'/account/searches/{created["id"]}/seen').json()
+        assert seen['last_seen_at'] == NOW.isoformat()
+    finally:
+        main.app.dependency_overrides.pop(require_user, None)

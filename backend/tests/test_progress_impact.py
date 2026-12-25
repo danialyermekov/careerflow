@@ -71,9 +71,9 @@ def test_marking_skill_increases_coverage_ready_vacancies_and_rank(monkeypatch):
     )
     assert impact['profession'] == 'Data Analyst'
     assert impact['marked_count'] == 2
-    assert impact['key_skills_total'] == 5
+    assert impact['key_skills_total'] == 4  # one of Power BI and Tableau is enough
     assert impact['key_skills_before'] == 2
-    assert impact['key_skills_after'] == 4
+    assert impact['key_skills_after'] == 3
     assert impact['demand_coverage_before'] is not None
     assert impact['demand_coverage_after'] is not None
     assert impact['demand_coverage_after'] > impact['demand_coverage_before']

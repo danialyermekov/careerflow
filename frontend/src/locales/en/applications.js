@@ -50,7 +50,7 @@ export default {
   telegram: {
     title: 'Reminders in Telegram',
     note: 'A week after an application or an interview with no update, the bot asks how it went, and one button updates the status here.',
-    privacy: 'The bot sees the titles and companies of your applications, never your notes.',
+    privacy: 'The bot sees the titles and companies of your applications, never your notes. Vacancies from hh are not named there.',
     connect: 'Connect Telegram', connecting: 'Opening…', check: 'I pressed Start',
     waiting: 'Press Start in the bot that opened. The link works for 15 minutes.',
     notYet: 'Not connected yet. Press Start in the bot, then check again.',
@@ -58,5 +58,5 @@ export default {
     disconnect: 'Disconnect', error: 'Could not do it. Try again.',
     manual: 'No Start button in Telegram? Send this message to the bot:', copy: 'Copy', copied: 'Copied', openBot: 'Open the bot',
   },
-  button: { mark: 'Mark as applied', marked: 'Applied ✓', signIn: 'Sign in to track', saving: 'Saving…', error: 'Not saved, retry' },
+  button: { mark: 'Mark as applied', marked: 'Applied ✓', before: 'Applied before', beforeHint: 'You applied to another posting of this job', signIn: 'Sign in to track', saving: 'Saving…', error: 'Not saved, retry' },
 }

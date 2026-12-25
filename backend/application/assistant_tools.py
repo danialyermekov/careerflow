@@ -20,7 +20,7 @@ from typing import Any
 from application import job_applications
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_country, result_skills
 from application.market_profiles import ProfessionProfile, fit
-from application.vacancy_matches import canonical_skills, match_vacancies
+from application.vacancy_matches import canonical_skills, known_skills, match_vacancies
 from domain.postings import COUNTRY_NAMES, effective_work_format, in_city, normalize_city, shareable
 from core.logging import log_failure
 
@@ -171,7 +171,7 @@ class AssistantTools:
         self.profiles = profiles or {}
         self.course_finder = course_finder
         self.lang = lang
-        self.known = canonical_skills(result_skills(result))
+        self.known = known_skills(result_skills(result))
         self.country = result_country(result)
         self._list_vacancies = list_vacancies or (lambda profession: _recent_vacancies(profession, self.country))
         self.tracker = tracker

@@ -94,6 +94,8 @@ export default {
     noSkills: 'Дағдылар қосылмаған', addSkills: 'Дағдыларды қосу',
     unrecognized: names => `CareerFlow бұл дағдыларды білмейді, сондықтан олар есепке алынбайды: ${names}.`,
     unrecognizedAll: names => `Дағдыларыңыздың ешқайсысы танылмады (${names}), сондықтан рейтинг бос орындар санын ғана ескереді. Оларды бос орындардағыдай жазыңыз: Python, SQL, Figma.`,
+    perhaps: (name, meant) => `${name} (мүмкін, ${meant})`,
+    noFit: 'Дағдыларыңыз ашық бос орындарда сирек кездеседі, сондықтан рейтинг бос орындар санын ғана ескереді. Тағы бірнеше дағды қосыңыз.',
     incompleteProfile: 'Сіз әлі дағдыларды қоспадыңыз. Рейтинг әр мамандықтың бос орындар санын ғана ескереді.',
     marketShareValue: (share, tracks) => `${formatNumber(share * 100, 'kk', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% · ${tracks} мамандықтың бос орындары арасында`,
     pointsValue: value => formatNumber(value, 'kk', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),

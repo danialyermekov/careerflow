@@ -95,6 +95,8 @@ export default {
     noSkills: 'Навыки не добавлены', addSkills: 'Добавить навыки',
     unrecognized: names => `Этих навыков CareerFlow не знает, в подборе они не участвуют: ${names}.`,
     unrecognizedAll: names => `Ни один навык не распознан (${names}), поэтому рейтинг учитывает только число вакансий. Напишите их так, как в вакансиях: Python, SQL, Figma.`,
+    perhaps: (name, meant) => `${name} (возможно, ${meant})`,
+    noFit: 'Ваши навыки почти не встречаются в открытых вакансиях, поэтому рейтинг учитывает только число вакансий. Добавьте ещё несколько.',
     incompleteProfile: 'Вы пока не добавили навыки. Рейтинг учитывает только число вакансий каждой профессии.',
     marketShareValue: (share, tracks) => `${formatNumber(share * 100, 'ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% вакансий среди ${tracks} профессий`,
     pointsValue: value => formatNumber(value, 'ru', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),

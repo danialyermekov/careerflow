@@ -20,4 +20,44 @@ const SKILL_LABELS = {
   'unreal engine': 'Unreal Engine', pytest: 'pytest', nginx: 'nginx', 'yandex cloud': 'Yandex Cloud', voip: 'VoIP',
   'pc hardware': 'PC hardware', dlp: 'DLP', fstec: 'FSTEC / 152-FZ', plc: 'PLC / SCADA', fpga: 'FPGA',
 }
-export const skillLabel = skill => SKILL_LABELS[String(skill).toLowerCase()] || skill.charAt(0).toUpperCase() + skill.slice(1)
+
+// Skills that are ordinary words, not the name of a tool, are written in the language of the page, except
+// those people here call in English (Machine learning, Microservices): their pages build sentences around the name. Addresses
+// and stored lists keep the English name; backend/tests/test_skill_pages.py compares these too.
+export const LOCAL_SKILLS = {
+  ru: {
+    'requirements': 'Анализ требований', 'networking': 'Сети', 'statistics': 'Статистика', 'monitoring': 'Мониторинг',
+    'manual testing': 'Ручное тестирование', 'test automation': 'Автоматизация тестирования',
+    'test design': 'Тест-дизайн', 'backup': 'Резервное копирование', 'antivirus': 'Антивирусы',
+    'firewalls': 'Межсетевые экраны', 'pc hardware': 'Аппаратная часть ПК', 'risk management': 'Управление рисками',
+    'product analytics': 'Продуктовая аналитика', 'product management': 'Управление продуктом',
+    'stakeholder management': 'Работа со стейкхолдерами', 'prototyping': 'Прототипирование',
+    'penetration testing': 'Пентест', 'vulnerability management': 'Управление уязвимостями',
+    'cryptography': 'Криптография', 'microcontrollers': 'Микроконтроллеры', 'data modeling': 'Моделирование данных',
+    'design systems': 'Дизайн-системы', 'ux research': 'UX-исследования', 'a/b testing': 'A/B-тесты',
+  },
+  kk: {
+    'requirements': 'Талаптарды талдау', 'networking': 'Желілер', 'statistics': 'Статистика',
+    'monitoring': 'Мониторинг', 'manual testing': 'Қолмен тестілеу', 'test automation': 'Тестілеуді автоматтандыру',
+    'test design': 'Тест-дизайн', 'backup': 'Сақтық көшірме жасау', 'antivirus': 'Антивирустар',
+    'firewalls': 'Желіаралық экрандар', 'pc hardware': 'ДК аппараттық бөлігі',
+    'risk management': 'Тәуекелдерді басқару', 'product analytics': 'Өнім аналитикасы',
+    'product management': 'Өнімді басқару', 'stakeholder management': 'Стейкхолдерлермен жұмыс',
+    'prototyping': 'Прототип жасау', 'penetration testing': 'Пентест',
+    'vulnerability management': 'Осалдықтарды басқару', 'cryptography': 'Криптография',
+    'microcontrollers': 'Микроконтроллерлер', 'data modeling': 'Деректерді модельдеу',
+    'design systems': 'Дизайн-жүйелер', 'ux research': 'UX-зерттеу', 'a/b testing': 'A/B-тесттер',
+  },
+}
+// By the canonical name or, for a skill kept as the site wrote it, by the English one.
+const CANONICAL = { 'requirements analysis': 'requirements' }
+
+const localName = (skill, lang) => {
+  const key = String(skill).toLowerCase()
+  return LOCAL_SKILLS[lang]?.[CANONICAL[key] || key]
+}
+
+export const skillLabel = (skill, lang) => localName(skill, lang) || SKILL_LABELS[String(skill).toLowerCase()]
+  || skill.charAt(0).toUpperCase() + skill.slice(1)
+// A skill of the person's own list: the ones the site offers are translated, a word they typed stays as typed.
+export const ownSkill = (skill, lang) => localName(skill, lang) || skill

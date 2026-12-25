@@ -28,7 +28,7 @@ export function exportFilename(format, now = new Date()) {
 }
 
 function buildRow(job, { lang, marketText, professionsMap, skillMatch }) {
-  const skills = Array.isArray(job.skills) ? job.skills.map(skillLabel).join(', ') : ''
+  const skills = Array.isArray(job.skills) ? job.skills.map(skill => skillLabel(skill, lang)).join(', ') : ''
   const city = vacancyCities(job, lang).join(', ')
   const format = job.work_format ? (marketText?.formats?.[job.work_format] || job.work_format) : ''
   const eligibility = job.eligibility ? (marketText?.eligibility?.[job.eligibility] || job.eligibility) : ''

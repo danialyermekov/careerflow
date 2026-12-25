@@ -2,7 +2,7 @@
 
 A profession is offered when at least MIN_JOBS current vacancies carry it. Its profile is the share of
 those vacancies that require each skill. A user's fit with a profession combines two questions: how much
-of the profile they cover (share-weighted, as in the vacancy block) and how many of their skills the
+of the profile they cover (share-weighted, its less usual skills too) and how many of their skills the
 profession uses at all, so a few generic skills (Agile, Jira) cannot make a thin profile win. The roadmap
 lists the profile's skills they still miss. Profiles are cached in the process: the collector runs once a day.
 """
@@ -10,7 +10,7 @@ import logging
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 
@@ -24,6 +24,9 @@ MIN_JOBS = 25  # fewer vacancies than this give noisy shares, so the profession 
 PROFILE_TOP = 12  # skills kept per profession, by share
 RELATED_MIN_SHARE = 0.05  # a user's skill counts as used by a profession from this share of its vacancies
 MIN_PROFILE_WEIGHT = 1.5  # coverage divides by at least this many skills per vacancy: thin profiles are uncertain
+# Above this only the root of the excess counts: a profession that names many skills in a posting (Backend) otherwise lost
+# "Java" to QA, where fewer postings ask for it (scripts/evaluate_ranking.py: top-1 0.399 -> 0.407 in Russia at 30%).
+USUAL_PROFILE_WEIGHT = 2.5
 ROADMAP_TOP = 8  # profile skills a roadmap shows
 CACHE_SECONDS = 3600
 RETRY_SECONDS = 300  # after a failed load, before trying the database again
@@ -62,7 +65,7 @@ class ProfessionProfile:
     name: str
     jobs: int
     shares: dict[str, float]  # skills required by at least MARKET_MIN_SHARE of the jobs, largest first
-    related: frozenset[str] = frozenset()  # skills required by at least RELATED_MIN_SHARE of the jobs
+    related: dict[str, float] = field(default_factory=dict)  # the other skills required by at least RELATED_MIN_SHARE of the jobs
 
 
 def build_profiles(rows: Iterable[dict], min_jobs: int = MIN_JOBS) -> dict[str, ProfessionProfile]:
@@ -79,18 +82,25 @@ def build_profiles(rows: Iterable[dict], min_jobs: int = MIN_JOBS) -> dict[str, 
         shares = sorted(((skill, seen / count) for skill, seen in mentions[name].items() if seen / count >= MARKET_MIN_SHARE),
                         key=lambda item: (-item[1], item[0]))[:PROFILE_TOP]
         if shares:
-            related = frozenset(skill for skill, seen in mentions[name].items() if seen / count >= RELATED_MIN_SHARE)
-            profiles[name] = ProfessionProfile(name, count, {skill: round(share, 3) for skill, share in shares}, related)
+            top = {skill: round(share, 3) for skill, share in shares}
+            related = {skill: round(seen / count, 3) for skill, seen in mentions[name].items()
+                       if skill not in top and seen / count >= RELATED_MIN_SHARE}
+            profiles[name] = ProfessionProfile(name, count, top, related)
     return profiles
 
 
 def fit(profile: ProfessionProfile, known: set[str]) -> float:
-    """From 0 to 1: the geometric mean of profile coverage and the part of the user's skills the profession uses."""
+    """From 0 to 1: the geometric mean of profile coverage and the part of the user's skills the profession uses.
+    A less usual skill of the profession (PHP for a Backend Developer) covers its own share too: counted as nothing, it
+    left people whose skills are all of that kind with no fit anywhere, and the largest profession came first."""
     if not known:
         return 0.0
-    covered = sum(share for skill, share in profile.shares.items() if skill in known)
-    coverage = covered / max(sum(profile.shares.values()), MIN_PROFILE_WEIGHT)
-    used = len(known & (profile.related | profile.shares.keys())) / len(known)
+    asked = profile.related | profile.shares
+    weight = max(sum(profile.shares.values()), MIN_PROFILE_WEIGHT)
+    if weight > USUAL_PROFILE_WEIGHT:
+        weight = (USUAL_PROFILE_WEIGHT * weight) ** 0.5
+    coverage = min(1.0, sum(asked[skill] for skill in known & asked.keys()) / weight)
+    used = len(known & asked.keys()) / len(known)
     return round((coverage * used) ** 0.5, 4)
 
 
@@ -103,16 +113,53 @@ def demand(profiles: dict[str, ProfessionProfile]) -> dict[str, dict]:
             for name, profile in profiles.items()}
 
 
-def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict[str, list[str]]]:
-    """The profile's top skills grouped for the roadmap, and the ones the user still lacks."""
+# Technologies that do the same job: vacancies ask for one or another, nobody needs them all. Each way is a set of skills.
+ALTERNATIVES: tuple[tuple[tuple[str, ...], ...], ...] = (
+    (('react.js',), ('vue.js',), ('angular.js',)),
+    (('android', 'kotlin'), ('ios', 'swift'), ('flutter', 'dart'), ('react native',)),
+    (('powerbi',), ('tableau',), ('datalens',), ('qlik',), ('superset',), ('looker',)),
+    (('aws',), ('azure',), ('gcp',), ('yandex cloud',)),
+)
+# In these professions the language is one of several; in others (a Data Engineer's Python and Java) each has its own use.
+ONE_LANGUAGE = frozenset({'Backend Developer', 'Full-stack Developer', 'Software Engineer', 'QA Engineer'})
+LANGUAGES = (('python',), ('java',), ('go',), ('c#',), ('php',), ('c++',), ('c',), ('ruby',), ('kotlin',), ('swift',), ('dart',), ('scala',),
+             ('rust',), ('node.js',))
+
+
+def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str], dict[str, str]]:
+    """The profile's skills, the most asked first, with one way of each ALTERNATIVES: the person's own when the profession
+    uses it, else the most asked. A React developer is not told to learn Vue and Angular.
+    And the skills left out, each with the one that does its job."""
+    groups = [*ALTERNATIVES, *([LANGUAGES] if profile.name in ONE_LANGUAGE else [])]
+    mine = known & (profile.shares.keys() | profile.related.keys())
+    kept = [{way for way in group if mine & set(way)} for group in groups]
+    # The person's own way when the profile's top has only the others: PHP is a Backend Developer's language, and it counts.
+    chosen = [skill for group in groups for way in group for skill in way if skill in mine and skill not in profile.shares]
+    instead: dict[str, str] = {}
+    for skill in profile.shares:
+        ways = [(taken, next(way for way in group if skill in way)) for group, taken in zip(groups, kept, strict=True)
+                if any(skill in way for way in group)]
+        others = next((taken for taken, way in ways if taken and way not in taken), None)
+        if skill not in known and others:
+            instead[skill] = max((name for way in others for name in way), key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
+            continue
+        for taken, way in ways:
+            taken.add(way)
+        chosen.append(skill)
+    return chosen, instead
+
+
+def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict]:
+    """The profile's top skills grouped for the roadmap, the ones the user still lacks, and those another skill makes needless."""
     full: dict[str, list[str]] = {}
     gap: dict[str, list[str]] = {}
-    for skill in list(profile.shares)[:ROADMAP_TOP]:
+    chosen, instead = _one_of_each(profile, known)
+    for skill in chosen[:ROADMAP_TOP]:
         category = CATEGORY_OF.get(skill, 'other')
         full.setdefault(category, []).append(skill)
         if skill not in known:
             gap.setdefault(category, []).append(skill)
-    return {'full': full, 'gap': gap}
+    return {'full': full, 'gap': gap, 'instead': instead}
 
 
 class MarketProfiles:

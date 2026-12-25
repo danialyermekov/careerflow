@@ -49,7 +49,7 @@ export function planDocument({
       ${skills.map(s => `<div class="rm-skill">
         <span class="rm-check">${doneSkills.has(`${cat}::${s.skill}`) ? '☑' : '□'}</span>
         <div class="rm-skill-body">
-          <span class="rm-skill-name">${esc(cap(s.skill))}</span>
+          <span class="rm-skill-name">${esc(cap(s.skill, lang))}</span>
           ${PRACTICE_PAGES[String(s.skill).toLowerCase()] ? `<a class="rm-practice" href="${window.location.origin}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}">${esc(t.results.pdfPractice)}: ${window.location.host}${PRACTICE_PAGES[String(s.skill).toLowerCase()]}</a>` : ''}
           ${s.courses.map(c => {
             const rating = c.rating && !isNaN(parseFloat(c.rating))
@@ -79,8 +79,8 @@ export function planDocument({
   const jobRows = (list, missing) => list.slice(0, 5).map(job => `<div class="job">
       <div class="job-title">${txt(job.title)}</div>
       <div class="job-meta">${txt([job.company, vt.seniority?.[job.seniority] || job.seniority].filter(Boolean).join(' · '))}</div>
-      ${missing && job.missing_skills?.length ? `<div class="job-gap">${txt(vt.learn)}: ${txt(job.missing_skills.map(cap).join(', '))}</div>`
-        : job.matched_skills?.length ? `<div class="job-meta">${txt(vt.have)}: ${txt(job.matched_skills.map(cap).join(', '))}</div>` : ''}
+      ${missing && job.missing_skills?.length ? `<div class="job-gap">${txt(vt.learn)}: ${txt(job.missing_skills.map(skill => cap(skill, lang)).join(', '))}</div>`
+        : job.matched_skills?.length ? `<div class="job-meta">${txt(vt.have)}: ${txt(job.matched_skills.map(skill => cap(skill, lang)).join(', '))}</div>` : ''}
       <a href="${attr(job.url)}">${txt(job.url)}</a>
     </div>`).join('') + (list.length > 5 ? `<p class="muted">${txt(t.results.pdfMore(list.length - 5))}</p>` : '')
   const jobsSection = jobData && (jobData.ready?.length || jobData.almost?.length) ? `

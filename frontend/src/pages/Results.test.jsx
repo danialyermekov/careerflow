@@ -344,6 +344,12 @@ describe('editorial results navigation and Best Match', () => {
     expect(container.textContent).toContain(translations.en.review.unrecognizedAll('asdkjhasd'))
     expect(container.textContent).toContain(translations.en.shell.demandEyebrow(2))
     expect(container.textContent).not.toContain(translations.en.results.initialChat('Data Analyst'))
+    await show({ _formData: { skills: ['sql', 'raect'] }, unrecognized_skills: ['raect'], skill_suggestions: { raect: 'react.js' } })
+    expect(container.textContent).toContain(translations.en.review.unrecognized('raect (perhaps React)'))
+    // Skills the server knows and no vacancy of any profession asks for: again only the number of vacancies decides.
+    await show({ _formData: { skills: ['sql'] }, unrecognized_skills: [], skill_scores: { 'Data Analyst': 0, 'Cloud Engineer': 0 } })
+    expect(container.textContent).toContain(translations.en.review.noFit)
+    expect(container.textContent).toContain(translations.en.shell.demandEyebrow(2))
   })
 
   test('Best Match limits alternatives to three while All Professions keeps every career without another comparison', async () => {

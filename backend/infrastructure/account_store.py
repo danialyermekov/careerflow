@@ -108,6 +108,11 @@ def update_recommendation_progress(*, session_id, user_id, done_skills, category
         reminded = previous.get(PLAN_REMINDED_KEY)
         stored = {**progress, PLAN_REMINDED_KEY: reminded} if reminded else progress
         conn.execute(sessions.update().where(sessions.c.id == session_id, sessions.c.user_id == user_id).values(progress_json=stored, updated_at=database.now()))
+        if previous.get('remindWeekly') and not stored.get('remindWeekly'):
+            # Turned off here, it is off: an older analysis with the reminder on must not take its place.
+            for row in conn.execute(sa.select(sessions.c.id, sessions.c.progress_json).where(
+                    sessions.c.user_id == user_id, sessions.c.id != session_id, sessions.c.progress_json['remindWeekly'].as_boolean())).all():
+                conn.execute(sessions.update().where(sessions.c.id == row.id).values(progress_json={**row.progress_json, 'remindWeekly': False}))
     return {'saved': True, 'progress': progress}
 
 

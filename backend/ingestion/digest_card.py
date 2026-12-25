@@ -44,9 +44,9 @@ TEXT = {
         'months': ('янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'),
     },
     'kk': {
-        'kicker': 'CareerFlow · нарықтағы апта', 'scope': '{day} дейінгі апта · Қазақстаннан қолжетімді бос орындар',
+        'kicker': 'CareerFlow · нарықтағы апта', 'scope': 'Апта соңы: {day} · Қазақстаннан қолжетімді бос орындар',
         'open': 'Қазір ашық', 'country': 'Қазақстанда',
-        'russia': {'scope': '{day} дейінгі апта · Ресей нарығы', 'country': 'Ресейде'}, 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
+        'russia': {'scope': 'Апта соңы: {day} · Ресей нарығы', 'country': 'Ресейде'}, 'remote': 'Қашықтан', 'junior': 'Джуниорларға',
         'week': '7 күнде {change}', 'since': '{day} күнінен бастап {change}', 'new_sources': 'Осы аптадан бастап {sources} есепке алынады',
         'trend': 'Күн бойынша ашық бос орындар', 'skills': 'Қандай дағдылар талап етіледі',
         'points': 'п.п.', 'salary': 'Бос орындардағы жалақы', 'per_month': 'айына, медиана',
@@ -175,7 +175,7 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
         else:
             label, tone = _signed(row.get('change', 0) * 100, f' {text["points"]}')
             change_cell = f'<span class="change {tone}">{esc(label) if tone != "flat" else ""}</span>'
-        rows.append(f'<li><b>{esc(skill_label(row["skill"]))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
+        rows.append(f'<li><b>{esc(skill_label(row["skill"], lang))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
                     f'</i></span><span class="share">{round(row["share"] * 100)}%</span>{change_cell}</li>')
     skills_class = 'skills no-change' if added_sources else 'skills'
     skills_card = (f'<section class="card"><h2>{esc(text["skills"])}</h2><ul class="{skills_class}">{"".join(rows)}</ul></section>'

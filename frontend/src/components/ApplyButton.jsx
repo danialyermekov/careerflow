@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { trackApplication, useApplications } from '../utils/useApplications'
+import { hasSameJob } from '../utils/sameJob'
 import { rememberReturn } from '../utils/authReturn'
 import { track } from '../utils/usage'
 import styles from './ApplyButton.module.css'
@@ -29,6 +30,8 @@ export default function ApplyButton({ job, place }) {
       setStatus('idle')
     } catch { setStatus('error') }
   }
-  return <button type="button" className={styles.button} disabled={status === 'saving'} aria-busy={status === 'saving' || undefined}
+  const button = <button type="button" className={styles.button} disabled={status === 'saving'} aria-busy={status === 'saving' || undefined}
     onClick={mark}>{status === 'saving' ? text.saving : status === 'error' ? text.error : text.mark}</button>
+  if (!hasSameJob(items, job)) return button
+  return <span className={styles.pair}><a className={styles.before} href={link('/#applications')} title={text.beforeHint}>{text.before}</a>{button}</span>
 }

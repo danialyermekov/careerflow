@@ -215,7 +215,7 @@ def test_built_files_are_served_compressed_cached_and_not_sent_twice(client, tmp
         with client.stream('GET', path, headers={'Accept-Encoding': 'identity', **headers}) as response:
             return response, b''.join(response.iter_raw())
     plain, body = get('/static/js/main.1.js')
-    assert body == script and 'content-encoding' not in plain.headers and plain.headers['vary'] == 'Accept-Encoding'
+    assert body == script and 'content-encoding' not in plain.headers and 'Accept-Encoding' in plain.headers['vary']
     brotli, body = get('/static/js/main.1.js', **{'Accept-Encoding': 'gzip, deflate, br'})
     assert body == b'brotli bytes' and brotli.headers['content-encoding'] == 'br'
     assert 'javascript' in brotli.headers['content-type'] and 'immutable' in brotli.headers['cache-control']

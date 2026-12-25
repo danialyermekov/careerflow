@@ -97,7 +97,7 @@ export default function CityPage({ page }) {
         <ShareTable id="city-professions" title={text.professionsTitle(inside)} note={text.shareNote} head={[columns.profession, text.shareColumn]}
           rows={data.professions.map(row => ({ ...row, name: t.professions[row.profession] || row.profession, href: marketHref({ profession: row.slug }) }))} />
         <ShareTable id="city-skills" title={text.skillsTitle(inside)} note={text.shareNote} head={[columns.skill, text.shareColumn]}
-          rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill), href: marketHref({ skill: row.skill }) }))} />
+          rows={data.skills.map(row => ({ ...row, name: skillLabel(row.skill, lang), href: marketHref({ skill: row.skill }) }))} />
       </div>
       <div className={`${styles.grid} ${styles.gridEven}`}>
         <section className={styles.card} aria-labelledby="city-salaries">

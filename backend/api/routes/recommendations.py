@@ -88,18 +88,18 @@ def recommend(profile: StudentProfile, request: Request, response: Response, use
 @router.post('/courses/filter', response_model=CoursesResponse, response_model_exclude_unset=True)
 def filter_courses(payload: CourseFilterRequest, courses=Depends(get_course_finder)):
     from infrastructure.ml.course_finder import course_matches_filters
-    found = courses.update_courses_by_filters(skills_gaps=payload.skills_gaps, lang=payload.lang, filters=payload.filters)
-    if not payload.filters.get('price_types'):  # the plan itself offers no paid courses: a filter by language must not bring them in
-        found = {skill: [course for course in items or [] if course.get('price_type') != 'paid'] for skill, items in found.items()}
-    # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
-    # A person asks for "Power BI" or "Docker" (`careerflow courses`), the courses are kept under "powerbi" and "docker".
+    # A person asks for "Power BI" or "Go" (`careerflow courses`): the catalog and the stored courses know "powerbi" and "go".
     names = {skill: resolve_skill(skill) or skill for skill in payload.skills_gaps}
+    by_name = courses.update_courses_by_filters(skills_gaps=list(dict.fromkeys(names.values())), lang=payload.lang, filters=payload.filters)
+    if not payload.filters.get('price_types'):  # the plan itself offers no paid courses: a filter by language must not bring them in
+        by_name = {name: [course for course in items or [] if course.get('price_type') != 'paid'] for name, items in by_name.items()}
+    # The weekly free-course refresh stores one free course per skill; keep it whenever it passes the filters.
     stored = content_store.get_skill_courses([*names, *names.values()], payload.lang) or {}
+    found = {}
     for skill, name in names.items():
         free = [course for course in stored.get(skill) or stored.get(name) or [] if course.get('price_type') == 'free'
                 and course_matches_filters(course, payload.filters or {})]
-        if free:
-            found[skill] = free
+        found[skill] = free or by_name.get(name) or []
     return {'courses_by_skills': found}
 
 

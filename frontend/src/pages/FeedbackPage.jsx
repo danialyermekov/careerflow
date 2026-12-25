@@ -69,7 +69,7 @@ export default function FeedbackPage() {
         <Feedback initialType="feature" heading={text.suggestIdeaTitle} />
       </div>}
       <div className="feedbackGrid">{items.map(item => <article className="feedbackCard" key={item.id}>
-        {item.type === 'review' ? <p className="reviewStars" aria-label={`${item.rating}/5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</p> : <h2>{item.title}</h2>}
+        {item.type === 'review' ? <p role="img" className="reviewStars" aria-label={`${item.rating}/5`}>{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</p> : <h2>{item.title}</h2>}
         {item.message && <p className="feedbackMessage">{item.message}</p>}
         <div className="feedbackMeta"><span>{item.developer_feedback ? text.developer : text.anonymous}</span>
           <time dateTime={item.created_at}>{formatDate(item.created_at, lang)}</time></div>

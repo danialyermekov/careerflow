@@ -66,7 +66,7 @@ def test_recommend_reads_precomputed_courses_without_loading_ml_or_course_finder
     guest_sessions.sessions.clear()
 
     with TestClient(app, headers={'X-Guest-Token': 'a' * 64}) as client:
-        response = client.post('/recommend', json={'skills': ['React', 'JavaScript'], 'lang': 'en'})
+        response = client.post('/recommend', json={'skills': ['JavaScript'], 'lang': 'en'})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body['top_profession'] == 'Frontend Developer'
@@ -120,8 +120,8 @@ def test_recommend_works_before_migration_when_skill_courses_table_is_missing(is
     monkeypatch.setattr(content_store, 'get_skill_courses', counted_get)
 
     with TestClient(app, headers={'X-Guest-Token': 'c' * 64}) as client:
-        response = client.post('/recommend', json={'skills': ['React', 'JavaScript'], 'lang': 'en'})
-        second = client.post('/recommend', json={'skills': ['React', 'JavaScript'], 'lang': 'en'})
+        response = client.post('/recommend', json={'skills': ['JavaScript'], 'lang': 'en'})
+        second = client.post('/recommend', json={'skills': ['JavaScript'], 'lang': 'en'})
     assert response.status_code == 200, response.text
     assert second.status_code == 200, second.text
     assert response.json()['roadmap_with_courses']['webframeworks']['css']['courses'][0]['title'] == 'css (en)'
@@ -244,20 +244,21 @@ def test_unloaded_course_catalog_answers_at_once_and_fills_missing_courses_in_ba
     guest_sessions.sessions.clear()
 
     with TestClient(app, headers={'X-Guest-Token': 'd' * 64}) as client:
-        first = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Python', 'SQL'], 'lang': 'en'})
+        first = client.post('/recommend', json={'skills': ['JavaScript', 'Python', 'SQL'], 'lang': 'en'})
         assert first.status_code == 200, first.text
         body = first.json()
-        assert body['roadmap_with_courses']['webframeworks']['css']['courses'][0]['title'] == 'Stored CSS'
+        frontend = body['roadmaps_by_profession']['Frontend Developer']['roadmap_with_courses']
+        assert frontend['webframeworks']['css']['courses'][0]['title'] == 'Stored CSS'
         # 'pandas' is not stored yet: the answer leaves it without courses instead of waiting for the catalog.
         assert body['roadmaps_by_profession']['Data Scientist']['roadmap_with_courses']['libraries']['pandas']['courses'] == []
         assert len(threads) == 1
         threads[0].join(timeout=5)
 
-        second = client.post('/recommend', json={'skills': ['React', 'JavaScript', 'Python', 'SQL'], 'lang': 'en'})
+        second = client.post('/recommend', json={'skills': ['JavaScript', 'Python', 'SQL'], 'lang': 'en'})
         pandas = second.json()['roadmaps_by_profession']['Data Scientist']['roadmap_with_courses']['libraries']['pandas']
         assert pandas['courses'][0]['title'] == 'pandas (en)'
     assert content_store.get_skill_courses(['pandas'], 'en')['pandas'][0]['title'] == 'pandas (en)'
-    assert finder.calls == [('pandas', 'en')]
+    assert finder.calls == [('react.js', 'en'), ('pandas', 'en')]
 
 
 def test_background_fill_skips_skills_already_being_filled(monkeypatch):
@@ -277,3 +278,15 @@ def test_background_fill_skips_skills_already_being_filled(monkeypatch):
     assert started == ['git']
     assert runtime.fill_courses_in_background(['sql'], 'en', store=False) is None
     assert ('git', 'en') not in runtime._pending_courses
+
+
+def test_a_step_takes_the_free_course_of_another_language_before_none(isolated_db):
+    from application.course_lookup import fill_from_other_languages, not_paid
+    content_store.upsert_skill_courses([
+        ('css', 'kk', [{'title': 'Paid', 'price_type': 'paid'}]), ('css', 'ru', [{'title': 'CSS по-русски', 'price_type': 'free'}]),
+        ('git', 'kk', [{'title': 'Git қазақша', 'price_type': 'free'}]), ('git', 'ru', [{'title': 'Git', 'price_type': 'free'}]),
+        ('sql', 'ru', []), ('sql', 'en', [{'title': 'SQL', 'price_type': 'free'}])])
+    own = not_paid(content_store.get_skill_courses(['css', 'git', 'sql'], 'kk'))
+    found = fill_from_other_languages(['css', 'git', 'sql', 'go'], own, 'kk')
+    assert {skill: [course['title'] for course in courses] for skill, courses in found.items()} == {
+        'css': ['CSS по-русски'], 'git': ['Git қазақша'], 'sql': ['SQL']}

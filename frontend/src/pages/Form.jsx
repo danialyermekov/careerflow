@@ -7,7 +7,7 @@ import { DEMO_PROFILE } from '../utils/demoProfile'
 import { CANONICAL_SKILLS } from '../data/skills'
 import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES } from '../data/professionPages'
-import { skillLabel } from '../data/skillLabels'
+import { ownSkill, skillLabel } from '../data/skillLabels'
 import { useMarket } from '../utils/useMarketData'
 import { MARKET_COUNTRIES, countryParam, initialCountry, setCountryInAddress } from '../data/marketText'
 import { readDraft, rememberDraft } from '../utils/profileDraft'
@@ -29,20 +29,23 @@ const EXTRA_SUGGESTIONS = [
   'R', 'Scala',
   'REST', 'GraphQL', 'Microservices', 'Agile', 'Scrum',
 ]
-const SKILL_SUGGESTIONS = [...new Map([...CANONICAL_SKILLS.map(skillLabel), ...EXTRA_SUGGESTIONS]
+const SKILL_SUGGESTIONS = [...new Map([...CANONICAL_SKILLS.map(skill => skillLabel(skill)), ...EXTRA_SUGGESTIONS]
   .map(skill => [skill.toLowerCase(), skill])).values()]
+
+// A skill can be typed by the name it is stored under or by the one the page shows.
+const namesOf = (skill, lang) => [...new Set([skill.toLowerCase(), ownSkill(skill, lang).toLowerCase()])]
 
 // What Enter adds for a typed word: the skill it is another name for ("ML", "питон"), the suggestion it is an unfinished
 // spelling of ("Statist" -> "Statistics"), or the word itself. A finished word is never replaced by a longer skill
 // ("Test" is not "Test automation"), nor is one that two suggestions continue.
-export const completeSkill = (typed, suggestions) => {
+export const completeSkill = (typed, suggestions, lang) => {
   const text = typed.trim().toLowerCase().replace(/\s+/g, ' ')
   if (SYNONYMS[text]) return SYNONYMS[text]
-  const exact = suggestions.find(skill => skill.toLowerCase() === text)
+  const exact = suggestions.find(skill => namesOf(skill, lang).includes(text))
   if (exact) return exact
   if (text.length < 4) return typed
-  const starts = suggestions.filter(skill => skill.toLowerCase().startsWith(text))
-  return starts.length === 1 && /[\p{L}\d]/u.test(starts[0][text.length]) ? starts[0] : typed
+  const starts = suggestions.map(skill => [skill, namesOf(skill, lang).find(name => name.startsWith(text))]).filter(([, name]) => name)
+  return starts.length === 1 && /[\p{L}\d]/u.test(starts[0][1][text.length]) ? starts[0][0] : typed
 }
 
 // For a plain-text resume when the server does not answer. The server's parser knows more skills and formats.
@@ -105,13 +108,13 @@ const withSkills = (current, added) => {
 }
 
 // The skill typed in full, then those it begins, then those with a word it begins, then the rest.
-export const suggestSkills = (typed, chosen, limit = 8) => {
+export const suggestSkills = (typed, chosen, limit = 8, lang) => {
   const text = typed.trim().toLowerCase()
   if (!text) return []
   const has = new Set(chosen.map(skill => skill.toLowerCase()))
   const place = skill => skill === text ? 0 : skill.startsWith(text) ? 1 : skill.split(/[^\p{L}\d+#]+/u).some(word => word.startsWith(text)) ? 2 : 3
-  return SKILL_SUGGESTIONS.filter(skill => skill.toLowerCase().includes(text) && !has.has(skill.toLowerCase()))
-    .map(skill => [place(skill.toLowerCase()), skill]).sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, skill]) => skill)
+  return SKILL_SUGGESTIONS.filter(skill => !has.has(skill.toLowerCase()) && namesOf(skill, lang).some(name => name.includes(text)))
+    .map(skill => [Math.min(...namesOf(skill, lang).filter(name => name.includes(text)).map(place)), skill]).sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, skill]) => skill)
 }
 
 const DEFAULT = { skills: [] }
@@ -153,7 +156,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   }, [])
 
   // Filtered suggestions
-  const acFiltered = suggestSkills(skillInput, form.skills)
+  const acFiltered = suggestSkills(skillInput, form.skills, 8, lang)
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
@@ -168,7 +171,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
     inputRef.current?.focus()
   }
 
-  const typedSkills = text => splitSkills(text).map(part => completeSkill(part, SKILL_SUGGESTIONS).trim())
+  const typedSkills = text => splitSkills(text).map(part => completeSkill(part, SKILL_SUGGESTIONS, lang).trim())
   const addTyped = () => addSkills(typedSkills(skillInput))
   // One line of a list becomes several skills at once; a single name stays in the field to be finished.
   const handlePaste = event => {
@@ -262,6 +265,8 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
       const detectedRole = parsed.role || ''
       setParsedResume({ skills: detectedSkills, role: detectedRole, fileName: file.name })
       if (detectedSkills.length) mergeSkills(detectedSkills)
+      // The skills of the resume's profession are offered next to the field, unless another one was chosen.
+      if (PROFESSION_NAMES.includes(detectedRole)) setTarget(current => current || detectedRole)
       if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
     } catch (error) {
       const refused = error.status === 400 || error.status === 413
@@ -356,7 +361,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                         onMouseDown={e => { e.preventDefault(); addSkills([s]) }}
                         onMouseEnter={() => setAcIndex(i)}
                       >
-                        <span className={styles.acItemText}>{s}</span>
+                        <span className={styles.acItemText}>{ownSkill(s, lang)}</span>
                         {/* highlight matching part */}
                       </button>
                     ))}
@@ -367,8 +372,8 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
               <span id="skills-error" className={styles.errorMsg} role={errors.skills ? 'alert' : undefined}>{errors.skills}</span>
 
               <div className={styles.tags}>
-                {form.skills.map(s => <span key={s} className={styles.tag}>{s}
-                  <button type="button" className={styles.tagX} onClick={() => removeTag(s)} aria-label={`${t.review.removeSkill}: ${s}`}>
+                {form.skills.map(s => <span key={s} className={styles.tag}>{ownSkill(s, lang)}
+                  <button type="button" className={styles.tagX} onClick={() => removeTag(s)} aria-label={`${t.review.removeSkill}: ${ownSkill(s, lang)}`}>
                     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                   </button>
                 </span>)}
@@ -394,11 +399,11 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                     <button
                       key={s}
                       type="button"
-                      aria-pressed={already} aria-label={s}
+                      aria-pressed={already} aria-label={ownSkill(s, lang)}
                       className={`${styles.skillQuickBtn} ${already ? styles.skillQuickBtnAdded : ''}`}
                       onClick={() => already ? removeSkill(form.skills.find(x => x.toLowerCase() === s.toLowerCase())) : addSkills([s])}
                     >
-                      {already ? '✓ ' : '+ '}{s}
+                      {already ? '✓ ' : '+ '}{ownSkill(s, lang)}
                     </button>
                   )
                 })}
@@ -415,9 +420,9 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                 {resumeLoading ? t.form.submitting : (parsedResume.fileName || t.form.resume.upload)}
               </button>
               {(parsedResume.skills.length > 0 || parsedResume.role || resumeNotice) && <div className={styles.resumeParsed} role="status">
-                {parsedResume.role && <p>{t.form.resume.role}: <strong>{parsedResume.role}</strong></p>}
+                {parsedResume.role && <p>{t.form.resume.role}: <strong>{t.professions[parsedResume.role] || parsedResume.role}</strong></p>}
                 <div className={styles.resumeParsedHeader}><span>{t.form.resume.parsed}</span><button type="button" onClick={clearParsedResume}>{t.form.resume.clear}</button></div>
-                <div className={styles.tags}>{parsedResume.skills.map(skill => <span key={skill} className={styles.tag}>{skill}</span>)}</div>
+                <div className={styles.tags}>{parsedResume.skills.map(skill => <span key={skill} className={styles.tag}>{ownSkill(skill, lang)}</span>)}</div>
                 {parsedResume.skills.length > 0 && <p className={styles.hint}>{t.form.importReview}</p>}
                 {!parsedResume.skills.length && <p>{resumeNotice || t.form.resume.empty}</p>}
               </div>}

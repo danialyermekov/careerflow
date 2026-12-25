@@ -7,7 +7,7 @@ Rejections the user put down to experience, English or another reason are left o
 from collections import Counter
 from collections.abc import Iterable
 
-from application.vacancy_matches import canonical_skills
+from application.vacancy_matches import known_skills
 from ingestion.classify import extract_skills, profession_for_title
 
 STATUSES = ('applied', 'interview', 'offer', 'rejected', 'no_response')
@@ -47,7 +47,7 @@ def summary(applications: Iterable[dict], user_skills: Iterable[str]) -> dict:
             seen.add('interview')
         reached.update(seen & {'interview', 'offer'})
     answered = sum(1 for item in items if ({event['status'] for event in item.get('history') or []} | {item['status']}) & RESPONDED)
-    known = canonical_skills(user_skills)
+    known = known_skills(user_skills)
     rejected = [item for item in items if item['status'] == 'rejected' and item.get('reason') in SKILL_REASONS]
     missing = Counter(skill for item in rejected for skill in dict.fromkeys(item.get('skills') or []) if skill not in known)
     return {

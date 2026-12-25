@@ -9,12 +9,12 @@ import { placeLabels, sourceName } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
 
-function nextStep(matches, missingSkills, text, formatSkill) {
+function nextStep(matches, missingSkills, text, formatSkill, lang, instead = {}) {
   const skills = matches?.data?.market?.skills || []
-  const missing = skills.filter(item => !item.known)
+  const missing = skills.filter(item => !item.known && !instead[item.skill])
   const unlocking = [...missing].sort((a, b) => b.unlocks - a.unlocks)[0]
-  if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill), unlocking.unlocks)
-  if (missing.length) return text.nextLearn(skillLabel(missing[0].skill))
+  if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill, lang), unlocking.unlocks)
+  if (missing.length) return text.nextLearn(skillLabel(missing[0].skill, lang))
   if (missingSkills?.length) return text.nextLearn(formatSkill(missingSkills[0].skill))
   return text.nextDone
 }
@@ -219,7 +219,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
 
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
-        <SkillDemand matches={matches} country={country} />
+        <SkillDemand matches={matches} country={country} instead={coverage?.instead} />
       </div>
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
@@ -227,7 +227,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           {planNext ? <div className={styles.nextText}>
             <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
             {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
-          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill)}</p>}
+          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill, lang, coverage?.instead)}</p>}
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}

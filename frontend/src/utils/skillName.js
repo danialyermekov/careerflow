@@ -1,3 +1,3 @@
 import { skillLabel } from '../data/skillLabels'
 
-export const cap = s => (s ? skillLabel(String(s)) : s)
+export const cap = (s, lang) => (s ? skillLabel(String(s), lang) : s)
