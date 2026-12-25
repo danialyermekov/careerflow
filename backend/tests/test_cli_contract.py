@@ -100,8 +100,8 @@ def test_market_vacancies_keeps_the_fields_and_filters_the_cli_uses(client, monk
 
 
 def test_cli_device_login_routes_exist(client):
-    paths = {route.path for route in client.app.routes}
-    assert {'/cli/auth/start', '/cli/auth/poll', '/cli/auth/tokens', '/cli/auth/logout', '/cli'} <= paths
+    assert {'/cli/auth/start', '/cli/auth/poll', '/cli/auth/tokens', '/cli/auth/logout'} <= client.app.openapi()['paths'].keys()
+    assert client.app.url_path_for('serve_cli_login_page') == '/cli'
 
 
 def test_the_rules_shared_with_the_cli_have_not_drifted():
