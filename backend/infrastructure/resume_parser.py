@@ -19,6 +19,15 @@ _XML_TAG = re.compile(r'<[^<>]+>')
 
 ROLE_LINES = 80  # the wanted job stands near the top, the last place of work soon after it
 _JOB_FIELD = re.compile(r'^(?:желаемая\s+)?(?:должность|позиция|position|title|desired\s+(?:position|job)|лауазым\w*)\s*:\s*', re.IGNORECASE)
+# Job titles in Kazakh, as the rules for vacancies know them in Russian. Only resumes are read with these: a new rule for
+# vacancies would change what the market counts.
+_KAZAKH_TITLES = tuple((re.compile(pattern, re.IGNORECASE), title) for pattern, title in (
+    (r'(?:деректер|мәлімет\w*)\s+(?:аналитигі|талдаушы\w*)', 'аналитик данных'),
+    (r'бизнес[\s-](?:аналитигі|талдаушы\w*)', 'бизнес-аналитик'),
+    (r'жүйе(?:лік)?\s+әкімші\w*', 'системный администратор'),
+    (r'ақпараттық\s+қауіпсіздік\s+(?:маманы|инженері)', 'специалист по информационной безопасности'),
+    (r'(?:бағдарламашы|әзірлеуші)\w*', 'разработчик'),
+))
 _JOB_WORD = re.compile(r'разработчик|программист|инженер|аналитик|менеджер|руководител|дизайнер|админ|специалист|тестировщик|архитектор|девопс|верстальщик'
                        r'|\b(?:developer|engineer|analyst|scientist|manager|designer|administrator|admin|architect|tester|programmer|specialist|devops|qa)\b', re.IGNORECASE)
 _SENTENCE_END = re.compile(r'\n|(?<=[.!?;])\s|\s[•·▪]\s')
@@ -78,6 +87,8 @@ def resume_role(lines: list[str]) -> str:
     """The profession of the first line that reads as a job title, by the rules that sort vacancies; '' without one."""
     for line in lines[:ROLE_LINES]:
         title = _JOB_FIELD.sub('', line)
+        for pattern, russian in _KAZAKH_TITLES:
+            title = pattern.sub(russian, title)
         # A title is short and names a person ("Вела учёт в 1С" does not); a line with a colon or a list ("Kubernetes, Docker, CI/CD") tells of something else.
         if ':' not in title and title.count(',') < 2 and len(title.split()) <= 7 and _JOB_WORD.search(title) and (role := profession_for_title(title)):
             return role
