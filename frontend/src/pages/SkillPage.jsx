@@ -13,6 +13,7 @@ import { LANGUAGE_NAMES, professionPath } from '../data/professionPages'
 import { SKILL_PAGES, skillFromPage, skillPath } from '../data/skillPages'
 import { skillLabel } from '../data/skillLabels'
 import { VACANCIES_ID, marketText as textFor, profileRoute } from '../data/marketText'
+import { money } from '../utils/money'
 import styles from './MarketPage.module.css'
 import own from './SkillPage.module.css'
 
@@ -58,6 +59,7 @@ export default function SkillPage({ page }) {
   const columns = marketText.columns
   const name = skillLabel(skill)
   const data = state.status === 'done' ? state.data : null
+  const everySalary = data?.market_salary
   const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ skill, ...extra })}`)) + `#${VACANCIES_ID}`
   return <main id="main" className={styles.page}>
     <MarketNav current="skills" inside />
@@ -85,7 +87,7 @@ export default function SkillPage({ page }) {
       </div>
       <section className={styles.card} aria-labelledby="skill-salaries">
         <h2 id="skill-salaries">{text.salaryTitle(name)}</h2>
-        <SalaryCards data={data} />
+        <SalaryCards data={data} compare={everySalary && text.marketSalary(money(everySalary.median, everySalary.currency, lang), formatCount(everySalary.count, lang))} />
       </section>
       <LevelsTable levels={data.levels} country={country} href={level => marketHref({ level })} />
       <HiringCompanies skill={skill} country={country} onSelectCompany={company => setCompanySearch({ value: company, nonce: Date.now() })} />

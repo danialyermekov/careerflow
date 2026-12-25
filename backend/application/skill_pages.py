@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
-from application.profession_pages import newly_posted, profession_slug, salaries_by_level, salary_summary
+from application.profession_pages import market_salary, newly_posted, profession_slug, salaries_by_level, salary_summary
 from application.vacancy_matches import canonical_skills
 from domain.postings import distinct_postings, is_junior
 from domain.skill_labels import skill_label
@@ -53,6 +53,7 @@ def _share(part: int, whole: int) -> float | None:
 def skill_overview(rows: Iterable[dict], skill: str, country: str = 'KZ', now: datetime | None = None) -> dict:
     """The open postings that ask for `skill`: how many, in which professions, with which other skills, for what pay. The share
     of a profession is that of its own postings, so it tells how much the skill matters there and not how large it is.
+    `market_salary` is the median of every open posting, to compare with.
     Reposts count once, as in the daily history."""
     postings = distinct_postings(rows)
     mine = [row for row in postings if skill in skills_of(row)]
@@ -69,5 +70,5 @@ def skill_overview(rows: Iterable[dict], skill: str, country: str = 'KZ', now: d
                         for name, count in sorted(by_profession.items(), key=lambda pair: (-pair[1], pair[0]))[:PROFESSIONS_LISTED]],
         'with': [{'skill': other, 'open': count, 'share': _share(count, len(mine))}
                  for other, count in sorted(others.items(), key=lambda pair: (-pair[1], pair[0]))[:LISTED]],
-        **salary_summary(mine), 'levels': salaries_by_level(mine),
+        'market_salary': market_salary(postings, country), **salary_summary(mine), 'levels': salaries_by_level(mine),
     }

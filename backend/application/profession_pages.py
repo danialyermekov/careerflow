@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from statistics import median
 
 from domain.languages import LANGUAGE_MIN_JOBS, LANGUAGES, counted_as
-from domain.postings import VACANCY_LEVELS, is_junior, matches_level
+from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, is_junior, matches_level
 from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
@@ -72,6 +72,11 @@ def salary_summary(rows: list[dict]) -> dict:
     groups.sort(key=lambda group: (-group['count'], group['currency']))
     return {'open': len(rows), 'with_salary': sum(len(amounts) for amounts in by_currency.values()),
             'period': 'month', 'groups': groups}
+
+
+def market_salary(postings: list[dict], country: str) -> dict | None:
+    """The stated salaries in the currency of the market, when enough postings state one."""
+    return next((group for group in salary_summary(postings)['groups'] if group['currency'] == MARKET_CURRENCY[country]), None)
 
 
 def salaries_by_level(rows: list[dict]) -> list[dict]:
