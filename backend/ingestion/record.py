@@ -2,6 +2,10 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+# How the sources spell a pay period -> how it is stored.
+SALARY_PERIODS = {'year': 'annual', 'yearly': 'annual', 'annual': 'annual', 'month': 'month', 'monthly': 'month',
+                  'hour': 'hour', 'hourly': 'hour'}
+
 
 @dataclass(frozen=True)
 class Vacancy:

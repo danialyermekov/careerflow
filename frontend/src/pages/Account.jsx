@@ -117,6 +117,13 @@ export default function Account() {
     }
     return () => { active = false }
   }, [user, revision])
+  // The chat is linked in Telegram: the page asks again when the person comes back from it.
+  useEffect(() => {
+    if (!telegramUrl || telegram?.linked) return undefined
+    const onFocus = () => getTelegramLink().then(setTelegram).catch(() => {})
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [telegramUrl, telegram?.linked])
   if (!user) return <Login />
   const remove = async () => {
     if (!window.confirm(t.beta.deleteConfirm)) return

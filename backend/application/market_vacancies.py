@@ -15,7 +15,7 @@ from application.market_history import segment
 from application.skill_pages import resolve_skill
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills, other_cities
 from domain.languages import is_counted_as
-from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, normalize_city
+from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
 
 T = TypeVar('T')
 log = logging.getLogger(__name__)
@@ -129,6 +129,10 @@ class MarketVacancies:
         """The day the open postings were collected on; None when there are none. They all share it (see _read)."""
         rows = self.open_postings(profession)
         return market_day(rows[0]['last_seen_at']).isoformat() if rows else None
+
+    def collected_at(self) -> datetime | None:
+        """The moment of the collection the open postings are from: a later one brings what a visitor of now has not seen."""
+        return max((_aware(row['last_seen_at']) for row in self.open_postings(None)), default=None)
 
     def _prune_cache(self, now: float) -> None:
         expired = [k for k, (stamp, _) in list(self._cache.items()) if now - stamp >= CACHE_SECONDS
@@ -249,7 +253,7 @@ class MarketVacancies:
             asked = resolve_skill(skill)
             rows = [row for row in rows if asked in (row.get('skills') or ())]
         if seen_after is not None:
-            rows = [row for row in rows if _aware(row.get('first_seen_at')) > seen_after]
+            rows = [row for row in rows if listed_at(row) > seen_after]
         if has_salary:
             rows = [row for row in rows if _states_salary(row)]
         if source:
@@ -326,7 +330,7 @@ class MarketVacancies:
         if since is None:
             return len(rows), 0
         cutoff = _aware(since)
-        new_count = sum(1 for row in rows if _aware(row.get('first_seen_at')) > cutoff)
+        new_count = sum(1 for row in rows if listed_at(row) > cutoff)
         return len(rows), new_count
 
     def get(
@@ -384,7 +388,7 @@ class MarketVacancies:
              'profession': row['profession'],
              'skills': list(dict.fromkeys(row.get('skills') or []))[:SKILLS_SHOWN],
              'published_at': _iso(row.get('published_at') or row['first_seen_at']),
-             **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {})} for row in page]}
+             **({'is_new': listed_at(row) > new_cutoff} if new_cutoff is not None else {})} for row in page]}
 
     def match(
         self,
@@ -511,7 +515,7 @@ class MarketVacancies:
                 'nice_skills': nice,
                 'matchable': matchable,
                 'published_at': _iso(row.get('published_at') or row['first_seen_at']),
-                **({'is_new': _aware(row.get('first_seen_at')) > new_cutoff} if new_cutoff is not None else {}),
+                **({'is_new': listed_at(row) > new_cutoff} if new_cutoff is not None else {}),
             })
         return {
             'updated': self.updated(profession),

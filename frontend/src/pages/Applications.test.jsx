@@ -371,16 +371,16 @@ test.each(['en', 'ru', 'kk'])('Telegram reminders connect through the bot and di
   open.mockRestore()
 })
 
-test('the Telegram block stays hidden while the bot is not configured or there are no applications', async () => {
+test('the Telegram block needs a configured bot, not an application', async () => {
   api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary() })
   api.getTelegramLink.mockResolvedValue({ linked: false, available: false })
   await render(<Applications />)
   expect(telegramCard()).toBeNull()
   act(() => root.unmount()); resetApplications(); root = createRoot(container)
   api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0 }) })
-  api.getTelegramLink.mockResolvedValue({ linked: false, available: true })
+  api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
   await render(<Applications />)
-  expect(telegramCard()).toBeNull()
+  expect(telegramCard().textContent).toContain(translations.en.applications.telegram.disconnect)
 })
 
 test('a failed link request closes the opened tab and says so', async () => {

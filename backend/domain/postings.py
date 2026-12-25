@@ -322,12 +322,16 @@ def distinct_postings(rows: Iterable[dict]) -> list[dict]:
         return rows
     kept: dict[tuple, dict] = {}
     by_city: dict[tuple, dict[str, dict]] = {}  # of the merged ones
+    listed: dict[tuple, datetime] = {}  # when a merged job was first collected in each of its cities
     for index, row in enumerate(rows):
         key = posting_key(row)
         if not key[1]:
             key = ('', '', str(index))
         current = kept.get(key)
         if current is not None:
+            for posting in (current, row):
+                place = (key, posting.get('location_city'))
+                listed[place] = min(listed.get(place) or listed_at(posting), listed_at(posting))
             cities = by_city.setdefault(key, {})
             for posting in (current, row):
                 city = posting.get('location_city')
@@ -338,16 +342,27 @@ def distinct_postings(rows: Iterable[dict]) -> list[dict]:
     for key, cities in by_city.items():
         others = tuple(cities[city] for city in sorted(cities) if city != kept[key].get('location_city'))
         if others:
-            kept[key] = _with_elsewhere(kept[key], others)
+            kept[key] = _with(kept[key], elsewhere=others)
+    for (key, city), first in listed.items():
+        if kept[key].get('location_city') == city and first < listed_at(kept[key]):
+            kept[key] = _with(kept[key], first_listed_at=first)
     return DistinctPostings(kept.values())
 
 
-def _with_elsewhere(row: dict, others: tuple[dict, ...]) -> dict:
+def listed_at(row: dict) -> datetime:
+    """When the job was first collected: by an older copy of it in the same city, if it had one (`distinct_postings`). A repost
+    is not a new job to someone who has seen the first one."""
+    at = row.get('first_listed_at') or row['first_seen_at']
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def _with(row: dict, **fields) -> dict:
     """A copy: the same row is merged with other postings when another day is counted."""
     if isinstance(row, dict):
-        return {**row, 'elsewhere': others}
+        return {**row, **fields}
     twin = copy(row)
-    twin.elsewhere = others
+    for name, value in fields.items():
+        setattr(twin, name, value)
     return twin
 
 

@@ -120,3 +120,18 @@ def test_a_client_that_omits_plan_settings_keeps_them(client, identities):  # no
     # The page sends every field, so it can still clear them.
     cleared = client.put(url, json={**base, 'weeklyHours': None, 'remindWeekly': False, 'priority': []}, headers=a).json()['progress']
     assert (cleared['weeklyHours'], cleared['remindWeekly'], cleared['priority']) == (None, False, [])
+
+
+def test_a_reminder_turned_off_does_not_come_back_with_an_older_plan(client, identities):  # noqa: F811
+    a, _ = identities
+    older, newer = (client.post('/recommend', json=TEST_PROFILE, headers=a).json()['session_id'] for _ in range(2))
+    progress = {'doneSkills': [], 'categoryOrder': [], 'skillOrders': {}}
+    for session in (older, newer):
+        client.put(f'/recommendation/{session}/progress', json={**progress, 'remindWeekly': True}, headers=a)
+    assert [plan['session_id'] for plan in account_store.list_weekly_plans([A])] == [newer]
+    client.put(f'/recommendation/{newer}/progress', json={**progress, 'remindWeekly': False}, headers=a)
+    assert account_store.list_weekly_plans([A]) == []
+    # Progress in a plan that never asked for a reminder says nothing about the others.
+    client.put(f'/recommendation/{older}/progress', json={**progress, 'remindWeekly': True}, headers=a)
+    client.put(f'/recommendation/{newer}/progress', json={**progress, 'doneSkills': ['databases::sql'], 'remindWeekly': False}, headers=a)
+    assert [plan['session_id'] for plan in account_store.list_weekly_plans([A])] == [older]

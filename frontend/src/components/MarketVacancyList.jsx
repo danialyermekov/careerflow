@@ -657,6 +657,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
               </button>
               <button type="button" className={styles.skillBarClear} onClick={() => setSaveOpen(false)}>{ss.cancel}</button>
             </div>
+            {(bucket !== 'all' || missingMax !== '' || hideApplied) && <p className={`${styles.muted} ${styles.saveSearchNote}`}>{ss.matchNote}</p>}
             {saveState.status === 'error' && <p className={styles.error} role="alert">{saveState.message}</p>}
           </form>
         )

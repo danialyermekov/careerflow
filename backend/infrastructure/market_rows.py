@@ -1,6 +1,7 @@
 """Vacancies as the site keeps them in memory: thousands of rows, so without a dict for each."""
 import sys
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 _EMPTY_TUPLE: tuple[str, ...] = ()
@@ -59,11 +60,12 @@ class VacancyRow(_SlotRow):
         'seniority', 'experience', 'salary_min', 'salary_max',
         'salary_currency', 'salary_period', 'published_at', 'first_seen_at', 'last_seen_at',
     )
-    _FIELD_SET = frozenset((*_FIELDS, 'elsewhere'))
-    __slots__ = (*_FIELDS, 'elsewhere')
+    _FIELD_SET = frozenset((*_FIELDS, 'elsewhere', 'first_listed_at'))
+    __slots__ = (*_FIELDS, 'elsewhere', 'first_listed_at')
 
     def __init__(self, mapping: Mapping[str, Any]) -> None:
         self.elsewhere: tuple[VacancyRow, ...] = ()  # the same job in other cities (domain.postings.distinct_postings)
+        self.first_listed_at: datetime | None = None  # by an older copy of the job, from there too
         self.source = _intern_str(mapping['source'])
         self.source_id = mapping['source_id']
         self.title = mapping['title']

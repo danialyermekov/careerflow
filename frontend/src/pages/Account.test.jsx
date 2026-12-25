@@ -149,6 +149,15 @@ test('Account shows aria-busy skeleton while loading, renders details, time, ski
     expect(details.textContent).toContain(translations.ru.beta.telegramNotLinked)
     expect(details.textContent).toContain(translations.ru.beta.telegramConnect)
 
+    // Linked in Telegram meanwhile: the page knows when the person is back.
+    api.startTelegramLink.mockResolvedValue({ url: 'https://t.me/bot?start=x', expires_in: 900 })
+    const opened = vi.spyOn(window, 'open').mockReturnValue({ location: {}, close: vi.fn() })
+    await act(async () => [...details.querySelectorAll('button')].find(button => button.textContent === translations.ru.beta.telegramConnect).click())
+    api.getTelegramLink.mockResolvedValue({ linked: true, available: true })
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(details.textContent).toContain(translations.ru.beta.telegramLinked)
+    opened.mockRestore()
+
     const delBtn = container.querySelector('.accountHistoryDelete')
     await act(async () => delBtn.click())
     expect(api.deleteRecommendationSession).not.toHaveBeenCalled()

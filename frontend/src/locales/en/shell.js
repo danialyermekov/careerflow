@@ -96,6 +96,7 @@ const marketPage = {
     cancel: 'Cancel',
     savedMsg: 'Search saved.',
     viewInAccount: 'My searches',
+    matchNote: 'Your skill match and hidden applications are not saved: the search counts every vacancy the other filters find.',
     signInPrompt: 'Sign in to save searches and track new vacancies.',
     signInAction: 'Sign in',
     errorLimit: 'You can save up to 10 searches. Delete one in your account first.',

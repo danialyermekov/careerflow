@@ -44,8 +44,9 @@ export default function Applications() {
       <h2 id="applications-list" className={styles.visuallyHidden}>{text.title}</h2>
       <ul className={styles.list}>{items.map(item => <ApplicationRow key={item.id} item={item} userId={user.id} text={text} lang={lang} />)}</ul>
     </section>}
-    {!!items.length && <TelegramReminders text={text.telegram} />}
     <AddForm items={items} text={text} lang={lang} />
+    {/* Without applications too: the plan and saved searches send people here to connect the chat or turn it off. */}
+    <TelegramReminders text={text.telegram} />
   </main>
 }
 

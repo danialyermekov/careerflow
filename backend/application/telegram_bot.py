@@ -21,11 +21,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from urllib.parse import urlencode
 
-from application.application_reminders import NEXT
+from application.application_reminders import NEXT, status_since
 
 from application.profession_names import resolve_profession
 from application.profession_pages import LANGUAGES_BY_SLUG, PAGES_BY_SLUG, PROFESSIONS_BY_SLUG, profession_slug
-from domain.postings import compared_since, shareable, week_change
+from domain.postings import compared_since, market_day, shareable, week_change
 from domain.skill_labels import skill_label
 
 LANGS = ('ru', 'kk', 'en')
@@ -123,8 +123,9 @@ TEXT = {
         'link_expired': 'This link has expired. Open “My applications” on the site and press “Connect Telegram” again.',
         'unlinked': 'Reminders about applications are off: this chat is no longer linked to your account.',
         'not_linked': 'This chat is not linked to an account.',
-        'remind_applied': 'A week since you applied: <b>{title}</b>{company}. Any answer?',
-        'remind_interview': 'A week since the interview: <b>{title}</b>{company}. How did it go?',
+        'remind_applied': 'You applied on {day}: <b>{title}</b>{company}. Any answer?',
+        'remind_interview': 'Interview, {day}: <b>{title}</b>{company}. How did it go?',
+        'a_vacancy': 'a vacancy on {source}', 'my_applications': 'My applications',
         'plan_next': '<b>Plan for {profession}</b>: {done} of {total} steps done.\nNext step: <b>{skill}</b>, about {hours} h{gain}.{pace}',
         'plan_gain': ', the vacancies you could apply to grow by {n}',
         'plan_pace': '\nAt {weekly} h a week the rest of the plan takes about {weeks} wk.',
@@ -171,8 +172,9 @@ TEXT = {
         'link_expired': 'Ссылка устарела. Откройте «Мои отклики» на сайте и нажмите «Подключить Telegram» ещё раз.',
         'unlinked': 'Напоминания об откликах выключены: этот чат больше не связан с аккаунтом.',
         'not_linked': 'Этот чат не связан с аккаунтом.',
-        'remind_applied': 'Неделя с отклика: <b>{title}</b>{company}. Ответили?',
-        'remind_interview': 'Неделя после интервью: <b>{title}</b>{company}. Чем закончилось?',
+        'remind_applied': 'Отклик от {day}: <b>{title}</b>{company}. Ответили?',
+        'remind_interview': 'Интервью, {day}: <b>{title}</b>{company}. Чем закончилось?',
+        'a_vacancy': 'вакансия с {source}', 'my_applications': 'Мои отклики',
         'plan_next': '<b>План: {profession}</b>. Выполнено шагов: {done} из {total}.\nСледующий шаг: <b>{skill}</b>, около {hours} ч{gain}.{pace}',
         'plan_gain': '; вакансий, куда можно откликнуться, станет больше на {n}',
         'plan_pace': '\nПри {weekly} ч в неделю на остаток плана уйдёт ≈ {weeks} нед.',
@@ -219,10 +221,11 @@ TEXT = {
         'link_expired': 'Сілтеменің мерзімі өтті. Сайттағы «Менің өтініштерім» бетін ашып, «Telegram қосу» батырмасын қайта басыңыз.',
         'unlinked': 'Өтініштер туралы еске салу өшірілді: бұл чат енді аккаунтпен байланысты емес.',
         'not_linked': 'Бұл чат аккаунтпен байланыспаған.',
-        'remind_applied': 'Өтініштен бері бір апта: <b>{title}</b>{company}. Жауап келді ме?',
-        'remind_interview': 'Сұхбаттан бері бір апта: <b>{title}</b>{company}. Немен аяқталды?',
+        'remind_applied': 'Өтініш, {day}: <b>{title}</b>{company}. Жауап келді ме?',
+        'remind_interview': 'Сұхбат, {day}: <b>{title}</b>{company}. Немен аяқталды?',
+        'a_vacancy': '{source} сайтындағы бос орын', 'my_applications': 'Менің өтініштерім',
         'plan_next': '<b>Жоспар: {profession}</b>. Орындалған қадамдар: {done} / {total}.\nКелесі қадам: <b>{skill}</b>, шамамен {hours} сағ{gain}.{pace}',
-        'plan_gain': '; өтініш беруге болатын бос орындар {n}-ге көбейеді',
+        'plan_gain': '; өтініш беруге болатын бос орындар саны: +{n}',
         'plan_pace': '\nАптасына {weekly} сағ болса, жоспардың қалғанына ≈ {weeks} апта кетеді.',
         'plan_open': 'Жоспарды ашу',
         'choices': {'interview': 'Сұхбатқа шақырды', 'offer': 'Ұсыныс алдым', 'rejected': 'Бас тарту', 'no_response': 'Жауап жоқ, күтпеймін', 'wait': 'Әлі күтемін'},
@@ -414,13 +417,21 @@ def _now(chat_id: int, followed: str | None, lang: str, store: Store) -> dict:
     return _send(chat_id, text, parse_mode='HTML', link_preview_options={'is_disabled': True}, **extra)
 
 
-def reminder_message(chat_id: int, item: dict, lang: str) -> dict:
+def _application_name(item: dict, lang: str) -> str:
+    """The title of an application; a single posting of a restricted source is not named in Telegram."""
+    return html.escape(item['title'] if shareable(item) else TEXT[lang]['a_vacancy'].format(source=item['source']))
+
+
+def reminder_message(chat_id: int, item: dict, lang: str, origin: str = '') -> dict:
     """The sendMessage call that asks how an application went, with a button per possible next status."""
     text = TEXT[lang]
-    company = f' · {html.escape(item["company"])}' if item.get('company') else ''
-    body = text[f'remind_{item["status"]}'].format(title=html.escape(item['title']), company=company)
+    company = f' · {html.escape(item["company"])}' if item.get('company') and shareable(item) else ''
+    body = text[f'remind_{item["status"]}'].format(title=_application_name(item, lang), company=company,
+                                                   day=short_day(market_day(status_since(item)), lang))
     buttons = [{'text': text['choices'][status], 'callback_data': f'app:{item["id"]}:{status}'}
                for status in (*NEXT[item['status']], 'wait')]
+    if origin and not shareable(item):  # which one it is, the site says
+        buttons.append({'text': text['my_applications'], 'url': site_link(origin, '/#applications', lang)})
     return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button] for button in buttons]})
 
 
@@ -448,7 +459,7 @@ def _answer_reminder(chat_id: int, message_id: int | None, data: str, lang: str,
     if item is None:
         reply = text['gone']
     else:
-        title = html.escape(item['title'])
+        title = _application_name(item, lang)
         key = 'waiting' if status == 'wait' else 'updated_rejected' if status == 'rejected' else 'updated'
         reply = text[key].format(title=title, status=text['status_names'].get(status, ''), url=url)
     return {'method': 'editMessageText', 'chat_id': chat_id, 'message_id': message_id, 'text': reply, 'parse_mode': 'HTML'}

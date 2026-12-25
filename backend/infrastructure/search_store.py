@@ -42,7 +42,13 @@ def list_saved_searches(user_id: str) -> list[dict]:
     return [_saved_search_out(row) for row in rows]
 
 
-def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram: bool = False) -> tuple[dict | None, str | None]:
+def get_saved_search(search_id: str, user_id: str) -> dict | None:
+    with database.get_connection() as conn:
+        row = _owned_saved_search(conn, search_id, user_id)
+    return _saved_search_out(row) if row else None
+
+
+def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram: bool = False, seen_at: datetime | None = None) -> tuple[dict | None, str | None]:
     with database.get_connection() as conn:
         count = conn.scalar(sa.select(sa.func.count()).select_from(saved_searches).where(saved_searches.c.user_id == user_id))
         if (count or 0) >= MAX_SAVED_SEARCHES:
@@ -56,7 +62,7 @@ def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram:
         search_id = str(uuid4())
         conn.execute(saved_searches.insert().values(
             id=search_id, user_id=user_id, name=name, filters=filters,
-            notify_telegram=bool(notify_telegram), last_seen_at=at, last_notified_at=None, created_at=at,
+            notify_telegram=bool(notify_telegram), last_seen_at=seen_at or at, last_notified_at=None, created_at=at,
         ))
         row = conn.execute(sa.select(saved_searches).where(saved_searches.c.id == search_id)).mappings().first()
     return (_saved_search_out(row), None) if row else (None, 'error')
