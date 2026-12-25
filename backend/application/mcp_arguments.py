@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from difflib import get_close_matches
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from urllib.parse import urlparse
 from application.profession_names import resolve_profession
 from application.vacancy_matches import unrecognized_skills
 from domain.postings import (
+    CITY_TABLES,
     normalize_city,
     effective_work_format,
     is_junior,
@@ -40,12 +42,14 @@ def resolve_country(raw: Any) -> str:
     raise ValueError(f'Invalid country "{raw}". Allowed: {", ".join(MARKET_CODES)}.')
 
 
-def resolve_place(raw: Any) -> str | None:
+def resolve_place(raw: Any, country: str) -> str | None:
     if raw is None or not str(raw).strip():
         return None
     low = str(raw).strip().lower()
-    if low in {'country', 'kz', 'ru', 'local', 'in_country'}:
+    if low in {'country', 'local', 'in_country', country.lower()}:
         return 'country'
+    if low.upper() in MARKET_CODES:
+        raise ValueError(f'place "{raw}" contradicts country="{country}". Pass country="{low.upper()}" for that market.')
     if low == 'remote':
         return 'remote'
     raise ValueError(f'Invalid place "{raw}". Allowed: country, remote.')
@@ -62,6 +66,23 @@ def resolve_choice(raw: Any, allowed: tuple[str, ...], field: str) -> str | None
 
 def resolve_city(raw: Any, country: str) -> str | None:
     return normalize_city(raw, country) or (str(raw).strip().lower() if raw else None)
+
+
+def city_note(cities: dict[str, str], opened: int = 0) -> dict[str, str]:
+    """Why nothing is open in the asked cities (city: its market), when the reason is the question and not the market: the name is
+    misspelt or the city belongs to the other market. {} when there is something, and for a known city of its market."""
+    if opened:
+        return {}
+    notes = []
+    for city, country in cities.items():
+        if normalize_city(city, country) or city in CITY_TABLES[country].values():
+            continue
+        if elsewhere := next((code for code, table in CITY_TABLES.items() if normalize_city(city, code) or city in table.values()), None):
+            notes.append(f'City "{city}" belongs to country="{elsewhere}", not "{country}".')
+            continue
+        close = dict.fromkeys(CITY_TABLES[code][name] for code in CITY_TABLES for name in get_close_matches(city, CITY_TABLES[code], n=3, cutoff=0.75))
+        notes.append(f'Unknown city "{city}".' + (f' Did you mean: {", ".join(close)}?' if close else ''))
+    return {'note': ' '.join(notes)} if notes else {}
 
 
 def resolve_professions(raw: Any) -> list[str]:

@@ -12,6 +12,7 @@ from application.market_analytics import MarketAnalytics
 from application.market_history import enough_history, MarketHistory, segment
 from application.market_vacancies import MarketVacancies
 from application.mcp_arguments import (
+    city_note,
     compact_vacancy,
     comparable_window,
     format_salary,
@@ -226,7 +227,7 @@ def get_vacancy(call: ToolCall) -> dict[str, Any]:
 def top_companies(call: ToolCall) -> dict[str, Any]:
     args, country, postings = call.args, call.country, call.postings
     prof = resolve_profession(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     work_format = resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
@@ -254,6 +255,7 @@ def top_companies(call: ToolCall) -> dict[str, Any]:
             }
             for row in items
         ],
+        **city_note({city: country} if city else {}, len(items)),
     }
 
 
@@ -261,7 +263,7 @@ def top_companies(call: ToolCall) -> dict[str, Any]:
 def market_overview(call: ToolCall) -> dict[str, Any]:
     args, country, history = call.args, call.country, call.history
     prof = resolve_profession(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     data = history.get(prof, 30, place, level)
     snap = data.get('snapshot') or {}
@@ -292,7 +294,7 @@ def market_overview(call: ToolCall) -> dict[str, Any]:
 def search_vacancies(call: ToolCall) -> dict[str, Any]:
     args, country, postings = call.args, call.country, call.postings
     profs = resolve_professions(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     work_format = resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
@@ -342,6 +344,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
             'sources': dict(page_sources),
             'with_salary': sum(1 for it in page if 'salary' in it),
         },
+        **city_note({city: country} if city else {}, total),
         'items': page,
     }
 
@@ -350,7 +353,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
 def top_skills(call: ToolCall) -> dict[str, Any]:
     args, country, history = call.args, call.country, call.history
     prof = resolve_profession(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     limit = max(1, min(30, int(args.get('limit') or 15)))
     data = history.get(prof, 30, place, level)
@@ -380,7 +383,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
     prof = resolve_profession(args.get('profession'))
     if not prof:
         raise ValueError('`profession` is required.')
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     rows = postings.open_postings(prof)
     if place or level:
@@ -404,7 +407,7 @@ def compare_professions(call: ToolCall) -> dict[str, Any]:
     profs = resolve_professions(args.get('professions'))
     if len(profs) < 2 or len(profs) > 6:
         raise ValueError('Pass between 2 and 6 professions to compare.')
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     updated: str | None = None
     compared = []
@@ -452,7 +455,7 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
     if not skills:
         raise ValueError('`skills` must contain at least one skill (e.g. ["python", "sql"]).')
     profs = resolve_professions(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     work_format = resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
@@ -525,6 +528,7 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
             'with_salary': sum(1 for it in page if 'salary' in it),
         },
         **unrecognized(skills),
+        **city_note({city: country} if city else {}, counts['all']),
         'items': page,
     }
 
@@ -535,7 +539,7 @@ def role_brief(call: ToolCall) -> dict[str, Any]:
     prof = resolve_profession(args.get('profession'))
     if not prof:
         raise ValueError('`profession` is required.')
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     h = history.get(prof, 30, place, level)
     snap = h.get('snapshot') or {}
@@ -746,6 +750,7 @@ def compare_cities(call: ToolCall) -> dict[str, Any]:
         'total_open': sum(country_totals[c] for c in distinct_countries),
         'min_sample_per_currency': MIN_SAMPLE,
         'top_cities_note': 'Employer city; may include remote jobs based abroad that accept this country.',
+        **city_note({row['city']: row['country'] for row in compared_cities if not row['open']}),
         'cities': compared_cities,
     }
 
@@ -757,7 +762,7 @@ def profession_trend(call: ToolCall) -> dict[str, Any]:
     if not prof:
         raise ValueError('`profession` is required.')
     days = max(7, min(90, int(args.get('days') or 30)))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     if days > 30 and not place and not level:
         sh = history.skills_history(prof, days=days, limit=1)
@@ -965,7 +970,7 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
     effective_add = [s for s in add_skills if s.lower() not in base_low]
     combined = [*base_skills, *effective_add]
     profs = resolve_professions(args.get('profession'))
-    place = resolve_place(args.get('place'))
+    place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     work_format = resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
@@ -1012,6 +1017,7 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
         'added_skills': effective_add,
         'already_have': already_have,
         **unrecognized([*base_skills, *effective_add]),
+        **city_note({city: country} if city else {}, after['all']),
         'missing_max': missing_max,
         'before': before,
         'after': after,
