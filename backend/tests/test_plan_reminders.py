@@ -18,7 +18,7 @@ def plan(**changes):
     base = {'user_id': 'u1', 'session_id': 's1', 'profession': 'Data Analyst', 'country': 'KZ', 'skills': ['SQL', 'Excel'],
             'steps': [{'category': 'programming', 'skill': 'python', 'is_done': False},
                       {'category': 'analyst_tools', 'skill': 'tableau', 'is_done': False},
-                      {'category': 'libraries', 'skill': 'pandas', 'is_done': True}],
+                      {'category': 'analyst_tools', 'skill': 'powerbi', 'is_done': True}],
             'priority': [], 'weekly_hours': 5, 'reminded_at': None}
     return {**base, **changes}
 

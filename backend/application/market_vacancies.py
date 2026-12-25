@@ -13,7 +13,7 @@ from typing import TypeVar
 
 from application.market_history import segment
 from application.skill_pages import resolve_skill
-from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, canonical_skills, other_cities
+from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, known_skills, other_cities
 from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
 
@@ -427,7 +427,7 @@ class MarketVacancies:
             eligibility_filter=eligibility_filter, fresh_days=fresh_days,
             exclude=exclude, min_salary=min_salary, company=company, skill=skill, seen_after=seen_after,
         )
-        known = canonical_skills(skills)
+        known = known_skills(skills)
         # Only compute lightweight counts during the full scan; materialize skill lists for the returned page.
         scored: list[tuple[dict, int, int, bool]] = []
         counts = {'all': len(rows), 'exact': 0, 'one': 0, 'almost': 0, 'matched': 0}

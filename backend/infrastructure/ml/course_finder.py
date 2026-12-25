@@ -205,6 +205,9 @@ def _detect_language(title: str | None, description: str | None, language: str |
     return 'other'
 
 
+NOT_PAID = ('free', 'unknown')
+
+
 def _infer_price_type(row: dict[str, str | None], platform_lower: str) -> str:
     for col in ('price_type', 'price', 'is_paid', 'is_free'):
         raw = _clean_text(row.get(col))
@@ -492,8 +495,10 @@ class CourseFinderService:
         return result
 
     def find_courses(self, skill: str, lang: str = 'en') -> list:
-        """Courses for one skill in the user's language, best first."""
-        return self._find_courses_for_locale(skill, lang)
+        """Courses for one skill in the user's language, best first. A plan offers no paid course, so one that is not paid
+        comes first, in another language too: the best one alone left "no course" beside a free one."""
+        return (self._find_courses_for_locale(skill, lang, filters={'price_types': NOT_PAID})
+                or self._find_courses_for_locale(skill, lang))
 
     def get_roadmap_with_courses(
         self,

@@ -14,6 +14,21 @@ OTHER_LANGUAGES = {'en': ('ru',), 'ru': ('en',), 'kk': ('ru', 'en')}
 SHOWN = ('title', 'platform', 'language', 'level', 'hours', 'access')
 
 
+def not_paid(found: dict[str, list]) -> dict[str, list[dict]]:
+    return {skill: [course for course in courses or [] if course.get('price_type') != 'paid'] for skill, courses in found.items()}
+
+
+def fill_from_other_languages(skills: list[str], found: dict[str, list[dict]], lang: str) -> dict[str, list[dict]]:
+    """`found` with the stored courses of the other languages for the skills it has none for: one to learn from beats none."""
+    filled = dict(found)
+    for other in OTHER_LANGUAGES.get(lang, ()):
+        lacking = [skill for skill in skills if not filled.get(skill)]
+        if not lacking:
+            break
+        filled.update({skill: courses for skill, courses in not_paid(content_store.get_skill_courses(lacking, other) or {}).items() if courses})
+    return filled
+
+
 def free_courses(skill: str, lang: str) -> list[dict]:
     """The free courses of the weekly refresh for the page of a skill: in the reader's language, or in the first other
     language that has one. The catalog is never loaded for them."""

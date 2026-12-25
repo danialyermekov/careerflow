@@ -88,6 +88,8 @@ export default {
     noSkills: 'No skills added', addSkills: 'Add skills',
     unrecognized: names => `CareerFlow does not know these skills, so they do not count: ${names}.`,
     unrecognizedAll: names => `None of your skills was recognised (${names}), so the ranking uses only how many vacancies each profession has. Write them as vacancies do: Python, SQL, Figma.`,
+    perhaps: (name, meant) => `${name} (perhaps ${meant})`,
+    noFit: 'None of your skills is common enough in open vacancies, so the ranking uses only how many vacancies each profession has. Add a few more skills.',
     incompleteProfile: 'You have not added skills yet. The ranking then uses only how many vacancies each profession has.',
     marketShareValue: (share, tracks) => `${(share * 100).toFixed(1)}% of vacancies across ${tracks} professions`,
     pointsValue: value => value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),

@@ -25,6 +25,7 @@ import { CourseCard, CourseFilters, CourseModal, ExtraCourses } from './results/
 import { planDocument } from './results/planDocument'
 import VacancyMatches from '../components/VacancyMatches'
 import AppShell from '../components/AppShell'
+import { PREREQUISITES } from '../data/prerequisites'
 import { professionPath } from '../data/professionPages'
 import { countryParam } from '../data/marketText'
 import { portfolioProject } from '../data/portfolioProjects'
@@ -71,27 +72,6 @@ const getProfessionSkillCoverage = (results, profession) => {
   return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing) }
 }
 
-const DEPENDENCY_RULES = {
-  fastapi: ['python'],
-  django: ['python'],
-  flask: ['python'],
-  pandas: ['python'],
-  numpy: ['python'],
-  pytorch: ['python'],
-  tensorflow: ['python'],
-  scikit_learn: ['python'],
-  spark: ['python', 'sql'],
-  airflow: ['python'],
-  dbt: ['sql'],
-  tableau: ['sql'],
-  power_bi: ['sql'],
-  react: ['javascript'],
-  next_js: ['javascript', 'react'],
-  node_js: ['javascript'],
-  kubernetes: ['docker'],
-  terraform: ['cloud_computing'],
-}
-
 const navIcon = path => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
 const NAV_ICONS = {
   best: navIcon(<><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></>),
@@ -101,10 +81,11 @@ const NAV_ICONS = {
 }
 
 /* ─── Progress Ring ──────────────────────────────────────────── */
-function SkillDependencyTree({ roadmap, doneSkills, formSkills, t, lang }) {
-  const profileSkills = new Set((formSkills || []).map(normalizeSkillKey))
+function SkillDependencyTree({ roadmap, doneSkills, formSkills, knownSkills, t, lang }) {
+  // The names a person typed and those the server read in them: "React" is react.js, and JavaScript comes with it.
+  const profileSkills = new Set([...(formSkills || []), ...(knownSkills || [])].map(normalizeSkillKey))
   const learned = new Set([
-    ...(formSkills || []).map(normalizeSkillKey),
+    ...profileSkills,
     ...Array.from(doneSkills || []).map(key => normalizeSkillKey(key.split('::')[1] || key)),
   ])
   const items = flattenRoadmapSkills(Object.fromEntries(
@@ -112,7 +93,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t, lang }) {
   ))
   const enriched = items.map(item => {
     const key = normalizeSkillKey(item.skill)
-    const prerequisites = DEPENDENCY_RULES[key] || []
+    const prerequisites = PREREQUISITES[item.skill] || []
     const isDone = learned.has(key)
     const ready = prerequisites.every(dep => learned.has(normalizeSkillKey(dep)))
     return { ...item, key, prerequisites, isDone, ready }
@@ -137,7 +118,7 @@ function SkillDependencyTree({ roadmap, doneSkills, formSkills, t, lang }) {
               <div>
                 {item.prerequisites.length
                   ? item.prerequisites.map(dep => (
-                    <i key={dep} className={learned.has(normalizeSkillKey(dep)) ? styles.prereqDone : ''}>{cap(dep.replace(/_/g, ' '), lang)} — {profileSkills.has(normalizeSkillKey(dep)) ? t.review.fromProfile : learned.has(normalizeSkillKey(dep)) ? t.review.selfMarked : t.review.prerequisiteMissing}</i>
+                    <i key={dep} className={learned.has(normalizeSkillKey(dep)) ? styles.prereqDone : ''}>{cap(dep, lang)} — {profileSkills.has(normalizeSkillKey(dep)) ? t.review.fromProfile : learned.has(normalizeSkillKey(dep)) ? t.review.selfMarked : t.review.prerequisiteMissing}</i>
                   ))
                   : <span>{t.review.noPrerequisites}</span>}
               </div>
@@ -343,9 +324,16 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const unknownSkills = results.unrecognized_skills || []
   const profileSkills = results._formData?.skills
   const noSkills = Array.isArray(profileSkills) && unknownSkills.length >= profileSkills.length
-  const profileNotice = unknownSkills.length ? t.review[noSkills ? 'unrecognizedAll' : 'unrecognized'](unknownSkills.join(', '))
-    : noSkills ? t.review.incompleteProfile : ''
-  const initialChat = noSkills ? t.results.initialChatDemand : t.results.initialChat
+  // Known skills that no profession on the market asks for: the first place is again only about demand.
+  const fits = Object.values(results.skill_scores || {})
+  const noFit = !noSkills && fits.length > 0 && fits.every(score => !score)
+  const byDemand = noSkills || noFit
+  const profileNotice = [unknownSkills.length ? t.review[noSkills ? 'unrecognizedAll' : 'unrecognized'](unknownSkills.map(name => {
+    const meant = results.skill_suggestions?.[name]
+    return meant ? t.review.perhaps(name, cap(meant, lang)) : name
+  }).join(', '))
+    : noSkills ? t.review.incompleteProfile : '', noFit ? t.review.noFit : ''].filter(Boolean).join(' ')
+  const initialChat = byDemand ? t.results.initialChatDemand : t.results.initialChat
   const resultStorageKey = `career-result:${results.session_id || top_profession || 'local'}`
   const profLabel = name => t.professions?.[name] || name
   const catLabel = cat => t.categories?.[cat] || cat.replace(/_/g, ' ')
@@ -1056,12 +1044,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
             onOpen={openHistoryItem} onCurrent={() => setTab('best')} onClear={clearHistory} />}
           {tab === 'best' && activeProf && (
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
-              isTop={activeProf.name === top_profession} byDemand={noSkills} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
+              isTop={activeProf.name === top_profession} byDemand={byDemand} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
               country={country} matches={matches} market={market} missingSkills={missingSkills} formatSkill={formatSkill}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
-              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
+              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
               vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
@@ -1069,7 +1057,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
           {/* ─ ALL PROFESSIONS ─ */}
           {tab === 'all' && (
-            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={noSkills ? null : top_profession} formatSkill={formatSkill}
+            <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={byDemand ? null : top_profession} formatSkill={formatSkill}
               marketTrackCount={Object.keys(results.demand_scores || {}).length}
               profLabel={profLabel} t={t} sortOptions={SORT_OPTIONS} sortBy={sortBy} onSort={setSortBy}
               onSelect={setSelectedProf} onOpenDetails={() => { detailFocusRequested.current = true; setTab('best') }}
@@ -1086,7 +1074,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               remind={user && !isDemo && results.session_id ? { on: remindWeekly, set: setRemindWeekly } : null}
               t={t} formatSkill={formatSkill} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
               fallbackNotice={activeProfName !== top_profession && !results.roadmaps_by_profession?.[activeProfName]?.roadmap_with_courses && rawRoadmap ? t.review.roadmapFallback(profLabel(top_profession)) : null}
-              dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} t={t} lang={lang} />}
+              dependencies={<SkillDependencyTree roadmap={roadmapAdapted} doneSkills={doneSkills} formSkills={results._formData?.skills} knownSkills={activeProf?.skillCoverage?.known.map(item => item.skill)} t={t} lang={lang} />}
               filters={<CourseFilters filters={courseFilters} options={courseFilterOptions} onChange={setCourseFilters} onReset={resetCourseFilters} loading={filterLoading} t={t} />}
               renderCourses={(item, cat) => {
                 const visibleCourses = prioritizeCourses(filterCourses(item.courses || [], courseFilters))
