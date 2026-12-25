@@ -508,6 +508,15 @@ test.each([404, 403])('unavailable result link (%s) explains recovery and starts
   expect(api.getRecommendation).not.toHaveBeenCalled()
 })
 
+test('the sidebar of another page opens the plan of the result, and the address stays the result\'s', async () => {
+  window.history.replaceState({}, '', `/#results/${result.session_id}/roadmap`)
+  api.getRecommendationState.mockResolvedValue({ results: result })
+  await act(async () => root.render(<App />))
+  expect(window.location.hash).toBe(`#results/${result.session_id}`)
+  expect(container.querySelector('[role="tab"][aria-selected="true"]').id).toBe('results-tab-roadmap')
+  expect([...container.querySelectorAll('aside nav a')].map(link => link.getAttribute('href'))).toContain('/salaries')
+})
+
 test.each([500, 429, undefined])('a server that does not answer (%s) loses no result: it opens on another try', async status => {
   const saved = JSON.stringify({ profile: { skills: ['Python'], lang: 'en' }, demo: false })
   sessionStorage.setItem(`careerflow-guest-profile:${result.session_id}`, saved)

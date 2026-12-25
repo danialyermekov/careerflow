@@ -1,8 +1,9 @@
-.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 32px) var(--gutter) 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-offset) + 32px) var(--gutter) 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .header h1 { margin: 0 0 6px; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
 .header > p { max-width: var(--measure); margin: 0; color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
 .eyebrow { margin: 0 0 8px; color: var(--text-3); font-size: var(--text-caption); font-weight: 600; }
 .skillSwitch { display: inline-flex; gap: 2px; padding: 2px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+@media (min-width: 961px) { .eyebrow, .skillSwitch { display: none; } } /* the sidebar switches them */
 .skillSwitch a { display: inline-flex; align-items: center; min-height: calc(var(--control-sm) - 2px); padding: 0 12px; border-radius: var(--radius-xs); color: var(--text-2); font-size: var(--text-caption); font-weight: 500; line-height: var(--leading-tight); text-decoration: none; transition: color var(--transition), background var(--transition); }
 .skillSwitch a:hover { color: var(--text); }
 .skillSwitch a[aria-current="page"] { background: var(--bg-elevated); color: var(--text); font-weight: 600; }

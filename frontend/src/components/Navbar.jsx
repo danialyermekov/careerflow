@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAddressCountry } from '../data/marketText'
 import styles from './Navbar.module.css'
@@ -6,8 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import { SkeletonPill } from './Skeleton'
 import { rememberReturn } from '../utils/authReturn'
-import { getRecommendationHistory } from '../utils/api'
-import { HISTORY_CLEARED_EVENT, LAST_RESULT_EVENT, readLastResult } from '../utils/lastResult'
+import { useLatestResult } from '../utils/useLatestResult'
 
 const SunIcon = () => (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -22,13 +21,12 @@ const MoonIcon = () => (
   </svg>
 )
 
-export default function Navbar({ onLogoClick, lastResultId = null }) {
+// `narrow`: only for narrow screens, wider ones have the sidebar.
+export default function Navbar({ onLogoClick, lastResultId = null, narrow = false }) {
   const { theme, toggleTheme, lang, setLanguage, t, link } = useApp()
   const inMarket = useAddressCountry()
   const { user, loading } = useAuth()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [sessionResultId, setSessionResultId] = useState(() => readLastResult())
-  const [historyResultId, setHistoryResultId] = useState(null)
   const settingsButton = useRef(null)
   const settingsId = useId()
   const languages = [
@@ -37,44 +35,10 @@ export default function Navbar({ onLogoClick, lastResultId = null }) {
     { key: 'kk', label: 'KZ' },
   ]
 
-  useEffect(() => {
-    const sync = () => setSessionResultId(readLastResult())
-    sync()
-    window.addEventListener(LAST_RESULT_EVENT, sync)
-    window.addEventListener('hashchange', sync)
-    window.addEventListener('popstate', sync)
-    return () => {
-      window.removeEventListener(LAST_RESULT_EVENT, sync)
-      window.removeEventListener('hashchange', sync)
-      window.removeEventListener('popstate', sync)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!user?.id || loading) {
-      setHistoryResultId(null)
-      return undefined
-    }
-    let active = true
-    const clear = () => { if (active) setHistoryResultId(null) }
-    window.addEventListener(HISTORY_CLEARED_EVENT, clear)
-    Promise.resolve(typeof getRecommendationHistory === 'function' ? getRecommendationHistory() : null)
-      .then(data => {
-        if (!active) return
-        const latest = data?.items?.[0]?.results?.session_id || null
-        setHistoryResultId(latest)
-      })
-      .catch(() => { if (active) setHistoryResultId(null) })
-    return () => {
-      active = false
-      window.removeEventListener(HISTORY_CLEARED_EVENT, clear)
-    }
-  }, [user?.id, loading])
-
-  const targetResultId = lastResultId || sessionResultId || (user ? historyResultId : null)
+  const targetResultId = useLatestResult(lastResultId)
 
   return (
-    <nav className={styles.nav} aria-label={t.nav.title} onKeyDown={event => {
+    <nav className={`${styles.nav} ${narrow ? styles.narrow : ''}`} aria-label={t.nav.title} onKeyDown={event => {
       if (event.key === 'Escape' && settingsOpen) {
         event.preventDefault()
         setSettingsOpen(false)

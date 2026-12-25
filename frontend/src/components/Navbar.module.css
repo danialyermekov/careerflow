@@ -117,6 +117,8 @@
   color: var(--text);
 }
 
+@media (min-width: 961px) { .narrow { display: none; } }
+
 @media (max-width: 767px), (pointer: coarse) {
   .langBtn { min-width: 44px; min-height: var(--control-sm); }
 }

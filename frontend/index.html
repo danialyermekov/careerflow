@@ -7,6 +7,8 @@
     <meta name="description" content="Explore IT career paths with personalized recommendations, skill-gap analysis, and learning roadmaps based on your skills and background." />
     <meta name="theme-color" content="#0A0A0B" />
     <script>
+      // Whether this tab has a result, for the sidebar of the pages built in advance (src/components/SiteNav.jsx).
+      try { if (sessionStorage.getItem('careerflow-last-result')) document.documentElement.dataset.result = ''; } catch {}
       // Apply the saved theme, or the system's, before styles paint; storage may be blocked.
       (() => {
         let theme = null;

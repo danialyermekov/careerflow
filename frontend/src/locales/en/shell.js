@@ -374,10 +374,10 @@ const telegram = { title: 'Follow this profession in Telegram', text: 'Once a we
   juniors: { title: 'Junior vacancies in Telegram', text: 'Once a week: new vacancies open to juniors in every profession, how many are open and what they ask for. /stop in the bot unsubscribes.' } }
 
 export default {
-  nav: { market: 'Market', best: 'Overview', all: 'Professions', roadmap: 'Learning roadmap', history: 'History' },
+  nav: { market: 'Market', best: 'Overview', all: 'Matches', roadmap: 'Learning roadmap', history: 'History' },
   marketParts: 'Parts of the market', marketOverview: 'Market overview',
   navLabel: 'Results sections',
-  skipToContent: 'Skip to content', siteLinks: 'More on CareerFlow', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice', practicePython: 'Python practice', practiceMeta: tasks => `CareerFlow · ${tasks} tasks in the browser · free`, practiceOpen: 'Practise',
+  skipToContent: 'Skip to content', crumbs: 'You are here', marketFor: name => `Vacancies: ${name}`, practiceSql: 'SQL practice', practicePython: 'Python practice', practiceMeta: tasks => `CareerFlow · ${tasks} tasks in the browser · free`, practiceOpen: 'Practise',
   results: 'Results',
   myResults: 'My results',
   assistant: 'AI Assistant',

@@ -14,6 +14,8 @@ import { updatePageMetadata } from '../utils/seo'
 import LLMSettings from '../components/LLMSettings'
 import FreePreview from '../components/FreePreview'
 import { changeApplication, trackApplication } from '../utils/useApplications'
+import { NAV_ICONS } from '../components/navIcons'
+import SiteNav from '../components/SiteNav'
 import ResultsNavigation from './results/ResultsNavigation'
 import BestMatchPanel from './results/BestMatchPanel'
 import AllProfessionsPanel from './results/AllProfessionsPanel'
@@ -70,14 +72,6 @@ const getProfessionSkillCoverage = (results, profession) => {
   const missing = new Set(flattenRoadmapSkills(gap).map(({ cat, skill }) => `${cat}::${normalizeSkillKey(skill)}`))
   const isMissing = ({ cat, skill }) => missing.has(`${cat}::${normalizeSkillKey(skill)}`)
   return { total: all.length, known: all.filter(item => !isMissing(item)), missing: all.filter(isMissing), instead: summary?.instead }
-}
-
-const navIcon = path => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
-const NAV_ICONS = {
-  best: navIcon(<><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></>),
-  all: navIcon(<><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>),
-  roadmap: navIcon(<><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h8M8 11h6"/></>),
-  history: navIcon(<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>),
 }
 
 /* ─── Progress Ring ──────────────────────────────────────────── */
@@ -968,13 +962,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   return (
     <div className={layoutClass} style={{ '--chat-w': `${chatSize.width}px` }}>
       <AppShell onHome={onBack}
-        nav={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />}
-        links={[...(user ? [{ href: '/#applications', label: t.applications.nav }] : []),
-          { href: country === 'RU' ? '/market?country=ru' : '/market', label: t.shell.nav.market },
-          { href: `/market?profession=${encodeURIComponent(activeProfName)}${country === 'RU' ? '&country=ru' : ''}`, label: t.shell.marketFor(profLabel(activeProfName)) },
-          { href: country === 'RU' ? '/juniors?country=ru' : '/juniors', label: t.shell.juniorsPage.nav },
-          { href: '/learn', label: t.shell.practiceSql },
-          { href: '/learn/python', label: t.shell.practicePython }]}
+        nav={<SiteNav country={country} results={<ResultsNavigation tabs={tabs} activeTab={tab} onTabChange={setTab} label={t.shell.navLabel} />} />}
         crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}

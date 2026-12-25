@@ -20,7 +20,7 @@
 }
 
 /* ─── Sidebar Navigation & Topbar Actions ───────────────────────────────────── */
-.tabs { display: flex; flex-direction: column; gap: 2px; }
+.tabs { display: flex; flex-direction: column; gap: 1px; } /* as in SiteNav, which lists the same tabs on other pages */
 .tab {
   display: flex;
   align-items: center;

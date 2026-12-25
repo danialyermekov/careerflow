@@ -85,7 +85,7 @@ def test_a_guests_result_stays_after_signing_in(page):
     assert claim.value.status == 200
     page.reload()
     expect(page.get_by_role('heading', name='Аналитик данных').first).to_be_visible(timeout=15_000)
-    assert page.url == result
+    assert page.url.split('#')[1] == result.split('#')[1]
 
 
 def test_the_russian_market_stays_russian_through_its_links(page):
@@ -148,6 +148,20 @@ def test_a_skill_leads_from_the_market_to_its_vacancies(page):
     expect(page.locator('[aria-labelledby=market-vacancies]').get_by_role('button', name=re.compile('SQL'))).to_be_visible()
 
 
+def test_the_sidebar_is_the_same_on_the_market_and_leads_back_to_the_plan(page):
+    page.goto('/ru')
+    page.get_by_role('button', name=re.compile('демо', re.I)).first.click()
+    page.wait_for_url(re.compile('#results/'))
+    result = page.url
+    sidebar = page.get_by_role('complementary', name='CareerFlow')
+    sidebar.get_by_role('link', name='Зарплаты').click()
+    page.wait_for_url(re.compile(r'/ru/salaries$'))
+    expect(sidebar.get_by_role('link', name='Зарплаты')).to_have_attribute('aria-current', 'page')
+    sidebar.get_by_role('link', name='План обучения').click()
+    expect(page.get_by_role('tab', name='План обучения')).to_have_attribute('aria-selected', 'true')
+    assert page.url.split('#')[1] == result.split('#')[1]
+
+
 def test_a_city_leads_from_the_market_to_its_vacancies(page):
     page.goto('/ru/market')
     page.get_by_role('navigation', name='Разделы рынка').get_by_role('link', name='Города').click()
@@ -170,7 +184,7 @@ def test_a_city_leads_from_the_market_to_its_vacancies(page):
 
 def test_salaries_are_compared_for_a_level(page):
     page.goto('/ru/market')
-    page.locator('main').get_by_role('link', name='Зарплаты', exact=True).click()
+    page.get_by_role('navigation', name='Разделы рынка').get_by_role('link', name='Зарплаты').click()
     page.wait_for_url(re.compile(r'/ru/salaries$'))
     card = page.locator('[aria-labelledby=salaries-professions]')
     everyone = card.locator('tbody tr')

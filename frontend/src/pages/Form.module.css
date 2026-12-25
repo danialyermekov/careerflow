@@ -1,4 +1,4 @@
-.pageLayout { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 32px) var(--gutter) 64px; }
+.pageLayout { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-offset) + 32px) var(--gutter) 64px; }
 .header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
 .step, .title, .demoNotice { grid-column: 1 / -1; }
 .step {
