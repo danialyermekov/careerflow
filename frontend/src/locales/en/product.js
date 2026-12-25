@@ -42,7 +42,7 @@ export default {
     'Java, Python, Go, C#, PHP and C++ developers have pages of their own: open vacancies by day, skills, salaries and who is hiring. These vacancies are still counted in their profession too.',
     'Choose Russia in the form, and the ranking, the learning plan and the vacancies come from its market.',
     'The page of a profession shows how many vacancies are open to every level and what they pay, and the Market page can be filtered by middle, senior and lead. It also names the professions close to it by skills and what to learn for them.',
-    'Skills have pages too, from SQL and Python to Figma: who asks for each, together with what, what those vacancies pay and the vacancies themselves.',
+    'Skills have pages too, from SQL and Python to Figma: who asks for each, together with what, what those vacancies pay, where to learn it for free and the vacancies themselves.',
     'Cities have pages too, from Almaty and Astana to Moscow: who is wanted there, how people work and what they pay next to the whole country. A job open in several cities is listed in each of them.',
     'All salaries are on one page now: professions side by side for any level, the skills of the best-paid vacancies and cities. An offer can be checked there: where it stands among what open vacancies promise.',
     'With a filter by place or level, the Market page shows growth only between days counted the same way.',
