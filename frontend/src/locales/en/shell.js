@@ -340,6 +340,7 @@ const skillPage = {
   withShare: name => `Share of ${name} vacancies`,
   withNote: name => `The share is of the vacancies that ask for ${name}.`,
   salaryTitle: name => `What vacancies with ${name} pay`,
+  marketSalary: (median, count) => `The median of all IT vacancies is ${median} a month (${count} vacancies).`,
 }
 
 const juniorsPage = {

@@ -23,7 +23,10 @@
   line-height: 1.5;
 }
 .code button { flex: none; }
-@media (max-width: 640px) { .code pre { padding: 12px 0; } }
+@media (max-width: 640px) { /* the button under the text: beside it an address breaks in the middle of a word */
+  .code { flex-direction: column; align-items: stretch; padding: 6px 12px 12px; }
+  .code button { align-self: flex-start; }
+}
 .commands { display: grid; margin: 8px 0 16px; }
 .commands div { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .commands dt { color: var(--text); font-size: var(--text-caption); }

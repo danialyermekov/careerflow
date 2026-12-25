@@ -597,6 +597,7 @@ def skill_brief(call: ToolCall) -> dict[str, Any]:
         'min_sample_per_currency': MIN_SAMPLE,
         'with_salary': found['with_salary'],
         'salaries': found['groups'],
+        'market_salary': found['market_salary'],
         'levels': [_level_salaries(row) for row in found['levels']],
         'professions': [{'profession': row['profession'], 'open': row['open'], 'share_pct': _percent(row['share'])}
                         for row in found['professions']],

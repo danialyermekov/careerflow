@@ -340,6 +340,7 @@ const skillPage = {
   withShare: name => `Доля вакансий с ${name}`,
   withNote: name => `Доля считается от вакансий, где требуют ${name}.`,
   salaryTitle: name => `Сколько платят в вакансиях с ${name}`,
+  marketSalary: (median, count) => `Медиана по всем IT-вакансиям: ${median} в месяц (вакансий: ${count}).`,
 }
 
 const juniorsPage = {

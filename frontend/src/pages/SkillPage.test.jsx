@@ -31,6 +31,13 @@ const react = {
     series: [{ day: '2026-12-23', open: 110, share: .11, reconstructed: false }, { day: '2026-12-24', open: 120, share: .12, reconstructed: false }] },
 }
 
+test('what a skill pays stands next to the median of the whole market', async () => {
+  const pay = (median, count) => ({ currency: 'KZT', median, count, p25: median - 100000, p75: median + 100000 })
+  api.getMarketSkill.mockResolvedValue({ ...react, with_salary: 9, groups: [pay(900000, 9)], market_salary: pay(700000, 770) })
+  await render(<SkillPage page="skills/react" />)
+  expect(container.querySelector('[aria-labelledby="skill-salaries"]').textContent).toMatch(/900.000.*Медиана по всем IT-вакансиям: 700.000.₸ в месяц \(вакансий: 770\)/)
+})
+
 test('every skill has an address and metadata; languages lead to the pages of their developers', () => {
   expect(new Set(SKILL_ROUTES).size).toBe(SKILL_PAGES.length)
   for (const route of ['skills', ...SKILL_ROUTES]) expect(seo.pages[`/${route}`].title).toMatch(/CareerFlow$/)

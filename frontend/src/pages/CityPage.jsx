@@ -47,7 +47,7 @@ function CityIndex() {
           <th scope="row"><a className={styles.rowLink} href={link(cityPath(row.city))}>{cityName(row.city, lang)}</a></th>
           <td>{row.open != null && formatCount(row.open, lang)}</td>
           <td className={own.wide}>{row.open > 0 && <ShareBar share={row.share} limit={limit} />}</td>
-          <td className={own.wide}>{row.open > 0 && formatCount(row.junior, lang)}</td>
+          <td className={own.wide}>{row.open > 0 && row.junior != null && formatCount(row.junior, lang)}</td>
           <td className={own.top}>{t.professions[row.profession] || row.profession}</td>
           <td>{row.salary ? money(row.salary.median, row.salary.currency, lang) : row.open != null && '—'}</td>
         </tr>)}</tbody>

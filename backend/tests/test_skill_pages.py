@@ -62,7 +62,11 @@ def test_overview_of_a_skill_counts_who_asks_for_it_and_with_what(postings):
                                     {'profession': 'Backend Developer', 'slug': 'backend-developer', 'open': 1, 'share': 0.5}]
     assert [row['skill'] for row in found['with']] == ['docker', 'excel', 'python']
     empty = skill_overview([], 'sql')
-    assert empty['open'] == 0 and empty['share'] is None and empty['professions'] == []
+    assert empty['open'] == 0 and empty['share'] is None and empty['professions'] == [] and empty['market_salary'] is None
+    paid = [{**postings[0], 'title': f'Job {n}', 'source_id': f'p{n}', 'skills': ['sql' if n < 5 else 'go'], 'salary_min': pay, 'salary_max': pay, 'salary_currency': 'KZT', 'salary_period': 'month'}
+            for n, pay in enumerate([600_000] * 5 + [400_000] * 6)]
+    compared = skill_overview(paid, 'sql')
+    assert (compared['groups'][0]['median'], compared['market_salary']['median'], compared['market_salary']['count']) == (600_000, 400_000, 11)
 
 
 def test_skills_are_listed_from_the_most_wanted(postings):

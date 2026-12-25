@@ -71,14 +71,15 @@
 .ellipsis { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; color: var(--text-3); font-size: var(--text-caption); }
 @media (max-width: 760px) {
   .panel { padding: 14px; }
-  .filterSearch, .filterSelect { width: 100%; flex-basis: 100%; }
+  .filterSearch { width: 100%; flex-basis: 100%; }
+  .filterSelect { flex: 1 1 auto; max-width: 100%; }
   .table { grid-template-columns: 1fr; }
   .tableHead { display: none; }
   .list { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border); }
   /* No dash rows on a phone: an empty place or "nothing to learn" just leaves its line out. */
   .place[data-empty], .gaps[data-empty] { display: none; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 14px; margin-top: 4px; white-space: normal; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 4px; white-space: normal; }
 }
 
 
