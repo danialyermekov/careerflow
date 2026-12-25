@@ -13,7 +13,6 @@ const landing = {
   sources: 'Бос орындар hh.kz, freehire.me, Himalayas және Remote OK сайттарынан · күн сайын жаңартылады',
   marketTitle: 'Нарық күн сайын өзгереді',
   marketIntro: 'CareerFlow күн сайын таңертең ашық және жаңа бос орындарды әрі олар талап ететін дағдыларды санайды.',
-  marketLink: 'Нарықты ашу',
   professions: 'рейтингтегі мамандық',
 }
 
@@ -68,7 +67,7 @@ const marketPage = {
   ctaTitle: 'Бұл дағдылардың қайсысы сізде бар?', ctaText: 'Дағдыларыңызды көрсетіңіз — қазір қандай бос орындарға өтінім беруге болатынын және алдымен нені үйрену керегін көрсетеміз.', ctaButton: 'Дағдыларымды тексеру',
   vacanciesTitle: 'Ашық бос орындар', vacanciesCount: (n, newest = true) => `Қазір ${n} ашық${newest ? ' · алдымен жаңалары' : ''}`, showMore: n => `Тағы ${n} көрсету`, showLess: 'Жасыру',
   searchLabel: 'Бос орындарды іздеу', searchPlaceholder: 'Атауы немесе компания', withSalary: 'Жалақысы көрсетілген', sourceLabel: 'Дереккөз', allSources: 'Барлық дереккөздер',
-  byCity: 'Қалалар бойынша IT бос орындары', cityLabel: 'Қала', allCities: 'Барлық қалалар', formatLabel: 'Жұмыс форматы', anyFormat: 'Кез келген формат', formats: { office: 'Кеңсе', hybrid: 'Гибрид', remote: 'Қашықтан' },
+  cityLabel: 'Қала', allCities: 'Барлық қалалар', formatLabel: 'Жұмыс форматы', anyFormat: 'Кез келген формат', formats: { office: 'Кеңсе', hybrid: 'Гибрид', remote: 'Қашықтан' },
   filtersBtn: n => (n ? `Сүзгілер (${n})` : 'Сүзгілер'),
   moreFiltersBtn: n => (n ? `Тағы сүзгілер (${n})` : 'Тағы сүзгілер'),
   resetFilters: 'Барлығын тазалау',

@@ -15,7 +15,6 @@ const landing = {
   sources: 'Вакансии с hh.kz, freehire.me, Himalayas и Remote OK · обновляются каждый день',
   marketTitle: 'Рынок меняется каждый день',
   marketIntro: 'Каждое утро CareerFlow считает открытые и новые вакансии и навыки, которые в них требуют.',
-  marketLink: 'Открыть рынок',
   professions: 'профессий в рейтинге',
 }
 
@@ -70,7 +69,7 @@ const marketPage = {
   ctaTitle: 'Какие из этих навыков у вас уже есть?', ctaText: 'Укажите свои навыки — покажем, на какие вакансии можно откликнуться уже сейчас и что выучить первым.', ctaButton: 'Проверить свои навыки',
   vacanciesTitle: 'Открытые вакансии', vacanciesCount: (n, newest = true) => `${n} открыто сейчас${newest ? ' · сначала новые' : ''}`, showMore: n => `Показать ещё ${n}`, showLess: 'Свернуть',
   searchLabel: 'Поиск по вакансиям', searchPlaceholder: 'Название или компания', withSalary: 'С зарплатой', sourceLabel: 'Источник', allSources: 'Все источники',
-  byCity: 'IT-вакансии по городам', cityLabel: 'Город', allCities: 'Все города', formatLabel: 'Формат работы', anyFormat: 'Любой формат', formats: { office: 'Офис', hybrid: 'Гибрид', remote: 'Удалённо' },
+  cityLabel: 'Город', allCities: 'Все города', formatLabel: 'Формат работы', anyFormat: 'Любой формат', formats: { office: 'Офис', hybrid: 'Гибрид', remote: 'Удалённо' },
   filtersBtn: n => (n ? `Фильтры (${n})` : 'Фильтры'),
   moreFiltersBtn: n => (n ? `Ещё фильтры (${n})` : 'Ещё фильтры'),
   resetFilters: 'Сбросить всё',

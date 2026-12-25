@@ -59,6 +59,12 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
   const professionCount = data?.professions?.length || tracks.length
 
+  const links = [
+    [t.shell.nav.market, [['/market', t.shell.marketOverview], ['/salaries', t.shell.salariesPage.nav], ['/cities', t.shell.cityPage.breadcrumb],
+      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav]]],
+    [t.product.footerProduct, [['/learn', t.learn.title], ['/learn/python', t.learn.python.title], ['/tools', t.shell.toolsPage.nav]]],
+  ]
+
   return <>
     <span className="visuallyHidden" role="status">{demoLoading ? t.experience.preparingDemo : ''}</span>
     <div className={styles.landing} aria-busy={demoLoading}>
@@ -97,14 +103,8 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
         : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
-      <p className={styles.marketLinks}><a className={styles.textLink} href={link('/market')}>{text.marketLink} →</a>
-        <a className={styles.textLink} href={link('/salaries')}>{t.shell.salariesPage.title} →</a>
-        <a className={styles.textLink} href={link('/cities')}>{t.shell.marketPage.byCity} →</a>
-        <a className={styles.textLink} href={link('/skills')}>{t.shell.skillPage.indexTitle} →</a>
-        <a className={styles.textLink} href={link('/juniors')}>{t.shell.juniorsPage.title} →</a>
-        <a className={styles.textLink} href={link('/learn')}>{t.learn.title} →</a>
-        <a className={styles.textLink} href={link('/learn/python')}>{t.learn.python.title} →</a>
-        <a className={styles.textLink} href={link('/tools')}>{t.shell.toolsPage.title} →</a></p>
+      <dl className={styles.marketLinks}>{links.map(([label, items]) => <div key={label}><dt>{label}</dt>
+        {items.map(([path, name]) => <dd key={path}><a className={styles.textLink} href={link(path)}>{name}</a></dd>)}</div>)}</dl>
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="how-it-works">
