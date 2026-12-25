@@ -2,7 +2,7 @@
 const vacanciesWord = ['бос орында']
 
 const landing = {
-  eyebrow: date => `Нарық тарихы ${date} бастап →`,
+  eyebrow: date => `Нарық тарихы ${date} күнінен бастап →`,
   eyebrowFallback: 'IT бос орындарының күндік нарығы →',
   subtitle: open => `Дағдыларыңызды белгілеңіз, CareerFlow оларды Қазақстаннан өтініш беруге болатын ${open} ашық бос орынмен салыстырады.`,
   bothMarkets: 'Қазақстан мен Ресейде ашық',

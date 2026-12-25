@@ -171,6 +171,7 @@ function useNote(item, userId) {
       .then(answer => { base.current = answer.note || ''; setOther(null); setStatus('saved') })
       .catch(error => {
         if (error?.status !== 409) { setStatus('error'); return undefined }
+        waiting.current = false // what was typed since then waits for the person, who has not seen the other note yet
         setStatus('conflict')
         return loadApplications(userId, { force: true })
       })

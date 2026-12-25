@@ -148,6 +148,27 @@ test('what is typed while a note is being saved goes after it, not against it', 
   expect(container.querySelector('[role="alert"]')).toBeNull()
 })
 
+test('a note changed on another device is shown, not replaced by what was typed meanwhile', async () => {
+  api.getApplications.mockResolvedValue({ items: [item('1')], summary: summary({ rejections_compared: 0 }) })
+  await render(<Applications />)
+  await openNote()
+  let refuse
+  api.updateApplication.mockReturnValueOnce(new Promise((resolve, reject) => { refuse = reject }))
+  await change(container.querySelector('textarea'), 'Mine')
+  await act(async () => saveNoteButton().click())
+  await change(container.querySelector('textarea'), 'Mine more')
+  await act(async () => container.querySelector('textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  api.updateApplication.mockImplementation(async (id, changes) => item(id, { note: changes.note }))
+  api.getApplications.mockResolvedValue({ items: [item('1', { note: 'From the phone' })], summary: summary({ rejections_compared: 0 }) })
+  // Not in act(): it would draw the page before the next save, and the loss was between the two.
+  refuse(Object.assign(new Error('conflict'), { status: 409 }))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await act(async () => {})
+  expect(api.updateApplication).toHaveBeenCalledTimes(1)
+  expect(container.querySelector('textarea').value).toBe('Mine more')
+  expect(container.textContent).toContain('From the phone')
+})
+
 test('a link without https:// is kept, and text that is not a link is not dropped silently', async () => {
   api.getApplications.mockResolvedValue({ items: [], summary: summary({ total: 0, rejections_compared: 0 }) })
   api.addApplication.mockResolvedValue(item('9'))

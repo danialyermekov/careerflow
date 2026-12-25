@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AppProvider } from '../context/AppContext'
 import * as api from '../utils/api'
 import { forgetTelegramBot } from '../components/TelegramFollow'
+import { translations } from '../i18n'
 import JuniorsPage from './JuniorsPage'
 
 vi.mock('../utils/api')
@@ -40,6 +41,11 @@ test('shows junior counts, easier professions, skills, salaries, employers and j
   expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ profession: null, level: 'junior' }))
   await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Kaspi.kz').click())
   expect(api.getMarketVacancies).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'Kaspi.kz', level: 'junior' }))
+  // A search cleared since then stays cleared when the level changes.
+  await act(async () => { const input = container.querySelector('input[type="search"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })) })
+  await act(async () => new Promise(resolve => setTimeout(resolve, 500)))
+  await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === translations.en.shell.juniorsPage.modes['1-3']).click())
+  expect(container.querySelector('input[type="search"]').value).toBe('')
 })
 
 test('says when too few junior vacancies state a salary and hides an empty employer list', async () => {

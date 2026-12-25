@@ -70,6 +70,7 @@ export default function JuniorsPage() {
     const search = query.toString()
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${search ? `?${search}` : ''}`)
     setExperienceState(next)
+    setCompany(current => current && { ...current, nonce: 0 }) // the list opens anew and would repeat the click on an employer
     track('market_filtered', 'juniors', `experience:${next || 'junior'}`)
   }
   const vacancies = <MarketVacancyList key={country} profession={null} place={null} level={includeOneToThree ? 'junior-1-3' : 'junior'} country={country} externalSearch={company} />
