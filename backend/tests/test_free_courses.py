@@ -315,6 +315,15 @@ def test_a_course_is_found_by_the_name_a_person_writes(client, monkeypatch):
         'Power BI': ['Power BI с нуля'], 'power bi': ['Power BI с нуля'], 'powerbi': ['Power BI с нуля'], 'Docker': ['Docker с нуля'], 'quantum gardening': []}
 
 
+def test_the_catalog_is_searched_by_the_known_name_of_a_skill(client, monkeypatch):
+    # "Go" as written found "Java for Noobs: Go from Noob to Semi-Noob": only the known names have the rules against it.
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    asked = {'Go': 'go', 'golang': 'go', '1С': '1c', 'k8s': 'kubernetes', 'quantum gardening': 'quantum gardening'}
+    answer = client.post('/courses/filter', json={'skills_gaps': [*asked], 'lang': 'ru', 'filters': {'price_types': ['free', 'paid']}})
+    body = answer.json()['courses_by_skills']
+    assert {name: body[name][0]['title'] for name in asked} == {name: f'catalog {known}' for name, known in asked.items()}
+
+
 def test_free_course_rows_fit_the_course_table(isolated_db):
     # A Russian course serves Russian and Kazakh readers; English readers are not offered it.
     entries = fc.collect(['git'], CHECKED, curated={'git': [_free('Pro Git', 'ru')]}, stepik=None, catalog=[])
