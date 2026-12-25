@@ -14,6 +14,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20  # a hung runner holds the deployment back, and the default is six hours
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -32,6 +33,7 @@ jobs:
         working-directory: backend
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -59,6 +61,7 @@ jobs:
   e2e:
     # The built site, the API on a real Postgres and the released CLI together: see e2e/conftest.py.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -97,12 +100,15 @@ jobs:
         env:
           POSTGRES: ${{ job.services.postgres.id }}
       - run: uv sync --project backend --locked --extra dev --extra digest
-      - run: uv run --project backend --no-sync playwright install --with-deps chromium
+      # A download that hangs is started once more: it takes half a minute when it works.
+      - name: Install Chromium
+        run: timeout 180 uv run --project backend --no-sync playwright install --with-deps chromium || timeout 300 uv run --project backend --no-sync playwright install --with-deps chromium
       - run: uv run --project backend --no-sync pytest e2e
         env:
           E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
