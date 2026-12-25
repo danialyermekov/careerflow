@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSalariesOverview, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getVacancyMatches } from './api'
+import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSalariesOverview, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getSkillCourses, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -67,6 +67,11 @@ export function useMarketSkills(country = 'KZ') {
 export function useMarketSkill(skill, country = 'KZ') {
   return useLoad(() => getMarketSkill(skill, country), skill == null ? null : `market-skill\u0001${skill}\u0001${country}`,
     data => !!data && Array.isArray(data.professions) && Array.isArray(data.with) && Array.isArray(data.groups))
+}
+
+// Free courses for one skill in the reader's language: { title, platform, language, level, hours, access, url }.
+export function useSkillCourses(skill, lang) {
+  return useLoad(() => getSkillCourses(skill, lang), skill == null ? null : `skill-courses\u0001${skill}\u0001${lang}`, data => !!data && Array.isArray(data.items))
 }
 
 // Salaries of professions, levels, skills and cities side by side: { currency, salary, levels, professions, skills, cities }.

@@ -338,6 +338,7 @@ const skillPage = {
   withShare: name => `${name} бос орындарындағы үлесі`,
   withNote: name => `Үлес ${name} талап етілетін бос орындардан есептеледі.`,
   salaryTitle: name => `${name} талап етілетін бос орындардағы жалақы`,
+  learnTitle: name => `${name} қайдан үйренуге болады`, practiceNote: 'есептер сайттың өзінде · тегін', free: 'тегін',
   marketSalary: (median, count) => `Барлық IT бос орындарының медианасы: айына ${median} (бос орын: ${count}).`,
 }
 

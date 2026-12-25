@@ -11,6 +11,21 @@ from infrastructure import content_store
 OTHER_LANGUAGES = {'en': ('ru',), 'ru': ('en',), 'kk': ('ru', 'en')}
 
 
+SHOWN = ('title', 'platform', 'language', 'level', 'hours', 'access')
+
+
+def free_courses(skill: str, lang: str) -> list[dict]:
+    """The free courses of the weekly refresh for the page of a skill: in the reader's language, or in the first other
+    language that has one. The catalog is never loaded for them."""
+    for language in (lang, *OTHER_LANGUAGES.get(lang, ())):
+        stored = (content_store.get_skill_courses([skill], language) or {}).get(skill) or []
+        found = [{**{name: course.get(name) for name in SHOWN}, 'url': course['course_url']} for course in stored
+                 if course.get('price_type') == 'free' and str(course.get('course_url') or '').startswith('https://')]
+        if found:
+            return found[:3]
+    return []
+
+
 class StoredCourses:
     def __init__(self, runtime: Any) -> None:
         self.runtime = runtime

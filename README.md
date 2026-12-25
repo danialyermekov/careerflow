@@ -160,6 +160,7 @@ Interactive docs are at `/docs` on a running backend. The main routes:
 | `POST /vacancies/matches` | vacancies of a profession matched against the user's skills |
 | `GET /market/history`, `GET /market/vacancies` | daily market counts and the open vacancies behind them |
 | `GET /market/salaries` | monthly salaries stated in a profession's open postings, per currency |
+| `GET /market/skill/courses` | up to three free courses for a skill in the language asked for |
 | `GET /market/skills`, `GET /market/skill` | how many open postings ask for each skill; one skill by profession, level, salary, day and the skills asked for with it |
 | `GET /market/cities`, `GET /market/city` | how many open postings each city has; one city by profession, skill, work format, level, salary and day |
 | `GET /market/salaries/overview` | stated monthly salaries side by side: professions and levels, skills, cities |

@@ -297,6 +297,24 @@ def test_course_filters_keep_the_stored_free_course_when_it_matches(client, monk
     assert docker(languages=['en'], price_types=['paid']) == ['catalog docker']
 
 
+def test_the_answer_keeps_every_field_the_refresh_writes(client, monkeypatch):
+    # The length was cut off by the response schema, so no course card ever showed it.
+    course = fc._course('Pro Git', 'Книга', 'https://git-scm.com/book', 'ru', 'Beginner', False, '', CHECKED, access='audit', hours=12)
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    content_store.upsert_skill_courses([('git', 'ru', [course])])
+    answer = client.post('/courses/filter', json={'skills_gaps': ['git'], 'lang': 'ru', 'filters': {}})
+    assert answer.json()['courses_by_skills']['git'] == [course]
+
+
+def test_a_course_is_found_by_the_name_a_person_writes(client, monkeypatch):
+    monkeypatch.setitem(app_main.app.state.runtime.instances, 'course_finder', _CatalogFinder())
+    content_store.upsert_skill_courses([('powerbi', 'ru', [_free('Power BI с нуля', 'ru')]), ('docker', 'ru', [_free('Docker с нуля', 'ru')])])
+    asked = ['Power BI', 'power bi', 'Docker', 'powerbi', 'quantum gardening']
+    body = client.post('/courses/filter', json={'skills_gaps': asked, 'lang': 'ru', 'filters': {}}).json()['courses_by_skills']
+    assert {name: [course['title'] for course in body[name]] for name in asked} == {
+        'Power BI': ['Power BI с нуля'], 'power bi': ['Power BI с нуля'], 'powerbi': ['Power BI с нуля'], 'Docker': ['Docker с нуля'], 'quantum gardening': []}
+
+
 def test_free_course_rows_fit_the_course_table(isolated_db):
     # A Russian course serves Russian and Kazakh readers; English readers are not offered it.
     entries = fc.collect(['git'], CHECKED, curated={'git': [_free('Pro Git', 'ru')]}, stepik=None, catalog=[])

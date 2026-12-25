@@ -8,12 +8,13 @@ import { CountrySwitch, LevelsTable, SalaryCards, ShareTable, useCountry } from 
 import { percentOf } from '../components/ShareBar'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
-import { useMarketSkill, useMarketSkills } from '../utils/useMarketData'
+import { useMarketSkill, useMarketSkills, useSkillCourses } from '../utils/useMarketData'
 import { LANGUAGE_NAMES, professionPath } from '../data/professionPages'
 import { SKILL_PAGES, skillFromPage, skillPath } from '../data/skillPages'
 import { skillLabel } from '../data/skillLabels'
 import { VACANCIES_ID, marketText as textFor, profileRoute } from '../data/marketText'
 import { money } from '../utils/money'
+import { track } from '../utils/usage'
 import styles from './MarketPage.module.css'
 import own from './SkillPage.module.css'
 
@@ -46,6 +47,23 @@ function SkillIndex() {
   </main>
 }
 
+// Our own tasks first where there are some, then the free courses found every week.
+function WhereToLearn({ skill, name, courses, text }) {
+  const { t, link } = useApp()
+  const practice = { sql: ['/learn', t.learn.title], python: ['/learn/python', t.learn.python.title] }[skill]
+  return <section className={styles.card} aria-labelledby="skill-learn">
+    <h2 id="skill-learn">{text.learnTitle(name)}</h2>
+    <ul className={own.courses}>
+      {practice && <li><a href={link(practice[0])}>{practice[1]}</a><span>{text.practiceNote}</span></li>}
+      {courses.map(course => <li key={course.url}>
+        <a href={course.url} target="_blank" rel="noopener noreferrer" onClick={() => track('course_opened', 'skills', course.platform)}>{course.title} ↗</a>
+        <span>{[course.platform, t.results.courseLanguages[course.language], course.hours > 0 && t.plan.courseHours(course.hours),
+          course.access === 'audit' ? t.results.freeAudit : text.free].filter(Boolean).join(' · ')}</span>
+      </li>)}
+    </ul>
+  </section>
+}
+
 // One skill: who asks for it, together with what, what those vacancies pay, and the vacancies themselves.
 export default function SkillPage({ page }) {
   const { t, lang, link } = useApp()
@@ -53,6 +71,7 @@ export default function SkillPage({ page }) {
   const [country, setCountry, withCountry] = useCountry('skills')
   const skill = skillFromPage(page)
   const state = useMarketSkill(skill, country)
+  const learning = useSkillCourses(skill, lang)
   if (!skill) return <SkillIndex />
   const text = pageText(t, country)
   const marketText = textFor(t.shell.marketPage, country)
@@ -60,6 +79,8 @@ export default function SkillPage({ page }) {
   const name = skillLabel(skill)
   const data = state.status === 'done' ? state.data : null
   const everySalary = data?.market_salary
+  const courses = learning.status === 'done' ? learning.data.items : []
+  const learnable = courses.length > 0 || ['sql', 'python'].includes(skill)
   const marketHref = extra => withCountry(link(`/market?${new URLSearchParams({ skill, ...extra })}`)) + `#${VACANCIES_ID}`
   return <main id="main" className={styles.page}>
     <MarketNav current="skills" inside />
@@ -85,10 +106,13 @@ export default function SkillPage({ page }) {
         <ShareTable id="skill-with" title={text.withTitle(name)} note={text.withNote(name)} head={[columns.skill, text.withShare(name)]}
           rows={data.with.map(row => ({ ...row, name: skillLabel(row.skill), href: skillPath(row.skill) && withCountry(link(skillPath(row.skill))) }))} />
       </div>
-      <section className={styles.card} aria-labelledby="skill-salaries">
-        <h2 id="skill-salaries">{text.salaryTitle(name)}</h2>
-        <SalaryCards data={data} compare={everySalary && text.marketSalary(money(everySalary.median, everySalary.currency, lang), formatCount(everySalary.count, lang))} />
-      </section>
+      <div className={styles.grid}>
+        <section className={styles.card} aria-labelledby="skill-salaries">
+          <h2 id="skill-salaries">{text.salaryTitle(name)}</h2>
+          <SalaryCards data={data} compare={everySalary && text.marketSalary(money(everySalary.median, everySalary.currency, lang), formatCount(everySalary.count, lang))} />
+        </section>
+        {learnable && <WhereToLearn skill={skill} name={name} courses={courses} text={text} />}
+      </div>
       <LevelsTable levels={data.levels} country={country} href={level => marketHref({ level })} />
       <HiringCompanies skill={skill} country={country} onSelectCompany={company => setCompanySearch({ value: company, nonce: Date.now() })} />
       <MarketVacancyList key={country} country={country} skill={skill} profession={null} place={null} level={null} externalSearch={companySearch} />

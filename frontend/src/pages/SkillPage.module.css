@@ -13,6 +13,13 @@
 .cities td.top { color: var(--text-2); }
 @media (max-width: 1023px) { .cities .wide { display: none; } }
 @media (max-width: 640px) { .cities .top { display: none; } }
+/* Free courses: the name of the course, and under it where it is, how long and for what price. */
+.courses { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-ui); }
+.courses li { padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+.courses li:last-child { padding-bottom: 0; }
+.courses a { display: inline-block; padding: 2px 0; color: var(--text); font-weight: 500; line-height: var(--leading-ui); text-decoration: none; overflow-wrap: anywhere; }
+.courses a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.courses span { display: block; color: var(--text-2); font-size: var(--text-caption); line-height: var(--leading-ui); }
 /* The most wanted go down the first column, then the next. */
 .index { columns: 3; column-gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
 .index li {
