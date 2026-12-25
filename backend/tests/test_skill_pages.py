@@ -91,6 +91,29 @@ def test_skill_endpoints(client, postings, monkeypatch):
     assert client.get('/market/skills').json()['items'][0]['skill'] == 'sql'
 
 
+def test_free_courses_for_a_skill(client, monkeypatch):
+    from application import course_lookup
+
+    def course(title, **extra):
+        return {'title': title, 'platform': 'Stepik', 'language': 'ru', 'price_type': 'free', 'course_url': f'https://stepik.org/{title}', 'hours': 9, **extra}
+    stored = {'ru': [course('paid', price_type='paid'), course('no address', course_url=None), course('script', course_url='javascript:alert(1)'),
+                     *(course(name) for name in 'abcd')], 'kk': [], 'en': [course('english', language='en')]}
+    asked = []
+
+    def read(skills, lang):
+        asked.append(lang)
+        return {name: stored[lang] for name in skills}
+    monkeypatch.setattr(course_lookup.content_store, 'get_skill_courses', read)
+    russian = client.get('/market/skill/courses', params={'skill': 'SQL', 'lang': 'ru'}).json()
+    assert russian['skill'] == 'sql' and [item['title'] for item in russian['items']] == ['a', 'b', 'c'] and asked == ['ru']
+    assert russian['items'][0]['url'] == 'https://stepik.org/a' and russian['items'][0]['hours'] == 9
+    # Nothing in Kazakh: a course in Russian beats none.
+    assert client.get('/market/skill/courses', params={'skill': 'sql', 'lang': 'kk'}).json()['items'] == russian['items']
+    assert client.get('/market/skill/courses', params={'skill': 'sql', 'lang': 'de'}).status_code == 422
+    monkeypatch.setattr(course_lookup.content_store, 'get_skill_courses', lambda skills, lang: None)  # the table cannot be read
+    assert client.get('/market/skill/courses', params={'skill': 'sql'}).json()['items'] == []
+
+
 def test_vacancies_and_companies_are_filtered_by_a_skill(client, postings):
     def titles(**params):
         return {row['title'] for row in client.get('/market/vacancies', params=params).json()['items']}

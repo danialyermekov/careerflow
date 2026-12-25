@@ -408,6 +408,12 @@ export async function getMarketSkill(skill, country = 'KZ') {
   return res.json()
 }
 
+export async function getSkillCourses(skill, lang) {
+  const res = await publicFetch(`${BASE}/market/skill/courses?${new URLSearchParams({ skill, lang })}`)
+  if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })
+  return res.json()
+}
+
 export async function getMarketSkills(country = 'KZ') {
   const res = await publicFetch(`${BASE}/market/skills${country !== 'KZ' ? `?country=${country}` : ''}`)
   if (!res.ok) throw Object.assign(new Error(`API error: ${res.status}`), { status: res.status })

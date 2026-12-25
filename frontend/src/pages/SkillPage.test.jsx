@@ -64,6 +64,23 @@ test('shows who asks for the skill, with what, and only the vacancies that ask f
   expect(api.getMarketCompanies).toHaveBeenCalledWith(expect.objectContaining({ skill: 'react.js' }))
 })
 
+test('says where to learn the skill: our own tasks and free courses', async () => {
+  api.getMarketSkill.mockResolvedValue(react)
+  api.getSkillCourses.mockResolvedValue({ skill: 'react.js', items: [{ title: 'React с нуля', platform: 'Stepik', language: 'ru', hours: 12, access: null, url: 'https://stepik.org/course/1' }] })
+  await render(<SkillPage page="skills/react" />)
+  const card = () => container.querySelector('[aria-labelledby="skill-learn"]')
+  expect(api.getSkillCourses).toHaveBeenCalledWith('react.js', 'ru')
+  expect(card().querySelector('a').getAttribute('href')).toBe('https://stepik.org/course/1')
+  expect(card().textContent).toContain('Stepik · Русский · 12 ч · бесплатно')
+
+  api.getSkillCourses.mockRejectedValue(new Error('503'))  // the page does without the courses
+  await render(<SkillPage key="docker" page="skills/docker" />)
+  expect(card()).toBeNull()
+  expect(container.querySelector('[role="alert"]')).toBeNull()
+  await render(<SkillPage key="sql" page="skills/sql" />)
+  expect([...card().querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual(['/ru/learn'])
+})
+
 test('a skill nobody asks for now says so instead of empty tables', async () => {
   api.getMarketSkill.mockResolvedValue({ ...react, open: 0, share: 0, professions: [], with: [], history: null })
   await render(<SkillPage page="skills/react" />)

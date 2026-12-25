@@ -10,6 +10,7 @@ from api.auth import require_user
 from api.schemas.responses import MarketResponse, VacancyMatchesResponse, WeeklySummaryResponse
 from application import seo_summary
 from application.city_pages import MARKET_OF_CITY, cities_overview, city_days, city_overview, resolve_page_city
+from application.course_lookup import free_courses
 from application.data_version import DataVersion
 from application.junior_market import junior_market
 from application.market_analytics import MarketAnalytics
@@ -396,6 +397,12 @@ def market_skill_page(name: str = Depends(required_skill), country: str = Depend
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market skill', error)
         raise HTTPException(503, 'Skill data is unavailable right now.') from None
+
+
+@router.get('/market/skill/courses')
+def market_skill_courses(name: str = Depends(required_skill), lang: Literal['en', 'ru', 'kk'] = 'en'):
+    """Up to three free courses for one skill; none while the table cannot be read, since the page does without them."""
+    return {'skill': name, 'items': free_courses(name, lang)}
 
 
 @router.get('/market/cities')
