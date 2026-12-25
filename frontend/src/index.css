@@ -63,6 +63,7 @@
 
   /* Layout & Chrome (workspace width fixed at 1240px) */
   --bar-height: 52px;
+  --bar-offset: var(--bar-height); /* what a page leaves free on top for the fixed bar; none beside the sidebar */
   --sidebar-width: 236px;
   --content-width: 1200px;
   --workspace-width: 1240px;

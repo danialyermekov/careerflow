@@ -1,4 +1,4 @@
-.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 36px) var(--gutter) 64px; display: grid; gap: 32px; }
+.page { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-offset) + 36px) var(--gutter) 64px; display: grid; gap: 32px; }
 .header h1 { margin: 0 0 6px; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }
 .header p { max-width: var(--measure); color: var(--text-2); font-size: var(--text-body); line-height: var(--leading-body); }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }

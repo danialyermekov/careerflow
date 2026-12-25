@@ -372,10 +372,10 @@ const telegram = { title: 'Мамандықты Telegram-да бақылау', t
   juniors: { title: 'Джуниорларға арналған бос орындар Telegram-да', text: 'Аптасына бір рет: барлық мамандықтағы джуниорларға арналған жаңа бос орындар, қаншасы ашық және не талап етіледі. Боттағы /stop жазылымды тоқтатады.' } }
 
 export default {
-  nav: { market: 'Нарық', best: 'Шолу', all: 'Мамандықтар', roadmap: 'Оқу жоспары', history: 'Тарих' },
+  nav: { market: 'Нарық', best: 'Шолу', all: 'Сәйкестік', roadmap: 'Оқу жоспары', history: 'Тарих' },
   marketParts: 'Нарық бөлімдері', marketOverview: 'Нарыққа шолу',
   navLabel: 'Нәтиже бөлімдері',
-  skipToContent: 'Мазмұнға өту', siteLinks: 'Сайтта тағы', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practicePython: 'Python практикасы', practiceMeta: tasks => `CareerFlow · браузерде ${tasks} тапсырма · тегін`, practiceOpen: 'Шешу',
+  skipToContent: 'Мазмұнға өту', crumbs: 'Сіз осындасыз', marketFor: name => `Бос орындар: ${name}`, practiceSql: 'SQL практикасы', practicePython: 'Python практикасы', practiceMeta: tasks => `CareerFlow · браузерде ${tasks} тапсырма · тегін`, practiceOpen: 'Шешу',
   results: 'Нәтижелер',
   myResults: 'Менің нәтижелерім',
   assistant: 'AI-көмекші',

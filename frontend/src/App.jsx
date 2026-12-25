@@ -1,6 +1,5 @@
 import { Component, Suspense, useEffect, useRef, useState } from 'react'
 import { AppProvider, useApp } from './context/AppContext'
-import Navbar from './components/Navbar'
 import AppShell from './components/AppShell'
 import { PageSkeleton, ResultsSkeleton } from './components/Skeleton'
 import { ErrorState } from './components/DataState'
@@ -19,7 +18,8 @@ import { SKILL_ROUTES } from './data/skillPages'
 import { CITY_ROUTES } from './data/cityPages'
 import { pageName, track } from './utils/usage'
 import { CLI_RETURN_KEY, rememberReturn } from './utils/authReturn'
-import Footer from './components/Footer'
+import SiteFrame from './components/SiteFrame'
+import SiteNav from './components/SiteNav'
 import { updatePageMetadata } from './utils/seo'
 import { focusMain, focusPage } from './utils/pageFocus'
 import { COUNTRY_EVENT } from './data/marketText'
@@ -45,6 +45,11 @@ export const firstPage = () => {
   if (hash.startsWith('results/')) return 'results'
   if (hash === 'profile') return 'form'
   return [...publicPages, 'login', 'account', 'applications'].includes(hash) ? hash : resolvePathPage(window.location.pathname)
+}
+// The sidebar of other pages leads to a tab of the result (#results/<id>/roadmap). The result keeps its tab in the browser's history.
+const openResultTab = () => {
+  const [, address, resultsTab] = window.location.hash.match(/^(#results\/[a-zA-Z0-9-]+)\/(all|roadmap|history)$/) || []
+  if (address) window.history.replaceState({ ...window.history.state, resultsTab }, '', window.location.pathname + window.location.search + address)
 }
 // Loaded while the visitor reads this page: what the main button leads to.
 const NEXT_PAGE = { hero: 'form', form: 'results' }
@@ -93,6 +98,7 @@ function AppInner() {
     let cancelled = false
     const route = async () => {
       cancelPendingRequest()
+      openResultTab()
       const hash = window.location.hash
       // The form is the same for a guest and an account, so it does not wait for the account service.
       if (authLoading) { if (hash === '#profile') setPage('form'); return }
@@ -256,15 +262,13 @@ function AppInner() {
   const showResultsSkeleton = (waitingForPrivateRoute || loadingResultRoute) && isResultsTarget
   const showPageSkeleton = (waitingForPrivateRoute || loadingResultRoute) && !isResultsTarget
   const resultsFallback = (
-    <AppShell onHome={handleBack} crumbs={[t.shell.results]} nav={<div aria-hidden="true" />}>
+    <AppShell onHome={handleBack} crumbs={[t.shell.results]} nav={<SiteNav results={<div aria-hidden="true" />} />}>
       <ResultsSkeleton label={t.beta.loading} />
     </AppShell>
   )
 
-  return (
-    <div className="appShell">
-      <a className="skipLink" href="#main" onClick={event => { event.preventDefault(); focusMain() }}>{t.shell.skipToContent}</a>
-      {!isResultsTarget && <Navbar onLogoClick={handleBack} lastResultId={results?.session_id || null} />}
+  const framePage = waitingForPrivateRoute ? hashTarget.slice(1) || 'cli' : page
+  const content = <>
       {showResultsSkeleton && resultsFallback}
       {showPageSkeleton && <main id="main" className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}
       {!showResultsSkeleton && !showPageSkeleton && <PageBoundary page={page} text={t}><Suspense fallback={isResultsTarget ? resultsFallback : <main id="main" className="betaPage"><PageSkeleton label={t.beta.loading} /></main>}>
@@ -339,7 +343,12 @@ function AppInner() {
         </div>
       )}
       </Suspense></PageBoundary>}
-      {!isResultsTarget && <Footer />}
+  </>
+
+  return (
+    <div className="appShell">
+      <a className="skipLink" href="#main" onClick={event => { event.preventDefault(); focusMain() }}>{t.shell.skipToContent}</a>
+      {isResultsTarget ? content : <SiteFrame page={framePage} onHome={handleBack} lastResultId={results?.session_id || null} editing={!!profileDraft}>{content}</SiteFrame>}
     </div>
   )
 }

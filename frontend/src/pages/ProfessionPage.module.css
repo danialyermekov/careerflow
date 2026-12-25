@@ -4,6 +4,7 @@
   font-weight: 500;
   margin-bottom: -4px;
 }
+@media (min-width: 961px) { .breadcrumb { display: none; } } /* the bar beside the sidebar shows it */
 .breadcrumb a { padding: 4px 0; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
 .breadcrumb a:hover { color: var(--text); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

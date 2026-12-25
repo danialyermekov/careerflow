@@ -17,7 +17,7 @@
 .page {
   width: min(var(--content-width), 100%);
   margin: 0 auto;
-  padding: 96px var(--gutter) 56px;
+  padding: calc(var(--bar-offset) + 44px) var(--gutter) 56px;
   display: grid;
   gap: 16px;
 }

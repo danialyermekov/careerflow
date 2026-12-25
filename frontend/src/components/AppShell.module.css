@@ -26,11 +26,9 @@
 }
 .brand a { display: inline-flex; min-height: 32px; align-items: center; color: var(--text); }
 .menuButton { display: none; }
-.nav { padding: 10px; overflow-y: auto; }
-.siteLinks { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; padding: 12px 0 0 8px; border-top: 1px solid var(--border); }
-.siteLinks .profileLabel { padding-left: 0; }
-.siteLinks .footLink { margin-left: -8px; }
+.nav { min-height: 0; padding: 10px; overflow-y: auto; scrollbar-width: thin; }
 .foot {
+  flex-shrink: 0;
   margin-top: auto;
   display: flex;
   flex-direction: column;
@@ -187,8 +185,6 @@
     border-bottom: 1px solid var(--border);
     background: var(--bg);
   }
-  .siteLinks { display: none; padding: 10px 0 12px; margin-top: 0; }
-  .sidebar[data-open="true"] .siteLinks { display: flex; }
   .foot {
     grid-area: foot;
     display: none;
@@ -206,4 +202,19 @@
   .menuButton { padding: 0 8px; }
   .menuLabel { display: none; }
   .languages button { min-width: 40px; min-height: var(--control-sm); }
+}
+
+/* Any page but a result: its bar is above the page, not over it, and narrow screens keep Navbar. */
+@media (min-width: 961px) { .site { --bar-offset: 0px; --content-width: var(--workspace-width); } }
+@media (max-width: 960px) {
+  .site { display: block; }
+  .site .sidebar, .site .topbar { display: none; }
+}
+
+/* A laptop's low window: the sections get the height, the profile takes one line. */
+@media (min-width: 961px) and (max-height: 760px) {
+  .foot { gap: 0; padding-block: 6px; }
+  .profile { flex-direction: row; align-items: center; justify-content: space-between; padding-bottom: 4px; margin-bottom: 4px; }
+  .profile .profileLabel { display: none; }
+  .settings { margin-top: 4px; padding-top: 6px; }
 }

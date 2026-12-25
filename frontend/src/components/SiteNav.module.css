@@ -1,0 +1,39 @@
+.group { min-width: 0; }
+.group + .group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.group ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.group nav + ul, .group [role="tablist"] + ul { margin-top: 1px; }
+.title { display: block; padding: 4px 10px 6px; color: var(--text-3); font-size: var(--text-caption); font-weight: 600; line-height: var(--leading-ui); }
+.item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: var(--leading-ui);
+  text-decoration: none;
+  transition: background var(--transition), color var(--transition);
+}
+.item svg { flex-shrink: 0; color: var(--text-3); }
+.item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item:hover { background: var(--bg-tertiary); color: var(--text); }
+.item:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: -2px; }
+.item[aria-current] { background: var(--bg-elevated); border-color: var(--border); color: var(--text); font-weight: 600; }
+.item[aria-current] svg { color: var(--text); }
+
+:global(html:not([data-result])) .withResult { display: none; }
+:global(html[data-result]) .withoutResult { display: none; }
+
+/* Under the bar on narrow screens the result's own tabs stay in a row; the rest opens with the menu. */
+@media (max-width: 960px) {
+  .title { display: none; }
+  .more { display: none; }
+  .group + .group { margin-top: 0; padding: 10px 0; }
+  :global([data-open="true"]) .more { display: block; }
+  :global([data-open="true"]) .more .title { display: block; }
+  .item { min-height: 40px; }
+}

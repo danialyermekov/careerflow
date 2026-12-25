@@ -1,4 +1,4 @@
-.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-height) + 36px) var(--gutter) 64px; min-height: 50vh; display: grid; gap: 28px; align-content: start; }
+.betaPage { width: min(var(--content-width), 100%); margin: 0 auto; padding: calc(var(--bar-offset) + 36px) var(--gutter) 64px; min-height: 50vh; display: grid; gap: 28px; align-content: start; }
 .betaPageStack { display: grid; gap: 24px; }
 .betaCard { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); margin: 0; color: var(--text); }
 .betaCard h1, .betaCard h2 { margin-bottom: 10px; }
@@ -120,7 +120,7 @@
 .accountDetails a { font-size: var(--text-caption); font-weight: 500; color: var(--text-2); }
 .accountTelegramLink { margin-top: 10px; font-size: var(--text-caption); color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 
-.advisorFlowNote { width: min(var(--content-width), 100%); margin: 92px auto -76px; padding-inline: var(--gutter); color: var(--text-2); line-height: var(--leading-body); }
+.advisorFlowNote { width: min(var(--content-width), 100%); margin: calc(var(--bar-offset) + 40px) auto -24px; padding-inline: var(--gutter); color: var(--text-2); line-height: var(--leading-body); }
 .advisorModes { display: flex; gap: 2px; padding: 2px; margin: 14px 20px 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .advisorModes button { flex: 1; min-height: var(--control-sm); padding: 0 12px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-2); font-family: inherit; font-size: var(--text-ui); font-weight: 500; line-height: var(--leading-tight); cursor: pointer; }
 .advisorModes [aria-pressed="true"] { background: var(--bg-elevated); color: var(--text); }
@@ -195,6 +195,7 @@
 .legalContent :is(p, li) { max-width: var(--measure); }
 /* Text pages: one centred reading column, so cards end where their text ends instead of leaving half the card empty. */
 .betaPage.readingPage { width: min(800px, 100%); }
+@media (min-width: 961px) { [data-site] .betaPage.readingPage { margin-left: max(0px, (100% - var(--workspace-width)) / 2); } } /* under the first word of the bar */
 .readingPage :is(p, li), .readingPage .publicHeading p { max-width: none; }
 .legalSection + .legalSection { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 .legalContent .legalSection h2 { margin-bottom: 8px; font-size: var(--text-h3); }

@@ -21,8 +21,7 @@ const load = async (file, name = 'default') => (await vite.ssrLoadModule(`/src/$
 
 const seo = await load('data/seo.js')
 const AppProvider = await load('context/AppContext.jsx', 'AppProvider')
-const Navbar = await load('components/Navbar.jsx')
-const Footer = await load('components/Footer.jsx')
+const SiteFrame = await load('components/SiteFrame.jsx')
 // A public page's file in src/pages: the component to render and the chunk to ask for.
 const FILES = {
   '/': 'Hero', '/about': 'About', '/feedback': 'FeedbackPage', '/changelog': 'Changelog', '/roadmap': 'ProductRoadmap',
@@ -84,7 +83,7 @@ for (const route of Object.keys(seo.pages)) for (const lang of ALL_LANGS) {
   written.push({ route, lang, address, scripts, ...metadata })
   const content = e(components[route], { page: route.slice(1) })
   const tree = e(AppProvider, { initialLanguage: lang }, e('div', { className: 'appShell' },
-    e('div', { className: 'dataGrid', 'aria-hidden': true }), e(Navbar), route === '/' ? e('main', null, content) : content, e(Footer)))
+    e('div', { className: 'dataGrid', 'aria-hidden': true }), e(SiteFrame, { page: route.slice(1) }, route === '/' ? e('main', null, content) : content)))
   const markup = localizeLinks(renderToStaticMarkup(tree), lang)
   let html = head(template, metadata, route, address).replace('<div id="root"></div>', `<div id="root">${markup}</div>`)
     .replace('<html lang="en"', `<html lang="${lang}"`)

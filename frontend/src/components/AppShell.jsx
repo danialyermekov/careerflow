@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import BrandLogo from './BrandLogo'
 import { SkeletonPill } from './Skeleton'
 import { rememberReturn } from '../utils/authReturn'
+import { NAV_ICONS } from './navIcons'
 import styles from './AppShell.module.css'
 
 const LANGUAGES = [['ru', 'RU'], ['en', 'EN'], ['kk', 'KZ']]
@@ -30,29 +31,32 @@ const UserIcon = () => (
 
 // Application frame: a sidebar whose brand row shares one line with the 56px top bar.
 // `nav` goes into the sidebar, `crumbs` and `actions` into the top bar, `profile` above the settings.
-export default function AppShell({ nav, links = [], crumbs = [], actions, profile, onHome, children }) {
+// `site`: a page with its own <main>; narrow screens leave it the bar of Navbar.
+export default function AppShell({ nav, site = false, crumbs = [], actions, profile, onHome, children }) {
   const { theme, toggleTheme, lang, setLanguage, t, link } = useApp()
   const { user, loading } = useAuth()
   const text = t.shell
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
+  const sections = useRef(null)
+  useEffect(() => { // on a low screen the sections scroll: the open one is in sight
+    const list = sections.current
+    const open = list?.querySelector('[aria-current]')
+    if (open && open.offsetTop + open.offsetHeight > list.offsetTop + list.clientHeight) list.scrollTop = open.offsetTop - list.offsetTop - list.clientHeight / 2
+  }, [])
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${site ? styles.site : ''}`} data-site={site || undefined}>
       <aside className={styles.sidebar} aria-label={t.nav.title} data-open={menuOpen}>
         <div className={styles.brand}>
           <a href={link('/')} aria-label={t.nav.title} onClick={event => { if (onHome) { event.preventDefault(); onHome() } }}><BrandLogo /></a>
         </div>
-        <div className={styles.nav}>{nav}
-          {!!links.length && <nav className={styles.siteLinks} aria-label={text.siteLinks}>
-            <span className={styles.profileLabel}>{text.siteLinks}</span>
-            {links.map(item => <a key={item.href} className={styles.footLink} href={link(item.href)}>{item.label}</a>)}
-          </nav>}
-        </div>
+        <div className={styles.nav} ref={sections}>{nav}</div>
         <div className={styles.foot} id={menuId}>
           {profile && <section className={styles.profile} aria-label={text.profile}>
             <span className={styles.profileLabel}>{text.profile}</span>
             {profile}
           </section>}
+          <a className={styles.footLink} href={link('/feedback')}>{NAV_ICONS.feedback}{t.product.feedbackNav}</a>
           <a className={styles.footLink} href={link(user ? '/#account' : '/#login')} aria-busy={loading || undefined} onClick={() => {
             if (!user) rememberReturn()
           }}><UserIcon />{loading ? <SkeletonPill width={56} label={t.beta.loading} /> : user ? t.beta.account : t.beta.login}</a>
@@ -72,7 +76,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
       <div className={styles.body}>
         <header className={styles.topbar}>
           <div className={styles.topbarInner}>
-            <nav className={styles.crumbs} aria-label={text.results}>
+            <nav className={styles.crumbs} aria-label={text.crumbs}>
               <ol>{crumbs.filter(Boolean).map((crumb, index) => <li key={index} aria-current={index === crumbs.length - 1 ? 'page' : undefined}>{crumb}</li>)}</ol>
             </nav>
             <div className={styles.actions}>
@@ -87,7 +91,7 @@ export default function AppShell({ nav, links = [], crumbs = [], actions, profil
             </div>
           </div>
         </header>
-        <main id="main" className={styles.content}>{children}</main>
+        {site ? <div className={styles.content}>{children}</div> : <main id="main" className={styles.content}>{children}</main>}
       </div>
     </div>
   )

@@ -15,6 +15,7 @@
 .nav a:hover { color: var(--text); border-color: var(--border-hover); }
 .nav a[aria-current] { color: var(--text); border-color: var(--text); }
 .nav a:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: -3px; border-radius: var(--radius-xs); }
+@media (min-width: 961px) { .nav { display: none; } } /* the sidebar lists them */
 @media (max-width: 640px) {
   .nav { margin: -14px calc(var(--gutter) * -1) -4px; }
   .nav ul { padding: 0 var(--gutter); }
