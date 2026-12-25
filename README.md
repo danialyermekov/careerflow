@@ -166,7 +166,7 @@ Interactive docs are at `/docs` on a running backend. The main routes:
 | `GET /market/salaries/overview` | stated monthly salaries side by side: professions and levels, skills, cities |
 | `POST /recommendation/progress-impact` | recalculate fit, vacancies and rank with skills marked as learned |
 | `GET /learning-plans/{skill}` | topics, free materials and practice tasks (`sql`, `python`) |
-| `POST /parse-resume` | extract skills from a PDF résumé |
+| `POST /parse-resume` | extract skills and the job title from a résumé (PDF, DOCX or text); the file is not kept |
 | `POST /ai/preview`, `POST /chat/stream` | free preview and own-key assistant |
 | `GET /api/roadmap`, `GET /api/feedback`, `POST /feedback` | public roadmap and feedback |
 | `POST /cli/auth/start`, `POST /cli/auth/poll`, `GET /cli/auth/tokens`, `POST /cli/auth/logout` | device-code sign-in and tokens for careerflow-cli |
