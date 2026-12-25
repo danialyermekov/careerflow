@@ -142,6 +142,9 @@ def test_match_postings_by_skills_buckets_and_filters(client, monkeypatch):
     assert [item['title'] for item in client.post('/market/vacancies/match', json=what_if).json()['items']] == ['One Away DE']
     known = {**what_if, 'skills': ['Python', 'SQL', 'airflow', 'Apache Airflow']}
     assert client.post('/market/vacancies/match', json=known).json()['items'] == []
+    # Django brings Python with it: the vacancy it opens asks for Python alone.
+    django = {'skills': ['SQL', 'Django'], 'unlocked_by': ['Django'], 'missing_max': 0}
+    assert [item['title'] for item in client.post('/market/vacancies/match', json=django).json()['items']] == ['Exact DS']
 
 
 

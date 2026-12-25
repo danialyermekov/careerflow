@@ -326,5 +326,143 @@
   "USD": 500.0,
   "EUR": 540.0,
   "RUB": 5.0
+ },
+ "implied_skills": {
+  "typescript": [
+   "javascript"
+  ],
+  "node.js": [
+   "javascript"
+  ],
+  "react native": [
+   "javascript"
+  ],
+  "next.js": [
+   "react.js"
+  ],
+  "redux": [
+   "react.js"
+  ],
+  "nestjs": [
+   "node.js",
+   "typescript"
+  ],
+  "react.js": [
+   "javascript",
+   "html",
+   "css"
+  ],
+  "vue.js": [
+   "javascript",
+   "html",
+   "css"
+  ],
+  "angular.js": [
+   "javascript",
+   "html",
+   "css"
+  ],
+  "django": [
+   "python"
+  ],
+  "flask": [
+   "python"
+  ],
+  "fastapi": [
+   "python"
+  ],
+  "pandas": [
+   "python"
+  ],
+  "numpy": [
+   "python"
+  ],
+  "scikit-learn": [
+   "python"
+  ],
+  "pytorch": [
+   "python"
+  ],
+  "tensorflow": [
+   "python"
+  ],
+  "pytest": [
+   "python"
+  ],
+  "spring": [
+   "java"
+  ],
+  "hibernate": [
+   "java"
+  ],
+  "entity framework": [
+   "c#"
+  ],
+  "unity": [
+   "c#"
+  ],
+  "unreal engine": [
+   "c++"
+  ],
+  "qt": [
+   "c++"
+  ],
+  "flutter": [
+   "dart"
+  ],
+  "ruby on rails": [
+   "ruby"
+  ],
+  "laravel": [
+   "php"
+  ],
+  "symfony": [
+   "php"
+  ],
+  "bitrix": [
+   "php"
+  ],
+  "mysql": [
+   "sql"
+  ],
+  "postgresql": [
+   "sql"
+  ],
+  "ms sql server": [
+   "sql"
+  ],
+  "oracle": [
+   "sql"
+  ],
+  "clickhouse": [
+   "sql"
+  ],
+  "greenplum": [
+   "sql"
+  ],
+  "bigquery": [
+   "sql"
+  ],
+  "snowflake": [
+   "sql"
+  ],
+  "dbt": [
+   "sql"
+  ],
+  "deep learning": [
+   "machine learning"
+  ],
+  "gradient boosting": [
+   "machine learning"
+  ],
+  "helm": [
+   "kubernetes"
+  ],
+  "kubernetes": [
+   "docker"
+  ],
+  "jenkins": [
+   "ci/cd"
+  ]
  }
 }

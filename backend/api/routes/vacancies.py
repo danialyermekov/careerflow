@@ -20,7 +20,7 @@ from application.profession_names import resolve_profession
 from application.profession_pages import languages_overview, professions_overview, salaries_by_level, salary_summary
 from application.salary_page import salaries_overview
 from application.skill_pages import resolve_skill, skill_overview, skills_overview
-from application.vacancy_matches import canonical_skills, known_skills, match_vacancies, unrecognized_skills
+from application.vacancy_matches import known_skills, match_vacancies, unrecognized_skills
 from application.weekly_summary import weekly_summary
 from core.logging import log_failure
 from domain.postings import MARKETS as MARKET_CODES, day_start, eligibility_values, market_day
@@ -306,7 +306,7 @@ def market_postings(profession: str | None = Depends(market_profession),
 def market_postings_match(request: MarketVacancyMatchRequest):
     """Open market postings matched against a user's skills, with exact/one/almost bucket counts and filters."""
     profession = _known_profession(request.profession)
-    tried = canonical_skills(request.unlocked_by) - known_skills([s for s in request.skills if s not in request.unlocked_by])
+    tried = known_skills(request.unlocked_by) - known_skills([s for s in request.skills if s not in request.unlocked_by])
     try:
         matched = _postings(request.country).match(
             request.skills, profession, request.place, request.level,
