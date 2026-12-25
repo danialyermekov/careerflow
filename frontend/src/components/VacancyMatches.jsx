@@ -66,12 +66,12 @@ function VacancyCard({ job, lang, t, country, formats }) {
         {seniority && salary && <span className={styles.metaSep} aria-hidden="true">·</span>}
         {salary && <span className={styles.metaItem}>{salary}</span>}
       </p>}
-      {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skillLabel).join(', ')}</p>}
-      {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skillLabel).join(', ')}</p>}
+      {!!job.matched_skills.length && <p className={styles.have}>{t.have}: {job.matched_skills.map(skill => skillLabel(skill, lang)).join(', ')}</p>}
+      {!!job.nice_skills?.length && <p className={styles.nice}>{t.nice}: {job.nice_skills.map(skill => skillLabel(skill, lang)).join(', ')}</p>}
     </div>
     <span className={styles.place} data-empty={!place || undefined}>{place || '—'}</span>
     <div className={styles.gaps} data-empty={!job.missing_skills.length || undefined}>{job.missing_skills.length
-      ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill)}</span>)}</>
+      ? <><span className={styles.gapLabel}>{t.learn}:</span>{job.missing_skills.map(skill => <span key={skill} className={styles.missing}>{skillLabel(skill, lang)}</span>)}</>
       : <span className={styles.none}>{t.nothingToLearn}</span>}</div>
     <div className={styles.actions}>
       <span className={styles.sourceBadge}>{source}</span>
@@ -202,7 +202,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, le
     {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
-      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!!learned.length && ` ${text.learned(learned.map(skillLabel).join(', '))}`}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
+      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!!learned.length && ` ${text.learned(learned.map(skill => skillLabel(skill, lang)).join(', '))}`}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
       <div className={styles.filters}>
         <input
           type="search"

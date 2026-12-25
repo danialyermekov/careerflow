@@ -433,7 +433,7 @@ def plan_reminder_message(chat_id: int, plan: dict, progress: dict, lang: str, o
     pace = text['plan_pace'].format(weekly=weekly, weeks=max(1, -(-progress['hours_left'] // weekly))) if weekly else ''
     profession = str(LOCAL_NAMES.get(lang, {}).get(plan['profession']) or plan['profession'])
     body = text['plan_next'].format(profession=html.escape(profession), done=progress['done'], total=progress['total'],
-                                    skill=html.escape(skill_label(step['skill'])), hours=step['hours'], gain=gain, pace=pace)
+                                    skill=html.escape(skill_label(step['skill'], lang)), hours=step['hours'], gain=gain, pace=pace)
     button = {'text': text['plan_open'], 'url': site_link(origin, f'/#results/{plan["session_id"]}', lang)}
     return _send(chat_id, body, parse_mode='HTML', reply_markup={'inline_keyboard': [[button]]})
 
@@ -544,12 +544,12 @@ def digest_text(profession: str, lang: str, market: dict, new_postings: list[dic
                                                p25=_count(group['p25']), p75=_count(group['p75']), count=_count(group['count'])))
         skills = market.get('skills') or []
         if skills:
-            shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
+            shown = ', '.join(f'{html.escape(skill_label(row["skill"], lang))} {round(row["share"] * 100)}%' for row in skills[:SKILLS_SHOWN])
             facts.append(text['skills'].format(skills=shown))
         if not added_sources:
             rising = sorted((row for row in skills if row.get('change', 0) >= RISING_MIN), key=lambda row: -row['change'])
             if rising:
-                shown = ', '.join(f'{html.escape(skill_label(row["skill"]))} +{round(row["change"] * 100)} {text["points"]}'
+                shown = ', '.join(f'{html.escape(skill_label(row["skill"], lang))} +{round(row["change"] * 100)} {text["points"]}'
                                   for row in rising[:RISING_SHOWN])
                 since = compared_since(market, 'skills_compared_from')
                 facts.append(text['rising_since'].format(skills=shown, day=short_day(since, lang)) if since

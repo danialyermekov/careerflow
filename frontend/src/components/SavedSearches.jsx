@@ -39,7 +39,7 @@ export function formatSearchFilters(filters, { t, lang }) {
   const parts = []
   if (filters?.country === 'RU') parts.push(mp.countries.RU)
   if (filters?.profession) parts.push(t.professions[filters.profession] || filters.profession)
-  if (filters?.skill) parts.push(skillLabel(filters.skill))
+  if (filters?.skill) parts.push(skillLabel(filters.skill, lang))
   if (filters?.place && mp.places[filters.place]) parts.push(mp.places[filters.place])
   if (filters?.level && mp.levels[filters.level]) parts.push(mp.levels[filters.level])
   if (filters?.city) parts.push(cityName(filters.city, lang))

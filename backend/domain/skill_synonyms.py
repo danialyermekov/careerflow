@@ -3,6 +3,8 @@
 ones: SYNONYMS in frontend/src/data/skillSynonyms.js."""
 import re
 
+from domain.skill_labels import LOCAL_SKILLS
+
 SKILL_SYNONYMS: dict[str, str] = {
     'python': r'\bпитон\w{0,2}\b|\bпайтон\w{0,2}\b',
     'javascript': r'(?<![.\w])js\b|\bджава\s?скрипт\w{0,2}\b',
@@ -38,6 +40,7 @@ FIELD_SYNONYMS = {
     'artificial intelligence': 'machine learning', 'нейросети': 'machine learning', 'neural networks': 'deep learning',
     'нейронные сети': 'deep learning', 'keras': 'tensorflow', 'xgboost': 'machine learning', 'lightgbm': 'machine learning',
     'catboost': 'machine learning', 'bi': 'powerbi', 'rest': 'rest api',
+    **{name.lower(): skill for names in LOCAL_SKILLS.values() for skill, name in names.items()},  # as the site writes them
 }
 _PATTERNS = {skill: re.compile(pattern, re.IGNORECASE) for skill, pattern in SKILL_SYNONYMS.items()}
 

@@ -32,7 +32,7 @@ export default function SkillDemand({ matches, visible = 8, compact = false, cou
       <table className={styles.table}>
         <thead><tr><th scope="col">{text.columns.skill}</th><th scope="col">{text.columns.share} <ShareScale limit={limit} /></th><th scope="col" className={styles.status}>{text.columns.status}</th></tr></thead>
         <tbody>{skills.map(item => <tr key={item.skill} data-known={item.known}>
-          <th scope="row">{compact ? skillLabel(item.skill) : <SkillName skill={item.skill} country={country} className={styles.name} />}{!compact && !item.known && item.unlocks > 0 && <small>{text.onlyGap(item.unlocks)}</small>}</th>
+          <th scope="row">{compact ? skillLabel(item.skill, lang) : <SkillName skill={item.skill} country={country} className={styles.name} />}{!compact && !item.known && item.unlocks > 0 && <small>{text.onlyGap(item.unlocks)}</small>}</th>
           <td><ShareBar share={item.share} limit={limit} own={item.known} /></td>
           <td className={styles.status}>{item.known
             ? <span className={styles.have}>{text.have}</span>

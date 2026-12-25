@@ -16,7 +16,7 @@ import { track } from '../utils/usage'
 import { isPhone } from '../utils/isPhone'
 import { formatCount, formatDay } from './MarketChart'
 import { salaryText } from '../utils/salaryText'
-import { skillLabel } from '../data/skillLabels'
+import { ownSkill, skillLabel } from '../data/skillLabels'
 import { SkeletonLines } from './Skeleton'
 import { ErrorState } from './DataState'
 import ApplyButton from './ApplyButton'
@@ -45,7 +45,7 @@ const eligibilityOptions = country => (country === 'RU' ? ['ru', 'worldwide', 'r
 const FRESH_OPTIONS = ['1', '3', '7']
 const MISSING_OPTIONS = ['0', '1', '2', '3']
 const BUCKETS = ['all', 'matched', 'exact', 'one', 'almost']
-const SKILL_SUGGESTIONS = CANONICAL_SKILLS.map(skillLabel)
+const SKILL_SUGGESTIONS = CANONICAL_SKILLS.map(skill => skillLabel(skill))
 
 function parseExcludeWords(raw) {
   if (!raw) return []
@@ -262,8 +262,8 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
     const term = skillInput.trim().toLowerCase()
     if (!term) return []
     const existing = new Set(skills.map(s => s.toLowerCase()))
-    return SKILL_SUGGESTIONS.filter(s => s.toLowerCase().includes(term) && !existing.has(s.toLowerCase())).slice(0, 6)
-  }, [skillInput, skills])
+    return SKILL_SUGGESTIONS.filter(s => (s.toLowerCase().includes(term) || ownSkill(s, lang).toLowerCase().includes(term)) && !existing.has(s.toLowerCase())).slice(0, 6)
+  }, [skillInput, skills, lang])
 
   const acShown = acOpen && suggestions.length > 0
 
@@ -452,7 +452,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
 
   const activeChips = []
   if (q) activeChips.push({ key: 'q', label: `«${q}»`, remove: () => { setSearchInput(''); setQ('') } })
-  if (chosenSkill && !pageSkill) activeChips.push({ key: 'skill', label: skillLabel(chosenSkill), remove: () => setChosenSkill('') })
+  if (chosenSkill && !pageSkill) activeChips.push({ key: 'skill', label: skillLabel(chosenSkill, lang), remove: () => setChosenSkill('') })
   if (city && !pageCity) activeChips.push({ key: 'city', label: cityName(city, lang), remove: () => setCity('') })
   if (workFormat) activeChips.push({ key: 'workFormat', label: text.formats[workFormat] || workFormat, remove: () => setWorkFormat('') })
   if (source) activeChips.push({ key: 'source', label: sourceName(source, country), remove: () => setSource('') })
@@ -502,7 +502,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
   const buildDefaultSearchName = () => {
     const parts = []
     if (profession) parts.push(name(profession))
-    if (skill) parts.push(skillLabel(skill))
+    if (skill) parts.push(skillLabel(skill, lang))
     if (city) parts.push(cityName(city, lang))
     else if (place && text.places[place]) parts.push(text.places[place])
     if (workFormat && text.formats[workFormat]) parts.push(text.formats[workFormat])
@@ -699,7 +699,9 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
                 addSkill(suggestions[acIndex])
               } else if (event.key === 'Enter' || event.key === ',') {
                 event.preventDefault()
-                addSkill(suggestions[0] && skillInput.trim() && suggestions[0].toLowerCase().startsWith(skillInput.trim().toLowerCase()) ? suggestions[0] : skillInput)
+                const typed = skillInput.trim().toLowerCase()
+                const first = suggestions[0]
+                addSkill(first && typed && [first, ownSkill(first, lang)].some(name => name.toLowerCase().startsWith(typed)) ? first : skillInput)
               } else if (event.key === 'Escape') {
                 setAcOpen(false)
               }
@@ -708,7 +710,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
           {acShown && <div id="market-skill-options" className={styles.skillSuggestions} role="listbox" aria-label={sm.title}>
             {suggestions.map((item, index) => <button key={item} type="button" id={`market-skill-option-${index}`} role="option"
               aria-selected={index === acIndex} tabIndex={-1} onMouseEnter={() => setAcIndex(index)}
-              onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{item}</button>)}
+              onMouseDown={event => { event.preventDefault(); addSkill(item) }}>{ownSkill(item, lang)}</button>)}
           </div>}
         </div>
         <button type="button" className={styles.skillAddBtn} disabled={!skillInput.trim()} onClick={() => addSkill(skillInput)}>{sm.add}</button>
@@ -717,8 +719,8 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
       {skills.length > 0 ? <>
         <ul className={styles.skillChips} aria-label={sm.title}>
           {skills.map(skill => <li key={skill} className={styles.skillChip}>
-            <span>{skillLabel(skill)}</span>
-            <button type="button" aria-label={`${t.review.removeSkill}: ${skillLabel(skill)}`} onClick={() => removeSkill(skill)}>×</button>
+            <span>{skillLabel(skill, lang)}</span>
+            <button type="button" aria-label={`${t.review.removeSkill}: ${skillLabel(skill, lang)}`} onClick={() => removeSkill(skill)}>×</button>
           </li>)}
         </ul>
         {counts && <div className={styles.bucketToggle} role="group" aria-label={sm.title}>
@@ -893,15 +895,15 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
             {eligibilityTag && <span className={styles.jobTag}>{eligibilityTag}</span>}
           </div>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>
-            {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skillLabel).join(', ')}</p>}
+            {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skill => skillLabel(skill, lang)).join(', ')}</p>}
             {job.matchable && missingSkills.length === 0
               ? <span className={styles.jobExact}>{vacText.nothingToLearn}</span>
               : missingSkills.length > 0 && <div className={styles.jobMissingRow}>
                   <span className={styles.jobMissingLabel}>{vacText.learn}:</span>
-                  {missingSkills.slice(0, 6).map(skill => <span key={skill} className={styles.jobMissingBadge}>{skillLabel(skill)}</span>)}
+                  {missingSkills.slice(0, 6).map(skill => <span key={skill} className={styles.jobMissingBadge}>{skillLabel(skill, lang)}</span>)}
                   {missingSkills.length > 6 && <span className={styles.jobMissingMore}>+{missingSkills.length - 6}</span>}
                 </div>}
-          </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skillLabel).join(', ')}</p>)}
+          </div> : (!!job.skills.length && <p className={styles.jobSkills}>{job.skills.map(skill => skillLabel(skill, lang)).join(', ')}</p>)}
         </div>
         <div className={styles.jobSide}>
           {salary && <span className={styles.jobSalary}>{salary}</span>}

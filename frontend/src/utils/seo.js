@@ -21,7 +21,7 @@ export function updatePageMetadata(page, t, lang, viewTitle) {
     market: t.shell.marketPage.russia.title, juniors: t.shell.juniorsPage.russia.title, professions: professionText.russia.indexTitle,
     skills: t.shell.skillPage.russia.indexTitle, cities: t.shell.cityPage.russia.indexTitle, salaries: t.shell.salariesPage.russia.title,
     [profession ? page : '']: professionText.russia.title(professionName),
-    [skill ? page : '']: skill && t.shell.skillPage.russia.title(skillLabel(skill)) }[page]
+    [skill ? page : '']: skill && t.shell.skillPage.russia.title(skillLabel(skill, lang)) }[page]
   document.title = russian ? `${russian} | CareerFlow` : localized ? localized.title : `${title} — CareerFlow`
   const descriptions = { about: t.product.whatText, feedback: t.product.feedbackSubtitle, changelog: t.product.changelogSubtitle, roadmap: t.product.roadmapSubtitle, market: t.shell.marketPage.intro, juniors: t.shell.juniorsPage.intro, learn: t.learn.subtitle, 'learn/python': t.learn.python.subtitle }
   const description = localized ? localized.description

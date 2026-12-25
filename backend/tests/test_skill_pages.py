@@ -8,7 +8,7 @@ from api.routes import site, vacancies
 from application.profession_pages import profession_slug
 from application.seo_summary import summary
 from application.skill_pages import SKILL_PAGES, SKILLS_BY_SLUG, resolve_skill, skill_overview, skills_overview
-from domain.skill_labels import skill_label
+from domain.skill_labels import LOCAL_SKILLS, skill_label
 from ingestion.classify import SKILL_PATTERNS
 
 NOW = datetime(2026, 12, 24, 6, tzinfo=timezone.utc)
@@ -43,9 +43,21 @@ def test_the_site_and_the_server_have_pages_for_the_same_skills():
 def test_the_site_writes_the_name_of_every_skill_as_the_server_does():
     """The address of a skill's page is made of the name, so two spellings would be two addresses."""
     source = (FRONTEND / 'data/skillLabels.js').read_text(encoding='utf8')
-    labels = {quoted or plain: label for quoted, plain, label in re.findall(r"(?:'([^']+)'|(\w+)): '([^']+)'", source)}
+    labels = {quoted or plain: label for quoted, plain, label in re.findall(r"(?:'([^']+)'|(\w+)): '([^']+)'", source.split('LOCAL_SKILLS')[0])}
     named = {skill: labels.get(skill, skill[:1].upper() + skill[1:]) for skill in SKILL_PATTERNS}
     assert named == {skill: skill_label(skill) for skill in SKILL_PATTERNS}
+
+
+def test_a_translated_skill_reads_the_same_everywhere_and_is_understood_when_typed():
+    from application.vacancy_matches import canonical_skills
+    source = (FRONTEND / 'data/skillLabels.js').read_text(encoding='utf8')
+    for lang, names in LOCAL_SKILLS.items():
+        block = source.split(f'\n  {lang}: {{', 1)[1].split('\n  },', 1)[0]
+        assert dict(re.findall(r"'([^']+)': '([^']+)'", block)) == names
+        assert set(names) <= set(SKILL_PATTERNS)
+        for skill, name in names.items():
+            assert canonical_skills([name]) == {skill}, name
+            assert skill_label(skill, lang) == name != skill_label(skill)
 
 
 def test_a_skill_is_found_by_its_name_synonym_and_address():

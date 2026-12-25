@@ -19,7 +19,7 @@ export default function RelatedProfessions({ profession, country, withCountry })
   const rows = overview.data.items
   const found = relatedProfessions([...rows, ...(overview.data.languages || []).filter(row => row.profession === profession)], profession, { skip })
   if (!found.length) return null
-  const names = skills => skills.map(skillLabel).join(', ')
+  const names = skills => skills.map(skill => skillLabel(skill, lang)).join(', ')
   return <section className={page.card} aria-labelledby="profession-related">
     <h2 id="profession-related">{text.title}</h2>
     <p className={page.muted}>{text.note}</p>

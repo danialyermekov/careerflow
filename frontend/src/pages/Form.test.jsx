@@ -115,6 +115,11 @@ test('a pasted list becomes several skills, and a long one is not refused by the
 
 test('suggestions start with the skill typed in full, then those it begins', () => {
   expect(suggestSkills('r', [])[0]).toBe('R')
+  // By the name on the page too; the list keeps the English one, which every page and the server know.
+  expect(suggestSkills('сет', [], 8, 'ru')).toEqual(['Networking', 'Firewalls'])
+  expect(suggestSkills('requirem', [], 8, 'ru')).toEqual(['Requirements analysis'])
+  expect(completeSkill('Монитор', ['Monitoring', 'Networking'], 'ru')).toBe('Monitoring')
+  expect(completeSkill('Желілер', ['Monitoring', 'Networking'], 'kk')).toBe('Networking')
   expect(suggestSkills('sq', [])[0]).toBe('SQL')
   expect(suggestSkills('sql', ['SQL'])).not.toContain('SQL')
   expect(suggestSkills(' ', [])).toEqual([])

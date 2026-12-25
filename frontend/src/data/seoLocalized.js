@@ -97,7 +97,7 @@ export function pageMetadata(route, lang, t) {
     const name = professionFromPage(page)
     pair = text.profession(t.professions?.[name] || name || page)
   } else if (page.startsWith('skills/')) {
-    pair = text.skill(skillLabel(skillFromPage(page)))
+    pair = text.skill(skillLabel(skillFromPage(page), lang))
   } else if (page.startsWith('cities/')) {
     pair = text.city(inCity(cityFromPage(page), lang))
   } else {

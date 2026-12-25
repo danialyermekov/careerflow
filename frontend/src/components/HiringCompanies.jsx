@@ -60,7 +60,7 @@ export default function HiringCompanies({ profession = null, skill = '', city = 
                 <td>{formatCount(row.open, lang)}</td>
                 <td>{formatCount(row.with_salary, lang)}</td>
                 <td className={styles.companySkillsCell}>
-                  {row.top_skills?.length ? row.top_skills.map(skillLabel).join(', ') : '—'}
+                  {row.top_skills?.length ? row.top_skills.map(skill => skillLabel(skill, lang)).join(', ') : '—'}
                 </td>
               </tr>
             ))}

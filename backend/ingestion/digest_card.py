@@ -175,7 +175,7 @@ def card_html(profession: str, lang: str, market: dict, new_count: int) -> str:
         else:
             label, tone = _signed(row.get('change', 0) * 100, f' {text["points"]}')
             change_cell = f'<span class="change {tone}">{esc(label) if tone != "flat" else ""}</span>'
-        rows.append(f'<li><b>{esc(skill_label(row["skill"]))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
+        rows.append(f'<li><b>{esc(skill_label(row["skill"], lang))}</b><span class="track"><i style="width:{row["share"] / top * 100:.0f}%">'
                     f'</i></span><span class="share">{round(row["share"] * 100)}%</span>{change_cell}</li>')
     skills_class = 'skills no-change' if added_sources else 'skills'
     skills_card = (f'<section class="card"><h2>{esc(text["skills"])}</h2><ul class="{skills_class}">{"".join(rows)}</ul></section>'

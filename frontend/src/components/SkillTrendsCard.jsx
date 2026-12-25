@@ -109,7 +109,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
         {activeSeries.map(item => (
           <span key={item.skill} className={own.readoutItem}>
             <span className={own.swatch} data-slot={slotOf(item.skill)} aria-hidden="true" />
-            <span>{skillLabel(item.skill)}: {Math.round((item.shares[shown] || 0) * 100)}%</span>
+            <span>{skillLabel(item.skill, lang)}: {Math.round((item.shares[shown] || 0) * 100)}%</span>
           </span>
         ))}
       </div>
@@ -127,7 +127,7 @@ function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
               preserveAspectRatio="none"
               role="img"
               tabIndex={0}
-              aria-label={activeSeries.map(item => `${skillLabel(item.skill)} ${Math.round((item.shares[shown] || 0) * 100)}%`).join(', ')}
+              aria-label={activeSeries.map(item => `${skillLabel(item.skill, lang)} ${Math.round((item.shares[shown] || 0) * 100)}%`).join(', ')}
               onMouseMove={pick}
               onMouseLeave={() => setActive(null)}
               onKeyDown={onKey}
@@ -167,8 +167,8 @@ function MultiSkillChart({ history, selected, slotOf, lang, t, country }) {
         </div>
         <div className={own.ends} aria-hidden="true">
           {/* The longest name holds the width of the column. */}
-          <span className={own.widest}>{activeSeries.map(item => skillLabel(item.skill)).sort((a, b) => b.length - a.length)[0]}</span>
-          {activeSeries.map((item, index) => <span key={item.skill} className={own.end} style={{ top: `${ends[index]}%` }}>{skillLabel(item.skill)}</span>)}
+          <span className={own.widest}>{activeSeries.map(item => skillLabel(item.skill, lang)).sort((a, b) => b.length - a.length)[0]}</span>
+          {activeSeries.map((item, index) => <span key={item.skill} className={own.end} style={{ top: `${ends[index]}%` }}>{skillLabel(item.skill, lang)}</span>)}
         </div>
       </div>
 
@@ -278,7 +278,7 @@ export default function SkillTrendsCard({
             </thead>
             <tbody>
               {skills.map(row => {
-                const label = skillLabel(row.skill)
+                const label = skillLabel(row.skill, lang)
                 const path = skillPath(row.skill)
                 return (
                   <tr key={row.skill}>
@@ -324,7 +324,7 @@ export default function SkillTrendsCard({
                       onClick={() => toggleSkill(skill)}
                     >
                       <span className={own.swatch} data-slot={active ? slot : undefined} aria-hidden="true" />
-                      <span>{skillLabel(skill)}</span>
+                      <span>{skillLabel(skill, lang)}</span>
                     </button>
                   )
                 })}

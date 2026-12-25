@@ -38,7 +38,7 @@ export default function Applications() {
       <div><dt>{text.stats.interviews}</dt><dd>{formatCount(summary.reached.interview, lang)}</dd></div>
       <div><dt>{text.stats.offers}</dt><dd>{formatCount(summary.reached.offer, lang)}</dd></div>
     </dl>}
-    {summary?.rejections_compared > 0 && <MissingSkills summary={summary} text={text} />}
+    {summary?.rejections_compared > 0 && <MissingSkills summary={summary} text={text} lang={lang} />}
     {status === 'ready' && !items.length && <EmptyState message={text.empty} actionLabel={text.openMarket} actionHref="/market" />}
     {!!items.length && <section className={styles.card} aria-labelledby="applications-list">
       <h2 id="applications-list" className={styles.visuallyHidden}>{text.title}</h2>
@@ -121,7 +121,7 @@ function TelegramReminders({ text }) {
   </section>
 }
 
-function MissingSkills({ summary, text }) {
+function MissingSkills({ summary, text, lang }) {
   const skills = summary.missing_in_rejections
   return <section className={styles.card} aria-labelledby="applications-missing">
     <h2 id="applications-missing">{text.missingTitle}</h2>
@@ -130,7 +130,7 @@ function MissingSkills({ summary, text }) {
       : skills.length
         ? <>
           <ul className={styles.skills}>{skills.map(item => <li key={item.skill}>
-            <span>{skillLabel(item.skill)}</span><span className={styles.muted}>{text.missingCount(item.rejections)}</span>
+            <span>{skillLabel(item.skill, lang)}</span><span className={styles.muted}>{text.missingCount(item.rejections)}</span>
           </li>)}</ul>
           <p className={styles.muted}>{text.missingNote(summary.rejections_compared)}</p>
         </>
@@ -217,7 +217,7 @@ function ApplicationRow({ item, userId, text, lang }) {
       <p className={styles.meta}>{[item.company, origin, item.published_at && text.published(day(item.published_at, lang)),
         text.appliedOn(day(item.created_at, lang))].filter(Boolean).join(' · ')}</p>
       {item.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
-        {item.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
+        {item.skills.map(skill => <li key={skill}>{skillLabel(skill, lang)}</li>)}</ul>}
       {history && <p className={styles.history}>{history}</p>}
       <div className={styles.rowToggleBar}>
         {item.description && <button type="button" className={styles.rowToggleBtn} aria-expanded={descOpen} onClick={() => setDescOpen(open => !open)}>
@@ -324,7 +324,7 @@ function AddForm({ items, text, lang }) {
     {found && found.url === linkOf(form.url) && <div className={styles.found}>
       <p className={styles.muted}>{[text.importedFrom(found.site), found.published_at && text.published(day(found.published_at, lang))].filter(Boolean).join(' · ')}</p>
       {found.skills.length > 0 && <ul className={styles.tags} aria-label={text.skillsLabel}>
-        {found.skills.map(skill => <li key={skill}>{skillLabel(skill)}</li>)}</ul>}
+        {found.skills.map(skill => <li key={skill}>{skillLabel(skill, lang)}</li>)}</ul>}
       {found.description && <div className={styles.noteBox}>
         <button type="button" className={styles.rowToggleBtn} aria-expanded={foundDescOpen} onClick={() => setFoundDescOpen(open => !open)}>
           {text.description}

@@ -82,7 +82,7 @@ export default function WeeklySummary({ resultHref }) {
               </li>
             ))}
           </ul>
-          {data.learn && <p>{text.learn(skillLabel(data.learn.skill), number(data.learn.unlocks))}</p>}
+          {data.learn && <p>{text.learn(skillLabel(data.learn.skill, lang), number(data.learn.unlocks))}</p>}
           {resultHref && <a href={resultHref}>{text.all} →</a>}
         </>
       )}

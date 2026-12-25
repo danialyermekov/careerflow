@@ -81,7 +81,7 @@ test('the chart explains a missing history', async () => {
 test('counts agree with each language', () => {
   expect([1, 2, 5, 11, 21, 22, 25].map(n => plural('ru', n, ['вакансия', 'вакансии', 'вакансий'])))
     .toEqual(['вакансия', 'вакансии', 'вакансий', 'вакансий', 'вакансия', 'вакансии', 'вакансий'])
-  expect(translations.ru.shell.nextUnlock('Tableau', 9)).toBe('Выучите Tableau: это единственный недостающий навык ещё в 9 вакансиях.')
+  expect(translations.ru.shell.nextUnlock('Tableau', 9)).toBe('Выучите навык «Tableau»: это единственный недостающий навык ещё в 9 вакансиях.')
   expect(translations.ru.shell.nextUnlock('Tableau', 1)).toContain('в 1 вакансии')
   expect(translations.en.shell.vacanciesCount(1)).toBe('1 vacancy')
   for (const lang of ['ru', 'kk']) {

@@ -1,5 +1,5 @@
 """How a canonical skill name (ingestion.classify.SKILL_PATTERNS) is shown to people. The site's own copy is SKILL_LABELS
-in frontend/src/components/VacancyMatches.jsx."""
+in frontend/src/data/skillLabels.js."""
 
 SKILL_LABELS = {
     'sql': 'SQL', 'aws': 'AWS', 'gcp': 'GCP', 'llm': 'LLM', 'dbt': 'dbt', 'php': 'PHP', 'c#': 'C#', 'c++': 'C++', 'vba': 'VBA',
@@ -22,7 +22,38 @@ SKILL_LABELS = {
     'requirements': 'Requirements analysis',
     'fstec': 'FSTEC / 152-FZ', 'plc': 'PLC / SCADA', 'fpga': 'FPGA',
 }
+# Skills that are ordinary words, not the name of a tool, are written in the language of the page, except
+# those people here call in English (Machine learning, Microservices): their pages build sentences around the name.
+LOCAL_SKILLS = {
+    'ru': {
+        'requirements': 'Анализ требований', 'networking': 'Сети', 'statistics': 'Статистика',
+        'monitoring': 'Мониторинг', 'manual testing': 'Ручное тестирование',
+        'test automation': 'Автоматизация тестирования', 'test design': 'Тест-дизайн',
+        'backup': 'Резервное копирование', 'antivirus': 'Антивирусы', 'firewalls': 'Межсетевые экраны',
+        'pc hardware': 'Аппаратная часть ПК', 'risk management': 'Управление рисками',
+        'product analytics': 'Продуктовая аналитика', 'product management': 'Управление продуктом',
+        'stakeholder management': 'Работа со стейкхолдерами', 'prototyping': 'Прототипирование',
+        'penetration testing': 'Пентест', 'vulnerability management': 'Управление уязвимостями',
+        'cryptography': 'Криптография', 'microcontrollers': 'Микроконтроллеры',
+        'data modeling': 'Моделирование данных', 'design systems': 'Дизайн-системы', 'ux research': 'UX-исследования',
+        'a/b testing': 'A/B-тесты',
+    },
+    'kk': {
+        'requirements': 'Талаптарды талдау', 'networking': 'Желілер', 'statistics': 'Статистика',
+        'monitoring': 'Мониторинг', 'manual testing': 'Қолмен тестілеу',
+        'test automation': 'Тестілеуді автоматтандыру', 'test design': 'Тест-дизайн',
+        'backup': 'Сақтық көшірме жасау', 'antivirus': 'Антивирустар', 'firewalls': 'Желіаралық экрандар',
+        'pc hardware': 'ДК аппараттық бөлігі', 'risk management': 'Тәуекелдерді басқару',
+        'product analytics': 'Өнім аналитикасы', 'product management': 'Өнімді басқару',
+        'stakeholder management': 'Стейкхолдерлермен жұмыс', 'prototyping': 'Прототип жасау',
+        'penetration testing': 'Пентест', 'vulnerability management': 'Осалдықтарды басқару',
+        'cryptography': 'Криптография', 'microcontrollers': 'Микроконтроллерлер',
+        'data modeling': 'Деректерді модельдеу', 'design systems': 'Дизайн-жүйелер', 'ux research': 'UX-зерттеу',
+        'a/b testing': 'A/B-тесттер',
+    },
+}
 
 
-def skill_label(skill: str) -> str:
-    return SKILL_LABELS.get(skill.lower(), skill[:1].upper() + skill[1:])
+def skill_label(skill: str, lang: str = 'en') -> str:
+    key = skill.lower()
+    return LOCAL_SKILLS.get(lang, {}).get(key) or SKILL_LABELS.get(key, skill[:1].upper() + skill[1:])
