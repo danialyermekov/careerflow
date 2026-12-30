@@ -9,6 +9,7 @@ import { SYNONYMS } from '../data/skillSynonyms'
 import { PROFESSION_NAMES, professionPath } from '../data/professionPages'
 import { ownSkill, skillLabel } from '../data/skillLabels'
 import { useMarket } from '../utils/useMarketData'
+import { typoDistance } from '../utils/typoDistance'
 import { MARKET_COUNTRIES, countryParam, initialCountry, setCountryInAddress } from '../data/marketText'
 import { readDraft, rememberDraft } from '../utils/profileDraft'
 
@@ -119,6 +120,24 @@ export const suggestSkills = (typed, chosen, limit = 8, lang) => {
     .map(skill => [Math.min(...namesOf(skill, lang).filter(name => name.includes(text)).map(place)), skill]).sort((a, b) => a[0] - b[0]).slice(0, limit).map(([, skill]) => skill)
 }
 
+// "Pyhton" -> Python: the skills a word the list does not know is one typing slip away from, or two when it is long.
+// A word still being typed is compared with the beginnings of the names too. It is only offered, never put in by itself:
+// the word can be a skill of its own, so the first letter has to match.
+export const similarSkills = (typed, chosen, lang, limit = 3) => {
+  const text = typed.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (text.length < 4 || splitSkills(text).length > 1 || SYNONYMS[text] || suggestSkills(text, [], 1, lang).length) return []
+  const slips = text.length < 8 ? 1 : 2
+  const has = new Set(chosen.map(skill => skill.toLowerCase()))
+  const spellings = [...SKILL_SUGGESTIONS.flatMap(skill => namesOf(skill, lang).map(name => [name, skill])), ...Object.entries(SYNONYMS)]
+  const best = new Map()
+  for (const [name, skill] of spellings) {
+    if (name[0] !== text[0] || name.length < 4) continue
+    const distance = Math.min(typoDistance(text, name), name.length > text.length && text.length > 4 ? typoDistance(text, name.slice(0, text.length)) + 0.5 : Infinity)
+    if (distance < slips + 1 && distance < (best.get(skill) ?? Infinity)) best.set(skill, distance)
+  }
+  return [...best].sort((a, b) => a[1] - b[1]).map(([skill]) => skill).filter(skill => !has.has(skill.toLowerCase())).slice(0, limit)
+}
+
 const DEFAULT = { skills: [] }
 
 export default function Form({ onSubmit, loading, error = '', initialDemo = false, initialProfile }) {
@@ -160,6 +179,10 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   // Filtered suggestions
   const acFiltered = suggestSkills(skillInput, form.skills, 8, lang)
 
+  // The word being typed, or else the last one added with a slip in it.
+  const misspelled = (skillInput.trim() ? [skillInput.trim()] : [...form.skills].reverse()).find(word => similarSkills(word, form.skills, lang).length)
+  const similar = misspelled ? similarSkills(misspelled, form.skills, lang) : []
+
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
 
   const addSkills = added => {
@@ -170,6 +193,12 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
     setSkillInput('')
     setAcVisible(false)
     setAcIndex(-1)
+    inputRef.current?.focus()
+  }
+
+  const correctSkill = skill => {
+    if (skillInput.trim()) return addSkills([skill])
+    set('skills', form.skills.map(item => item === misspelled ? skill : item))
     inputRef.current?.focus()
   }
 
@@ -374,6 +403,13 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
               </div>
 
               <span id="skills-error" className={styles.errorMsg} role={errors.skills ? 'alert' : undefined}>{errors.skills}</span>
+
+              <div role="status">
+                {similar.length > 0 && <div className={styles.similar} data-similar>
+                  <span className={styles.hint}>{t.form.similar(misspelled)}</span>
+                  {similar.map(skill => <button key={skill} type="button" className={styles.skillQuickBtn} onClick={() => correctSkill(skill)}>{ownSkill(skill, lang)}</button>)}
+                </div>}
+              </div>
 
               <div className={styles.tags}>
                 {form.skills.map(s => <span key={s} className={styles.tag}>{ownSkill(s, lang)}

@@ -331,3 +331,20 @@ test('the index offers no language to compare before it knows which have enough 
   expect(container.querySelector('[aria-labelledby="professions-languages"]').textContent).toContain('Java')
   expect(container.querySelector('[aria-labelledby="professions-languages"]').textContent).not.toContain('PHP')
 })
+
+test('a card without a median says there is little data, but only once the figures are known', async () => {
+  const text = translations.ru.shell.professionPage
+  api.getMarketProfessions.mockResolvedValue({ country: 'KZ', items: [
+    { profession: 'QA Engineer', slug: 'qa-engineer', open: 199, junior: 40, junior_share: 0.201, top_skills: [], salary: { currency: 'KZT', count: 12, median: 650000, p25: 500000, p75: 800000 } },
+    { profession: 'Data Scientist', slug: 'data-scientist', open: 22, junior: 2, junior_share: 0.1, top_skills: [], salary: null },
+  ] })
+  await render(<ProfessionPage page="professions" />, 'ru')
+  const cards = () => [...container.querySelectorAll('main > ul li')].map(card => card.textContent)
+  expect(cards()[0]).not.toContain(text.salaryFew)
+  expect(cards()[1]).toContain(text.salaryFew)
+  act(() => root.unmount()); root = createRoot(container)
+  api.getMarketProfessions.mockRejectedValue(new Error('404'))
+  api.getMarket.mockResolvedValue(market)
+  await render(<ProfessionPage page="professions" />, 'ru')
+  expect(cards()[0]).not.toContain(text.salaryFew)
+})

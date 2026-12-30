@@ -5,7 +5,7 @@ import { formatCount } from '../components/MarketChart'
 import { CountrySwitch, useCountry } from '../components/MarketParts'
 import { percentOf } from '../components/ShareBar'
 import SalaryCheck from '../components/SalaryCheck'
-import { RangeBand, salaryLimit } from '../components/SalaryBand'
+import { FEW_SALARIES, RangeBand, salaryLimit } from '../components/SalaryBand'
 import { SkeletonCards } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { useMarketSalariesOverview } from '../utils/useMarketData'
@@ -23,6 +23,12 @@ import own from './SalariesPage.module.css'
 const LEVELS = ['', 'junior', 'junior-1-3', 'middle', 'senior', 'lead']
 const pageText = (t, country) => (country === 'RU' ? { ...t.shell.salariesPage, ...t.shell.salariesPage.russia } : t.shell.salariesPage)
 
+const isFew = salary => salary.count < FEW_SALARIES
+function Sample({ salary }) {
+  const { t, lang } = useApp()
+  return <>{formatCount(salary.count, lang)}{isFew(salary) && <span className={own.few}> · {t.shell.salariesPage.few}</span>}</>
+}
+
 function SalaryTable({ id, title, note, head, rows, currency }) {
   const { t, lang } = useApp()
   const text = t.shell.salariesPage
@@ -34,10 +40,11 @@ function SalaryTable({ id, title, note, head, rows, currency }) {
       <tbody>{rows.map(row => <tr key={row.name}>
         <th scope="row">{row.href ? <a className={styles.rowLink} href={row.href}>{row.name}</a> : row.name}</th>
         <td>{money(row.median, currency, lang)}</td>
-        <td>{formatCount(row.count, lang)}</td>
+        <td><Sample salary={row} /></td>
       </tr>)}</tbody>
     </table>
     <p className={styles.muted}>{note}</p>
+    {rows.some(isFew) && <p className={styles.muted}>{text.fewNote(FEW_SALARIES)}</p>}
   </section>
 }
 
@@ -79,10 +86,11 @@ export default function SalariesPage() {
           <tbody>{rows.map(row => <tr key={row.profession}>
             <th scope="row"><a className={styles.rowLink} href={withCountry(link(professionPath(row.profession)))}>{t.professions[row.profession] || row.profession}</a></th>
             <td>{amount(row.salary.median)}</td>
-            <td className={own.rangeCell}><RangeBand salary={row.salary} limit={limit} /><span className={own.range}>{range(row.salary)}<span className={own.phoneCount}> · {text.sample.toLowerCase()}: {formatCount(row.salary.count, lang)}</span></span></td>
-            <td className={own.count}>{formatCount(row.salary.count, lang)}</td>
+            <td className={own.rangeCell}><RangeBand salary={row.salary} limit={limit} /><span className={own.range}>{range(row.salary)}<span className={own.phoneCount}> · {text.sample.toLowerCase()}: <Sample salary={row.salary} /></span></span></td>
+            <td className={own.count}><Sample salary={row.salary} /></td>
           </tr>)}</tbody>
         </table> : <p className={styles.muted}>{text.noneAtLevel}</p>}
+        {[overall, ...rows.map(row => row.salary)].some(salary => salary && isFew(salary)) && <p className={styles.muted}>{text.fewNote(FEW_SALARIES)} {text.fewLevels}</p>}
         <p className={styles.muted}>{text.note(formatCount(data.with_salary, lang), formatCount(data.open, lang), percentOf(data.with_salary / data.open))}</p>
       </section>
       <SalaryCheck key={country} data={data} country={country} />

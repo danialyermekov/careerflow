@@ -205,6 +205,7 @@ const professionPage = {
   openCount: n => `${n} open now`,
   juniorShare: pct => `${pct}% junior`,
   medianShort: amount => `${amount}/mo`,
+  salaryFew: 'Salary: little data',
   topSkillsLabel: 'Top skills',
   compare: {
     checkbox: 'Compare',
@@ -262,6 +263,9 @@ const salariesPage = {
   intro: 'What open vacancies available from Kazakhstan pay, by profession, level, skill and city. Counted every day from the last 60 days of postings.',
   none: 'Too few open vacancies state a salary right now.',
   noneAtLevel: 'Too few vacancies of this level state a salary.',
+  few: 'few',
+  fewNote: limit => `Few: under ${limit} vacancies state a salary. Such a median is rough.`,
+  fewLevels: 'So Lead, for example, can come out below Senior.',
   professionsTitle: 'Salaries by profession',
   overall: (range, count) => `a month, the median of ${count} vacancies. Half of them pay ${range}.`,
   median: 'Median', half: 'Middle half', sample: 'Vacancies',
