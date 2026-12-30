@@ -63,6 +63,21 @@ jobs:
           # Without them hh is skipped and freehire's copies of hh postings are kept.
           HH_ACCESS_TOKEN: ${{ secrets.HH_ACCESS_TOKEN }}
           HH_CONTACT_EMAIL: ${{ secrets.HH_CONTACT_EMAIL }}
+      # The server reads a market again when its data changed, 7 to 16 seconds a filter: asked here, not by a visitor.
+      - name: Open the market filters with the new data
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          for country in KZ RU; do
+            for filter in place=country place=remote level=junior level=junior-1-3 level=middle level=senior level=lead; do
+              for view in "history?" "skills/history?limit=15&"; do
+                curl -fsS --max-time 60 -o /dev/null -w "$country $filter %{http_code} %{time_total}s\n" \
+                  -A "CareerFlow warm-up (+https://github.com/danialyermekov/careerflow)" \
+                  "https://careerflow.live/market/${view}days=30&country=$country&$filter" || true
+              done
+            done
+          done
       # Ranking quality on the vacancies just stored (scripts/evaluate_ranking.py); the report is a run artifact.
       - name: Evaluate profession ranking
         # Also after a source failed: the others are stored by then, and the run is red only to make the failure seen.
