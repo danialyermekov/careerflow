@@ -146,6 +146,11 @@ def warm_up_markets() -> None:
                 build()
             except (SQLAlchemyError, RuntimeError) as error:
                 log_failure('Market warm-up', error)
+    for country in MARKETS:  # after what every page needs: this reads all postings of a market
+        try:
+            _history(country).warm_up_filters()
+        except (SQLAlchemyError, RuntimeError) as error:
+            log_failure('Market filters warm-up', error)
 
 
 def _known_profession(raw: str | None) -> str | None:

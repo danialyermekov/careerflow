@@ -160,6 +160,28 @@ def test_a_filtered_chart_takes_the_earlier_days_from_the_collector(isolated_db)
     assert alone['compared_from'] == TODAY and alone['professions'][0]['change'] == 0
 
 
+def test_the_filters_are_warmed_up_from_one_reading_of_the_postings(isolated_db):
+    _insert_vacancies(isolated_db, [_posting('first', TODAY - timedelta(days=5), TODAY, title='Junior Data Scientist')])
+    reads = []
+
+    def load(since):
+        reads.append(since)
+        return market_store.list_market_postings('KZ', _dt(since))
+
+    def history():
+        return MarketHistory(lambda profession, since: ([], [], {}), lambda: TODAY, country='KZ', load_postings=load)
+
+    warm = history()
+    warm.warm_up_filters()
+    views = [(warm.get(None, 30, place, level), warm.skills_history(None, 30, limit=15, place=place, level=level))
+             for place, level in SEGMENTS]
+    assert len(reads) == 1
+    cold = history()
+    assert views == [(cold.get(None, 30, place, level), cold.skills_history(None, 30, limit=15, place=place, level=level))
+                     for place, level in SEGMENTS]
+    assert any(view['snapshot']['open'] for view, _ in views)
+
+
 def test_a_language_is_named_in_its_filtered_view(isolated_db):
     _insert_vacancies(isolated_db, [_posting('java', TODAY, title='Java разработчик', profession='Backend Developer', skills=['java'])])
     view = MarketHistory(

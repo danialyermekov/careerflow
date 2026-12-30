@@ -425,7 +425,13 @@ class MarketHistory:
         key = (today, self._version(), profession, days, place, level)
         if key in self._counts:
             return self._counts[key][1]
-        rows = segment(self._load_postings(since), self._country, profession, None, None)
+        return self._count(key, self._load_postings(since))
+
+    def _count(self, key: tuple, postings: list[dict]) -> tuple[list[dict], list[dict], dict]:
+        """The tables of one filtered view counted from `postings`, kept for COUNTS_SECONDS. Call with BUILDING held."""
+        today, _, profession, days, place, level = key
+        since = today - timedelta(days=days - 1)
+        rows = segment(postings, self._country, profession, None, None)
         totals, skills, snapshot = counted_tables(rows, self._country, since, today,
                                                   lambda row: in_segment(row, self._country, place, level))
         tables = (_as_one(totals, profession) if profession in LANGUAGES else totals), skills, snapshot
@@ -433,6 +439,19 @@ class MarketHistory:
             del self._counts[next(iter(self._counts))]
         self._counts[key] = (self._clock() + COUNTS_SECONDS, tables)
         return tables
+
+    def warm_up_filters(self, days: int = 30, limit: int = 15) -> None:
+        """Build the filtered views of the whole market from one reading of the postings. Reading them is what takes long:
+        each view opened by a visitor first would read them again."""
+        if self._load_postings is None:
+            return
+        today, version = self._today(), self._version()
+        postings = self._load_postings(today - timedelta(days=days - 1))
+        for place, level in SEGMENTS:
+            with BUILDING:
+                self._count((today, version, None, days, place, level), postings)
+            self.get(None, days, place, level)
+            self.skills_history(None, days, limit=limit, place=place, level=level)
 
     def _with_kept_days(self, totals: list[dict], profession: str | None, days: int, place: str | None,
                         level: str | None) -> list[dict]:

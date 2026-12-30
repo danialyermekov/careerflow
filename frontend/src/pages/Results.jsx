@@ -266,7 +266,6 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [rightOpen,    setRightOpen]    = useState(openAdvisor)
   const closeAdvisor = useCallback(() => setRightOpen(false), [])
   useEffect(() => { if (openAdvisor) setRightOpen(true) }, [openAdvisor])
-  const [pdfLoading,   setPdfLoading]   = useState(false)
   const [cardKey,      setCardKey]      = useState(0)
   const [copiedMsg,    setCopiedMsg]    = useState(null)
   const [activeCourse, setActiveCourse] = useState(null)   // ← for course modal
@@ -851,13 +850,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }
 
   const handleExportPdf = () => {
-    setPdfLoading(true)
     printDocument(planDocument({
       t, lang, results, formData, professions: sorted, scoreRows: ALL_SCORE_ROWS, activeProf, activeProfName, roadmap: roadmapAdapted,
       doneSkills, doneSteps: doneRoadmapSteps, totalSteps: totalRoadmapSteps, matches: matches?.data, impact: progressImpact?.data,
       marketUpdated: market.data?.updated, profLabel, catLabel, skillWord,
     }))
-    setPdfLoading(false)
   }
 
   const layoutClass = `${styles.layout} ${!rightOpen ? styles.layoutRightClosed : ''}`
@@ -930,6 +927,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
     setTimeout(() => document.getElementById('vacancy-matches-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
   const market = useMarket(activeProfName, 30, { country })
+  // The PDF lists the vacancies and the day of the data: pressed before they load, it came out without them.
+  const pdfWaits = matches.status === 'loading' || market.status === 'loading'
   const isDemo = results._isDemo || isDemoSession(results.session_id)
   const hasNotice = isDemo || !user || persistenceError
 
@@ -1006,8 +1005,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {copied === 'roadmap' ? <CheckIcon size={14}/> : <CopyIcon size={14}/>}
             {copied === 'roadmap' ? t.results.copied : t.results.copyRoadmap}
           </button>
-          <button type="button" className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfLoading} aria-busy={pdfLoading || undefined}>
-            {pdfLoading
+          <button type="button" className={styles.actionBtn} onClick={handleExportPdf} disabled={pdfWaits} aria-busy={pdfWaits || undefined}>
+            {pdfWaits
               ? <ButtonSpinner />
               : <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>

@@ -943,6 +943,18 @@ describe('editorial Learning Roadmap', () => {
     expect(html).toContain('/learn/python')
   })
 
+  test('the PDF waits for the vacancies, and is still made when they fail to load', async () => {
+    let answer
+    api.getVacancyMatches.mockImplementation(() => new Promise((resolve, reject) => { answer = { resolve, reject } }))
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'pdf-early' })
+    await click(container.querySelector('.actionsDisclosure > button'))
+    const button = () => [...container.querySelectorAll('button')].find(item => item.textContent.includes('Download PDF'))
+    expect(button().disabled).toBe(true)
+    await act(async () => answer.reject(new Error('offline')))
+    expect(button().disabled).toBe(false)
+  })
+
   test('dependency cards expose real missing and profile-satisfied prerequisites without imposing course gates', async () => {
     expect(container.querySelector('.planNow').dataset.skill).toBe('python')
     expect(container.querySelector('.courseTitle').closest('button').disabled).toBe(false)
