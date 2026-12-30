@@ -122,6 +122,7 @@ def list_open_by_place(since: date) -> list[dict]:
 def list_place_postings(countries: tuple[str, ...], conn: sa.Connection | None = None) -> list[dict]:
     """Every stored posting open to one of `countries`, with the fields that decide the days and the place it counts in."""
     query = sa.select(vacancies.c.profession, vacancies.c.company, vacancies.c.title, vacancies.c.location_country,
+                      vacancies.c.worldwide, vacancies.c.eligible_countries,
                       vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
         sa.or_(*(_open_to(country) for country in countries))).order_by(*POSTING_ORDER)
     if conn is not None:

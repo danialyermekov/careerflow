@@ -235,7 +235,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         return ' ' + html.escape(text['salary'].format(money=money)) if money else ''
 
     if base == 'market':
-        overview = [item for item in professions_overview(rows) if item['open']]
+        overview = [item for item in professions_overview(rows, country=country) if item['open']]
         in_country = sum(row.get('location_country') == country for row in rows)
         lines = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                         + html.escape(text['profession_line'].format(open=count(item['open'])))

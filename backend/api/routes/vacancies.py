@@ -126,14 +126,21 @@ def _junior_summary(country: str, experience: str | None) -> dict:
     )
 
 
+def _professions(country: str) -> list[dict]:
+    return _postings(country).cached_view('professions', lambda rows: professions_overview(rows, country=country))
+
+
+def _languages(country: str) -> list[dict]:
+    return _postings(country).cached_view('languages', lambda rows: languages_overview(rows, country))
+
+
 def warm_up_markets() -> None:
     """Build what the market pages open with, so the first visitor does not wait for a market to be read."""
     for country in MARKETS:
         history, postings = _history(country), _postings(country)
         for build in (lambda: history.get(None, 30), lambda: history.skills_history(None, 30, limit=15),
                       lambda: postings.companies(limit=30), lambda: _junior_summary(country, None),
-                      lambda: postings.cached_view('professions', professions_overview),
-                      lambda: postings.cached_view('languages', languages_overview)):
+                      lambda: _professions(country), lambda: _languages(country)):
             try:
                 build()
             except (SQLAlchemyError, RuntimeError) as error:
@@ -360,9 +367,7 @@ def market_professions(country: str = Depends(market_country)):
     """Per-profession summary over the cached open-now postings: open count, salary median, junior share, top skills.
     `languages` holds the same for developers of one language, counted inside their professions."""
     try:
-        items = _postings(country).cached_view('professions', professions_overview)
-        languages = _postings(country).cached_view('languages', languages_overview)
-        return {'country': country, 'items': items, 'languages': languages}
+        return {'country': country, 'items': _professions(country), 'languages': _languages(country)}
     except (SQLAlchemyError, RuntimeError) as error:
         log_failure('Market professions', error)
         raise HTTPException(503, 'Professions data is unavailable right now.') from None
