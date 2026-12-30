@@ -15,9 +15,9 @@ from infrastructure.llm import GeminiProvider, LLMService
 def context(result):
     """Whitelist recommendation fields; never forward CV, name, email or profile metadata."""
     skills = sorted(canonical_skills(result_skills(result)))[:30]
-    payload = {key: result.get(key) for key in (
-        'top_profession', 'skill_scores', 'roadmaps_by_profession', 'roadmap_with_courses')}
-    payload['existing_skills'] = skills
+    # The text is cut at the end: the longest field goes last, so the cut takes neither the user's skills nor their own plan.
+    payload = {'top_profession': result.get('top_profession'), 'existing_skills': skills}
+    payload |= {key: result.get(key) for key in ('skill_scores', 'roadmap_with_courses', 'roadmaps_by_profession')}
     text = json.dumps(payload, ensure_ascii=False)
     return re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', '[email omitted]', text)[:20000]
 

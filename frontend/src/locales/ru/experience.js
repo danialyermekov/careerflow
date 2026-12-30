@@ -36,6 +36,6 @@ export default {
     },
     open_profession: name => `Открыть профессию ${name}`, open_roadmap: name => name ? `Открыть план обучения: ${name}` : 'Открыть план обучения',
     compare_professions: () => 'Сравнить все профессии', mark_skills_done: (name, skills) => `Отметить изученными: ${skills}`,
-    tools: { profession_overview: 'Смотрю профессию…', find_vacancies: 'Ищу вакансии…', skill_demand: 'Смотрю спрос на навык…', find_courses: 'Ищу курсы…', propose_action: 'Готовлю действие…', my_applications: 'Смотрю ваши отклики…' },
+    tools: { market_overview: 'Сравниваю профессии…', salary_stats: 'Смотрю зарплаты…', vacancies_by_city: 'Смотрю города…', profession_overview: 'Смотрю профессию…', find_vacancies: 'Ищу вакансии…', skill_demand: 'Смотрю спрос на навык…', find_courses: 'Ищу курсы…', propose_action: 'Готовлю действие…', my_applications: 'Смотрю ваши отклики…' },
   },
 }

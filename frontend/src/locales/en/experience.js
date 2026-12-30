@@ -36,6 +36,6 @@ export default {
     },
     open_profession: name => `Open ${name}`, open_roadmap: name => name ? `Open the ${name} roadmap` : 'Open the learning roadmap',
     compare_professions: () => 'Compare all professions', mark_skills_done: (name, skills) => `Mark as learned: ${skills}`,
-    tools: { profession_overview: 'Looking at the profession…', find_vacancies: 'Looking for vacancies…', skill_demand: 'Checking skill demand…', find_courses: 'Looking for courses…', propose_action: 'Preparing an action…', my_applications: 'Looking at your applications…' },
+    tools: { market_overview: 'Comparing professions…', salary_stats: 'Looking at salaries…', vacancies_by_city: 'Looking at cities…', profession_overview: 'Looking at the profession…', find_vacancies: 'Looking for vacancies…', skill_demand: 'Checking skill demand…', find_courses: 'Looking for courses…', propose_action: 'Preparing an action…', my_applications: 'Looking at your applications…' },
   },
 }
