@@ -89,3 +89,27 @@ test('checks an offer against a profession and a level, and leads to the vacanci
   expect(level.value).toBe('')
   expect(card.querySelector('strong').textContent).toBe(text.verdicts.high())
 })
+
+test('marks a median of few vacancies, for a profession, a level and a city, and says what it is worth', async () => {
+  const text = translations.ru.shell.salariesPage
+  const only = { ...overview, levels: { ...levels, lead: pay(700000, 5) },
+    professions: [{ ...overview.professions[0], salary: pay(900000, 40), levels: { ...levels, lead: pay(700000, 5) } }],
+    cities: [{ city: 'almaty', ...pay(650000, 80) }, { city: 'astana', ...pay(600000, 6) }] }
+  api.getMarketSalariesOverview.mockResolvedValue(only)
+  await render()
+  const card = id => container.querySelector(`[aria-labelledby=${id}]`)
+  const rows = id => [...card(id).querySelectorAll('tbody tr')].map(row => row.textContent.includes(text.few))
+  expect(rows('salaries-professions')).toEqual([false])
+  expect(card('salaries-professions').textContent).not.toContain(text.fewNote(10))
+  expect(rows('salaries-cities')).toEqual([false, true])
+  expect(card('salaries-cities').textContent).toContain(text.fewNote(10))
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Lead').click())
+  expect(rows('salaries-professions')).toEqual([true])
+  expect(card('salaries-professions').textContent).toContain(text.fewNote(10))
+  // The audit's case: the level as a whole rests on five salaries, and no profession has enough of them.
+  act(() => root.unmount()); root = createRoot(container)
+  api.getMarketSalariesOverview.mockResolvedValue({ ...only, professions: [{ ...only.professions[0], levels }] })
+  await render()
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Lead').click())
+  expect(card('salaries-professions').textContent).toContain(text.fewNote(10))
+})

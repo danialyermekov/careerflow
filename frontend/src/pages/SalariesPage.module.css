@@ -5,6 +5,7 @@
 .range { display: block; margin-top: 6px; color: var(--text-2); font-size: var(--text-micro); white-space: nowrap; }
 .scale { margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
 .phoneCount { display: none; }
+.few { white-space: nowrap; }
 /* The band goes under the row it belongs to, and the count beside its range: next to them a long name would break inside a word. */
 @media (max-width: 640px) {
   .table thead .rangeCell, .table .count { display: none; }

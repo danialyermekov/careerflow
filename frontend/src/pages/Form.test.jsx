@@ -4,7 +4,7 @@ import { Simulate } from 'react-dom/test-utils'
 import { AppProvider } from '../context/AppContext'
 import { translations } from '../i18n'
 import * as api from '../utils/api'
-import Form, { suggestSkills, completeSkill, skillsInText } from './Form'
+import Form, { suggestSkills, similarSkills, completeSkill, skillsInText } from './Form'
 
 vi.mock('../utils/api')
 
@@ -181,4 +181,35 @@ test('the target profession is still chosen after a refresh', async () => {
   root = createRoot(container)
   await render()
   expect(container.querySelector('#target-profession').value).toBe('Data Scientist')
+})
+
+test('a misspelled skill is offered in its right spelling, a real one outside the list is left alone', () => {
+  const similar = (typed, chosen = []) => similarSkills(typed, chosen, 'ru')
+  expect(similar('Pyhton')[0]).toBe('Python')
+  expect(similar('pyhto')[0]).toBe('Python')
+  expect(similar('Kuberntes')[0]).toBe('Kubernetes')
+  expect(similar('postgress')[0]).toBe('PostgreSQL')
+  expect(similar('питонн')[0]).toBe('Python')
+  expect(similar('Pyhton', ['Python'])).toEqual([])
+  for (const typed of ['', 'sq', 'Python', 'Pytho', 'ml', 'питон', 'Dash', 'Perl', 'Haskell', 'Delphi', 'Svelte', 'Solidity', 'Keycloak', 'Erlang', 'Groovy', 'Elixir', 'Matlab', 'Clojure', 'Blender', 'Notion', 'Python, Pyhton'])
+    expect([typed, similar(typed)]).toEqual([typed, []])
+})
+
+test('the right spelling replaces the word being typed and the one already added', async () => {
+  await render()
+  const input = container.querySelector('input[role=combobox]')
+  const hint = () => container.querySelector('[data-similar]')
+  const change = value => act(async () => { input.value = value; Simulate.change(input) })
+  await change('Pyhton')
+  expect(hint().textContent).toContain('Pyhton')
+  await act(async () => hint().querySelector('button').click())
+  expect(chips()).toEqual(['Python'])
+  expect(input.value).toBe('')
+  expect(hint()).toBeNull()
+  await change('Kuberntes')
+  await act(async () => Simulate.keyDown(input, { key: 'Enter' }))
+  expect(chips()).toEqual(['Python', 'Kuberntes'])
+  await act(async () => hint().querySelector('button').click())
+  expect(chips()).toEqual(['Python', 'Kubernetes'])
+  expect(hint()).toBeNull()
 })
