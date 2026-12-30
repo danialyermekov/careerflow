@@ -1048,7 +1048,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null} targetNotice={targetNotice}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
+              vacancies={(!noSkills || learnedSkills.length > 0) && <VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 

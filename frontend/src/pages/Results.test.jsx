@@ -191,6 +191,15 @@ describe('Results component', () => {
     expect(container.querySelector('[data-target]').textContent).toContain(text.review.targetMissing(name('Mobile Developer')))
   })
 
+  test('with no recognised skill there are no "vacancies for your skills"', async () => {
+    api.getVacancyMatches.mockResolvedValue({ total: 30, ready: [], almost: [], market: { sample: 30, reliable: true, coverage: 0, skills: [] } })
+    const show = async (key, extra) => act(async () => root.render(<AppProvider key={key}><Results results={{ ...result, session_id: key, ...extra }} /></AppProvider>))
+    await show('some-known', { _formData: { skills: ['sql', 'Microsoft Word'] }, unrecognized_skills: ['Microsoft Word'] })
+    expect(container.querySelector('#vacancy-matches-title')).not.toBeNull()
+    await show('none-known', { _formData: { skills: ['Microsoft Word'] }, unrecognized_skills: ['Microsoft Word'] })
+    expect(container.querySelector('#vacancy-matches-title')).toBeNull()
+  })
+
   test('with every step of the plan marked, a skill the plan left out is not the next step', async () => {
     const gap = { programming: ['python'] }
     const planned = { ...result, session_id: 'marked', _formData: { skills: ['docker'] }, roadmap_with_courses: { programming: { python: { courses: [] } } },
