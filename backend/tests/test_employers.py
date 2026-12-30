@@ -45,3 +45,14 @@ def test_the_weekly_table_also_says_what_is_open_today(client, mcp_market_data, 
     assert [(row['company'], row['latest_open'], row['open_now']) for row in found] == [('Kaspi 1', 9, 1), ('Closed', 4, 0)]
     today = {row['company']: row['open'] for row in _answer(client, 'top_companies')['companies']}
     assert today['Kaspi 1'] == 1
+
+
+def test_a_company_of_the_russian_site_is_not_labelled_with_the_kazakh_one(client, monkeypatch):
+    from api.routes import vacancies
+    rows = [_posting('1', TODAY, company='Remote Co', source='hh', url='https://hh.ru/vacancy/1'),
+            _posting('2', TODAY, company='Both Co', source='hh', url='https://hh.kz/vacancy/2'),
+            _posting('3', TODAY, company='Both Co', title='Other', source='hh', url='https://almaty.hh.ru/vacancy/3'),
+            _posting('4', TODAY, company='Free Co', source='freehire', url='https://example.org/4')]
+    monkeypatch.setattr(vacancies.market_vacancies, 'companies', lambda **_: aggregate_companies(rows))
+    found = {row['company']: row['sources'] for row in _answer(client, 'top_companies')['companies']}
+    assert found == {'Remote Co': ['hh.ru'], 'Both Co': ['hh.kz', 'hh.ru'], 'Free Co': ['freehire.me']}

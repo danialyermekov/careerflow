@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 
+from application.data_version import STALE_SECONDS
 from application.vacancy_matches import MARKET_MIN_SHARE
 
 log = logging.getLogger(__name__)
@@ -166,7 +167,9 @@ def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict]:
 
 
 class MarketProfiles:
-    """Profiles from the database, refreshed in the background after CACHE_SECONDS. None when unavailable."""
+    """Profiles from the database, refreshed in the background after CACHE_SECONDS. None when unavailable.
+    Expired ones are served for at most STALE_SECONDS more: nobody may have asked for days, and the plan counted from the
+    old ones contradicts the market figures beside it. Older ones are read again first, and stay if that fails."""
 
     def __init__(self, load: Callable[[], Iterable[dict]] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._load = load or _load_recent
@@ -175,6 +178,7 @@ class MarketProfiles:
         self._init_lock = Lock()
         self._profiles: dict[str, ProfessionProfile] | None = None
         self._expires = 0.0
+        self._loaded = 0.0
         self._initialized = False
         self._refreshing = False
         self._refresh_thread: Thread | None = None
@@ -184,7 +188,8 @@ class MarketProfiles:
             loaded = build_profiles(self._load()) or None
             with self._lock:
                 self._profiles = loaded
-                self._expires = self._clock() + CACHE_SECONDS
+                self._loaded = self._clock()
+                self._expires = self._loaded + CACHE_SECONDS
                 self._initialized = True
         except Exception:
             log.exception('Could not load vacancy profiles; using the built-in profession profiles')
@@ -195,10 +200,16 @@ class MarketProfiles:
             with self._lock:
                 self._refreshing = False
 
+    def _must_wait(self) -> bool:
+        """Nothing was loaded yet, or it is too old to show. After a failed load, not before RETRY_SECONDS."""
+        with self._lock:
+            now = self._clock()
+            return not self._initialized or (now >= self._expires and now - self._loaded > CACHE_SECONDS + STALE_SECONDS)
+
     def get(self) -> dict[str, ProfessionProfile] | None:
-        if not self._initialized:
+        if self._must_wait():
             with self._init_lock:
-                if not self._initialized:
+                if self._must_wait():
                     self._reload_once()
             with self._lock:
                 return self._profiles

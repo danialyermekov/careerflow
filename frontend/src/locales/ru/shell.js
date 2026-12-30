@@ -1,3 +1,4 @@
+import { theSkill, withSkill } from '../../utils/skillInSentence'
 // Texts for the application shell (sidebar and top bar) and the results overview.
 import { plural } from '../plural'
 
@@ -320,7 +321,7 @@ const skillPage = {
     indexTitle: 'IT-навыки в вакансиях России',
     indexIntro: 'Сколько открытых вакансий на рынке России требуют каждый навык. Считаем каждый день.',
     title: name => `${name} в IT-\u2060вакансиях России`,
-    intro: name => `У кого на рынке России просят ${name}, вместе с чем и сколько в этих вакансиях платят. Считаем каждый день по вакансиям за последние 60 дней.`,
+    intro: name => `У кого на рынке России просят ${theSkill(name)}, вместе с чем и сколько в этих вакансиях платят. Считаем каждый день по вакансиям за последние 60 дней.`,
   },
   indexTitle: 'IT-навыки в вакансиях Казахстана',
   indexIntro: 'Сколько открытых вакансий, доступных из Казахстана, требуют каждый навык. Считаем каждый день.',
@@ -329,19 +330,19 @@ const skillPage = {
   breadcrumb: 'Навыки',
   allSkills: 'Все навыки',
   title: name => `${name} в IT-\u2060вакансиях Казахстана`,
-  intro: name => `У кого просят ${name}, вместе с чем и сколько в этих вакансиях платят: в офисе в Казахстане или удалённо. Считаем каждый день по вакансиям за последние 60 дней.`,
-  none: name => `Сейчас ни одна открытая вакансия не требует ${name}.`,
-  open: name => `требуют ${name}`,
+  intro: name => `У кого просят ${theSkill(name)}, вместе с чем и сколько в этих вакансиях платят: в офисе в Казахстане или удалённо. Считаем каждый день по вакансиям за последние 60 дней.`,
+  none: name => `Сейчас ни одна открытая вакансия не требует ${theSkill(name)}.`,
+  open: name => `требуют ${theSkill(name)}`,
   share: 'всех IT-вакансий', fresh: 'новых за 7 дней', junior: 'открыто для джуниоров',
-  trend: name => `Вакансии, где требуют ${name}`,
-  professionsTitle: name => `У кого просят ${name}`,
+  trend: name => `Вакансии, где требуют ${theSkill(name)}`,
+  professionsTitle: name => `У кого просят ${theSkill(name)}`,
   professionsShare: 'Доля в профессии',
-  professionsNote: name => `Доля считается от вакансий самой профессии: как часто в ней просят ${name}.`,
-  withTitle: name => `Что просят вместе с ${name}`,
-  withShare: name => `Доля вакансий с ${name}`,
-  withNote: name => `Доля считается от вакансий, где требуют ${name}.`,
-  salaryTitle: name => `Сколько платят в вакансиях с ${name}`,
-  learnTitle: name => `Где выучить ${name}`, practiceNote: 'задачи прямо на сайте · бесплатно', free: 'бесплатно',
+  professionsNote: name => `Доля считается от вакансий самой профессии: как часто в ней просят ${theSkill(name)}.`,
+  withTitle: name => `Что просят вместе с ${withSkill(name)}`,
+  withShare: name => `Доля вакансий с ${withSkill(name)}`,
+  withNote: name => `Доля считается от вакансий, где требуют ${theSkill(name)}.`,
+  salaryTitle: name => `Сколько платят в вакансиях с ${withSkill(name)}`,
+  learnTitle: name => `Где выучить ${theSkill(name)}`, practiceNote: 'задачи прямо на сайте · бесплатно', free: 'бесплатно',
   marketSalary: (median, count) => `Медиана по всем IT-вакансиям: ${median} в месяц (вакансий: ${count}).`,
 }
 

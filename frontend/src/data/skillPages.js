@@ -8,7 +8,7 @@ export const SKILL_PAGES = [
   'node.js', 'spring', 'django', 'fastapi', 'rest api', 'microservices', 'postgresql', 'oracle', 'clickhouse',
   'mongodb', 'redis', 'kafka', 'rabbitmq', 'airflow', 'spark', 'etl', 'git', 'linux', 'docker', 'kubernetes',
   'ci/cd', 'jenkins', 'ansible', 'terraform', 'aws', 'azure', 'gcp', 'windows server', 'active directory', 'vmware',
-  'cisco', 'zabbix', 'siem', 'excel', 'powerbi', 'tableau', 'pandas', 'machine learning', 'pytorch', 'llm', 'rag',
+  'cisco', 'networking', 'zabbix', 'siem', 'excel', 'powerbi', 'tableau', 'pandas', 'machine learning', 'pytorch', 'llm', 'rag',
   'bpmn', 'jira', 'confluence', 'figma', 'postman', 'selenium', 'playwright',
 ]
 

@@ -313,7 +313,7 @@ def top_companies(call: ToolCall) -> dict[str, Any]:
                 'open': int(row['open']),
                 'with_salary': int(row['with_salary']),
                 'top_skills': list(row['top_skills']),
-                'sources': [source_display(s, None, country) for s in row['sources']],
+                'sources': list(row['sites']),
             }
             for row in items
         ],

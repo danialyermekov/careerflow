@@ -66,6 +66,14 @@ def test_a_skill_is_found_by_its_name_synonym_and_address():
     assert resolve_skill('quantum gardening') is None
 
 
+def test_networking_has_a_page_with_sentences_that_read_well(postings):
+    """/market lists it among the most wanted skills, and it was the one without a link."""
+    assert resolve_skill('Сети') == SKILLS_BY_SLUG['networking'] == 'networking'
+    postings.append(posting(5, ['networking', 'linux'], 'System Administrator'))
+    page, _ = summary('ru/skills/networking', postings)
+    assert 'навык «Сети» требуют 1 из 5' in page and 'Что просят вместе с навыком «Сети»' in page
+
+
 def test_overview_of_a_skill_counts_who_asks_for_it_and_with_what(postings):
     found = skill_overview([*postings, {**postings[0], 'source_id': '99'}], 'sql')  # the last is a repost of the first
     assert (found['open'], found['total'], found['share'], found['in_country'], found['remote']) == (3, 4, 0.75, 2, 1)

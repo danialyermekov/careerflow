@@ -221,6 +221,7 @@ export default {
       parsed: 'Detected skills',
       role: 'Detected current role',
       empty: 'No skills detected yet',
+      unknown: names => `Listed in the resume, but not in our skill base: ${names}. They do not count in the matching.`,
       clear: 'Dismiss import summary',
       unsupported: 'No skills found in this file. If it is a scan, add the skills by hand.',
       unreadable: 'This file could not be read. Upload a PDF, DOCX or TXT without a password.',
