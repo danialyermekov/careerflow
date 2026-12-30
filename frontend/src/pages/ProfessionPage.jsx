@@ -165,6 +165,8 @@ export function ProfessionIndex() {
     const openCount = info?.open || 0
     const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
     const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
+    // Known only from the overview: the plain market summary has no salaries at all.
+    const salaryFew = !medianText && overview.status === 'done'
     const topSkills = info?.top_skills || []
     const isSelected = selected.includes(slug)
     const disabled = !isSelected && selected.length >= MAX_COMPARE
@@ -173,8 +175,9 @@ export function ProfessionIndex() {
         <a className={own.indexLink} href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}</a>
         {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
       </div>
-      {(medianText || juniorPct != null) && <div className={own.indexStats}>
+      {(medianText || salaryFew || juniorPct != null) && <div className={own.indexStats}>
         {medianText && <strong>{medianText}</strong>}
+        {salaryFew && <span>{text.salaryFew}</span>}
         {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
       </div>}
       {topSkills.length > 0 && <p role="group" className={own.indexSkills} aria-label={text.topSkillsLabel}>

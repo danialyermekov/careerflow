@@ -201,6 +201,7 @@ const professionPage = {
   openCount: n => `қазір ${n} ашық`,
   juniorShare: pct => `${pct}% джуниорларға`,
   medianShort: amount => `${amount}/ай`,
+  salaryFew: 'Жалақы: дерек аз',
   topSkillsLabel: 'Негізгі дағдылар',
   compare: {
     checkbox: 'Салыстыру',

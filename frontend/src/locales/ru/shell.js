@@ -204,6 +204,7 @@ const professionPage = {
   openCount: n => `${n} открыто сейчас`,
   juniorShare: pct => `${pct}% джуниорам`,
   medianShort: amount => `${amount}/мес.`,
+  salaryFew: 'Зарплата: мало данных',
   topSkillsLabel: 'Топ навыков',
   compare: {
     checkbox: 'Сравнить',
