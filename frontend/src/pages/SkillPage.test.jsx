@@ -8,6 +8,7 @@ import MarketVacancyList from '../components/MarketVacancyList'
 import { savedSearchHref } from '../components/SavedSearches'
 import { SKILL_PAGES, SKILL_ROUTES, skillFromPage, skillPath } from '../data/skillPages'
 import seo from '../data/seo'
+import { pageMetadata } from '../data/seoLocalized'
 
 vi.mock('../utils/api')
 
@@ -131,4 +132,15 @@ test('a skill in the address of the market is found by the name people write', a
   window.history.replaceState({}, '', '/market?skill=React')
   await render(<MarketVacancyList country="KZ" />)
   expect(api.getMarketVacancies).toHaveBeenCalledWith(expect.objectContaining({ skill: 'react.js' }))
+})
+
+test('networking has a page, and its Russian name stands in sentences that need a case', async () => {
+  expect(skillPath('networking')).toBe('/skills/networking')
+  api.getMarketSkill.mockResolvedValue({ ...react, skill: 'networking' })
+  await render(<SkillPage page="skills/networking" />)
+  expect(container.querySelector('h1').textContent).toMatch(/^Сети в /)
+  expect(container.textContent).toContain('Что просят вместе с навыком «Сети»')
+  expect(container.textContent).toContain('У кого просят навык «Сети»')
+  expect(pageMetadata('/skills/networking', 'ru', translations.ru).title).toContain('Вакансии с навыком «Сети» в Казахстане')
+  expect(pageMetadata('/skills/sql', 'ru', translations.ru).title).toContain('Вакансии с SQL в Казахстане')
 })
