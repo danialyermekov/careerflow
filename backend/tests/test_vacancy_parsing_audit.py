@@ -55,7 +55,7 @@ def test_the_next_section_ends_the_nice_one():
 @pytest.mark.parametrize('line', [
     'Требования: Python. Будет плюсом: Docker, Kafka.', 'Python; желательно: Docker, Kafka', 'Python. Знание Docker и Kafka будет плюсом.',
     'Знание Docker, Kafka будет преимуществом. Уверенный Python.', 'Python. Docker и Kafka. Будет плюсом.',
-    'Python is a must. Docker and Kafka are a plus.',
+    'Python is a must. Docker and Kafka are a plus.', 'Python. Плюсом будут Docker и Kafka.', 'Python. Docker и Kafka будут плюсом.',
     'Python, желательно Docker, Kafka', 'Python (желательно знание Docker, Kafka', 'Уверенный Python; опыт с Docker и Kafka — преимущество',
 ])
 def test_a_marker_covers_only_its_own_part_of_the_line(line):
@@ -103,7 +103,7 @@ def test_words_that_only_look_like_a_skill(text, skill):
     ('SQL', 'sql'), ('T-SQL, NoSQL', 'sql'), ('PostgreSQL and SQL', 'sql'), ('Snowflake, dbt', 'snowflake'), ('Snowflake or Redshift', 'snowflake'),
     ('star/snowflake schema', 'data modeling'), ('Star and snowflake schemas', 'data modeling'), ('PHP 8, Laravel', 'php'), ('PHP 8.3', 'php'), ('AWS, GCP', 'aws'),
     ('Моделирование бизнес-процессов', 'bpmn'), ('BPMN 2.0', 'bpmn'), ('Writing use cases', 'requirements'), ('User stories', 'requirements'),
-    ('Прототипирование в Figma', 'prototyping'), ('Создание интерактивных прототипов', 'prototyping'), ('Макеты и прототипы', 'prototyping'),
+    ('Прототипирование в Figma', 'prototyping'), ('Создание интерактивных прототипов', 'prototyping'), ('Макеты и прототипы', 'prototyping'), ('Create prototypes, mock-ups', 'prototyping'),
     ('Настройка DHCP и VLAN', 'networking'), ('Настройка VPN', 'vpn'), ('Manage stakeholders', 'stakeholder management'),
     ('Сервисы на GO', 'go'), ('Стек: Oracle, Airflow', 'oracle'), ('Хорошее знание Oracle', 'oracle'), ('Arquitecturas basadas en microservicios', 'microservices'),
     ('Strong background in monitoring tools', 'monitoring'), ('Настройка мониторинга и логирования', 'monitoring'),

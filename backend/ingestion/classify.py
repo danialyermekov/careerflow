@@ -15,13 +15,14 @@ import re
 from datetime import date
 
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
-# (1C analysts and administrators as 1C developers, project administrators as system ones), so changes are not measured across it.
-RULES_SINCE = date(2026, 12, 26)
+# (nice-to-have skills as required ones, QA/QC of building sites as software testing), so changes are not measured across it.
+# Both days are the first collection after the merge: move them if the change is merged later.
+RULES_SINCE = date(2026, 12, 31)
 # The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
 # in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
-SKILLS_SINCE = date(2026, 12, 25)
+SKILLS_SINCE = date(2026, 12, 31)
 # Every such day: the charts keep a mark on each.
-RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), RULES_SINCE)
+RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
@@ -374,7 +375,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
                     r'\b(?:ux|юзабилити)[\s-]*(?:исследовани|тест)', r'пользовательск\w+\s+(?:исследовани|интервью)', r'исследовани\w+\s+пользовател', r'\bcust[\s-]?dev', r'\bкастдев'),
     # Designers' prototypes. A prototype of a service or a model is an early version of it, not a skill.
     'prototyping': (r'\bprototyping\b', r'\bwireframe', r'вайрфрейм', r'прототипировани',
-                    r'\b(?:interactive|clickable|hi-fi|lo-fi|(?:high|low)[\s-]fidelity|figma|ui|ux|ui/ux)\s+prototypes?\b', r'\bprototypes?\s+(?:in|with)\s+figma\b',
+                    r'\b(?:interactive|clickable|hi-fi|lo-fi|(?:high|low)[\s-]fidelity|figma|ui|ux|ui/ux)\s+prototypes?\b', r'\bprototypes?\s+(?:in|with)\s+figma\b', r'\bprototypes?\s*(?:,|and|/)\s*(?:mock|wireframe)',
                     r'(?:интерактивн|кликабельн|низкодетализированн|высокодетализированн)\w*\s+(?:\S+\s+)?прототип', r'прототип\w*\s+(?:интерфейс|экран|страниц|макет|в\s+figma)',
                     r'(?:макет|интерфейс|экран)\w*\s*(?:,|и|/)\s*(?:\w+\s+)?прототип', r'прототип\w*\s*(?:,|и|/)\s*(?:\w+\s+)?(?:макет|экран|интерфейс)'),
     'design systems': (r'\bdesign\s+systems?\b', r'дизайн[\s-]*систем', r'\bui[\s-]+kits?\b'),
@@ -486,13 +487,13 @@ _EMPHASIS = re.compile(r'<\s*(h\d|strong|b)\b[^>]*>.*?</\s*\1\s*>', re.IGNORECAS
 _NICE_HEADING = re.compile(
     r'nice[\s-]+to[\s-]+have|bonus\s+points|bonus(?:es)?\s*(?:if|skills|qualifications)|\bpreferred\b|\bpluses\b|\bplus(?:es)?\s*:'
     r'|would\s+be\s+a\s+plus|good\s+to\s+have|additional\s+skills|desired|desirable|optional|appreciate|would\s+be\s+great|extra\s+credit|не\s+обязательно'
-    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет|бонусом\s+будет|будет\s+бонусом|приветствуется'
+    r'|буд(?:ет|ут)\s+плюсом|желательно|преимуществом|плюсом\s+буд(?:ет|ут)|бонусом\s+будет|будет\s+бонусом|приветствуется'
     r'|как\s+(?:преимущество|плюс)|желательн\w+\s+(?:требовани|навык|опыт|знани)|дополнительн\w+\s+(?:навык|преимуществ)'
     r'|\bvalorables?\b|\bdeseables?\b|se\s+valorar[áa]',
     re.IGNORECASE)
 # The words of such a heading, for a line that is nothing else ("Будет преимуществом", "Nice to have") and so needs no colon or bold.
-_NICE_PHRASE = (r'(?:(?:(?:также|большим|дополнительным|вашим|огромным|несомненным)\s+)*(?:будет|является)\s+(?:(?:большим|дополнительным|вашим|огромным)\s+)?'
-                r'(?:плюсом|преимуществом|бонусом)|(?:(?:большим|дополнительным|вашим|огромным)\s+)?(?:плюсом|преимуществом|бонусом)\s+(?:будет|является|станет)|как\s+(?:плюс|преимущество)|'
+_NICE_PHRASE = (r'(?:(?:(?:также|большим|дополнительным|вашим|огромным|несомненным)\s+)*(?:будет|будут|является)\s+(?:(?:большим|дополнительным|вашим|огромным)\s+)?'
+                r'(?:плюсом|преимуществом|бонусом)|(?:(?:большим|дополнительным|вашим|огромным)\s+)?(?:плюсом|преимуществом|бонусом)\s+(?:будет|будут|является|станет)|как\s+(?:плюс|преимущество)|'
                 r'желательно|приветствуется|nice[\s-]+to[\s-]+haves?|good\s+to\s+have|would\s+be\s+a\s+plus|will\s+be\s+a\s+plus)')
 _BARE_NICE = re.compile(rf'\W*{_NICE_PHRASE}(?:\s*,?\s*если(?:\s+(?:вы|ты|у\s+вас|у\s+тебя))?)?\W*', re.IGNORECASE)
 # The marker in front of its list inside a line: "Требования: Python. Будет плюсом: Docker, Kafka."
@@ -513,7 +514,7 @@ _NOT_ASKED = re.compile(
     r'|\b(?:we\s+)?(?:do\s+not|don[\'’]t)\s+(?:use|write|work\s+with)\b[^.,;:()!?—]*', re.IGNORECASE)
 _NICE_LINE = re.compile(
     r'\b(?:is|are|would\s+be|as)\s+an?\s+(?:big\s+|huge\s+|strong\s+)?(?:plus|bonus|advantage|asset)\b|\ba\s+plus\b|\bnice[\s-]+to[\s-]+have\b'
-    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b|плюсом\s+будет|не\s+обязател\w+',
+    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b|плюсом\s+буд(?:ет|ут)|будут\s+плюсом|не\s+обязател\w+',
     re.IGNORECASE)
 _SKIP_HEADING = re.compile(
     r'about\s+(?:us|the\s+company|[A-Z]\w+$)|who\s+we\s+are|what\s+we\s+offer|benefits|perks|compensation|our\s+(?:offer|benefits|investors)'
