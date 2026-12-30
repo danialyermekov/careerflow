@@ -263,7 +263,7 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
     roles = call('list_roles', {'country': 'KZ'})
     assert len(roles['roles']) == 20
     da_role = next(r for r in roles['roles'] if r['profession'] == 'Data Analyst')
-    assert 'da' in da_role['aliases'] and da_role['open'] == 26
+    assert 'da' in da_role['aliases'] and da_role['open'] == 6
 
     # extract_skills normalizes CV free-text to canonical skills (e.g. "Power BI" -> "powerbi")
     ext = call('extract_skills', {'text': '3 years with Python, PyTorch, PostgreSQL, Docker, Kubernetes (k8s), Power BI'})
@@ -566,3 +566,25 @@ def test_trends_across_a_change_of_the_rules_reach_the_assistant(client, mcp_mar
         assert result['isError'] is False, (name, result)
         if name == 'market_breakdown_trend':
             assert result['structuredContent']['notes'] == [{'day': str(today - timedelta(days=1)), 'kind': 'rules', 'source': None}]
+
+
+def _answer(client, name: str, arguments: dict | None = None) -> dict:
+    result = _rpc(client, 'tools/call', {'name': name, 'arguments': arguments or {}}).json()['result']
+    assert result['isError'] is False, result
+    return result['structuredContent']
+
+
+def test_every_number_of_an_answer_is_of_the_same_day(client, mcp_market_data, monkeypatch):
+    """The history and the list of postings are kept apart. Here the history is still of yesterday, with other counts."""
+    old = {'updated': date(2026, 12, 25), 'snapshot': {'open': 50, 'country': 40, 'remote': 10, 'sources': {'hh': 50}},
+           'professions': [{'profession': 'Data Analyst', 'open': 50, 'change': 9}], 'skills': [], 'series': []}
+    monkeypatch.setattr(vacancy_routes.market_history, 'get', lambda *args, **kwargs: old)
+    seen = [_answer(client, 'market_overview', {'profession': 'da'}), _answer(client, 'role_brief', {'profession': 'da'}),
+            _answer(client, 'compare_professions', {'professions': ['da', 'ds']})['professions'][0]]
+    for answer in seen:
+        assert (answer['open'], answer['in_country'], answer['remote'], answer['sources']) == (6, 6, 0, {'hh.kz': 6})
+    assert seen[1]['junior_share_pct'] == seen[2]['junior_share_pct'] == 16.7  # 1 of the 6 in the same answer
+    assert seen[0]['updated'] == seen[1]['updated'] == '2026-12-26'
+    assert seen[0]['top_professions'] == [{'profession': 'Data Analyst', 'open': 6, 'change': None}]
+    assert _answer(client, 'top_skills', {'profession': 'da', 'limit': 1})['skills'] == [{'skill': 'python', 'open': 6, 'share_pct': 100.0}]
+    assert next(role['open'] for role in _answer(client, 'list_roles')['roles'] if role['profession'] == 'Data Analyst') == 6

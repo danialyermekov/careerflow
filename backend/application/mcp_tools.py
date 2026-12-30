@@ -10,7 +10,7 @@ from typing import Any
 
 from application.course_lookup import OTHER_LANGUAGES, free_courses
 from application.market_analytics import MarketAnalytics
-from application.market_history import enough_history, MarketHistory, segment
+from application.market_history import enough_history, MarketHistory, segment, SKILL_MIN_SHARE
 from application.market_vacancies import MarketVacancies
 from application.mcp_arguments import (
     city_note,
@@ -121,6 +121,35 @@ def extract_skills(call: ToolCall) -> dict[str, Any]:
     }
 
 
+def _open_rows(call: ToolCall, prof: str | None, place: str | None, level: str | None) -> list[dict]:
+    """The open postings an answer counts. Every number of one answer comes from this list: the history is read and kept
+    apart from it, and for a while after a collection the two were of different days."""
+    rows = call.postings.open_postings(prof)
+    return segment(rows, call.country, prof, place, level) if place or level else rows
+
+
+def _open_counts(rows: list[dict], country: str) -> dict[str, Any]:
+    in_country = sum(row.get('location_country') == country for row in rows)
+    return {'open': len(rows), 'in_country': in_country, 'remote': len(rows) - in_country}
+
+
+def _open_sources(rows: list[dict], country: str) -> dict[str, int]:
+    return dict(Counter(source_display(row.get('source'), row.get('url'), country) for row in rows).most_common())
+
+
+def _open_skills(rows: list[dict]) -> list[dict]:
+    """Skills by the share of the postings that ask for them, those above the market page's threshold."""
+    counts = Counter(skill for row in rows for skill in set(row.get('skills') or ()))
+    ranked = [{'skill': skill, 'open': count, 'share': count / len(rows)}
+              for skill, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))]
+    return [row for row in ranked if row['share'] >= SKILL_MIN_SHARE]
+
+
+def _junior_counts(rows: list[dict]) -> dict[str, Any]:
+    juniors = sum(map(is_junior, rows))
+    return {'junior_open': juniors, 'junior_share_pct': round(juniors / len(rows) * 100, 1) if len(rows) >= MIN_SAMPLE else None}
+
+
 def _targets(names: list[str]) -> list[Any]:
     """What to ask the postings for, one by one. Languages overlap each other and their professions, so with one among
     several names they are asked for together and a posting is found once."""
@@ -131,22 +160,20 @@ def _targets(names: list[str]) -> list[Any]:
 
 @tool
 def list_roles(call: ToolCall) -> dict[str, Any]:
-    country, history = call.country, call.history
-    data = history.get(None, 30)
-    open_by_prof = {str(p['profession']): int(p['open']) for p in (data.get('professions') or [])}
+    country, postings = call.country, call.postings
+    open_by_prof = Counter(str(row['profession']) for row in postings.open_postings(None))
     aliases_by_prof: dict[str, list[str]] = {p: [] for p in PROFESSIONS}
     for alias, canon in PROFESSION_ALIASES.items():
         if canon in aliases_by_prof and alias.isascii():
             aliases_by_prof[canon].append(alias)
-    updated = data.get('updated')
     return {
         'country': country,
-        'updated': iso(updated),
+        'updated': postings.updated(None),
         'roles': [
             {
                 'profession': prof,
                 'aliases': aliases_by_prof[prof],
-                'open': open_by_prof.get(prof, 0),
+                'open': open_by_prof[prof],
             }
             for prof in PROFESSIONS
         ],
@@ -267,27 +294,21 @@ def market_overview(call: ToolCall) -> dict[str, Any]:
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     data = history.get(prof, 30, place, level)
-    snap = data.get('snapshot') or {}
-    updated = data.get('updated')
-    rows = call.postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows, updated = _open_rows(call, prof, place, level), call.postings.updated(prof)
+    # The history gives only the change, and only when its last day is the one counted here.
+    changes = {p['profession']: int(p.get('change') or 0) for p in data.get('professions') or []} if iso(data.get('updated')) == updated else {}
+    professions = Counter({prof: len(rows)} if prof in LANGUAGES else (str(row['profession']) for row in rows))
     return {
         'country': country,
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': iso(updated),
-        'open': int(snap.get('open') or 0),
-        'in_country': int(snap.get('country') or 0),
-        'remote': int(snap.get('remote') or 0),
+        'updated': updated,
+        **_open_counts(rows, country),
         'new_7d': newly_posted(rows, call.now()),
-        'sources': translate_sources(dict(snap.get('sources') or {}), country),
-        'top_professions': [
-            {'profession': p['profession'], 'open': int(p['open']), 'change': int(p.get('change') or 0)}
-            for p in (data.get('professions') or [])[:10]
-        ],
-        'top_skills': skill_shares((data.get('skills') or [])[:10]),
+        'sources': _open_sources(rows, country),
+        'top_professions': [{'profession': name, 'open': professions[name], 'change': changes.get(name)} for name in most_named(professions, 10)],
+        'top_skills': skill_shares(_open_skills(rows)[:10]),
     }
 
 
@@ -352,25 +373,20 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
 
 @tool
 def top_skills(call: ToolCall) -> dict[str, Any]:
-    args, country, history = call.args, call.country, call.history
+    args, country = call.args, call.country
     prof = resolve_profession(args.get('profession'))
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     limit = max(1, min(30, int(args.get('limit') or 15)))
-    data = history.get(prof, 30, place, level)
-    ranked = data.get('skills') or []
-    if limit > len(ranked):  # the market page's table is cut at 15; the skill history ranks more
-        more = history.skills_history(prof, 30, limit=30, place=place, level=level).get('skills') or []
-        ranked = more if len(more) > len(ranked) else ranked
-    updated = data.get('updated')
+    rows = _open_rows(call, prof, place, level)
     return {
         'country': country,
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': iso(updated),
-        'open': int((data.get('snapshot') or {}).get('open') or 0),
-        'skills': skill_shares(ranked[:limit]),
+        'updated': call.postings.updated(prof),
+        'open': len(rows),
+        'skills': skill_shares(_open_skills(rows)[:limit]),
     }
 
 
@@ -386,9 +402,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
         raise ValueError('`profession` is required.')
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
-    rows = postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows = _open_rows(call, prof, place, level)
     summary = salary_summary(rows)
     return {
         'country': country,
@@ -404,7 +418,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
 
 @tool
 def compare_professions(call: ToolCall) -> dict[str, Any]:
-    args, country, history, postings = call.args, call.country, call.history, call.postings
+    args, country = call.args, call.country
     profs = resolve_professions(args.get('professions'))
     if len(profs) < 2 or len(profs) > 6:
         raise ValueError('Pass between 2 and 6 professions to compare.')
@@ -413,31 +427,18 @@ def compare_professions(call: ToolCall) -> dict[str, Any]:
     updated: str | None = None
     compared = []
     for prof in profs:
-        h = history.get(prof, 30, place, level)
-        snap = h.get('snapshot') or {}
-        u = h.get('updated')
-        if u and not updated:
-            updated = str(iso(u))
-        rows = postings.open_postings(prof)
-        if place or level:
-            rows = segment(rows, country, prof, place, level)
+        rows = _open_rows(call, prof, place, level)
+        updated = updated or call.postings.updated(prof)
         sal = salary_summary(rows)
-        jun_cnt = sum(1 for r in rows if is_junior(r))
         compared.append({
             'profession': prof,
-            'open': int(snap.get('open') or 0),
-            'in_country': int(snap.get('country') or 0),
-            'remote': int(snap.get('remote') or 0),
+            **_open_counts(rows, country),
             'new_7d': newly_posted(rows, call.now()),
-            'junior_open': None if (place or level) else jun_cnt,
-            'junior_share_pct': (
-                None if (place or level or len(rows) < MIN_SAMPLE)
-                else round((jun_cnt / len(rows)) * 100, 1)
-            ),
+            **({'junior_open': None, 'junior_share_pct': None} if place or level else _junior_counts(rows)),
             'with_salary': int(sal['with_salary']),
             'salaries': sal['groups'],
-            'sources': translate_sources(dict(snap.get('sources') or {}), country),
-            'top_skills': [s['skill'] for s in (h.get('skills') or [])[:5]],
+            'sources': _open_sources(rows, country),
+            'top_skills': [s['skill'] for s in _open_skills(rows)[:5]],
         })
     return {
         'country': country,
@@ -536,17 +537,13 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
 
 @tool
 def role_brief(call: ToolCall) -> dict[str, Any]:
-    args, country, history, postings = call.args, call.country, call.history, call.postings
+    args, country, postings = call.args, call.country, call.postings
     prof = resolve_profession(args.get('profession'))
     if not prof:
         raise ValueError('`profession` is required.')
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
-    h = history.get(prof, 30, place, level)
-    snap = h.get('snapshot') or {}
-    rows = postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows = _open_rows(call, prof, place, level)
     sal = salary_summary(rows)
     vac = postings.get(prof, place, level, 0, 1)
     out: dict[str, Any] = {
@@ -554,23 +551,19 @@ def role_brief(call: ToolCall) -> dict[str, Any]:
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': vac.get('updated') or iso(h.get('updated')),
-        'open': int(snap.get('open') or 0),
-        'in_country': int(snap.get('country') or 0),
-        'remote': int(snap.get('remote') or 0),
+        'updated': postings.updated(prof),
+        **_open_counts(rows, country),
         'new_7d': newly_posted(rows, call.now()),
         'min_sample_per_currency': MIN_SAMPLE,
         'with_salary': int(sal['with_salary']),
         'salaries': sal['groups'],
-        'sources': translate_sources(dict(snap.get('sources') or {}), country),
-        'top_skills': skill_shares((h.get('skills') or [])[:10]),
+        'sources': _open_sources(rows, country),
+        'top_skills': skill_shares(_open_skills(rows)[:10]),
         'top_cities': list(vac.get('cities') or [])[:10],
         'top_cities_note': 'Employer city; may include remote jobs based abroad that accept this country.',
     }
     if not place and not level:
-        jun_cnt = sum(1 for r in rows if is_junior(r))
-        out['junior_open'] = jun_cnt
-        out['junior_share_pct'] = round((jun_cnt / len(rows)) * 100, 1) if len(rows) >= MIN_SAMPLE else None
+        out |= _junior_counts(rows)
     return out
 
 
