@@ -349,7 +349,7 @@ def test_the_page_comes_before_the_numbers_for_search_engines(browser, server, w
 def test_the_open_tab_and_the_language_survive_a_refresh(page):
     recommend(page, '/ru#profile')
     expect(page).to_have_url(re.compile(r'/ru#results/'))
-    page.get_by_role('button', name='План обучения', exact=True).first.click()
+    page.get_by_role('tab', name='План обучения').click()
     expect(page.locator('#plan-now-title')).to_be_visible()
     page.reload()
     expect(page.locator('#plan-now-title')).to_be_visible()
