@@ -166,7 +166,7 @@ def normalized(arguments: dict | None) -> dict:
 
 def _numbers(text: str) -> set[str]:
     joined = re.sub(r'(?<=\d)[\s\u00a0\u202f,](?=\d{3}(?!\d))', '', text)
-    return {number.replace(',', '.') for number in re.findall(r'\d+(?:[.,]\d+)?', joined)}
+    return {re.sub(r'\.0+$', '', number.replace(',', '.')) for number in re.findall(r'\d+(?:[.,]\d+)?', joined)}
 
 
 def checks(question: dict, recorder: Recorder, answer: str) -> dict[str, Any]:
@@ -250,13 +250,14 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--fake', action='store_true', help='scripted model, no paid calls')
     mode.add_argument('--paid', action='store_true', help='real Gemini calls with the key from .env')
+    parser.add_argument('--gold', type=Path, default=GOLD, help='questions file; the first 20 by default')
     parser.add_argument('--ids', help='comma-separated question ids; all by default')
     parser.add_argument('--max-model-calls', type=int, help='required with --paid: stop after this many model calls')
     args = parser.parse_args()
     if args.paid and not args.max_model_calls:
         parser.error('--paid needs --max-model-calls')
     sys.stdout.reconfigure(encoding='utf-8')
-    questions = json.loads(GOLD.read_text(encoding='utf-8'))['questions']
+    questions = json.loads(args.gold.read_text(encoding='utf-8'))['questions']
     if args.ids:
         wanted = args.ids.split(',')
         if unknown := set(wanted) - {question['id'] for question in questions}:
@@ -270,7 +271,7 @@ def main() -> None:
     now = datetime.now(timezone.utc)
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f'{now:%Y%m%d-%H%M%S}-{"fake" if args.fake else "paid"}.json'
-    report = {'started': now.isoformat(), 'commit': commit(), 'mode': 'fake' if args.fake else 'paid', 'model': PREVIEW_MODEL, 'answers': []}
+    report = {'started': now.isoformat(), 'commit': commit(), 'mode': 'fake' if args.fake else 'paid', 'model': PREVIEW_MODEL, 'gold': args.gold.name, 'answers': []}
     for question in questions:
         row = ask(question, live_setup, make_client, PREVIEW_MODEL, budget)
         report['answers'].append(row)
