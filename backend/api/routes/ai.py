@@ -26,8 +26,12 @@ router = APIRouter()
 def assistant_tools(request: Request, results: dict, lang: str, user=None) -> AssistantTools:
     """Tools for one answer. A signed-in user's own application tracker comes with them."""
     runtime = get_runtime(request)
-    market = runtime.profiles(result_country(results))
+    country = result_country(results)
+    market = runtime.profiles(country)
+    # The market pages keep the open postings in memory; without them the tools read the database.
+    postings = getattr(runtime, 'open_postings', None)
     return AssistantTools(results, market.get() if market is not None else None, StoredCourses(runtime), lang,
+                          list_vacancies=(lambda profession: postings(profession, country)) if postings else None,
                           tracker=Tracker(user['id']) if user else None)
 
 

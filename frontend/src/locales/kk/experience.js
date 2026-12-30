@@ -36,6 +36,6 @@ export default {
     },
     open_profession: name => `${name} мамандығын ашу`, open_roadmap: name => name ? `Оқу жоспарын ашу: ${name}` : 'Оқу жоспарын ашу',
     compare_professions: () => 'Барлық мамандықтарды салыстыру', mark_skills_done: (name, skills) => `Меңгерілген деп белгілеу: ${skills}`,
-    tools: { profession_overview: 'Мамандықты қарап жатырмын…', find_vacancies: 'Бос орындарды іздеп жатырмын…', skill_demand: 'Дағдыға сұранысты тексеріп жатырмын…', find_courses: 'Курстарды іздеп жатырмын…', propose_action: 'Әрекетті дайындап жатырмын…', my_applications: 'Өтініштеріңізді қарап жатырмын…' },
+    tools: { market_overview: 'Мамандықтарды салыстырып жатырмын…', salary_stats: 'Жалақыларды қарап жатырмын…', vacancies_by_city: 'Қалаларды қарап жатырмын…', profession_overview: 'Мамандықты қарап жатырмын…', find_vacancies: 'Бос орындарды іздеп жатырмын…', skill_demand: 'Дағдыға сұранысты тексеріп жатырмын…', find_courses: 'Курстарды іздеп жатырмын…', propose_action: 'Әрекетті дайындап жатырмын…', my_applications: 'Өтініштеріңізді қарап жатырмын…' },
   },
 }
