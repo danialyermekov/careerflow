@@ -13,7 +13,8 @@
   padding: 20px var(--gutter) 72px;
 }
 
-.tabContent { animation: fadeSlideIn .2s ease both; }
+/* No fill after the end: a kept transform would hold the fixed "How it is calculated" window inside this block, below the screen. */
+.tabContent { animation: fadeSlideIn .2s ease backwards; }
 @keyframes fadeSlideIn {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
