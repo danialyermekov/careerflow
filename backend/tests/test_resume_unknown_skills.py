@@ -8,8 +8,8 @@ from infrastructure.resume_parser import UNKNOWN_SHOWN, parse_resume_text
 
 @pytest.mark.parametrize('text, unknown', [
     ('Data Scientist\nНавыки: Python, SQL, SHAP, Optuna, Matplotlib', ['SHAP', 'Optuna', 'Matplotlib']),
-    ('Skills\nPython\nJest\nCypress\nExperience\nAcme Corp', ['Jest']),
-    ('Технический стек\n• React, Jest и Cypress\n• Zustand\nОбразование\nKBTU', ['Jest', 'Zustand']),
+    ('Skills\nPython\nZod\nCypress\nExperience\nAcme Corp', ['Zod']),
+    ('Технический стек\n• React, Zod и Cypress\n• Zustand\nОбразование\nKBTU', ['Zod', 'Zustand']),
     ('Skills: Python, SHAP,\nOptuna, SQL\nAcme Corp', ['SHAP', 'Optuna']),  # a list of two lines
     ('Навыки\nЯзыки программирования: Python, SQL\nБиблиотеки: SHAP, Optuna\nЯзыки: English, Deutsch', ['SHAP', 'Optuna']),
     ('ML: Python, CatBoost, SHAP', ['SHAP']),  # not called skills, but most of the list is
