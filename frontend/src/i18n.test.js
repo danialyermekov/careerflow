@@ -134,3 +134,10 @@ test.each(supportedLanguages)('%s names the same period for open vacancies as th
   for (const text of found) expect(text).toMatch(/60[ -](days|дней|күн)/)
   expect(translations[lang].results.pdfOpen).not.toMatch(/30/)
 })
+
+// The landing lists every profession, also the ones below the 25 vacancies a result asks for.
+test('the note over the landing list does not say every profession there has 25 vacancies', () => {
+  expect(translations.en.review.tracksNote).toMatch(/track.*result.*only while.*25/)
+  expect(translations.ru.review.tracksNote).toMatch(/следим.*подбор.*только пока.*25/)
+  expect(translations.kk.review.tracksNote).toMatch(/бақылаймыз.*25.*ғана.*нәтижеде/)
+})
