@@ -21,6 +21,7 @@ SKILL_LABELS = {
     'nginx': 'nginx', 'yandex cloud': 'Yandex Cloud', 'voip': 'VoIP', 'pc hardware': 'PC hardware', 'dlp': 'DLP',
     'requirements': 'Requirements analysis',
     'fstec': 'FSTEC / 152-FZ', 'plc': 'PLC / SCADA', 'fpga': 'FPGA',
+    'ai agents': 'AI agents', 'ai coding tools': 'AI coding tools', 'oop': 'OOP',
 }
 # Skills that are ordinary words, not the name of a tool, are written in the language of the page, except
 # those people here call in English (Machine learning, Microservices): their pages build sentences around the name.

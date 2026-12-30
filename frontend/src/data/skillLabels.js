@@ -19,6 +19,7 @@ const SKILL_LABELS = {
   bitrix: '1C-Bitrix', 'ms sql server': 'MS SQL Server', datalens: 'DataLens', nestjs: 'NestJS', 'entity framework': 'Entity Framework',
   'unreal engine': 'Unreal Engine', pytest: 'pytest', nginx: 'nginx', 'yandex cloud': 'Yandex Cloud', voip: 'VoIP',
   'pc hardware': 'PC hardware', dlp: 'DLP', fstec: 'FSTEC / 152-FZ', plc: 'PLC / SCADA', fpga: 'FPGA',
+  'ai agents': 'AI agents', 'ai coding tools': 'AI coding tools', oop: 'OOP',
 }
 
 // Skills that are ordinary words, not the name of a tool, are written in the language of the page, except
