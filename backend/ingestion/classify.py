@@ -218,6 +218,11 @@ NOT_IT_TITLE = re.compile('|'.join((
     r'(?<!\w)(?:доцент|преподавател|педагог|учител|бухгалтер(?!и|ск)|уч[её]тчик)', r'^\W*экономист', r'(?<!\w)оператор\w*\s+1[сc](?!\w)',
     r'developer\s+advocate', r'\brater\b', r'subject\s+matter\s+expert', r'quality\s+control\s+specialist',
     r'техническ\w+\s+писател', r'дессинатор',
+    # Whoever rates or checks what a model writes ("AI Evaluation Specialist", "Generative AI Content Reviewer") does not build it.
+    r'\bai\s+(?:evaluation|language|content)\s+(?:specialist|reviewer|evaluator|editor)', r'\bcontent\s+reviewer',
+    # QA/QC of a building site or a plant, and quality assurance in insurance, are not software testing.
+    r'^(?=.*(?<!\w)qa\s*[/&-]?\s*qc(?!\w)).*(?:electric|mechanic|civil|\bcsa\b|weld|\bndt\b|piping|construction|coating|instrumentation|'
+    r'электрик|электромонтаж|механик|механическ|сварк|сварочн|строительн|монтаж|неразрушающ)', r'quality\s+assurance\b.*underwriting',
     r'верстальщик\w*\s+(?:книг|журнал|газет|карточ)', r'^(?!.*(?:веб|web|ui|ux|html)).*(?:дизайнер[\s-]+верстальщик|верстальщик[\s-]+дизайнер)',
     r'^(?!.*(?:системн|сетев|сервер|(?<!\w)(?:it|ит)(?!\w))).*администратор.*(?:магазин|клуб|салон|отел(?:ь|я)|помощник\s+руководител)',
     r'(?:техническ\w+|сервисн\w+|поддержк\w*)\s.*(?:насосн|вентиляц|лазер|дилинг|торгов\w+\s+зал)',
@@ -573,8 +578,15 @@ GENERIC_SKILLS = frozenset({
 _BARE_ADMINISTRATOR = re.compile(r'^\W*(?:(?:старший|главный|дежурный|ведущий)\s+)?администратор\w*\s*(?:$|[(,/]|в\s)(?!.*систем)', re.IGNORECASE)
 
 
+# "QA/QC Manager" with no trade named: a construction site's as often as not. Its inspection and test plans read as test design.
+_QA_QC = re.compile(r'(?<!\w)qa\s*[/&-]?\s*qc(?!\w)', re.IGNORECASE)
+_QA_QC_SKILLS = GENERIC_SKILLS | {'test design', 'manual testing'}
+
+
 def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> bool:
-    """Whether a posting of `profession` is IT work: checked for IT_CONTEXT_PROFESSIONS and bare administrators."""
+    """Whether a posting of `profession` is IT work: checked for IT_CONTEXT_PROFESSIONS, bare administrators and QA/QC."""
+    if profession == 'QA Engineer' and _QA_QC.search(title):
+        return bool(IT_TITLE.search(title)) or any(skill not in _QA_QC_SKILLS for skill in skills)
     if profession not in IT_CONTEXT_PROFESSIONS and not (profession == 'System Administrator' and _BARE_ADMINISTRATOR.search(title)):
         return True
     return bool(IT_TITLE.search(title)) or any(skill not in GENERIC_SKILLS for skill in skills)
