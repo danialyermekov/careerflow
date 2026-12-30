@@ -662,7 +662,9 @@ def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> boo
 # "Senior Data Analyst" asking for 3-6 years under the same experience as a middle one.
 TITLE_LEVELS = (
     ('Senior', re.compile(r'(?<!\w)(?:senior|sr\.?|lead|team\s*lead|tech\s*lead|principal|(?<!technical )staff|head|chief|'
-                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид)(?!\w)', re.IGNORECASE)),
+                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид|ciso|cto|cio|начальник|'
+                          # "Руководитель проектов" is a project manager of any level, not a head of others.
+                          r'руководитель(?!\s+(?:(?:\w+[\s-]+){0,2}проект|(?:[\w-]+\s+)?продукт)))(?!\w)', re.IGNORECASE)),
     ('Mid-level', re.compile(r'(?<!\w)(?:middle|mid)(?!\w)', re.IGNORECASE)),
     ('Entry-level', re.compile(r'(?<!\w)(?:junior|jr\.?|intern(?:ship)?|trainee|младш\w*|стаж[её]р\w*|джун\w*)(?!\w)',
                                re.IGNORECASE)),

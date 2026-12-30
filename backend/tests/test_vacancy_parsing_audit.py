@@ -116,3 +116,12 @@ def test_the_skill_itself_is_still_found(text, skill):
 @pytest.mark.parametrize('text', ['Ведение статистики', 'Мониторинг цен конкурентов', 'Настройка мониторинга цен'])
 def test_reporting_and_watching_prices_are_not_technical_skills(text):
     assert not set(extract_skills(text)) & {'statistics', 'monitoring'}
+
+
+@pytest.mark.parametrize('title, level', [
+    ('CISO / Руководитель направления', 'Senior'), ('Руководитель группы разработки', 'Senior'), ('Начальник отдела тестирования', 'Senior'),
+    ('Руководитель внедрения ИИ', 'Senior'), ('Руководитель проектов', 'Mid-level'), ('Руководитель IT-проектов', 'Mid-level'),
+    ('Руководитель цифровых проектов', 'Mid-level'), ('Руководитель продукта', 'Mid-level'), ('Помощник руководителя', 'Mid-level'),
+])
+def test_heads_of_teams_are_senior_whatever_the_experience(title, level):
+    assert stated_level(title, 'Mid-level') == level
