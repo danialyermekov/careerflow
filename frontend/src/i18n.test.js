@@ -126,7 +126,7 @@ test.each(supportedLanguages)('%s names the same period for open vacancies as th
   const shell = { ...translations[lang].shell }
   const found = []
   const visit = value => {
-    if (typeof value === 'function') { let text = ''; try { text = value('X', 'X', 'X') } catch { return } visit(text) }
+    if (typeof value === 'function') { try { visit(value('X', 'X', 'X')) } catch { /* asks for other arguments */ } }
     else if (typeof value === 'string') { if (/(30|60)[ -](days|дней|күн)/.test(value) && /(postings|Считаем|саналады)/.test(value)) found.push(value) }
     else if (value && typeof value === 'object') Object.values(value).forEach(visit)
   }
