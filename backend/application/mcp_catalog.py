@@ -353,7 +353,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     ),
     _tool_def(
         'top_companies_weekly',
-        f'Weekly top hiring companies (1-52w): open count, WoW change (requires completed weeks >= max(2, weeks) since {RUSSIA_SINCE}), salary count, top roles.',
+        f'Weekly top hiring companies (1-52w): vacancies listed during the week (with those closed since; open_now is today\'s count), WoW change (requires completed weeks >= max(2, weeks) since {RUSSIA_SINCE}), salary count, top roles.',
         {
             'weeks': {'type': 'integer', 'minimum': 1, 'maximum': 52},
             'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50},

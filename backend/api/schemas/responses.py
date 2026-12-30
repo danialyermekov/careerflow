@@ -39,6 +39,7 @@ class TranscriptionResponse(BaseModel):
 class ResumeResponse(BaseModel):
     filename: str
     skills: list[str]
+    unknown: list[str]  # listed among the skills, but not known to the site: they do not count in the matching
     role: str
     text_preview: str
 

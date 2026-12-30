@@ -13,14 +13,14 @@ professions are summed without them. Their history starts with the first run tha
 as they close, so earlier days counted now would show growth that never was.
 """
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from domain.languages import counted_as
-from domain.postings import MARKETS, STALE_AFTER, distinct_postings, market_day, posted_at
+from domain.postings import MARKETS, STALE_AFTER, distinct_postings, eligibility, market_day, posted_at
 from infrastructure.market_store import _open_to, list_place_postings
 from infrastructure.tables import PLACE_CODES, POSTING_ORDER, vacancies, vacancy_days
 
@@ -42,20 +42,26 @@ def open_on(rows: Iterable[dict], day: date) -> list[dict]:
         and market_day(posted_at(row)) >= day - STALE_AFTER)
 
 
-def place_counts(rows: Iterable[dict], day: date) -> dict[str, int]:
-    """Postings of both markets open on `day`, by place: in Kazakhstan, in Russia, or remote and open to either."""
-    places = {'KZ': 'kazakhstan', 'RU': 'russia'}
-    counts = Counter(places.get(row['location_country'] or '', 'remote') for row in open_on(rows, day))
-    return {place: counts[place] for place in PLACE_CODES}
+PLACES = {'KZ': 'kazakhstan', 'RU': 'russia'}
 
 
-def places_by_day(rows: list[dict], today: date) -> list[dict]:
-    """`place_counts` of every day since the oldest stored posting, all marked reconstructed but `today`."""
+def place_counts(rows: Iterable[dict], markets: dict[str, list[dict]], day: date) -> dict[str, int]:
+    """Postings open on `day`, by place: in Kazakhstan, in Russia, or remote and open to either.
+
+    Each country is counted within its own of the `markets`, as its market page counts it: a job listed in both is one in
+    each, not one of whichever copy is newer. The remote ones are counted once for the two."""
+    counts = {PLACES[country]: sum(row['location_country'] == country for row in open_on(own, day)) for country, own in markets.items()}
+    return {**counts, 'remote': sum(row['location_country'] not in PLACES for row in open_on(rows, day))}
+
+
+def places_by_day(rows: list[dict], today: date, skip: Collection[date] = ()) -> list[dict]:
+    """`place_counts` of every day since the oldest stored posting but those to `skip`, all marked reconstructed but `today`."""
     if not rows:
         return []
+    markets = {country: [row for row in rows if eligibility(row, country)] for country in PLACES}
     start = min(market_day(row['first_seen_at']) for row in rows)
     days = [start + timedelta(days=offset) for offset in range((today - start).days + 1)]
-    return [{'day': day, **place_counts(rows, day), 'reconstructed': day != today} for day in days]
+    return [{'day': day, **place_counts(rows, markets, day), 'reconstructed': day != today} for day in days if day not in skip]
 
 
 def record_places(connection: sa.Connection, now: datetime, rebuild: bool = False) -> int:
@@ -66,10 +72,8 @@ def record_places(connection: sa.Connection, now: datetime, rebuild: bool = Fals
     stored = {row.day for row in connection.execute(
         sa.select(vacancy_days.c.day).where(vacancy_days.c.country.in_(PLACE_CODES.values())).distinct())}
     written = 0
-    for point in places_by_day(list_place_postings(MARKETS, connection), today):
+    for point in places_by_day(list_place_postings(MARKETS, connection), today, skip=() if rebuild else stored - {today}):
         day = point['day']
-        if day != today and day in stored and not rebuild:
-            continue
         for place, code in PLACE_CODES.items():
             written += _write(connection, code, day, {(TOTAL, TOTAL): (point[place], 0)}, point['reconstructed'])
     return written

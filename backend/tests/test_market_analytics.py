@@ -18,6 +18,11 @@ from ingestion.analytics import (
 )
 
 
+@pytest.fixture(autouse=True)
+def medians_from_the_start(monkeypatch):
+    monkeypatch.setattr('application.market_analytics.MEDIAN_SINCE', date(2026, 1, 1))
+
+
 def _dt(day: date, hour: int = 10) -> datetime:
     return datetime(day.year, day.month, day.day, hour, 0, tzinfo=timezone.utc)
 

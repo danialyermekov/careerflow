@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 
+from application.data_version import STALE_SECONDS
 from application.vacancy_matches import MARKET_MIN_SHARE
 
 log = logging.getLogger(__name__)
@@ -129,7 +130,8 @@ LANGUAGES = (('python',), ('java',), ('go',), ('c#',), ('php',), ('c++',), ('c',
 def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str], dict[str, str]]:
     """The profile's skills, the most asked first, with one way of each ALTERNATIVES: the person's own when the profession
     uses it, else the most asked. A React developer is not told to learn Vue and Angular.
-    And the skills left out, each with the one that does its job."""
+    And the skills left out because the person knows one that does their job, each with it: "instead" of a skill
+    they do not have would promise what is not there."""
     groups = [*ALTERNATIVES, *([LANGUAGES] if profile.name in ONE_LANGUAGE else [])]
     mine = known & (profile.shares.keys() | profile.related.keys())
     kept = [{way for way in group if mine & set(way)} for group in groups]
@@ -141,7 +143,9 @@ def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str]
                 if any(skill in way for way in group)]
         others = next((taken for taken, way in ways if taken and way not in taken), None)
         if skill not in known and others:
-            instead[skill] = max((name for way in others for name in way), key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
+            own = [name for way in others for name in way if name in known]
+            if own:
+                instead[skill] = max(own, key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
             continue
         for taken, way in ways:
             taken.add(way)
@@ -163,7 +167,9 @@ def roadmap(profile: ProfessionProfile, known: set[str]) -> dict[str, dict]:
 
 
 class MarketProfiles:
-    """Profiles from the database, refreshed in the background after CACHE_SECONDS. None when unavailable."""
+    """Profiles from the database, refreshed in the background after CACHE_SECONDS. None when unavailable.
+    Expired ones are served for at most STALE_SECONDS more: nobody may have asked for days, and the plan counted from the
+    old ones contradicts the market figures beside it. Older ones are read again first, and stay if that fails."""
 
     def __init__(self, load: Callable[[], Iterable[dict]] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._load = load or _load_recent
@@ -172,6 +178,7 @@ class MarketProfiles:
         self._init_lock = Lock()
         self._profiles: dict[str, ProfessionProfile] | None = None
         self._expires = 0.0
+        self._loaded = 0.0
         self._initialized = False
         self._refreshing = False
         self._refresh_thread: Thread | None = None
@@ -181,7 +188,8 @@ class MarketProfiles:
             loaded = build_profiles(self._load()) or None
             with self._lock:
                 self._profiles = loaded
-                self._expires = self._clock() + CACHE_SECONDS
+                self._loaded = self._clock()
+                self._expires = self._loaded + CACHE_SECONDS
                 self._initialized = True
         except Exception:
             log.exception('Could not load vacancy profiles; using the built-in profession profiles')
@@ -192,10 +200,16 @@ class MarketProfiles:
             with self._lock:
                 self._refreshing = False
 
+    def _must_wait(self) -> bool:
+        """Nothing was loaded yet, or it is too old to show. After a failed load, not before RETRY_SECONDS."""
+        with self._lock:
+            now = self._clock()
+            return not self._initialized or (now >= self._expires and now - self._loaded > CACHE_SECONDS + STALE_SECONDS)
+
     def get(self) -> dict[str, ProfessionProfile] | None:
-        if not self._initialized:
+        if self._must_wait():
             with self._init_lock:
-                if not self._initialized:
+                if self._must_wait():
                     self._reload_once()
             with self._lock:
                 return self._profiles

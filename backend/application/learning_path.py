@@ -4,6 +4,8 @@ Each step adds one skill. Its gain is how many more open vacancies the learner c
 one of their skills, as the vacancy matches count it); among steps that open none yet, the more vacancies ask
 for a skill, the sooner it comes. Both are divided by the step's hours, so a short skill that opens as much as
 a long one goes first. A skill waits for its prerequisites (PREREQUISITES) when they are steps of the same path.
+Somebody with none of the profession's skills starts with the one asked for most: a short course that opens one
+vacancy is no beginning.
 """
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -62,7 +64,8 @@ def learning_path(rows: Iterable[dict], user_skills: Iterable[str], steps: Itera
             return (opens[skill] / spent, share[skill] / spent, share[skill])
         waiting = {skill for _, skill in remaining}
         open_steps = [step for step in remaining if not waiting & set(PREREQUISITES.get(step[1], ()))]
-        best = max(open_steps or remaining, key=value)
+        from_zero = not ordered and known.isdisjoint(asked)
+        best = max(open_steps or remaining, key=(lambda step: share[step[1]]) if from_zero else value)
         remaining.remove(best)
         category, skill = best
         learned = {skill}

@@ -1,5 +1,9 @@
 """Professions, skill fit and roadmaps built from collected vacancies."""
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 from application import market_profiles
+from application.data_version import STALE_SECONDS
 from application.market_profiles import MarketProfiles, build_profiles, demand, fit, roadmap
 
 ROWS = (
@@ -182,6 +186,9 @@ def test_a_plan_asks_for_one_of_the_technologies_that_do_the_same_job():
     assert roadmap(MARKET['Backend Developer'], {'php'})['instead']['java'] == 'php'
     beginner = missing('Backend Developer')
     assert 'python' in beginner and not {'java', 'go'} & beginner
+    # "Python instead" is said only to someone who knows Python: the plan leaves Java and Go out without a reason to show.
+    assert roadmap(MARKET['Backend Developer'], set())['instead'] == {}
+    assert roadmap(MARKET['Backend Developer'], {'docker'})['instead'] == {}
     assert 'python' in missing('Data Analyst', 'PHP')  # PHP does not do Python's job there
 
 
@@ -190,3 +197,45 @@ def test_a_java_developer_still_learns_kotlin_for_mobile():
     missing = {skill for group in roadmap(mobile, {'java'})['gap'].values() for skill in group}
     assert missing == {'kotlin', 'android', 'git'}
     assert {skill for group in roadmap(mobile, {'swift'})['gap'].values() for skill in group} == {'ios', 'java', 'git'}
+
+
+def test_profiles_of_days_ago_are_not_served():
+    """The plan counted from the profiles of an old night while the overview beside it counted today's vacancies."""
+    now, rows = [0.0], [list(ROWS)]
+    market = MarketProfiles(load=lambda: rows[0], clock=lambda: now[0])
+    assert 'Backend Developer' not in (market.get() or {})
+    rows[0] = [{'profession': 'Backend Developer', 'skills': ['python']}] * 30
+    now[0] = market_profiles.CACHE_SECONDS + STALE_SECONDS + 1
+    assert set(market.get() or {}) == {'Backend Developer'}
+
+
+def test_old_profiles_beat_none_when_the_database_does_not_answer():
+    now, calls = [0.0], []
+
+    def load():
+        calls.append(now[0])
+        if len(calls) > 1:
+            raise RuntimeError('database down')
+        return ROWS
+
+    market = MarketProfiles(load=load, clock=lambda: now[0])
+    first = market.get()
+    now[0] = 3 * 24 * 3600.0
+    assert market.get() is first and len(calls) == 2
+    assert market.get() is first and len(calls) == 2  # nobody waits for it again until RETRY_SECONDS pass
+
+
+def test_many_readers_of_old_profiles_load_them_once():
+    now, calls = [0.0], []
+
+    def load():
+        calls.append(now[0])
+        time.sleep(0.05)
+        return ROWS
+
+    market = MarketProfiles(load=load, clock=lambda: now[0])
+    market.get()
+    now[0] = 3 * 24 * 3600.0
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: market.get(), range(8)))
+    assert len(calls) == 2

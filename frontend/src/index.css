@@ -348,7 +348,10 @@ a {
 }
 
 /* The market's figures the server writes into the page (backend/application/seo_summary.py), until the app replaces them. */
-.marketSummary { display: grid; gap: 12px; max-width: var(--measure); color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
+/* The server puts these numbers before the page (backend/application/seo_summary.py) for search engines, and they stand there
+   until the scripts start. They come after the page, in its width, so a visitor sees the page and not a bare list. */
+.marketSummary { order: 1; box-sizing: border-box; display: grid; gap: 12px; width: min(var(--content-width), 100%); margin: 0 auto; padding: 0 var(--gutter) 64px; color: var(--text-2); font-size: var(--text-ui); line-height: var(--leading-body); }
+@media (max-width: 960px) { [data-site]:has(.marketSummary) { display: flex; flex-direction: column; } }
 .marketSummary h2 { margin: 12px 0 0; color: var(--text); font-size: var(--text-h2); font-weight: 600; line-height: var(--leading-heading); }
 .marketSummary ul { margin: 0; padding: 0; list-style: none; }
 .marketSummary li { padding: 8px 0; border-top: 1px solid var(--border-subtle); }

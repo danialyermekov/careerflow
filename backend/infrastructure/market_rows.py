@@ -97,10 +97,12 @@ class MarketPostingRow(_SlotRow):
         'seniority', 'experience', 'location_country',
         'published_at', 'first_seen_at', 'last_seen_at',
     )
-    _FIELD_SET = frozenset(_FIELDS)
-    __slots__ = _FIELDS
+    _FIELD_SET = frozenset((*_FIELDS, 'elsewhere', 'first_listed_at'))
+    __slots__ = (*_FIELDS, 'elsewhere', 'first_listed_at')
 
     def __init__(self, mapping: Mapping[str, Any]) -> None:
+        self.elsewhere: tuple[MarketPostingRow, ...] = ()  # both are set by domain.postings.distinct_postings, as in VacancyRow
+        self.first_listed_at: datetime | None = None
         self.source = _intern_str(mapping['source'])
         self.profession = _intern_str(mapping['profession'])
         self.skills = _intern_tuple(mapping['skills'])

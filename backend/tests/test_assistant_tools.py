@@ -208,3 +208,108 @@ def test_find_vacancies_filters_by_city_and_returns_location():
     assert astana['closest'][0]['work_format'] == 'office'
     empty = run(assistant, 'find_vacancies', profession='Data Analyst', city='Shymkent')
     assert empty['city'] == 'shymkent' and empty['open_vacancies'] == 0 and empty['closest'] == []
+
+
+def job(number, **fields):
+    return {'title': 'Data Analyst', 'company': 'A', 'source': 'freehire', 'source_id': str(number), 'profession': 'Data Analyst',
+            'skills': ['sql', 'excel', 'power bi'], 'location_country': 'KZ', 'location_city': 'astana'} | fields
+
+
+def market(rows):
+    return AssistantTools(RESULT, build_profiles(ROWS), None, 'ru', list_vacancies=lambda profession: [
+        row for row in rows if profession in (None, row['profession'])])
+
+
+def test_find_vacancies_filters_by_level_and_never_drops_unknown_levels_silently():
+    assistant = market([job(1, seniority='Entry-level', salary_min=300000, salary_max=400000, salary_currency='KZT', salary_period='month'),
+                        job(2, seniority='Mid-level'), job(3)])
+    found = run(assistant, 'find_vacancies', profession='Data Analyst', city='astana', level='junior')
+    assert [(item['source_id'], item['salary']) for item in found['closest']] == [('1', '300000-400000 KZT/mo')]
+    assert found['open_vacancies'] == 1 and found['vacancies_by_level'] == {'junior': 1, 'middle': 1, 'not stated': 1}
+    assert found['notes'][0].startswith('1 more vacancies do not state a level')
+    assert run(assistant, 'find_vacancies', profession='Data Analyst')['closest'][1]['salary'] is None
+    assert run(assistant, 'find_vacancies', profession='Data Analyst', level='guru')['levels']
+
+
+def test_restricted_vacancies_are_counted_but_never_listed():
+    found = run(market([job(1, source='hh', title='Secret title')]), 'find_vacancies', profession='Data Analyst')
+    assert found['closest'] == [] and found['open_vacancies'] == 1 and 'does not mean nothing fits' in found['notes'][0]
+    assert 'Secret' not in json.dumps(found)
+    far = market([job(1, source='hh', skills=['sql', 'a', 'b', 'c', 'd']), job(2, skills=['sql', 'a', 'b', 'c', 'd'])])
+    further = run(far, 'find_vacancies', profession='Data Analyst')['further_from_the_user_skills']
+    assert [(item['source_id'], item['missing_skills']) for item in further] == [('2', ['a', 'b', 'c', 'd'])]
+
+
+def test_salary_stats_need_five_salaries():
+    paid = [job(n, salary_min=100000 * n, salary_max=100000 * n, salary_currency='KZT', salary_period='month') for n in range(1, 6)]
+    stats = run(market(paid), 'salary_stats', profession='Data Analyst', city='astana')
+    assert stats['monthly_pay'][0]['median'] == 300000 and stats['city'] == 'astana' and 'note' not in stats
+    few = run(market(paid[:4]), 'salary_stats', profession='Data Analyst')
+    assert few['monthly_pay'] == [] and few['vacancies_with_salary'] == 4 and few['note'].startswith('Too little data')
+    assert run(market(paid), 'salary_stats')['error']
+
+
+def test_vacancies_by_city_compares_cities_and_describes_one():
+    assistant = market([job(1), job(2), job(3, location_city='almaty'), job(4, location_city=None, is_remote=True),
+                        job(6, location_city='moscow', location_country='RU'),
+                        job(5, profession='Data Engineer')])
+    cities = run(assistant, 'vacancies_by_city', profession='Data Analyst')
+    assert [(item['city'], item['open_vacancies']) for item in cities['cities']] == [('astana', 2), ('almaty', 1)]
+    assert cities['remote_abroad_or_no_city'] == 2
+    city = run(assistant, 'vacancies_by_city', city='Астана')
+    assert city['open_vacancies'] == 3 and city['by_profession'][0] == {'profession': 'Data Analyst', 'open_vacancies': 2}
+
+
+def test_an_unrecognized_city_is_an_error_not_zero_vacancies():
+    for name in ('find_vacancies', 'salary_stats', 'vacancies_by_city'):
+        assert 'not recognized' in run(market([job(1)]), name, profession='Data Analyst', city='Экибастузе')['error']
+    known = run(market([job(1)]), 'find_vacancies', profession='Data Analyst', city='Экибастуз')
+    assert known['open_vacancies'] == 0 and known['city'] == 'ekibastuz'
+
+
+def test_market_overview_puts_the_largest_profession_first():
+    profiles = build_profiles([*ROWS, {'profession': 'Data Engineer', 'skills': ['sql']}])
+    overview = run(AssistantTools(RESULT, profiles, None, 'ru'), 'market_overview')
+    assert [item['profession'] for item in overview['professions']] == ['Data Engineer', 'Data Analyst']
+
+
+def test_every_declared_tool_and_argument_is_accepted():
+    from application import assistant_tools
+    declared = {item['name']: set(item['parameters']['properties']) for item in tools(tracker=FakeTracker()).declarations()}
+    assert declared == assistant_tools._PARAMETERS
+
+
+class StubbornRounds:
+    """A provider that sends calls even with tools off, as Gemini did in the evaluation (CF-073)."""
+
+    def __init__(self, script):
+        self.script, self.allowed, self.results, self.calls = script, [], [], []
+
+    def round(self, allow_tools):
+        self.allowed.append(allow_tools)
+        text, wants_tool = self.script.pop(0)
+        self.calls = [llm_agent.Call('1', 'skill_demand', {'skill': 'sql'})] if wants_tool else []
+        if text:
+            yield {'type': 'text', 'content': text}
+
+    def add_results(self, calls, results):
+        self.results.append(results)
+
+
+def test_a_call_sent_while_tools_are_off_never_runs():
+    rounds = StubbornRounds([('', True), ('', True), ('Answer', False)])
+    events = list(llm_agent.run(rounds, tools(), 1))
+    assert [event['type'] for event in events] == ['tool', 'text']  # one tool ran, the refused one did not
+    assert rounds.allowed == [True, False, False] and 'answer now' in rounds.results[1][0]
+
+
+def test_a_model_that_keeps_calling_is_stopped():
+    rounds = StubbornRounds([('', True)] * 9)
+    assert [event['type'] for event in llm_agent.run(rounds, tools(), 1)] == ['tool']
+    assert len(rounds.allowed) == 3
+
+
+def test_text_sent_with_a_refused_call_is_the_answer():
+    rounds = StubbornRounds([('', True), ('Answer', True)])
+    assert [event['type'] for event in llm_agent.run(rounds, tools(), 1)] == ['tool', 'text']
+    assert len(rounds.allowed) == 2

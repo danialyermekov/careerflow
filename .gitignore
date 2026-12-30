@@ -22,3 +22,6 @@ frontend/dev-server.*.log
 /.superpowers/
 /design/
 
+
+# Free runs of the assistant evaluation with a scripted model
+backend/evals/results/*-fake.json

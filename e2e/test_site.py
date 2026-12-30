@@ -88,6 +88,16 @@ def test_a_guests_result_stays_after_signing_in(page):
     assert page.url.split('#')[1] == result.split('#')[1]
 
 
+def test_how_the_place_is_calculated_opens_on_the_screen(page, phone):
+    for screen in (page, phone):
+        recommend(screen)
+        screen.locator('button[aria-haspopup=dialog]', has_text='Как считается').click()
+        window = screen.locator('[role=dialog][aria-labelledby=formula-dialog-title]')
+        expect(window).to_be_in_viewport(ratio=1)
+        screen.keyboard.press('Escape')
+        expect(window).to_have_count(0)
+
+
 def test_the_russian_market_stays_russian_through_its_links(page):
     page.goto('/ru/market')
     with page.expect_response(re.compile(r'/market/history.*country=RU')):
@@ -314,3 +324,33 @@ def test_the_phone_menu_leads_to_vacancies_above_the_tables(phone):
     tables = phone.locator('[aria-labelledby="market-professions"]')
     expect(tables).to_be_visible()
     assert vacancies.bounding_box()['y'] < tables.bounding_box()['y']
+
+
+def test_every_column_of_the_cities_is_in_reach_on_a_phone(phone):
+    phone.goto('/ru/cities')
+    last = phone.locator('table thead th').last
+    expect(phone.locator('table tbody td').first).not_to_be_empty()
+    last.scroll_into_view_if_needed()
+    expect(last).to_be_in_viewport(ratio=0.9)
+    expect(phone.locator('table thead th').first).to_be_in_viewport(ratio=0.9)  # the city stays in place
+    assert phone.evaluate('document.documentElement.scrollWidth') == 390
+
+
+@pytest.mark.parametrize('width', [1280, 390])
+def test_the_page_comes_before_the_numbers_for_search_engines(browser, server, width):
+    context = browser.new_context(base_url=server, java_script_enabled=False, viewport={'width': width, 'height': 844})
+    page = context.new_page()
+    page.goto('/ru/professions')
+    heading, summary = page.locator('main h1').bounding_box(), page.locator('.marketSummary').bounding_box()
+    assert heading['y'] < 300 < summary['y']
+    context.close()
+
+
+def test_the_open_tab_and_the_language_survive_a_refresh(page):
+    recommend(page, '/ru#profile')
+    expect(page).to_have_url(re.compile(r'/ru#results/'))
+    page.get_by_role('tab', name='План обучения').click()
+    expect(page.locator('#plan-now-title')).to_be_visible()
+    page.reload()
+    expect(page.locator('#plan-now-title')).to_be_visible()
+    expect(page).to_have_url(re.compile(r'/ru#results/'))

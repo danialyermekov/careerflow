@@ -5,7 +5,7 @@ Only the market's own currency, so that every number of the page can be compared
 from collections import defaultdict
 from collections.abc import Iterable
 
-from application.city_pages import CITY_PAGES
+from application.city_pages import CITY_PAGES, is_local
 from application.profession_pages import PAGES_BY_SLUG, salary_summary
 from domain.languages import counted_as
 from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, distinct_postings, every_city, matches_level
@@ -36,7 +36,7 @@ def salaries_overview(rows: Iterable[dict], country: str) -> dict:
             by_skill[skill].append(row)
 
     for posting in (posting for row in postings for posting in every_city(row)):
-        if posting.get('location_country') == country and str(posting.get('salary_currency') or '').upper() == currency:
+        if is_local(posting, country) and str(posting.get('salary_currency') or '').upper() == currency:
             by_city[str(posting.get('location_city'))].append(posting)
 
     def by_level(name: str | None) -> dict[str, dict | None]:

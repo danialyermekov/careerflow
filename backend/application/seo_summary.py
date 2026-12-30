@@ -6,6 +6,7 @@ It is built from the open postings behind /market/professions and /market/junior
 differ by a few vacancies from a figure the page computes its own way.
 """
 import html
+import re
 from collections import Counter
 from collections.abc import Iterable
 
@@ -211,6 +212,11 @@ def thin_pages(rows: list[dict], country: str) -> frozenset[str]:
     return frozenset(page for page, count in pages.items() if count < THIN)
 
 
+def _in_sentence(name: str, lang: str) -> str:
+    """A tool's name stands in any Russian sentence as it is; an ordinary word ("Сети") would need its case."""
+    return f'навык «{name}»' if lang == 'ru' and re.search('[а-яё]', name, re.IGNORECASE) else name
+
+
 def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[str, dict] | None:
     """(HTML block, JSON-LD Dataset) for a public page, or None for pages without market figures.
     `postings`: MarketVacancies.open_postings(None), newest first."""
@@ -235,7 +241,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         return ' ' + html.escape(text['salary'].format(money=money)) if money else ''
 
     if base == 'market':
-        overview = [item for item in professions_overview(rows) if item['open']]
+        overview = [item for item in professions_overview(rows, country=country) if item['open']]
         in_country = sum(row.get('location_country') == country for row in rows)
         lines = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                         + html.escape(text['profession_line'].format(open=count(item['open'])))
@@ -280,7 +286,8 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         title = text['names']['skills']
     elif base.startswith('skills/') and base.split('/', 1)[1] in SKILLS_BY_SLUG:
         skill = SKILLS_BY_SLUG[base.split('/', 1)[1]]
-        label, found = skill_label(skill, lang), skill_overview(rows, skill, country)
+        label, found = _in_sentence(skill_label(skill, lang), lang), skill_overview(rows, skill, country)
+        with_label = label.replace('навык ', 'навыком ', 1)
         by_profession = ''.join(f'<li><a href="{prefix}/professions/{item["slug"]}">{html.escape(name(item["profession"]))}</a>: '
                                 + html.escape(text['professions_line'].format(open=count(item['open']))) + '</li>' for item in found['professions'])
         others = ''.join(f'<li>{html.escape(text["skill"].format(name=skill_label(item["skill"], lang), share=percent(item["share"])))}</li>'
@@ -288,7 +295,7 @@ def summary(page: str, postings: Iterable[dict], country: str = 'KZ') -> tuple[s
         body = (f'<p>{html.escape(text["one_skill"].format(day=day, name=label, open=count(found["open"]), total=count(found["total"]), country=count(found["in_country"]), remote=count(found["remote"]), junior=count(found["junior"])))}'
                 + salary((found['groups'] or [None])[0]) + '</p>'
                 + (f'<h2>{html.escape(text["one_skill_professions"].format(name=label))}</h2><ul>{by_profession}</ul>' if by_profession else '')
-                + (f'<h2>{html.escape(text["one_skill_with"].format(name=label))}</h2><ul>{others}</ul>' if others else '')
+                + (f'<h2>{html.escape(text["one_skill_with"].format(name=with_label))}</h2><ul>{others}</ul>' if others else '')
                 + _vacancies([row for row in rows if skill in (row.get('skills') or ())], text))
         title = text['names']['skill'].format(name=label)
     elif base == 'salaries':

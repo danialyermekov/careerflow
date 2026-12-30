@@ -20,6 +20,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from threading import Lock, Thread
 
+from application.data_version import STALE_SECONDS
 from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
@@ -330,7 +331,7 @@ class MarketHistory:
         """`load_places(since, today)` gives the open postings of all markets by day and place;
         `load_segment(profession, segment_name, since)` the daily totals the collector kept for a filtered view. With `version`
         (application.data_version) an expired result is kept while the data is the same, and served while one thread
-        rebuilds it when it changed."""
+        rebuilds it when it changed, for at most STALE_SECONDS."""
         self._load_places = load_places
         self._load_segment = load_segment
         self._data_version = version
@@ -364,7 +365,8 @@ class MarketHistory:
             if known is not None and version == known:
                 self._cache[key] = (now + CACHE_SECONDS, cached[1])
                 return cached[1]
-            if known is None or rebuild is None:
+            too_old = version is not None and now - cached[0] > STALE_SECONDS
+            if known is None or rebuild is None or too_old:
                 self._cache.pop(key, None)
                 self._versions.pop(key, None)
                 return None

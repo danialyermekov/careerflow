@@ -297,3 +297,13 @@ test('an empty comparison offers pairs and is never a dead end', async () => {
   expect(container.querySelector('table')).not.toBeNull()
   window.history.replaceState({}, '', '/')
 })
+
+test('the index offers no language to compare before it knows which have enough vacancies', async () => {
+  let answer
+  api.getMarketProfessions.mockReturnValue(new Promise(resolve => { answer = resolve }))
+  await render(<ProfessionPage page="professions" />)
+  expect(container.querySelector('[aria-labelledby="professions-languages"]')).toBeNull()
+  await act(async () => answer(overview))
+  expect(container.querySelector('[aria-labelledby="professions-languages"]').textContent).toContain('Java')
+  expect(container.querySelector('[aria-labelledby="professions-languages"]').textContent).not.toContain('PHP')
+})

@@ -66,6 +66,16 @@ test('the profession of a resume is named in the language of the page and its sk
   expect(container.querySelector('#target-profession').value).toBe('Data Analyst')
 })
 
+test.each([[['SQL']], [[]]])('what a resume lists and the site does not know is named and not added (known: %j)', async skills => {
+  api.parseResume.mockResolvedValue({ skills, unknown: ['SHAP', 'Optuna'], role: '' })
+  await render()
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'cv.txt')] } }))
+  expect(chips()).toEqual(skills)
+  const said = container.textContent
+  expect(said).toContain(translations.en.form.resume.unknown('SHAP, Optuna'))
+  expect(said).not.toContain(translations.en.form.resume.unsupported)
+})
+
 test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
   expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
   expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])
@@ -151,4 +161,24 @@ test('Back to a profile opened from a result finds what was added to it', async 
   await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={() => {}} initialProfile={{ skills: ['Python'], country: 'KZ' }} /></AppProvider>))
   expect(container.textContent).toContain('Docker')
   act(() => root.unmount()); container.remove(); sessionStorage.clear()
+})
+
+test('the target profession goes along with the profile', async () => {
+  const onSubmit = vi.fn()
+  await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Scientist' } }))
+  await type('Python')
+  await act(async () => Simulate.submit(container.querySelector('form')))
+  expect(onSubmit.mock.calls[0][2]).toBe('Data Scientist')
+  expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('target')
+})
+
+test('the target profession is still chosen after a refresh', async () => {
+  await render()
+  await type('Python')
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Scientist' } }))
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render()
+  expect(container.querySelector('#target-profession').value).toBe('Data Scientist')
 })

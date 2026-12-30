@@ -38,7 +38,7 @@ function CityIndex() {
     {cities.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={cities.retry} />}
     <section className={styles.card} aria-labelledby="cities-list" aria-busy={cities.status === 'loading' || undefined}>
       <h2 id="cities-list" className={own.hidden}>{text.breadcrumb}</h2>
-      <table className={`${styles.table} ${own.cities}`}>
+      <div className={own.scroll} role="region" aria-labelledby="cities-list" tabIndex={0}><table className={`${styles.table} ${own.cities}`}>
         <thead><tr><th scope="col">{marketText.cityLabel}</th><th scope="col">{marketText.columns.open}</th>
           <th scope="col" className={own.wide}>{text.indexShare} <ShareScale limit={limit} /></th><th scope="col" className={own.wide}>{text.indexJunior}</th>
           <th scope="col" className={own.top}>{text.indexTop}</th><th scope="col">{t.shell.professionPage.levelsSalary}</th></tr></thead>
@@ -51,7 +51,7 @@ function CityIndex() {
           <td className={own.top}>{t.professions[row.profession] || row.profession}</td>
           <td>{row.salary ? money(row.salary.median, row.salary.currency, lang) : row.open != null && '—'}</td>
         </tr>)}</tbody>
-      </table>
+      </table></div>
       <p className={styles.muted}>{text.indexNote}</p>
     </section>
     <p className={styles.muted}>{text.elsewhere} {links(elsewhere)}.</p>

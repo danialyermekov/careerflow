@@ -13,6 +13,7 @@ from threading import Lock
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from application.data_version import DataVersion
+from application.employers import employer_key
 from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, chart_notes, comparable_day, enough_history
 from application.profession_pages import MIN_SAMPLE
 from domain.postings import market_day
@@ -32,6 +33,9 @@ from ingestion.history import open_on
 # First daily collection including Russia (hh.ru + freehire RU); Russian remote postings open to KZ
 # also enter Kazakhstan's market on this date, so trends must not measure growth across this jump.
 RUSSIA_SINCE = date(2026, 12, 20)
+# The first day whose median age of closed vacancies is counted from their publication. The days before counted from the first
+# collection, two weeks earlier at most, so they say how old the collection was and are not shown.
+MEDIAN_SINCE = date(2026, 12, 31)
 
 
 def _history_meta(
@@ -300,7 +304,7 @@ def build_metrics_history(
             'new': int(row['new_vacancies']),
             'closed': int(row['closed_vacancies']),
             'net': int(row['new_vacancies']) - int(row['closed_vacancies']),
-            'median_days_open': float(row['median_days_open']) if row.get('median_days_open') is not None else None,
+            'median_days_open': float(row['median_days_open']) if row.get('median_days_open') is not None and row['day'] >= MEDIAN_SINCE else None,
             'unique_companies': int(row['unique_companies']),
             'reconstructed': bool(row.get('reconstructed')),
         }
@@ -352,6 +356,19 @@ def build_metrics_history(
     }
 
 
+def _one_row_per_employer(rows: list[dict]) -> list[dict]:
+    """A week's rows with the names of one employer added up: earlier weeks are stored under each name."""
+    merged: dict[str, dict] = {}
+    for row in sorted(rows, key=lambda row: (-int(row['open_vacancies']), str(row['company']))):
+        key = employer_key(str(row['company'])) or str(row['company'])
+        if (first := merged.get(key)) is None:
+            merged[key] = dict(row)
+        else:
+            for count in ('open_vacancies', 'with_salary_count'):
+                first[count] = int(first.get(count) or 0) + int(row.get(count) or 0)
+    return list(merged.values())
+
+
 def build_companies_weekly(
     rows: list[dict],
     *,
@@ -360,7 +377,8 @@ def build_companies_weekly(
     limit: int,
     today: date | None = None,
 ) -> dict:
-    """Build `/market/companies/weekly` payload from `company_weekly` rows."""
+    """Build `/market/companies/weekly` payload from `company_weekly` rows. Their counts are of every posting listed at any time
+    of the week, those that have closed since too: more than the employer has open now."""
     by_week: dict[date, list[dict]] = defaultdict(list)
     week_reconstructed: dict[date, bool] = {}
     for row in rows:
@@ -368,6 +386,7 @@ def build_companies_weekly(
         by_week[ws].append(row)
         week_reconstructed[ws] = week_reconstructed.get(ws, False) or bool(row.get('reconstructed'))
 
+    by_week = {week: _one_row_per_employer(found) for week, found in by_week.items()}
     all_weeks = sorted(by_week)
     required_weeks = max(2, weeks)
     if not all_weeks:
@@ -400,7 +419,7 @@ def build_companies_weekly(
     by_company: dict[str, dict[date, dict]] = defaultdict(dict)
     for ws in ordered_weeks:
         for row in by_week[ws]:
-            by_company[str(row['company'])][ws] = row
+            by_company[employer_key(str(row['company'])) or str(row['company'])][ws] = row
 
     latest_rows = sorted(
         by_week[latest_week],
@@ -410,7 +429,7 @@ def build_companies_weekly(
     companies: list[dict] = []
     for row in latest_rows:
         name = str(row['company'])
-        wmap = by_company[name]
+        wmap = by_company[employer_key(name) or name]
         latest_open = int(row['open_vacancies'])
         prev_open = int(wmap[prev_week]['open_vacancies']) if prev_week and prev_week in wmap else None
         change = (latest_open - prev_open) if (not insufficient and prev_open is not None) else None
@@ -457,6 +476,7 @@ class MarketAnalytics:
         load_company_weekly: Callable[[date], list[dict]],
         load_postings: Callable[[], list[dict]] | None = None,
         load_sources: Callable[[], dict[str, date]] | None = None,
+        load_open_days: Callable[[str, date], dict[date, tuple[int, int]]] | None = None,
         clock: Callable[[], float] = time.monotonic,
         version: DataVersion | None = None,
     ):
@@ -468,6 +488,7 @@ class MarketAnalytics:
         self._load_company_weekly = load_company_weekly
         self._load_postings = load_postings
         self._load_sources = load_sources
+        self._load_open_days = load_open_days
         self._clock = clock
         self._version = version or (lambda: None)
         self._lock = Lock()
@@ -626,6 +647,12 @@ class MarketAnalytics:
                     if r['profession'] == prof_key:
                         rebuilt.append(r)
             rows = rebuilt
+        if self._load_open_days is not None and any(row.get('reconstructed') for row in rows):
+            # A day restored from the postings still stored misses those deleted since: 1,944 of the 2,933 open on 16 December.
+            # The market page has counted that day when it came.
+            counted = self._load_open_days(prof_key, since)
+            rows = [{**row, 'open_vacancies': counted[row['day']][0], 'new_vacancies': counted[row['day']][1]}
+                    if row.get('reconstructed') and row['day'] in counted else row for row in rows]
         result = build_metrics_history(
             rows,
             country=self._country,

@@ -89,7 +89,7 @@ export function planDocument({
       ${jobData.almost?.length ? `<div class="sub-title">${txt(vt.almost(jobData.almost.length))}</div>${jobRows(jobData.almost, true)}` : ''}` : ''
   const breakdown = jobData?.breakdown
   const marketRows = jobData?.total ? [
-    [t.results.pdfOpen30, formatNumber(jobData.total, lang)],
+    [t.results.pdfOpen, formatNumber(jobData.total, lang)],
     ...(breakdown?.place ? ['country', 'remote'].map(key => [placeLabels(t.shell, results._formData?.country)[key], formatNumber(breakdown.place[key] || 0, lang)]) : []),
     ...['junior', 'middle', 'senior', 'lead', 'unknown'].filter(key => breakdown?.seniority?.[key])
       .map(key => [t.shell.seniority[key], formatNumber(breakdown.seniority[key], lang)]),

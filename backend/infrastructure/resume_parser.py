@@ -5,6 +5,7 @@ import io
 import re
 import zipfile
 import zlib
+from collections.abc import Iterator
 
 from domain.skill_labels import skill_label
 from domain.skill_synonyms import NOT_KNOWN, synonym_skills
@@ -32,6 +33,23 @@ _JOB_WORD = re.compile(r'разработчик|программист|инже�
                        r'|\b(?:developer|engineer|analyst|scientist|manager|designer|administrator|admin|architect|tester|programmer|specialist|devops|qa)\b', re.IGNORECASE)
 _WRAPPED = re.compile(r'(?<=[^\n]{60})(?<![.!?;:])\n(?=\S)')  # a PDF breaks a long sentence where the line ends
 _SENTENCE_END = re.compile(r'\n|(?<=[.!?;])\s|\s[•·▪]\s')
+
+# What a resume lists as skills. Only lists are read for the ones the site does not know: a word of a sentence can be anything.
+_SKILLS_HEADING = re.compile(r'навык|стек|технологи|инструмент|библиотек|фреймворк|язык\w*\s+программ|дағды|кітапхана|\b(?:programming|skills?|stack|technolog\w+|tools|libraries|frameworks)\b', re.IGNORECASE)
+_OTHER_HEADING = re.compile(r'опыт|образовани|проект|курс|сертификат|язык|о себе|обо мне|контакт|достижени|интерес|тәжірибе|білім|жоба|тіл'
+                            r'|\b(?:experience|employment|education|projects?|courses|certific\w+|languages|summary|about|contacts?|interests'
+                            r'|hobbies|achievements|awards|references|publications)\b', re.IGNORECASE)
+_LABEL = re.compile(r'^([^:,]{1,40}):\s*(?!//)')
+_BETWEEN = re.compile(r'[,;|•·▪()]|\s[-–—/]\s|\s(?:и|and|және)\s')
+# Tools are written in Latin letters here, also in a Russian resume. How well, how long and how one works with people is not a tool.
+_NOT_A_TOOL = re.compile(r'[@:]|://|www\.|\.(?:com|kz|ru|io|me|org|net)\b|^\W*\d|\b(?:years?|months?|level|advanced|intermediate|basics?|beginner|junior|middle'
+                         r'|senior|expert|proficient|fluent|native|knowledge|experience|etc|other|english|russian|kazakh|german|[abc][12]'
+                         r'|team\s?work|team\s+player|communicati\w+|leadership|management|problem.solving|thinking|creativity|responsib\w+|adaptab\w+'
+                         r'|learn\w*|skills?|soft|hard|tools|libraries|frameworks|languages|databases)\b', re.IGNORECASE)
+_ITEM_WORDS, _ITEM_LENGTH = 3, 30
+_SECTION_LINES = 40
+_ITEMS_CHECKED = 400  # each is searched for every skill the site knows
+UNKNOWN_SHOWN = 15
 
 
 class UnreadableResume(ValueError):
@@ -100,11 +118,61 @@ def _lines(text: str) -> list[str]:
     return [line for part in _SENTENCE_END.split(text) if (line := ' '.join(part.split()))]
 
 
+def _skill_lists(lines: list[str]) -> Iterator[tuple[list[str], bool]]:
+    """The short items of every line that is a list, and whether the resume itself calls them skills."""
+    section = 0  # how many more lines belong to a heading that stands on its own line
+    for line in lines:
+        label = _LABEL.match(line)
+        heading = label[1] if label else line if len(line.split()) <= 3 and not _BETWEEN.search(line) else ''
+        named = bool(_SKILLS_HEADING.search(heading))
+        if named and (not label or label.end() == len(line)):
+            section = _SECTION_LINES
+            continue
+        if named and line.endswith(','):
+            section = 2  # the list goes on in the next line
+        if not named and _OTHER_HEADING.search(heading):
+            section = 0
+            continue
+        items = [item for part in _BETWEEN.split(line[label.end():] if label else line) if (item := part.strip(' \t.*•-–—"«»'))]
+        if items and all(len(item.split()) <= _ITEM_WORDS + 1 for item in items):
+            yield items, named or section > 0
+        else:
+            section = 0
+        section = max(0, section - 1)
+
+
+def unknown_skills(lines: list[str]) -> list[str]:
+    """What the resume lists among its skills and the site does not know, as it is written there."""
+    unknown: dict[str, str] = {}
+    checked = 0
+    for items, named in _skill_lists(lines):
+        if not named and len(items) < 3:
+            continue
+        found = []
+        known = 0
+        for item in items:
+            if checked >= _ITEMS_CHECKED or len(unknown) + len(found) >= UNKNOWN_SHOWN:
+                break
+            checked += 1
+            if resume_skills(item):
+                known += 1
+            elif re.search('[a-z]', item, re.IGNORECASE) and len(item) <= _ITEM_LENGTH and not _NOT_A_TOOL.search(item):
+                found.append(item)
+        if named or known * 2 >= len(items):  # a list of mostly known skills needs no heading
+            for item in found:
+                unknown.setdefault(item.lower(), item)
+        if checked >= _ITEMS_CHECKED or len(unknown) >= UNKNOWN_SHOWN:
+            break
+    return list(unknown.values())
+
+
 def parse_resume_text(text: str) -> dict:
     text = re.sub(r' ?\n ?', '\n', re.sub(r'[^\S\n]+', ' ', (text or '')[:MAX_TEXT]))
+    known_lines = [line for line in _lines(text) if not NOT_KNOWN.search(line)]
     return {
         # "Хочу изучить Go", "опыта с Java нет": such a sentence names a skill the person does not have.
         "skills": resume_skills(' '.join(line for line in _lines(_WRAPPED.sub(' ', text)) if not NOT_KNOWN.search(line))),
+        "unknown": unknown_skills(known_lines),
         "role": resume_role(_lines(text)),
         "text_preview": ' '.join(text.split())[:1200],
     }

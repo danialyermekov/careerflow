@@ -11,11 +11,14 @@ from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 from typing import TypeVar
 
+from application.data_version import STALE_SECONDS
+from application.employers import employer_key
 from application.market_history import segment
 from application.skill_pages import resolve_skill
+from application.source_names import source_display
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, known_skills, other_cities
 from domain.languages import is_counted_as
-from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
+from domain.postings import MARKET_CURRENCY, market_day, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
 
 T = TypeVar('T')
 log = logging.getLogger(__name__)
@@ -86,7 +89,7 @@ class MarketVacancies:
                  version: Callable[[], object | None] | None = None) -> None:
         """`version` tells when the stored data changed (application.data_version). With it, a list older than
         CACHE_SECONDS is kept while the data is the same; when it changed, the old list is served while one thread
-        reads the new one: Russia's takes about ten seconds on the host. Without it, the list is read again."""
+        reads the new one, for at most STALE_SECONDS: Russia's takes about ten seconds on the host. Without it, the list is read again."""
         self.load, self.country, self.clock, self.now, self.version = load, country, clock, now, version
         self._versions: dict[str | None, object | None] = {}
         self._refresh_lock = Lock()
@@ -158,7 +161,7 @@ class MarketVacancies:
                 cached = (now, cached[1])
                 self._cache[key] = cached
                 current = True
-            if not current and not self._refresh_in_background(key):
+            if not current and (self._too_old(cached[0], now) or not self._refresh_in_background(key)):
                 self._cache.pop(key, None)
                 continue
             if key == profession or profession is None:
@@ -174,6 +177,10 @@ class MarketVacancies:
     def _unchanged(self, key: str | None) -> bool:
         version = self.version() if self.version else None
         return version is not None and version == self._versions.get(key)
+
+    def _too_old(self, stamp: float, now: float) -> bool:
+        """Changed so long ago that the old list would be a wrong answer. Not while the database cannot be read."""
+        return now - stamp > STALE_SECONDS and self.version is not None and self.version() is not None
 
     def _refresh_in_background(self, key: str | None) -> bool:
         """Start reading `key` again unless a thread already does. False when the list has no known version."""
@@ -243,11 +250,11 @@ class MarketVacancies:
                     if query in (row.get('title') or '').lower() or query in (row.get('company') or '').lower()]
         company_q = (company or '').strip().lower()
         if company_q:
-            target_key = company_group_key(company_q)
+            target_key = employer_key(company_q)
             rows = [
                 row for row in rows
                 if company_q in (row.get('company') or '').lower()
-                or (target_key and company_group_key(row.get('company')) == target_key)
+                or (target_key and employer_key(row.get('company')) == target_key)
             ]
         if skill:
             asked = resolve_skill(skill)
@@ -296,12 +303,12 @@ class MarketVacancies:
         limit: int = 20,
         skill: str | None = None,
     ) -> list[dict]:
-        """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills and sources."""
+        """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills, sources and their sites."""
         def build(_: list[dict]) -> list[dict]:
             return aggregate_companies(self._filtered(
                 profession, place, level,
                 city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter, skill=skill,
-            ), limit=limit)
+            ), limit=limit, country=self.country)
 
         key = ('companies', profession, place, level, city, work_format, source, eligibility_filter, limit, skill)
         return self.cached_view(key, build)
@@ -380,7 +387,7 @@ class MarketVacancies:
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
         cities = self.cities(profession, place, level, has_salary=has_salary, **filters)
-        return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
+        return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows, self.country), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
@@ -418,7 +425,7 @@ class MarketVacancies:
         only_new: bool = False,
     ) -> dict:
         """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
-        `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
+        `missing_max` skills, or match none, without them; `total` and `counts` stay those of all `skills`."""
         new_cutoff = _aware(new_since) if new_since is not None else None
         seen_after = new_cutoff if only_new else None
         rows = self._filtered(
@@ -443,6 +450,7 @@ class MarketVacancies:
             matched_count = total_skills - gap
             matchable = total_skills >= MIN_JOB_SKILLS
             if matchable:
+                # Also of postings with none of the skills yet: it answers what to learn, not where to apply.
                 if 0 < gap <= ALMOST_MAX_MISSING:
                     lacking.update(missing)
                     if gap == 1:
@@ -455,28 +463,35 @@ class MarketVacancies:
                 elif gap == 1:
                     counts['one'] += 1
                     counts['matched'] += 1
-                elif gap <= ALMOST_MAX_MISSING:
+                elif gap <= ALMOST_MAX_MISSING and matched_count:
                     counts['almost'] += 1
                     counts['matched'] += 1
             scored.append((row, matched_count, gap, matchable))
 
+        # Two missing skills of two is not a close job but one that shares nothing with the person.
+        fitting = [entry for entry in scored if entry[3] and entry[1]]
         if bucket == 'exact':
-            selected = [entry for entry in scored if entry[3] and entry[2] == 0]
+            selected = [entry for entry in fitting if entry[2] == 0]
         elif bucket == 'one':
-            selected = [entry for entry in scored if entry[3] and entry[2] == 1]
+            selected = [entry for entry in fitting if entry[2] == 1]
         elif bucket == 'almost':
-            selected = [entry for entry in scored if entry[3] and 2 <= entry[2] <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in fitting if 2 <= entry[2] <= ALMOST_MAX_MISSING]
         elif bucket == 'matched':
-            selected = [entry for entry in scored if entry[3] and entry[2] <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in fitting if entry[2] <= ALMOST_MAX_MISSING]
         else:
             selected = scored
 
         if missing_max is not None:
-            selected = [entry for entry in selected if entry[3] and entry[2] <= missing_max]
-        total, facts = len(selected), _facts(entry[0] for entry in selected)
+            selected = [entry for entry in selected if entry[3] and entry[1] and entry[2] <= missing_max]
+        total, facts = len(selected), _facts((entry[0] for entry in selected), self.country)
         if unlocked_by is not None and missing_max is not None:
-            selected = [entry for entry in selected
-                        if entry[2] + len(unlocked_by.intersection(entry[0].get('skills') or ())) > missing_max]
+            tried = frozenset(unlocked_by)
+
+            def unlocked(entry: tuple[dict, int, int, bool]) -> bool:
+                gained = len(tried.intersection(entry[0].get('skills') or ()))
+                return entry[2] + gained > missing_max or 0 < gained == entry[1]  # without them, too far or nothing in common
+
+            selected = [entry for entry in selected if unlocked(entry)]
 
         effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
         # The rows come newest first and sorting keeps the order of equals, so the newer of two goes first.
@@ -535,17 +550,19 @@ def _states_salary(row: dict) -> bool:
     return (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0
 
 
-def _facts(rows: Iterable[dict]) -> dict:
+def _facts(rows: Iterable[dict], country: str) -> dict:
     """Sources and stated salaries of everything `total` counts, not of the returned page. `with_salary` agrees with
     the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay. `no_city`: jobs that
     name no city, which cannot be told from `cities`, where a job open in several is in each."""
     sources: Counter = Counter()
+    sites: Counter = Counter()  # the same by the site of the link: hh.kz and hh.ru are one source
     with_salary = no_city = 0
     for row in rows:
         sources[row.get('source') or 'unknown'] += 1
+        sites[source_display(row.get('source'), row.get('url'), country)] += 1
         with_salary += _states_salary(row)
         no_city += not any(posting.get('location_city') for posting in every_city(row))
-    return {'sources': dict(sources.most_common()), 'with_salary': with_salary, 'no_city': no_city}
+    return {'sources': dict(sources.most_common()), 'sites': dict(sites.most_common()), 'with_salary': with_salary, 'no_city': no_city}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:
@@ -555,20 +572,22 @@ def _count_cities(rows: Iterable[dict]) -> list[dict]:
     return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
-def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1) -> list[dict]:
-    """Group postings by normalized company name and return open count, with_salary, top 3 skills and sources."""
+def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1, country: str = 'KZ') -> list[dict]:
+    """Group postings by normalized company name and return open count, with_salary, top 3 skills, sources and `sites`:
+    the sources as people see them, hh.kz and hh.ru apart (application.source_names)."""
     groups: dict[str, dict] = {}
     for row in rows:
         raw = ' '.join(str(row.get('company') or '').split())
         if not raw:
             continue
-        key = company_group_key(raw) or raw.lower()
+        key = employer_key(raw) or raw.lower()
         group = groups.setdefault(key, {
             'names': Counter(),
             'open': 0,
             'with_salary': 0,
             'skills': Counter(),
             'sources': set(),
+            'sites': set(),
         })
         group['names'][raw] += 1
         group['open'] += 1
@@ -580,6 +599,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
         src = row.get('source')
         if src:
             group['sources'].add(src)
+            group['sites'].add(source_display(src, row.get('url'), country))
 
     items: list[dict] = []
     for group in groups.values():
@@ -593,6 +613,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
             'with_salary': group['with_salary'],
             'top_skills': top_skills,
             'sources': sorted(group['sources']),
+            'sites': sorted(group['sites']),
         })
     items.sort(key=lambda item: (-item['open'], -item['with_salary'], item['company'].lower()))
     return items[:limit]
