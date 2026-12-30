@@ -1,4 +1,5 @@
 import { translations } from './i18n'
+import { marketText as textFor } from './data/marketText'
 
 test('public beta elements and policy content have complete EN/RU/KZ translations', () => {
   for (const lang of ['ru', 'kk']) {
@@ -140,4 +141,28 @@ test('the note over the landing list does not say every profession there has 25 
   expect(translations.en.review.tracksNote).toMatch(/track.*result.*only while.*25/)
   expect(translations.ru.review.tracksNote).toMatch(/следим.*подбор.*только пока.*25/)
   expect(translations.kk.review.tracksNote).toMatch(/бақылаймыз.*25.*ғана.*нәтижеде/)
+})
+
+describe.each(supportedLanguages)('texts that say what the numbers and lists are (%s)', lang => {
+  const t = translations[lang]
+  test('the résumé import says that only skills of vacancies are recognised', () => {
+    expect(t.form.importReview).toMatch({ en: /Only skills that vacancies ask for/, ru: /только навыки, которые встречаются в вакансиях/, kk: /Тек бос орындарда кездесетін/ }[lang])
+  })
+  test('the count of new vacancies says that closed ones are in it', () => {
+    expect(t.shell.newSince('1')).toMatch({ en: /closed/, ru: /закрыт/, kk: /жабылған/ }[lang])
+  })
+  test('the project is not said to be made of the skills of the plan', () => {
+    expect(t.plan.projectNote).toMatch({ en: /typical of this profession/, ru: /для этой профессии/, kk: /мамандыққа тән/ }[lang])
+  })
+  test('every list of sources names hh.ru', () => {
+    for (const text of [t.shell.landing.sources, t.shell.marketPage.sourcesNote, textFor(t.shell.marketPage, 'RU').sourcesNote]) expect(text).toContain('hh.ru')
+  })
+  test('the filters by missing skills all count what is missing', () => {
+    const word = { en: /missing/, ru: /Не хватает/, kk: /жетпейді/ }[lang]
+    for (const key of ['allMatched', 'oneAway', 'almost']) expect(t.vacancies[key](4)).toMatch(word)
+    expect(t.vacancies.exact(4)).not.toBe(t.vacancies.allMatched(4))
+  })
+  test('the terms carry the day of their last change', () => {
+    expect(t.beta.termsUpdated).toMatch(/2026/)
+  })
 })
