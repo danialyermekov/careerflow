@@ -16,8 +16,12 @@
 .nav a[aria-current] { color: var(--text); border-color: var(--text); }
 .nav a:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: -3px; border-radius: var(--radius-xs); }
 @media (min-width: 961px) { .nav { display: none; } } /* the sidebar lists them */
+/* The fade says there is more to scroll to; the space at the end keeps the last part out of it. */
+@media (max-width: 960px) {
+  .nav ul { padding-right: 32px; mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+}
 @media (max-width: 640px) {
   .nav { margin: -14px calc(var(--gutter) * -1) -4px; }
-  .nav ul { padding: 0 var(--gutter); }
+  .nav ul { padding: 0 32px 0 var(--gutter); }
   .nav a { min-height: 44px; }
 }
