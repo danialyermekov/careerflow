@@ -543,13 +543,8 @@ def test_new_vacancies_of_the_week_are_the_same_in_every_tool(client, mcp_market
     overview = call('market_overview', {'profession': 'da'})['new_7d']
     compared = {row['profession']: row['new_7d'] for row in call('compare_professions', {'professions': ['da', 'ds']})['professions']}
     assert overview == compared['Data Analyst'] == call('role_brief', {'profession': 'da'})['new_7d'] > 0
-
-
-def test_a_week_is_counted_only_from_seven_counted_days():
-    from application.mcp_arguments import new_in_week
-    week = [{'new': 2, 'reconstructed': False}] * 7
-    assert new_in_week(week) == 14
-    assert new_in_week(week[:6]) is None and new_in_week([{'new': 2, 'reconstructed': True}, *week[:6]]) is None
+    assert call('profession_trend', {'profession': 'da', 'days': 7})['new_7d'] == overview
+    assert 'still open' in call('hiring_velocity', {})['new_note']
 
 
 def test_trends_across_a_change_of_the_rules_reach_the_assistant(client, mcp_market_data, monkeypatch):

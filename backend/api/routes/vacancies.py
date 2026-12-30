@@ -83,6 +83,7 @@ def _build_analytics(country: str) -> MarketAnalytics:
         load_metrics_daily=lambda prof, since: market_store.list_profession_metrics_daily(country, prof, since),
         load_company_weekly=lambda since_week: market_store.list_company_weekly(country, since_week),
         load_postings=lambda: market_store.list_analytics_postings(country),
+        load_open_days=lambda prof, since: market_store.list_open_days(country, prof, since),
         load_sources=lambda: {source: market_day(seen) for source, seen in market_store.list_source_first_seen(country).items()},
         version=version,
     )

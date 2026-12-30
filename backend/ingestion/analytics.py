@@ -299,8 +299,10 @@ def _metrics_row(
         key for row in open_rows
         if (key := employer_key(row.get('company')))
     }
+    # From the day of publication: counted from the first collection, no vacancy could be older than the collection itself, and
+    # the median grew by one every day.
     lifespans = [
-        max(1, (market_day(row['last_seen_at']) - market_day(row['first_seen_at'])).days + 1)
+        max(1, (market_day(row['last_seen_at']) - min(market_day(posted_at(row)), market_day(row['first_seen_at']))).days + 1)
         for row in closed_rows
     ]
     med_days = round(float(median(lifespans)), 1) if len(lifespans) >= MIN_SAMPLE else None

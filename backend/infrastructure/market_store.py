@@ -287,6 +287,16 @@ def list_profession_metrics_daily(country: str, profession: str, since: date) ->
     return rows
 
 
+def list_open_days(country: str, profession: str, since: date) -> dict[date, tuple[int, int]]:
+    """Open and new vacancies of each day from `since`, of a profession or language ('': of all): the market page's own counts."""
+    table = vacancy_days
+    names = table.c.profession == profession if profession else table.c.profession.not_in(LANGUAGES)
+    query = sa.select(table.c.day, sa.func.sum(table.c.open_vacancies), sa.func.sum(table.c.new_vacancies)).where(
+        table.c.country == country, names, table.c.day >= since).group_by(table.c.day)
+    with database.get_engine().connect() as conn:
+        return {_normalize_date(day): (int(open_), int(new)) for day, open_, new in conn.execute(query)}
+
+
 def list_company_weekly(country: str, since_week: date) -> list[dict]:
     """Weekly top-hiring-company snapshot rows from `since_week` for `country`."""
     query = sa.select(company_weekly).where(

@@ -15,6 +15,7 @@ from application.data_version import STALE_SECONDS
 from application.employers import employer_key
 from application.market_history import segment
 from application.skill_pages import resolve_skill
+from application.source_names import source_display
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, known_skills, other_cities
 from domain.languages import is_counted_as
 from domain.postings import MARKET_CURRENCY, market_day, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
@@ -386,7 +387,7 @@ class MarketVacancies:
             rows = sorted(rows, key=_salary_sort_key)
         page = rows[offset:offset + limit]
         cities = self.cities(profession, place, level, has_salary=has_salary, **filters)
-        return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows), 'offset': offset, 'cities': cities, 'items': [
+        return {'updated': self.updated(profession), 'total': len(rows), **_facts(rows, self.country), 'offset': offset, 'cities': cities, 'items': [
             {**{field: row.get(field) for field in PUBLIC_FIELDS}, **other_cities(row),
              'work_format': effective_work_format(row),
              'eligibility': eligibility(row, self.country),
@@ -482,7 +483,7 @@ class MarketVacancies:
 
         if missing_max is not None:
             selected = [entry for entry in selected if entry[3] and entry[1] and entry[2] <= missing_max]
-        total, facts = len(selected), _facts(entry[0] for entry in selected)
+        total, facts = len(selected), _facts((entry[0] for entry in selected), self.country)
         if unlocked_by is not None and missing_max is not None:
             tried = frozenset(unlocked_by)
 
@@ -549,17 +550,19 @@ def _states_salary(row: dict) -> bool:
     return (row.get('salary_min') or 0) > 0 or (row.get('salary_max') or 0) > 0
 
 
-def _facts(rows: Iterable[dict]) -> dict:
+def _facts(rows: Iterable[dict], country: str) -> dict:
     """Sources and stated salaries of everything `total` counts, not of the returned page. `with_salary` agrees with
     the has_salary filter, so it includes hourly pay; /market/salaries counts only monthly and annual pay. `no_city`: jobs that
     name no city, which cannot be told from `cities`, where a job open in several is in each."""
     sources: Counter = Counter()
+    sites: Counter = Counter()  # the same by the site of the link: hh.kz and hh.ru are one source
     with_salary = no_city = 0
     for row in rows:
         sources[row.get('source') or 'unknown'] += 1
+        sites[source_display(row.get('source'), row.get('url'), country)] += 1
         with_salary += _states_salary(row)
         no_city += not any(posting.get('location_city') for posting in every_city(row))
-    return {'sources': dict(sources.most_common()), 'with_salary': with_salary, 'no_city': no_city}
+    return {'sources': dict(sources.most_common()), 'sites': dict(sites.most_common()), 'with_salary': with_salary, 'no_city': no_city}
 
 
 def _count_cities(rows: Iterable[dict]) -> list[dict]:
