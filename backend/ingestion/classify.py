@@ -476,17 +476,37 @@ _EMPHASIS = re.compile(r'<\s*(h\d|strong|b)\b[^>]*>.*?</\s*\1\s*>', re.IGNORECAS
 _NICE_HEADING = re.compile(
     r'nice[\s-]+to[\s-]+have|bonus\s+points|bonus(?:es)?\s*(?:if|skills|qualifications)|\bpreferred\b|\bpluses\b|\bplus(?:es)?\s*:'
     r'|would\s+be\s+a\s+plus|good\s+to\s+have|additional\s+skills|desired|desirable|optional|appreciate|would\s+be\s+great|extra\s+credit|не\s+обязательно'
-    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет|бонусом\s+будет|будет\s+бонусом|приветствуется',
+    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет|бонусом\s+будет|будет\s+бонусом|приветствуется'
+    r'|как\s+(?:преимущество|плюс)|желательн\w+\s+(?:требовани|навык|опыт|знани)|дополнительн\w+\s+(?:навык|преимуществ)'
+    r'|\bvalorables?\b|\bdeseables?\b|se\s+valorar[áa]',
     re.IGNORECASE)
+# The words of such a heading, for a line that is nothing else ("Будет преимуществом", "Nice to have") and so needs no colon or bold.
+_NICE_PHRASE = (r'(?:(?:(?:также|большим|дополнительным|вашим|огромным|несомненным)\s+)*(?:будет|является)\s+(?:(?:большим|дополнительным|вашим|огромным)\s+)?'
+                r'(?:плюсом|преимуществом|бонусом)|(?:(?:большим|дополнительным|вашим|огромным)\s+)?(?:плюсом|преимуществом|бонусом)\s+(?:будет|является|станет)|как\s+(?:плюс|преимущество)|'
+                r'желательно|приветствуется|nice[\s-]+to[\s-]+haves?|good\s+to\s+have|would\s+be\s+a\s+plus|will\s+be\s+a\s+plus)')
+_BARE_NICE = re.compile(rf'\W*{_NICE_PHRASE}(?:\s*,?\s*если(?:\s+(?:вы|ты|у\s+вас|у\s+тебя))?)?\W*', re.IGNORECASE)
+# The marker in front of its list inside a line: "Требования: Python. Будет плюсом: Docker, Kafka."
+_NICE_LEAD = re.compile(rf'(?<!\w){_NICE_PHRASE}\s*(?::|\s[-–—]\s)', re.IGNORECASE)
+# The other sections by their bare names: without them a list of nice-to-have skills would run on into the next section.
+_BARE_SECTION = re.compile(
+    r'\W*(?:(?:основные\s+|наши\s+|ваши\s+)?(?:требования|обязанности|задачи|условия)(?:\s+работы)?|мы\s+предлагаем|что\s+мы\s+предлагаем|о\s+компании|о\s+нас|'
+    r'(?:key\s+)?responsibilities|requirements|what\s+we\s+offer|we\s+offer|benefits|about\s+us)\W*', re.IGNORECASE)
+_SENTENCE_END = re.compile(r'(?<=[.!?;])\s+(?=[A-ZА-ЯЁ•])')
+# What the posting says it does not do or ask for: "не дорабатываем ядро на PHP". Only up to the end of the clause.
+_NOT_ASKED = re.compile(
+    r'(?<!\w)не\s+(?:дорабатыва|разрабатыва|использу|пиш|программиру|работа|применя|поддержива)(?:ем|ете|им|ут|ют)(?!\w)[^.,;:()!?—]*'
+    r'|\b(?:we\s+)?(?:do\s+not|don[\'’]t)\s+(?:use|write|work\s+with)\b[^.,;:()!?—]*', re.IGNORECASE)
 _NICE_LINE = re.compile(
     r'\b(?:is|are|would\s+be|as)\s+an?\s+(?:big\s+|huge\s+|strong\s+)?(?:plus|bonus|advantage|asset)\b|\ba\s+plus\b|\bnice[\s-]+to[\s-]+have\b'
-    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b',
+    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b|плюсом\s+будет|не\s+обязател\w+',
     re.IGNORECASE)
 _SKIP_HEADING = re.compile(
     r'about\s+(?:us|the\s+company|[A-Z]\w+$)|who\s+we\s+are|what\s+we\s+offer|benefits|perks|compensation|our\s+(?:offer|benefits|investors)'
     r'|why\s+(?:join|work)|how\s+to\s+apply|^process\b|hiring\s+process|application\s+process|process\s+overview|in\s+it\s+for\s+you|equal\s+opportunit'
-    r'|о\s+компании|мы\s+предлагаем|условия',
+    r'|(?:we\s+)?invest\s+in\s+you|о\s+компании|мы\s+предлагаем|условия',
     re.IGNORECASE)
+# A perk or the employer's own certificates named in a line of their own.
+_SKIP_LINE = re.compile(r'\bcertifications?\s+compensation\b|^\W*cloud\s+certifications\s*:', re.IGNORECASE)
 _PARENTHESES = re.compile(r'\([^()]*\)')
 _HEADING_MAX_WORDS = 8
 
@@ -496,6 +516,22 @@ def _is_heading(line: str, raw: str) -> bool:
     if not 0 < len(line.split()) <= _HEADING_MAX_WORDS:
         return False
     return line.endswith(':') or (_EMPHASIS.search(raw) is not None and not plain_text(_EMPHASIS.sub('', raw)).strip(' :.-–—'))
+
+
+def _split_sentence(sentence: str, required_text: list[str], nice_text: list[str]) -> str | None:
+    """Add a sentence to what the posting requires or to what it would like; returns it when all of it is required."""
+    marker = _NICE_LINE.search(sentence)
+    if marker is None:
+        required_text.append(sentence)
+        return sentence
+    aside = next((m for m in _PARENTHESES.finditer(sentence) if m.start() <= marker.start() < m.end()), None)
+    if aside is None:
+        nice_text.append(sentence)
+    else:
+        # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
+        nice_text.append(aside.group())
+        required_text.append(sentence[:aside.start()] + sentence[aside.end():])
+    return None
 
 
 def extract_skill_sections(title: str | None, description: str | None, *extra: str | None,
@@ -514,23 +550,29 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
             line = ' '.join(hide.sub(' ', line).split())
         if not line:
             continue
-        if _is_heading(line, raw):
+        if _SKIP_LINE.search(line):
+            continue
+        if _is_heading(line, raw) or _BARE_NICE.fullmatch(line) or _BARE_SECTION.fullmatch(line):
             mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'required'
             if mode != 'required':
                 continue  # a heading such as "Python" or "Tech stack:" still names skills
         if mode == 'skip':
             continue
+        line = _NOT_ASKED.sub(' ', line)
         if mode == 'nice':
             nice_text.append(line)
             continue
-        marker = _NICE_LINE.search(line)
-        aside = next((m for m in _PARENTHESES.finditer(line) if marker and m.start() <= marker.start() < m.end()), None)
-        if aside is None:
-            (nice_text if marker else required_text).append(line)
-        else:
-            # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
-            nice_text.append(aside.group())
-            required_text.append(line[:aside.start()] + line[aside.end():])
+        lead = _NICE_LEAD.search(line)
+        if lead:  # the marker stands before its list, and the list runs to the end of the line
+            nice_text.append(line[lead.end():])
+            line = line[:lead.start()]
+        previous = None
+        for sentence in _SENTENCE_END.split(line):
+            if previous is not None and _BARE_NICE.fullmatch(sentence):  # "Знание Docker и Kafka. Будет плюсом."
+                nice_text.append(required_text.pop())
+                previous = None
+                continue
+            previous = _split_sentence(sentence, required_text, nice_text)
     required = extract_skills(*required_text)
     nice = tuple(skill for skill in extract_skills(*nice_text) if skill not in required)
     return required, nice

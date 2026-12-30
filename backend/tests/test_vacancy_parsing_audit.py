@@ -32,3 +32,49 @@ def test_a_bare_qa_qc_title_needs_a_sign_of_software():
 ])
 def test_raters_of_model_answers_are_not_ml_engineers(title, profession):
     assert profession_for_title(title) == profession
+
+
+def sections(*lines, title='Разработчик'):
+    required, nice = extract_skill_sections(title, ''.join(f'<p>{line}</p>' for line in lines))
+    return set(required), set(nice)
+
+
+@pytest.mark.parametrize('heading', [
+    'Будет преимуществом', 'Будет плюсом', 'Большим плюсом будет', 'Плюсом будет, если вы', 'Как преимущество:', 'Желательно',
+    'Nice to have', '<strong>Желательные навыки</strong>', '<strong>Conocimientos Muy Valorables</strong>',
+])
+def test_a_nice_heading_needs_no_colon_or_bold(heading):
+    assert sections('Требования', 'Python', heading, 'Docker', 'Kafka') == ({'python'}, {'docker', 'kafka'})
+
+
+def test_the_next_section_ends_the_nice_one():
+    assert sections('Будет плюсом', 'Docker', 'Обязанности', 'Писать на Python') == ({'python'}, {'docker'})
+    assert sections('Python', 'Будет плюсом', 'Docker', 'Условия', 'Курсы по Kafka') == ({'python'}, {'docker'})
+
+
+@pytest.mark.parametrize('line', [
+    'Требования: Python. Будет плюсом: Docker, Kafka.', 'Python; желательно: Docker, Kafka', 'Python. Знание Docker и Kafka будет плюсом.',
+    'Знание Docker, Kafka будет преимуществом. Уверенный Python.', 'Python. Docker и Kafka. Будет плюсом.',
+    'Python is a must. Docker and Kafka are a plus.',
+])
+def test_a_marker_covers_only_its_own_part_of_the_line(line):
+    assert sections(line) == ({'python'}, {'docker', 'kafka'})
+
+
+def test_the_preceding_requirement_stays_when_the_marker_is_in_brackets():
+    assert sections('SQL (желательно PostgreSQL). Python') == ({'sql', 'python'}, {'postgresql'})
+
+
+@pytest.mark.parametrize('line', ['Пишем на Go, не дорабатываем ядро на PHP', 'Не используем PHP. Пишем на Go.', "We don't use PHP, only Go"])
+def test_what_the_posting_does_not_do_is_not_a_skill(line):
+    assert sections(line) == ({'go'}, set())
+
+
+def test_a_negation_ends_with_its_clause():
+    assert sections('Не только Python, но и Docker')[0] == {'python', 'docker'}
+    assert sections('Не работаем по выходным, пишем на Python')[0] == {'python'}
+
+
+def test_certificates_an_employer_pays_for_are_not_skills():
+    assert sections('Python', '<strong>We invest in your growth</strong>', 'Cloud Certifications: GCP, Azure and AWS', title='Engineer') == ({'python'}, set())
+    assert sections('Python', 'Certification compensation (AWS, PMP, etc)', title='Engineer') == ({'python'}, set())
