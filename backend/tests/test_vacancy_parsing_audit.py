@@ -85,3 +85,34 @@ def test_a_skill_of_the_duties_that_is_listed_as_a_plus_is_a_plus():
     assert sections('Обязанности:', 'Сервисы на Python и Go', 'Требования:', 'Python', 'Будет плюсом:', 'Go') == ({'python'}, {'go'})
     assert sections('Обязанности:', 'Сервисы на Go', 'Требования:', 'Python') == ({'python', 'go'}, set())
     assert sections('Требования:', 'Go', 'Будет плюсом:', 'Go') == ({'go'}, set())
+
+
+@pytest.mark.parametrize('text, skill', [
+    ('Protection against SQL Injection and XSS', 'sql'), ('Защита от SQL-инъекций', 'sql'), ('No SQL databases', 'sql'),
+    ('Knowledge of star/snowflake schema', 'snowflake'), ('Star and snowflake schemas', 'snowflake'), ('snowflake / star schema', 'snowflake'),
+    ('Part-time | Php 30,000 – 40,000/month', 'php'), ('AWS D1.1 welding code', 'aws'),
+    ('Предложения по оптимизации бизнес-процессов', 'bpmn'), ('Find high-value AI use cases', 'requirements'),
+    ('Превращать прототипы моделей в production-сервисы', 'prototyping'), ('Build prototypes to test assumptions early', 'prototyping'),
+    ('Настройка DHCP и VLAN', 'vpn'), ('Present to teams and management stakeholders', 'stakeholder management'),
+])
+def test_words_that_only_look_like_a_skill(text, skill):
+    assert skill not in extract_skills(text)
+
+
+@pytest.mark.parametrize('text, skill', [
+    ('SQL', 'sql'), ('T-SQL, NoSQL', 'sql'), ('PostgreSQL and SQL', 'sql'), ('Snowflake, dbt', 'snowflake'), ('Snowflake or Redshift', 'snowflake'),
+    ('star/snowflake schema', 'data modeling'), ('Star and snowflake schemas', 'data modeling'), ('PHP 8, Laravel', 'php'), ('PHP 8.3', 'php'), ('AWS, GCP', 'aws'),
+    ('Моделирование бизнес-процессов', 'bpmn'), ('BPMN 2.0', 'bpmn'), ('Writing use cases', 'requirements'), ('User stories', 'requirements'),
+    ('Прототипирование в Figma', 'prototyping'), ('Создание интерактивных прототипов', 'prototyping'), ('Макеты и прототипы', 'prototyping'),
+    ('Настройка DHCP и VLAN', 'networking'), ('Настройка VPN', 'vpn'), ('Manage stakeholders', 'stakeholder management'),
+    ('Сервисы на GO', 'go'), ('Стек: Oracle, Airflow', 'oracle'), ('Хорошее знание Oracle', 'oracle'), ('Arquitecturas basadas en microservicios', 'microservices'),
+    ('Strong background in monitoring tools', 'monitoring'), ('Настройка мониторинга и логирования', 'monitoring'),
+    ('Знание классического ML, статистики', 'statistics'), ('Проектирование моделей данных', 'data modeling'), ('Automation testing', 'test automation'),
+])
+def test_the_skill_itself_is_still_found(text, skill):
+    assert skill in extract_skills(text)
+
+
+@pytest.mark.parametrize('text', ['Ведение статистики', 'Мониторинг цен конкурентов', 'Настройка мониторинга цен'])
+def test_reporting_and_watching_prices_are_not_technical_skills(text):
+    assert not set(extract_skills(text)) & {'statistics', 'monitoring'}
