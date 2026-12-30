@@ -165,6 +165,19 @@ describe('Results component', () => {
     expect(container.querySelector('.advisorByok .assistantAction')).not.toBeNull()
   })
 
+  test('with every step of the plan marked, a skill the plan left out is not the next step', async () => {
+    const gap = { programming: ['python'] }
+    const planned = { ...result, session_id: 'marked', _formData: { skills: ['docker'] }, roadmap_with_courses: { programming: { python: { courses: [] } } },
+      roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python'], devops: ['docker'] }, gap, instead: {}, roadmap_with_courses: { programming: { python: { courses: [] } } } } } }
+    api.getRecommendationState.mockResolvedValue({ progress: { doneSkills: ['programming::python'] } })
+    api.getVacancyMatches.mockResolvedValue({ total: 30, ready: [], almost: [], market: { sample: 30, reliable: true, coverage: .1, skills: [
+      { skill: 'python', share: .5, known: false, vacancies: 15, unlocks: 0 }, { skill: 'c++', share: .4, known: false, vacancies: 12, unlocks: 4 }] } })
+    await act(async () => root.render(<AppProvider key="marked"><Results results={planned} /></AppProvider>))
+    const step = container.querySelector('[aria-labelledby="next-step-title"]').textContent
+    expect(step).toContain(translations.en.shell.nextDone)
+    expect(step).not.toContain('C++')
+  })
+
   test('one assistant button in the top bar names the configured provider', async () => {
     expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
     expect(container.querySelector('.aiFab')).toBeNull()

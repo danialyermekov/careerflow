@@ -129,7 +129,8 @@ LANGUAGES = (('python',), ('java',), ('go',), ('c#',), ('php',), ('c++',), ('c',
 def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str], dict[str, str]]:
     """The profile's skills, the most asked first, with one way of each ALTERNATIVES: the person's own when the profession
     uses it, else the most asked. A React developer is not told to learn Vue and Angular.
-    And the skills left out, each with the one that does its job."""
+    And the skills left out because the person knows one that does their job, each with it: "instead" of a skill
+    they do not have would promise what is not there."""
     groups = [*ALTERNATIVES, *([LANGUAGES] if profile.name in ONE_LANGUAGE else [])]
     mine = known & (profile.shares.keys() | profile.related.keys())
     kept = [{way for way in group if mine & set(way)} for group in groups]
@@ -141,7 +142,9 @@ def _one_of_each(profile: ProfessionProfile, known: set[str]) -> tuple[list[str]
                 if any(skill in way for way in group)]
         others = next((taken for taken, way in ways if taken and way not in taken), None)
         if skill not in known and others:
-            instead[skill] = max((name for way in others for name in way), key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
+            own = [name for way in others for name in way if name in known]
+            if own:
+                instead[skill] = max(own, key=lambda name: ((profile.shares | profile.related).get(name, 0), name))
             continue
         for taken, way in ways:
             taken.add(way)

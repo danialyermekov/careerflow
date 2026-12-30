@@ -1035,7 +1035,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               isTop={activeProf.name === top_profession} byDemand={byDemand} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
-              country={country} matches={matches} market={market} missingSkills={missingSkills} formatSkill={formatSkill}
+              country={country} matches={matches} market={market} missingSkills={missingSkills}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}

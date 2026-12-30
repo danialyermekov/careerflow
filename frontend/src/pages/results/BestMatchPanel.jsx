@@ -9,13 +9,15 @@ import { placeLabels, sourceName } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
 
-function nextStep(matches, missingSkills, text, formatSkill, lang, instead = {}) {
+// For when the plan has no open step. With all its steps marked nothing is left to name: the skills it leaves out (C++ beside
+// Python) are not a next step.
+function nextStep(matches, missingSkills, text, lang, instead = {}) {
+  if (missingSkills?.length) return text.nextDone
   const skills = matches?.data?.market?.skills || []
   const missing = skills.filter(item => !item.known && !instead[item.skill])
   const unlocking = [...missing].sort((a, b) => b.unlocks - a.unlocks)[0]
   if (unlocking?.unlocks > 0) return text.nextUnlock(skillLabel(unlocking.skill, lang), unlocking.unlocks)
   if (missing.length) return text.nextLearn(skillLabel(missing[0].skill, lang))
-  if (missingSkills?.length) return text.nextLearn(formatSkill(missingSkills[0].skill))
   return text.nextDone
 }
 
@@ -138,7 +140,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 }
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
-  missingSkills, formatSkill = skill => skill, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
+  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
   progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
   const { lang, link } = useApp()
   const text = t.shell
@@ -228,7 +230,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           {planNext ? <div className={styles.nextText}>
             <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
             {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
-          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, formatSkill, lang, coverage?.instead)}</p>}
+          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, lang, coverage?.instead)}</p>}
           <div className={styles.nextActions}>
             <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
