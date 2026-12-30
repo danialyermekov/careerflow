@@ -119,3 +119,18 @@ test.each(['en', 'ru', 'kk'])('the privacy page has no notes to ourselves in %s'
   const text = [...translations[lang].beta.privacyText, translations[lang].experience.privacy].join(' ')
   expect(text).not.toMatch(/wider release|billing.tier|расширения релиза|требуют проверки|billing деңгейі|кеңейтілген шығарылым/i)
 })
+
+// backend/domain/postings.py: STALE_AFTER is 60 days. Only the profession profiles and demand shares take 30.
+test.each(supportedLanguages)('%s names the same period for open vacancies as the backend counts', lang => {
+  const shell = { ...translations[lang].shell }
+  const found = []
+  const visit = value => {
+    if (typeof value === 'function') { let text = ''; try { text = value('X', 'X', 'X') } catch { return } visit(text) }
+    else if (typeof value === 'string') { if (/(30|60)[ -](days|дней|күн)/.test(value) && /(postings|Считаем|саналады)/.test(value)) found.push(value) }
+    else if (value && typeof value === 'object') Object.values(value).forEach(visit)
+  }
+  visit(shell)
+  expect(found).toHaveLength(7)
+  for (const text of found) expect(text).toMatch(/60[ -](days|дней|күн)/)
+  expect(translations[lang].results.pdfOpen).not.toMatch(/30/)
+})

@@ -365,7 +365,7 @@ export default {
     pdfProgress: 'Оқу барысы',
     pdfGenerated: 'CareerFlow арқылы жасалды',
     pdfMarket: 'Осы мамандықтың бос орындары',
-    pdfOpen30: '30 күндегі ашық бос орындар',
+    pdfOpen: 'Ашық бос орындар',
     pdfMore: n => `нәтижелер бетінде тағы ${n}`,
     pdfPractice: 'Браузердегі практика',
     knownSkills: 'дағды бар',

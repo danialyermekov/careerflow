@@ -367,7 +367,7 @@ export default {
     pdfProgress: 'Прогресс обучения',
     pdfGenerated: 'Сгенерировано CareerFlow',
     pdfMarket: 'Вакансии этой профессии',
-    pdfOpen30: 'Открытых вакансий за 30 дней',
+    pdfOpen: 'Открытых вакансий',
     pdfMore: n => `ещё ${n} на странице результатов`,
     pdfPractice: 'Практика в браузере',
     knownSkills: 'навыков уже есть',
