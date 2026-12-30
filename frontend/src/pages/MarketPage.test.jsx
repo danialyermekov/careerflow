@@ -653,3 +653,12 @@ test('the profession menu lists the languages apart and filters by one', async (
   expect(api.getMarket).toHaveBeenLastCalledWith('Java Developer', 30, { place: '', level: '' })
   expect(window.location.search).toBe('?profession=Java+Developer')
 })
+
+test.each([['RU', true], ['KZ', false]])('the chart of %s marks the day Russia was added: %s', async (country, marked) => {
+  const { default: MarketChart } = await import('../components/MarketChart')
+  const notes = [{ day: '2026-12-19', kind: 'rules', source: null }]
+  await render(<MarketChart series={[day('2026-12-18', 461), day('2026-12-19', 14521)]} title="IT" countedSince="2026-12-19" notes={notes} country={country} />, 'ru')
+  const { chartNoteRussia, chartNoteRules } = translations.ru.shell
+  expect(container.textContent.includes(chartNoteRussia)).toBe(marked)
+  expect(container.textContent.includes(chartNoteRules('2026-12-19'))).toBe(!marked)
+})
