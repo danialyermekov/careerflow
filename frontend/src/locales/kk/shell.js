@@ -398,7 +398,7 @@ export default {
   keySkills: 'негізгі дағды',
   coverageOf: (known, total) => `${total} ішінен ${known}`,
   openVacancies: () => 'қазір ашық бос орын',
-  newSince: date => `${date} күнінен бастап жаңа`,
+  newSince: date => `${date} күнінен бастап жаңа, жабылғандарын қоса`,
   rankPlace: total => `орын, барлығы ${total}`,
   rankIndex: 'рейтинг индексі',
   howCalculated: 'Қалай есептеледі',

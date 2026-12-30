@@ -400,7 +400,7 @@ export default {
   keySkills: 'key skills',
   coverageOf: (known, total) => `${known} of ${total}`,
   openVacancies: n => `open ${plural('en', n, vacanciesWord)} now`,
-  newSince: date => `new since ${date}`,
+  newSince: date => `new since ${date}, closed ones included`,
   rankPlace: total => `place of ${total}`,
   rankIndex: 'ranking index',
   howCalculated: 'How it is calculated',

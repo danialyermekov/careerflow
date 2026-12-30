@@ -400,7 +400,7 @@ export default {
   keySkills: 'ключевых навыков',
   coverageOf: (known, total) => `${known} из ${total}`,
   openVacancies: n => `${plural('ru', n, ['открытая вакансия', 'открытые вакансии', 'открытых вакансий'])} сейчас`,
-  newSince: date => `новых с ${date}`,
+  newSince: date => `новых с ${date}, вместе с уже закрытыми`,
   rankPlace: total => `место из ${total}`,
   rankIndex: 'индекс рейтинга',
   howCalculated: 'Как считается',
