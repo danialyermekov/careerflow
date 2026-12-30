@@ -207,6 +207,7 @@ export default {
     addSkill: '+ Add', reset: 'Reset form', selected: 'selected', average: 'Avg',
     country: { label: 'Where you look for work', hint: 'Professions, vacancies and the learning plan are taken from this market, remote jobs included.' },
     target: { label: 'Aiming for', none: 'Any profession', addAll: '+ Add all', loading: 'Loading the skills its vacancies ask for…', hint: 'Skills its open vacancies ask for most. Add the ones you have.' },
+    noSkills: { text: 'No skills yet? Look at the demand and salaries first.', open: name => `See the profession: ${name}`, choose: 'If you have none yet, choose a target profession below.', see: 'If you have none yet, see the profession below.' },
     skillsDescription: 'Specific tools, languages and frameworks. They are matched against each career’s skill profile and drive your learning roadmap.',
     importReview: 'Skills found in the résumé were added to Your skills. Only skills that vacancies ask for are recognized: check the list and add what is missing before you submit.',
     fields: { 'Data Science': 'Data Science', 'Computer Science': 'Computer Science', 'Software Engineering': 'Software Engineering', AI: 'Artificial Intelligence', Cybersecurity: 'Cybersecurity' },

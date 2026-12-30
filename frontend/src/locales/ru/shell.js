@@ -182,6 +182,8 @@ const professionPage = {
   levelsTitle: 'Вакансии и зарплаты по уровням', levelsSalary: 'Медиана в месяц',
   levelsSample: (count, number) => `по ${count} ${plural('ru', number, ['вакансии', 'вакансиям', 'вакансиям'])}`,
   levelsNote: 'Во многих вакансиях уровень не указан, их здесь нет, а «junior/middle» попадает в обе строки. Прочерк значит, что зарплату указали меньше пяти вакансий.',
+  planFromZero: 'Навыков нет: план с нуля',
+  planFew: 'Вакансий пока мало, план не составить.',
   salaryTitle: 'Зарплаты из вакансий',
   salaryPerMonth: 'в месяц',
   salaryMedian: 'медиана', salaryRange: 'средняя половина',

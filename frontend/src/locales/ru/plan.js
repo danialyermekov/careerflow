@@ -36,6 +36,8 @@ export default {
   viewDependencies: 'Связи навыков',
   hideExtraCourses: 'Скрыть доп. курсы',
   openPlan: 'Открыть план',
+  zeroTitle: name => `План с нуля: ${name}`,
+  zeroText: 'Вы не указали навыки, поэтому план начинается с самого нужного.',
   stepsLeft: n => `${plural('ru', n, ['остался', 'осталось', 'осталось'])} ${n} ${plural('ru', n, ['шаг', 'шага', 'шагов'])}`,
   courseHours: n => `${n} ч`,
   paceLabel: 'Часов в неделю',

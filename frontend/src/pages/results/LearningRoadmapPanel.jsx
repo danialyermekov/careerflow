@@ -77,7 +77,7 @@ function Practice({ skill, done, onMark, t, lang }) {
 
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, onToggleSkill, t, formatSkill,
   demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, priority,
-  lang = 'en', weeklyHours = null, onWeeklyHours, remind = null, project = null }) {
+  lang = 'en', weeklyHours = null, onWeeklyHours, remind = null, project = null, onAddSkills = null }) {
   const [view, setView] = useState('steps')
   const percentage = total ? Math.round(completed / total * 100) : 0
   const demandOf = skill => (demand || []).find(row => skillKey(row.skill) === skillKey(skill))
@@ -123,8 +123,9 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
     <header className={styles.roadmapOverview}>
       <div className={styles.roadmapOverviewHead}>
         <div>
-          <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{t.plan.title(profession)}</h2>
-          <p>{t.plan.method}</p>
+          <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{onAddSkills ? t.plan.zeroTitle(profession) : t.plan.title(profession)}</h2>
+          <p>{onAddSkills && `${t.plan.zeroText} `}{t.plan.method}</p>
+          {onAddSkills && <button type="button" className={styles.planAddSkills} onClick={onAddSkills}>{t.review.addSkills}</button>}
         </div>
         {showDepsToggle && <div className={styles.roadmapViewToggle} role="group" aria-label={t.plan.moreTools}>
           <button type="button" aria-pressed={activeView === 'steps'} onClick={() => setView('steps')}>{t.plan.viewSteps}</button>

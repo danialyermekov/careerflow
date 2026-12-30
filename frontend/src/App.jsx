@@ -23,7 +23,7 @@ import SiteFrame from './components/SiteFrame'
 import SiteNav from './components/SiteNav'
 import { updatePageMetadata } from './utils/seo'
 import { focusMain, focusPage } from './utils/pageFocus'
-import { COUNTRY_EVENT } from './data/marketText'
+import { COUNTRY_EVENT, countryParam } from './data/marketText'
 import { localizedPath, splitLangPath } from './data/seoLocalized'
 
 // The server answered and does not have it. A session it does not accept, too many requests or an error on its side
@@ -222,11 +222,11 @@ function AppInner() {
   }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
   const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', link('/')); setPage('hero') }
-  const showResult = data => {
+  const showResult = (data, tab) => {
     cancelPendingRequest()
     if (data?.session_id) rememberLastResult(data.session_id)
     setResults(data)
-    window.history.pushState({}, '', link(`/#results/${data.session_id}`))
+    window.history.pushState(tab ? { resultsTab: tab } : {}, '', link(`/#results/${data.session_id}`))
     setPage('results')
   }
   const exploreAdvisor = () => {
@@ -235,7 +235,7 @@ function AppInner() {
     else handleStart()
   }
 
-  const handleSubmit = async (profile, isDemo = false, target = '') => {
+  const handleSubmit = async (profile, isDemo = false, target = '', tab) => {
     if (pendingRequest.current) return
     const request = {}
     const routeUrl = currentRoute()
@@ -248,7 +248,8 @@ function AppInner() {
       if (isDemo) rememberDemoSession(data.session_id)
       if (!user) rememberGuestProfile(data.session_id, profile, isDemo)
       rememberTarget(data.session_id, target)
-      showResult({ ...data, _formData: profile, _isDemo: isDemo })
+      // A plan of a profession the result does not have would be another one's: the overview says why it is missing.
+      showResult({ ...data, _formData: profile, _isDemo: isDemo }, !target || data.roadmaps_by_profession?.[target] ? tab : undefined)
     } catch (e) {
       if (pendingRequest.current === request && currentRoute() === routeUrl) {
         const text = requestText.current
@@ -285,7 +286,8 @@ function AppInner() {
       {page === 'roadmap' && <ProductRoadmap />}
       {page === 'market' && <MarketPage />}
       {page === 'juniors' && <JuniorsPage />}
-      {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} />}
+      {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} planLoading={loading} planError={error}
+        onPlanFromZero={(profession, country) => handleSubmit({ skills: [], lang, ...countryParam(country) }, false, profession, 'roadmap')} />}
       {(page === 'skills' || page.startsWith('skills/')) && <SkillPage page={page} />}
       {(page === 'cities' || page.startsWith('cities/')) && <CityPage page={page} />}
       {page === 'salaries' && <SalariesPage />}
@@ -345,7 +347,7 @@ function AppInner() {
 
       {page === 'results' && results && (
         <div className="pageEnter">
-          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile, false, readTarget(results.session_id))} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile, false, readTarget(results.session_id))} onHistorySelect={data => showResult(data)} openAdvisor={advisorRequested} />
         </div>
       )}
       </Suspense></PageBoundary>}

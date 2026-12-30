@@ -298,3 +298,12 @@
   cursor: pointer;
 }
 .pickerPairs button:hover { text-decoration-color: currentColor; }
+
+/* A plan for someone without skills: a link under the heading, a second button at the end. */
+.planLink { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-sm); margin-top: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-ui); text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.planLink:hover { text-decoration-color: currentColor; }
+.ctaActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.planButton { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: var(--text-ui); font-weight: 600; cursor: pointer; }
+.planButton:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
+.planLink:disabled, .planButton:disabled { cursor: default; opacity: .6; }
+.planFew { margin: 6px 0 0; color: var(--text-2); font-size: var(--text-ui); }

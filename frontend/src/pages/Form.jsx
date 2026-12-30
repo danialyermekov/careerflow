@@ -6,7 +6,7 @@ import styles from './Form.module.css'
 import { DEMO_PROFILE } from '../utils/demoProfile'
 import { CANONICAL_SKILLS } from '../data/skills'
 import { SYNONYMS } from '../data/skillSynonyms'
-import { PROFESSION_NAMES } from '../data/professionPages'
+import { PROFESSION_NAMES, professionPath } from '../data/professionPages'
 import { ownSkill, skillLabel } from '../data/skillLabels'
 import { useMarket } from '../utils/useMarketData'
 import { typoDistance } from '../utils/typoDistance'
@@ -263,7 +263,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
 
   const validate = skills => {
     const e = {}
-    if (!skills.length) e.skills = t.errors.skills
+    if (!skills.length) e.skills = `${t.errors.skills}. ${t.form.noSkills[target ? 'see' : 'choose']}`
     setErrors(e)
     return !Object.keys(e).length
   }
@@ -422,7 +422,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
               {/* Quick suggestions: popular skills, or the skills a chosen profession's vacancies ask for most */}
               <div className={styles.targetRow}>
                 <label htmlFor="target-profession">{t.form.target.label}</label>
-                <select id="target-profession" className={styles.targetSelect} value={target} onChange={e => setTarget(e.target.value)}>
+                <select id="target-profession" className={styles.targetSelect} value={target} onChange={e => { setTarget(e.target.value); setErrors({}) }}>
                   <option value="">{t.form.target.none}</option>
                   {PROFESSION_NAMES.map(name => <option key={name} value={name}>{t.professions[name] || name}</option>)}
                 </select>
@@ -430,6 +430,10 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                   <button type="button" className={styles.skillQuickBtn} onClick={() => mergeSkills(targetSkills)}>{t.form.target.addAll}</button>
                 )}
               </div>
+              {target && !form.skills.length && <div className={styles.noSkills}>
+                <span className={styles.hint}>{t.form.noSkills.text}</span>
+                <a className={styles.skillQuickBtn} href={`${link(professionPath(target))}${country === 'RU' ? '?country=ru' : ''}`}>{t.form.noSkills.open(t.professions[target] || target)}</a>
+              </div>}
               {target && targetMarket.status === 'loading' && <p className={styles.hint}>{t.form.target.loading}</p>}
               {target && targetMarket.status === 'done' && <p className={styles.hint}>{t.form.target.hint}</p>}
               <div className={styles.skillQuick}>

@@ -163,6 +163,27 @@ test('Back to a profile opened from a result finds what was added to it', async 
   act(() => root.unmount()); container.remove(); sessionStorage.clear()
 })
 
+test('without skills the form leads to the chosen profession, until a skill is added', async () => {
+  await render()
+  const text = translations.en
+  const profession = () => container.querySelector('a[href*="/professions/"]')
+  const choose = value => act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value } }))
+  const error = () => container.querySelector('#skills-error').textContent
+  expect(profession()).toBeNull()
+  await act(async () => Simulate.submit(container.querySelector('form')))
+  expect(error()).toContain(text.form.noSkills.choose)
+  await choose('Data Analyst')
+  expect(error()).toBe('')
+  expect(profession().getAttribute('href')).toBe('/professions/data-analyst')
+  expect(profession().textContent).toBe(text.form.noSkills.open('Data Analyst'))
+  await act(async () => Simulate.submit(container.querySelector('form')))
+  expect(error()).toContain(text.form.noSkills.see)
+  await act(async () => Simulate.change(container.querySelector('#search-country'), { target: { value: 'RU' } }))
+  expect(profession().getAttribute('href')).toBe('/professions/data-analyst?country=ru')
+  await type('Python')
+  expect(profession()).toBeNull()
+})
+
 test('the target profession goes along with the profile', async () => {
   const onSubmit = vi.fn()
   await act(async () => root.render(<AppProvider initialLanguage="en"><Form onSubmit={onSubmit} /></AppProvider>))

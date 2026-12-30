@@ -197,7 +197,7 @@ test('an empty profile asks for a skill and a skills-only profile is submitted',
   expect(api.getRecommendation).not.toHaveBeenCalled()
   expect(document.activeElement).toBe(skillInput())
   expect(skillInput().getAttribute('aria-invalid')).toBe('true')
-  expect(container.querySelector('#skills-error').textContent).toBe(translations.en.errors.skills)
+  expect(container.querySelector('#skills-error').textContent).toBe(`${translations.en.errors.skills}. ${translations.en.form.noSkills.choose}`)
   expect(container.querySelector('#skills-error').getAttribute('role')).toBe('alert')
   await addSkill('Python')
   expect(container.querySelector('#skills-error').textContent).toBe('')
@@ -673,4 +673,23 @@ test('a result calculated again after a refresh stays on the open tab', async ()
   await act(async () => root.render(<App />))
   expect(window.location.hash).toBe(`#results/${result.session_id}`)
   expect(window.history.state.resultsTab).toBe('roadmap')
+})
+
+test('a plan from zero opens the plan of the profession it was asked for, and the overview when there is none', async () => {
+  const text = translations.en
+  api.getMarket.mockResolvedValue({ series: [], professions: [], skills: [], snapshot: { open: 30, country: 1, remote: 1, sources: {} } })
+  for (const list of [api.getMarketVacancies, api.matchMarketVacancies]) list.mockResolvedValue({ total: 0, offset: 0, items: [] })
+  api.getLearningPath.mockResolvedValue({ profession: 'Data Scientist', total: 30, ready_before: 0, steps: [{ skill: 'python' }] })
+  const plan = { full: { ml: ['python'] }, gap: {}, roadmap_with_courses: { ml: { python: { courses: [] } } } }
+  const ask = async roadmaps => {
+    api.getRecommendation.mockResolvedValue({ ...result, roadmaps_by_profession: roadmaps })
+    await act(async () => { window.history.pushState({}, '', '/professions/data-scientist'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await act(async () => button(text.shell.professionPage.planFromZero).click())
+  }
+  await act(async () => root.render(<App />))
+  await ask({ 'Data Scientist': plan })
+  expect(api.getRecommendation.mock.calls.at(-1)[0]).toMatchObject({ skills: [] })
+  expect(container.querySelector('#learning-roadmap-title').textContent).toBe(text.plan.zeroTitle('Data Scientist'))
+  await ask({})
+  expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
 })

@@ -35,6 +35,8 @@ export default {
   viewDependencies: 'Skill prerequisites',
   hideExtraCourses: 'Hide extra courses',
   openPlan: 'Open the plan',
+  zeroTitle: name => `Plan from zero: ${name}`,
+  zeroText: 'You named no skills, so the plan starts with what is needed most.',
   stepsLeft: n => `${n} ${n === 1 ? 'step' : 'steps'} left`,
   courseHours: n => `${n} h`,
   paceLabel: 'Hours a week',

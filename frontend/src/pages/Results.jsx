@@ -180,6 +180,9 @@ function ScoringFormulaHeader({ results, profession, t }) {
 
 /* ─── Main Component ─────────────────────────────────────────── */
 const TABS = ['best', 'all', 'roadmap', 'history']
+// Without skills the ranking is only about demand, so the profession the plan was asked for opens instead of its first place.
+const askedWithoutSkills = results => (results._formData?.skills?.length === 0 && readTarget(results.session_id)) || null
+
 const tabInHistory = () => TABS.includes(window.history.state?.resultsTab) ? window.history.state.resultsTab : 'best'
 
 export default function Results({ results: initialResults, formData, onBack, onRetry, onEditProfile, onRecalculate, onNewAnalysis, onHistorySelect, openAdvisor = false }) {
@@ -258,7 +261,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const [weeklyHours, setWeeklyHours] = useState(null)
   const [remindWeekly, setRemindWeekly] = useState(false)
   const [sortBy,       setSortBy]       = useState('score')
-  const [selectedProf, setSelectedProf] = useState(null)
+  const [selectedProf, setSelectedProf] = useState(() => askedWithoutSkills(initialResults))
   const [copied,       setCopied]       = useState(null)
   const [rightOpen,    setRightOpen]    = useState(openAdvisor)
   const closeAdvisor = useCallback(() => setRightOpen(false), [])
@@ -310,7 +313,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
 
   useEffect(() => {
     setResults(initialResults)
-    setSelectedProf(null)
+    setSelectedProf(askedWithoutSkills(initialResults))
     setSavedCurrent(false)
   }, [initialResults])
 
@@ -551,8 +554,9 @@ export default function Results({ results: initialResults, formData, onBack, onR
     const body = JSON.stringify(payload)
     const loaded = savedProgress.current
     // The profession saved earlier may be gone from the result: the one shown instead is a change to save.
+    // So is the one a plan without skills was asked for: only this tab knows it.
     if (typeof loaded === 'object') {
-      savedProgress.current = !loaded?.profession || loaded.profession === activeProfName ? body : 'unsaved'
+      savedProgress.current = (loaded?.profession ? loaded.profession === activeProfName : !askedWithoutSkills(results)) ? body : 'unsaved'
     }
     if (savedProgress.current === body) { dropChange('progress'); return }
     queueChange('progress', payload, body)
@@ -1068,7 +1072,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
           {/* ─ ROADMAP ─ */}
           {tab === 'roadmap' && (
             <LearningRoadmapPanel
-              profession={profLabel(activeProfName)} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
+              profession={profLabel(activeProfName)} onAddSkills={!isDemo && profile.skills?.length === 0 ? () => (onEditProfile ? onEditProfile(profile) : onRetry?.()) : null} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
               doneSkills={doneSkills} onToggleSkill={toggleSkill} path={learningPath.data?.profession === activeProfName || learningPath.loading || learningPath.error ? learningPath : null}
               impact={progressImpact} onShowVacancies={showVacancies} priority={priority} lang={lang}
               weeklyHours={weeklyHours} onWeeklyHours={setWeeklyHours} project={portfolioProject(activeProfName, lang)}
