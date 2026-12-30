@@ -424,7 +424,7 @@ class MarketVacancies:
         only_new: bool = False,
     ) -> dict:
         """`unlocked_by`, canonical names among `skills`, leaves in `items` only the postings that miss more than
-        `missing_max` skills without them; `total` and `counts` stay those of all `skills`."""
+        `missing_max` skills, or match none, without them; `total` and `counts` stay those of all `skills`."""
         new_cutoff = _aware(new_since) if new_since is not None else None
         seen_after = new_cutoff if only_new else None
         rows = self._filtered(
@@ -449,6 +449,7 @@ class MarketVacancies:
             matched_count = total_skills - gap
             matchable = total_skills >= MIN_JOB_SKILLS
             if matchable:
+                # Also of postings with none of the skills yet: it answers what to learn, not where to apply.
                 if 0 < gap <= ALMOST_MAX_MISSING:
                     lacking.update(missing)
                     if gap == 1:
@@ -461,28 +462,35 @@ class MarketVacancies:
                 elif gap == 1:
                     counts['one'] += 1
                     counts['matched'] += 1
-                elif gap <= ALMOST_MAX_MISSING:
+                elif gap <= ALMOST_MAX_MISSING and matched_count:
                     counts['almost'] += 1
                     counts['matched'] += 1
             scored.append((row, matched_count, gap, matchable))
 
+        # Two missing skills of two is not a close job but one that shares nothing with the person.
+        fitting = [entry for entry in scored if entry[3] and entry[1]]
         if bucket == 'exact':
-            selected = [entry for entry in scored if entry[3] and entry[2] == 0]
+            selected = [entry for entry in fitting if entry[2] == 0]
         elif bucket == 'one':
-            selected = [entry for entry in scored if entry[3] and entry[2] == 1]
+            selected = [entry for entry in fitting if entry[2] == 1]
         elif bucket == 'almost':
-            selected = [entry for entry in scored if entry[3] and 2 <= entry[2] <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in fitting if 2 <= entry[2] <= ALMOST_MAX_MISSING]
         elif bucket == 'matched':
-            selected = [entry for entry in scored if entry[3] and entry[2] <= ALMOST_MAX_MISSING]
+            selected = [entry for entry in fitting if entry[2] <= ALMOST_MAX_MISSING]
         else:
             selected = scored
 
         if missing_max is not None:
-            selected = [entry for entry in selected if entry[3] and entry[2] <= missing_max]
+            selected = [entry for entry in selected if entry[3] and entry[1] and entry[2] <= missing_max]
         total, facts = len(selected), _facts(entry[0] for entry in selected)
         if unlocked_by is not None and missing_max is not None:
-            selected = [entry for entry in selected
-                        if entry[2] + len(unlocked_by.intersection(entry[0].get('skills') or ())) > missing_max]
+            tried = frozenset(unlocked_by)
+
+            def unlocked(entry: tuple[dict, int, int, bool]) -> bool:
+                gained = len(tried.intersection(entry[0].get('skills') or ()))
+                return entry[2] + gained > missing_max or 0 < gained == entry[1]  # without them, too far or nothing in common
+
+            selected = [entry for entry in selected if unlocked(entry)]
 
         effective_sort = sort if sort is not None else ('fit' if bucket != 'all' else 'newest')
         # The rows come newest first and sorting keeps the order of equals, so the newer of two goes first.
