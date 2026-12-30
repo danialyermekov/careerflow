@@ -5,10 +5,11 @@ import re
 from difflib import get_close_matches
 from datetime import date, datetime, timedelta
 from typing import Any
-from urllib.parse import urlparse
 
+from application.employers import employer_key
 from application.profession_names import resolve_profession
-from application.vacancy_matches import unrecognized_skills
+from application.source_names import source_display
+from application.vacancy_matches import similar_skill, unrecognized_skills
 from domain.postings import (
     CITY_TABLES,
     normalize_city,
@@ -19,12 +20,13 @@ from domain.postings import (
     is_middle,
     is_senior,
     MARKETS as MARKET_CODES,
+    matches_level,
+    VACANCY_LEVELS,
 )
 
 RUSSIA_SINCE = date(2026, 12, 20)
 MAX_SINCE = timedelta(days=90)
 
-_SOURCE_LABELS = {'freehire': 'freehire.me', 'himalayas': 'Himalayas', 'remoteok': 'Remote OK'}
 _SINCE_RE = re.compile(r'^\s*(\d+)\s*([hdw])\s*$', re.IGNORECASE)
 _MIN_SALARY_RE = re.compile(r'^\s*([\$€₽])?\s*(\d+(?:[.,]\d+)?)\s*(k|к|m|м)?\s*(kzt|rub|usd|eur|тг|тенге|руб|₽|\$|€)?\s*$', re.IGNORECASE)
 _CURRENCY_TO_MARKET_RATE = {
@@ -83,6 +85,43 @@ def city_note(cities: dict[str, str], opened: int = 0) -> dict[str, str]:
         close = dict.fromkeys(CITY_TABLES[code][name] for code in CITY_TABLES for name in get_close_matches(city, CITY_TABLES[code], n=3, cutoff=0.75))
         notes.append(f'Unknown city "{city}".' + (f' Did you mean: {", ".join(close)}?' if close else ''))
     return {'note': ' '.join(notes)} if notes else {}
+
+
+def search_note(rows: list[dict], country: str, company: str | None, query: str | None = None) -> dict[str, str]:
+    """Why a search over `rows` (the whole market) found nothing, when it is the name asked for: no such employer, or no title
+    with these words. {} when the other filters are the reason."""
+    names = {str(row.get('company') or '').strip() for row in rows} - {''}
+    if company:
+        asked = company.lower()
+        if any(asked in name.lower() or employer_key(name) == employer_key(company) for name in names):
+            return {}
+        spelled: dict[str, str] = {}
+        for name in sorted(names):  # "Halik" is close to "Halyk", the first word of "Halyk Bank"
+            spelled.setdefault(name.lower(), name)
+            spelled.setdefault(name.lower().split()[0], name)
+        close = dict.fromkeys(spelled[found] for found in get_close_matches(asked, spelled, n=3, cutoff=0.75))
+        return {'note': f'No employer named "{company}" has open vacancies in {country}.' + (f' Did you mean: {", ".join(close)}?' if close else '')}
+    if query and not any(query.lower() in f'{row.get("title") or ""}\n{row.get("company") or ""}'.lower() for row in rows):
+        return {'note': f'No open vacancy in {country} has "{query}" in its title or employer. `query` searches only these two, as written; '
+                        'for a skill use skill_brief or match_skills_to_vacancies.'}
+    return {}
+
+
+def join_notes(*found: dict[str, str]) -> dict[str, str]:
+    notes = [note['note'] for note in found if note]
+    return {'note': ' '.join(notes)} if notes else {}
+
+
+def listed_but_unknown(text: str) -> dict[str, Any]:
+    """The entries of a list of skills that CareerFlow does not know, with the skill each may be a misspelling of. {} for prose:
+    there is no telling which of its words were meant as skills."""
+    entries = [entry.strip(' .•-\t') for entry in re.split(r'[,;\n]', text)]
+    entries = [entry for entry in entries if entry]
+    if not entries or any(len(entry.split()) > 4 for entry in entries):
+        return {}
+    unknown = unrecognized_skills(entries)
+    guesses = {entry: guess for entry in unknown if len(entry) > 4 and (guess := similar_skill(entry))}  # SHAP is not SAP
+    return {**({'unrecognized_skills': unknown} if unknown else {}), **({'did_you_mean': guesses} if guesses else {})}
 
 
 def resolve_professions(raw: Any) -> list[str]:
@@ -166,19 +205,6 @@ def parse_min_salary(raw: Any, country: str) -> int | None:
     return max(1, round(value * rate))
 
 
-def source_display(source: str | None, url: str | None, country: str) -> str:
-    low = (source or '').strip().lower()
-    if low == 'hh':
-        if url:
-            host = (urlparse(str(url)).hostname or '').lower().removeprefix('www.')
-            if host.endswith('hh.ru'):
-                return 'hh.ru'
-            if host.endswith('hh.kz'):
-                return 'hh.kz'
-        return 'hh.ru' if country == 'RU' else 'hh.kz'
-    return _SOURCE_LABELS.get(low, source or 'unknown')
-
-
 def normalize_level(item: dict) -> str | None:
     if is_lead(item):
         return 'lead'
@@ -224,6 +250,10 @@ def compact_vacancy(item: dict, country: str) -> dict[str, Any]:
     lvl = normalize_level(item)
     if lvl:
         out['level'] = lvl
+    # "Junior / Middle" is found by either level: without the list, level=junior seems to return a middle's job.
+    levels = [level for level in VACANCY_LEVELS if level != 'junior-1-3' and matches_level(item, level)]
+    if len(levels) > 1:
+        out['levels'] = levels
     if item.get('location_city'):
         out['city'] = item['location_city']
     wf = item.get('work_format') or effective_work_format(item)
@@ -279,12 +309,6 @@ def translate_sources(sources: dict[str, int], country: str) -> dict[str, int]:
 
 def iso(value: Any) -> Any:
     return value.isoformat() if isinstance(value, date) else value
-
-
-def new_in_week(series: list[dict] | None) -> int | None:
-    """Vacancies first seen in the last seven days; None unless all seven were really counted."""
-    week = (series or [])[-7:]
-    return sum(int(day.get('new') or 0) for day in week) if len(week) == 7 and not any(day.get('reconstructed') for day in week) else None
 
 
 def skill_shares(rows: list[dict]) -> list[dict[str, Any]]:

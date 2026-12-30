@@ -4,7 +4,7 @@ The market profile is the share of vacancies that mention each skill; the user's
 each skill by that share, so missing SQL (asked in most jobs) costs more than missing Kafka.
 
 A vacancy is `ready` when the user lacks at most one of its required skills and `almost` when two
-or three are missing; nice-to-have skills never count as missing, and the market shares count
+or three are missing and at least one is there; nice-to-have skills never count as missing, and the market shares count
 required skills only. Vacancies with fewer than two recognised skills are left out: they cannot support
 either claim.
 
@@ -129,7 +129,7 @@ def match_vacancies(rows: Iterable[dict], user_skills: Iterable[str], country: s
         missing = [skill for skill in job_skills if skill not in known]
         if len(missing) == 1:
             unlocks[missing[0]] += 1
-        if len(missing) > ALMOST_MAX_MISSING:
+        if len(missing) > ALMOST_MAX_MISSING or len(missing) == len(job_skills):
             continue
         item = {field: row.get(field) for field in PUBLIC_FIELDS}
         item |= {'eligibility': eligibility(row, country), 'work_format': effective_work_format(row), **other_cities(row)}

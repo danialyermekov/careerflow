@@ -3,14 +3,16 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import cached_property
 from typing import Any
+from urllib.parse import urlparse
 
 from application.course_lookup import OTHER_LANGUAGES, free_courses
+from application.employers import employer_key, employers_open
 from application.market_analytics import MarketAnalytics
-from application.market_history import enough_history, MarketHistory, segment
+from application.market_history import enough_history, MarketHistory, segment, SKILL_MIN_SHARE
 from application.market_vacancies import MarketVacancies
 from application.mcp_arguments import (
     city_note,
@@ -19,7 +21,8 @@ from application.mcp_arguments import (
     format_salary,
     history_days,
     iso,
-    new_in_week,
+    join_notes,
+    listed_but_unknown,
     normalize_level,
     parse_min_salary,
     parse_since,
@@ -30,16 +33,18 @@ from application.mcp_arguments import (
     resolve_place,
     resolve_professions,
     skill_shares,
-    source_display,
+    search_note,
     translate_sources,
     unrecognized,
 )
 from application.mcp_catalog import VACANCY_SOURCES
 from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
-from application.profession_pages import MIN_SAMPLE, languages_overview, newly_posted, salaries_by_level, salary_summary
+from application.profession_pages import MIN_SAMPLE, newly_posted, professions_overview, salaries_by_level, salary_summary
 from application.skill_pages import resolve_skill, skill_overview
+from application.source_names import source_display
+from application.vacancy_import import HH_URL
 from application.vacancy_matches import canonical_skills, known_skills
-from domain.languages import LANGUAGES
+from domain.languages import LANGUAGE_MIN_JOBS, LANGUAGES
 from domain.postings import (
     effective_work_format,
     eligibility,
@@ -71,6 +76,17 @@ class ToolCall:
     get_postings: Callable[[str], MarketVacancies]
     get_analytics: Callable[[str], MarketAnalytics] | None
     now: Callable[[], datetime]
+    adjusted: dict[str, dict[str, int]] = field(default_factory=dict)  # numbers out of their range: asked for and used
+
+    def number(self, name: str, default: int, low: int, high: int) -> int:
+        raw = self.args.get(name)
+        if raw is None or raw == '':
+            return default
+        asked = int(raw)
+        used = max(low, min(high, asked))
+        if used != asked:
+            self.adjusted[name] = {'asked': asked, 'used': used}
+        return used
 
     @cached_property
     def country(self) -> str:
@@ -117,8 +133,38 @@ def extract_skills(call: ToolCall) -> dict[str, Any]:
         'skills': found,
         'count': len(found),
         'truncated': len(raw_text) > MAX_EXTRACT_TEXT_LEN,
+        **listed_but_unknown(snippet),
         'note': 'Canonical CareerFlow skill names; pass directly into match_skills_to_vacancies or what_if_skills.',
     }
+
+
+def _open_rows(call: ToolCall, prof: str | None, place: str | None, level: str | None) -> list[dict]:
+    """The open postings an answer counts. Every number of one answer comes from this list: the history is read and kept
+    apart from it, and for a while after a collection the two were of different days."""
+    rows = call.postings.open_postings(prof)
+    return segment(rows, call.country, prof, place, level) if place or level else rows
+
+
+def _open_counts(rows: list[dict], country: str) -> dict[str, Any]:
+    in_country = sum(row.get('location_country') == country for row in rows)
+    return {'open': len(rows), 'in_country': in_country, 'remote': len(rows) - in_country}
+
+
+def _open_sources(rows: list[dict], country: str) -> dict[str, int]:
+    return dict(Counter(source_display(row.get('source'), row.get('url'), country) for row in rows).most_common())
+
+
+def _open_skills(rows: list[dict]) -> list[dict]:
+    """Skills by the share of the postings that ask for them, those above the market page's threshold."""
+    counts = Counter(skill for row in rows for skill in set(row.get('skills') or ()))
+    ranked = [{'skill': skill, 'open': count, 'share': count / len(rows)}
+              for skill, count in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))]
+    return [row for row in ranked if row['share'] >= SKILL_MIN_SHARE]
+
+
+def _junior_counts(rows: list[dict]) -> dict[str, Any]:
+    juniors = sum(map(is_junior, rows))
+    return {'junior_open': juniors, 'junior_share_pct': round(juniors / len(rows) * 100, 1) if len(rows) >= MIN_SAMPLE else None}
 
 
 def _targets(names: list[str]) -> list[Any]:
@@ -131,22 +177,20 @@ def _targets(names: list[str]) -> list[Any]:
 
 @tool
 def list_roles(call: ToolCall) -> dict[str, Any]:
-    country, history = call.country, call.history
-    data = history.get(None, 30)
-    open_by_prof = {str(p['profession']): int(p['open']) for p in (data.get('professions') or [])}
+    country, postings = call.country, call.postings
+    open_by_prof = Counter(str(row['profession']) for row in postings.open_postings(None))
     aliases_by_prof: dict[str, list[str]] = {p: [] for p in PROFESSIONS}
     for alias, canon in PROFESSION_ALIASES.items():
         if canon in aliases_by_prof and alias.isascii():
             aliases_by_prof[canon].append(alias)
-    updated = data.get('updated')
     return {
         'country': country,
-        'updated': iso(updated),
+        'updated': postings.updated(None),
         'roles': [
             {
                 'profession': prof,
                 'aliases': aliases_by_prof[prof],
-                'open': open_by_prof.get(prof, 0),
+                'open': open_by_prof[prof],
             }
             for prof in PROFESSIONS
         ],
@@ -156,11 +200,27 @@ def list_roles(call: ToolCall) -> dict[str, Any]:
                 'aliases': [alias for alias, name in LANGUAGE_ALIASES.items() if name == item['profession']],
                 'open': item['open'],
             }
-            for item in call.postings.cached_view('languages', languages_overview)
+            for item in postings.cached_view('all_languages', lambda rows: professions_overview(rows, names=LANGUAGES, country=country))
         ],
         'languages_note': 'Developers by language, counted inside Backend Developer and Software Engineer; a posting '
-                          'naming two languages is in both, so do not add these to the roles.',
+                          'naming two languages is in both, so do not add these to the roles. The site lists a language from '
+                          f'{LANGUAGE_MIN_JOBS} open vacancies: with fewer its shares and salaries are noise.',
     }
+
+
+def _by_link(rows: list[dict], link: str) -> dict | None:
+    """The posting behind a link copied from a browser, which differs from the stored one in the query, `www` or the hh site."""
+    if not link.lower().startswith(('http://', 'https://')):
+        return None
+    if hh := HH_URL.match(link):
+        return next((row for row in rows if row.get('source') == 'hh' and str(row.get('source_id')) == hh.group(1)), None)
+
+    def page(url: str) -> tuple[str, str]:
+        parts = urlparse(url)
+        return (parts.hostname or '').lower().removeprefix('www.'), parts.path.rstrip('/')
+
+    same = {(row.get('source'), row.get('source_id')): row for row in rows if page(str(row.get('url') or '')) == page(link)}
+    return next(iter(same.values())) if len(same) == 1 else None  # several: the query tells them apart, and it did not match
 
 
 @tool
@@ -184,6 +244,7 @@ def get_vacancy(call: ToolCall) -> dict[str, Any]:
             if str(r.get('url') or '').strip() == raw_id or str(r.get('source_id') or '') == raw_id:
                 matched_row = r
                 break
+    matched_row = matched_row or _by_link(rows, raw_id)
     if matched_row is None:
         raise ValueError(f'Open vacancy "{raw_id}" not found in {country} market.')
     req_skills = list(dict.fromkeys(matched_row.get('skills') or ()))
@@ -234,7 +295,7 @@ def top_companies(call: ToolCall) -> dict[str, Any]:
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
     source = resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
     city = resolve_city(args.get('city'), country)
-    limit = max(1, min(50, int(args.get('limit') or 20)))
+    limit = call.number('limit', 20, 1, 50)
     items = postings.companies(
         profession=prof, place=place, level=level, city=city,
         work_format=work_format, source=source, eligibility_filter=elig, limit=limit,
@@ -267,27 +328,21 @@ def market_overview(call: ToolCall) -> dict[str, Any]:
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     data = history.get(prof, 30, place, level)
-    snap = data.get('snapshot') or {}
-    updated = data.get('updated')
-    rows = call.postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows, updated = _open_rows(call, prof, place, level), call.postings.updated(prof)
+    # The history gives only the change, and only when its last day is the one counted here.
+    changes = {p['profession']: int(p.get('change') or 0) for p in data.get('professions') or []} if iso(data.get('updated')) == updated else {}
+    professions = Counter({prof: len(rows)} if prof in LANGUAGES else (str(row['profession']) for row in rows))
     return {
         'country': country,
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': iso(updated),
-        'open': int(snap.get('open') or 0),
-        'in_country': int(snap.get('country') or 0),
-        'remote': int(snap.get('remote') or 0),
+        'updated': updated,
+        **_open_counts(rows, country),
         'new_7d': newly_posted(rows, call.now()),
-        'sources': translate_sources(dict(snap.get('sources') or {}), country),
-        'top_professions': [
-            {'profession': p['profession'], 'open': int(p['open']), 'change': int(p.get('change') or 0)}
-            for p in (data.get('professions') or [])[:10]
-        ],
-        'top_skills': skill_shares((data.get('skills') or [])[:10]),
+        'sources': _open_sources(rows, country),
+        'top_professions': [{'profession': name, 'open': professions[name], 'change': changes.get(name)} for name in most_named(professions, 10)],
+        'top_skills': skill_shares(_open_skills(rows)[:10]),
     }
 
 
@@ -304,7 +359,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
     pub_after = parse_since(args.get('since'), call.now())
     min_sal = parse_min_salary(args.get('min_salary'), country)
     has_sal = bool(args.get('salary_only')) or (min_sal is not None)
-    limit = max(1, min(50, int(args.get('limit') or 20)))
+    limit = call.number('limit', 20, 1, 50)
     q = str(args['query']).strip()[:100] if args.get('query') else None
     company = str(args['company']).strip()[:100] if args.get('company') else None
     exclude = str(args['exclude']).strip()[:200] if args.get('exclude') else None
@@ -312,7 +367,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
     targets = _targets(profs)
     all_items: list[dict] = []
     total = 0
-    agg_sources: Counter[str] = Counter()
+    agg_sites: Counter[str] = Counter()
     agg_with_sal = 0
     updated: str | None = None
     for target_prof in targets:
@@ -326,8 +381,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
         total += int(res.get('total') or 0)
         updated = updated or res.get('updated')
         agg_with_sal += int(res.get('with_salary') or 0)
-        for src_k, cnt in (res.get('sources') or {}).items():
-            agg_sources[src_k] += int(cnt)
+        agg_sites.update(res.get('sites') or {})
         all_items.extend(res.get('items') or [])
     all_items.sort(key=lambda r: str(r.get('published_at') or ''), reverse=True)
     page = [compact_vacancy(it, country) for it in all_items[:limit]]
@@ -338,39 +392,35 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
         'total': total,
         'shown': len(page),
         'aggregates': {
-            'sources': translate_sources(dict(agg_sources), country),
+            'sources': dict(agg_sites.most_common()),
             'with_salary': agg_with_sal,
         },
         'page_aggregates': {
             'sources': dict(page_sources),
             'with_salary': sum(1 for it in page if 'salary' in it),
         },
-        **city_note({city: country} if city else {}, total),
+        **join_notes(city_note({city: country} if city else {}, total),
+                     {} if total else search_note(postings.open_postings(None), country, company, q)),
         'items': page,
     }
 
 
 @tool
 def top_skills(call: ToolCall) -> dict[str, Any]:
-    args, country, history = call.args, call.country, call.history
+    args, country = call.args, call.country
     prof = resolve_profession(args.get('profession'))
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
-    limit = max(1, min(30, int(args.get('limit') or 15)))
-    data = history.get(prof, 30, place, level)
-    ranked = data.get('skills') or []
-    if limit > len(ranked):  # the market page's table is cut at 15; the skill history ranks more
-        more = history.skills_history(prof, 30, limit=30, place=place, level=level).get('skills') or []
-        ranked = more if len(more) > len(ranked) else ranked
-    updated = data.get('updated')
+    limit = call.number('limit', 15, 1, 30)
+    rows = _open_rows(call, prof, place, level)
     return {
         'country': country,
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': iso(updated),
-        'open': int((data.get('snapshot') or {}).get('open') or 0),
-        'skills': skill_shares(ranked[:limit]),
+        'updated': call.postings.updated(prof),
+        'open': len(rows),
+        'skills': skill_shares(_open_skills(rows)[:limit]),
     }
 
 
@@ -386,9 +436,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
         raise ValueError('`profession` is required.')
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
-    rows = postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows = _open_rows(call, prof, place, level)
     summary = salary_summary(rows)
     return {
         'country': country,
@@ -404,7 +452,7 @@ def salary_stats(call: ToolCall) -> dict[str, Any]:
 
 @tool
 def compare_professions(call: ToolCall) -> dict[str, Any]:
-    args, country, history, postings = call.args, call.country, call.history, call.postings
+    args, country = call.args, call.country
     profs = resolve_professions(args.get('professions'))
     if len(profs) < 2 or len(profs) > 6:
         raise ValueError('Pass between 2 and 6 professions to compare.')
@@ -413,31 +461,18 @@ def compare_professions(call: ToolCall) -> dict[str, Any]:
     updated: str | None = None
     compared = []
     for prof in profs:
-        h = history.get(prof, 30, place, level)
-        snap = h.get('snapshot') or {}
-        u = h.get('updated')
-        if u and not updated:
-            updated = str(iso(u))
-        rows = postings.open_postings(prof)
-        if place or level:
-            rows = segment(rows, country, prof, place, level)
+        rows = _open_rows(call, prof, place, level)
+        updated = updated or call.postings.updated(prof)
         sal = salary_summary(rows)
-        jun_cnt = sum(1 for r in rows if is_junior(r))
         compared.append({
             'profession': prof,
-            'open': int(snap.get('open') or 0),
-            'in_country': int(snap.get('country') or 0),
-            'remote': int(snap.get('remote') or 0),
+            **_open_counts(rows, country),
             'new_7d': newly_posted(rows, call.now()),
-            'junior_open': None if (place or level) else jun_cnt,
-            'junior_share_pct': (
-                None if (place or level or len(rows) < MIN_SAMPLE)
-                else round((jun_cnt / len(rows)) * 100, 1)
-            ),
+            **({'junior_open': None, 'junior_share_pct': None} if place or level else _junior_counts(rows)),
             'with_salary': int(sal['with_salary']),
             'salaries': sal['groups'],
-            'sources': translate_sources(dict(snap.get('sources') or {}), country),
-            'top_skills': [s['skill'] for s in (h.get('skills') or [])[:5]],
+            'sources': _open_sources(rows, country),
+            'top_skills': [s['skill'] for s in _open_skills(rows)[:5]],
         })
     return {
         'country': country,
@@ -466,14 +501,13 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
     has_sal = min_sal is not None
     company = str(args['company']).strip()[:100] if args.get('company') else None
     exclude = str(args['exclude']).strip()[:200] if args.get('exclude') else None
-    raw_mm = args.get('missing_max', 1)
-    missing_max = None if raw_mm is None else max(0, min(3, int(raw_mm)))
-    limit = max(1, min(25, int(args.get('limit') or 20)))
+    missing_max = None if 'missing_max' in args and args['missing_max'] is None else call.number('missing_max', 1, 0, 3)
+    limit = call.number('limit', 20, 1, 25)
 
     targets = _targets(profs)
     counts = {'all': 0, 'missing_0': 0, 'missing_1': 0, 'missing_2_3': 0}
     matched_total = 0
-    agg_sources: Counter[str] = Counter()
+    agg_sites: Counter[str] = Counter()
     agg_with_sal = 0
     top_missing_acc: dict[str, list[int]] = {}
     raw_items: list[dict] = []
@@ -494,8 +528,7 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
         counts['missing_2_3'] += int(c.get('almost') or 0)
         matched_total += int(res.get('total') or 0)
         agg_with_sal += int(res.get('with_salary') or 0)
-        for src_k, cnt in (res.get('sources') or {}).items():
-            agg_sources[src_k] += int(cnt)
+        agg_sites.update(res.get('sites') or {})
         updated = updated or res.get('updated')
         for tm in res.get('top_missing') or []:
             sk = str(tm['skill'])
@@ -515,12 +548,12 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
         'updated': updated,
         'total_open': counts['all'],
         'counts': counts,
-        'ready_count': counts['missing_0'] + counts['missing_1'],
+        'ready_count': counts['missing_0'] + (0 if missing_max == 0 else counts['missing_1']),
         'matched_count': matched_total,
         'missing_max': missing_max,
         'shown': len(page),
         'aggregates': {
-            'sources': translate_sources(dict(agg_sources), country),
+            'sources': dict(agg_sites.most_common()),
             'with_salary': agg_with_sal,
             'top_missing_skills': top_missing,
         },
@@ -529,24 +562,21 @@ def match_skills_to_vacancies(call: ToolCall) -> dict[str, Any]:
             'with_salary': sum(1 for it in page if 'salary' in it),
         },
         **unrecognized(skills),
-        **city_note({city: country} if city else {}, counts['all']),
+        **join_notes(city_note({city: country} if city else {}, counts['all']),
+                     {} if counts['all'] else search_note(postings.open_postings(None), country, company)),
         'items': page,
     }
 
 
 @tool
 def role_brief(call: ToolCall) -> dict[str, Any]:
-    args, country, history, postings = call.args, call.country, call.history, call.postings
+    args, country, postings = call.args, call.country, call.postings
     prof = resolve_profession(args.get('profession'))
     if not prof:
         raise ValueError('`profession` is required.')
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
-    h = history.get(prof, 30, place, level)
-    snap = h.get('snapshot') or {}
-    rows = postings.open_postings(prof)
-    if place or level:
-        rows = segment(rows, country, prof, place, level)
+    rows = _open_rows(call, prof, place, level)
     sal = salary_summary(rows)
     vac = postings.get(prof, place, level, 0, 1)
     out: dict[str, Any] = {
@@ -554,23 +584,19 @@ def role_brief(call: ToolCall) -> dict[str, Any]:
         'profession': prof,
         'place': place,
         'level': level,
-        'updated': vac.get('updated') or iso(h.get('updated')),
-        'open': int(snap.get('open') or 0),
-        'in_country': int(snap.get('country') or 0),
-        'remote': int(snap.get('remote') or 0),
+        'updated': postings.updated(prof),
+        **_open_counts(rows, country),
         'new_7d': newly_posted(rows, call.now()),
         'min_sample_per_currency': MIN_SAMPLE,
         'with_salary': int(sal['with_salary']),
         'salaries': sal['groups'],
-        'sources': translate_sources(dict(snap.get('sources') or {}), country),
-        'top_skills': skill_shares((h.get('skills') or [])[:10]),
+        'sources': _open_sources(rows, country),
+        'top_skills': skill_shares(_open_skills(rows)[:10]),
         'top_cities': list(vac.get('cities') or [])[:10],
         'top_cities_note': 'Employer city; may include remote jobs based abroad that accept this country.',
     }
     if not place and not level:
-        jun_cnt = sum(1 for r in rows if is_junior(r))
-        out['junior_open'] = jun_cnt
-        out['junior_share_pct'] = round((jun_cnt / len(rows)) * 100, 1) if len(rows) >= MIN_SAMPLE else None
+        out |= _junior_counts(rows)
     return out
 
 
@@ -628,7 +654,7 @@ def get_cities_breakdown(call: ToolCall) -> dict[str, Any]:
     prof = resolve_profession(args.get('profession'))
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     source = resolve_choice(args.get('source'), VACANCY_SOURCES, 'source')
-    top = max(1, min(30, int(args.get('top') or 15)))
+    top = call.number('top', 15, 1, 30)
     rows = postings.open_postings(prof)
     total_open = len(_of_level_and_source(rows, country, level, source))
     by_loc: dict[str, list[dict]] = {}
@@ -767,7 +793,7 @@ def profession_trend(call: ToolCall) -> dict[str, Any]:
     prof = resolve_profession(args.get('profession'))
     if not prof:
         raise ValueError('`profession` is required.')
-    days = max(7, min(90, int(args.get('days') or 30)))
+    days = call.number('days', 30, 7, 90)
     place = resolve_place(args.get('place'), country)
     level = resolve_choice(args.get('level'), VACANCY_LEVELS, 'level')
     if days > 30 and not place and not level:
@@ -815,7 +841,7 @@ def profession_trend(call: ToolCall) -> dict[str, Any]:
         'open_base': open_base,
         'change_abs': change_abs,
         'change_pct': change_pct,
-        'new_7d': new_in_week(hist_series),
+        'new_7d': newly_posted(_open_rows(call, prof, place, level), call.now()),
         'series': series,
     }
 
@@ -827,7 +853,7 @@ def skill_trend(call: ToolCall) -> dict[str, Any]:
     if not skills:
         raise ValueError('Provide at least one skill (e.g. ["python", "sql"]).')
     prof = resolve_profession(args.get('profession'))
-    days = max(7, min(90, int(args.get('days') or 30)))
+    days = call.number('days', 30, 7, 90)
     normalized_filter: list[str] = []
     for raw_skill in skills[:20]:
         canon_set = canonical_skills([raw_skill])
@@ -885,8 +911,8 @@ def skill_trend(call: ToolCall) -> dict[str, Any]:
 def rising_skills(call: ToolCall) -> dict[str, Any]:
     args, country, history = call.args, call.country, call.history
     prof = resolve_profession(args.get('profession'))
-    days = max(7, min(90, int(args.get('days') or 30)))
-    limit = max(1, min(15, int(args.get('limit') or 5)))
+    days = call.number('days', 30, 7, 90)
+    limit = call.number('limit', 5, 1, 15)
     sh = history.skills_history(prof, days=days, limit=20)
     dates, totals, reconstructed = history_days(sh)
     cf_iso, days_counted, comparable_days = comparable_window(dates, reconstructed, sh.get('compared_from'))
@@ -933,8 +959,12 @@ def salary_trend(call: ToolCall) -> dict[str, Any]:
         cur = str(raw_cur).strip().upper()
         if len(cur) != 3 or not cur.isalpha():
             raise ValueError(f'Invalid currency "{raw_cur}". Pass a 3-letter ISO code like KZT, RUB, USD, EUR.')
-    days = max(7, min(365, int(args.get('days') or 30)))
-    return analytics.salaries_history(profession=prof, level=level, currency=cur, days=days)
+    days = call.number('days', 30, 7, 365)
+    found = analytics.salaries_history(profession=prof, level=level, currency=cur, days=days)
+    if cur and not found['currencies']:
+        stated = [row['currency'] for row in analytics.salaries_history(profession=prof, level=level, days=days)['currencies']]
+        found = {**found, 'note': f'No open vacancy here states a salary in {cur}. Stated: {", ".join(stated) or "none"}.'}
+    return found
 
 
 @tool
@@ -944,7 +974,7 @@ def market_breakdown_trend(call: ToolCall) -> dict[str, Any]:
     if not dim:
         raise ValueError(f'`dimension` is required. Allowed: {", ".join(BREAKDOWN_DIMENSIONS)}.')
     prof = resolve_profession(args.get('profession'))
-    days = max(7, min(365, int(args.get('days') or 30)))
+    days = call.number('days', 30, 7, 365)
     return analytics.breakdown_history(dimension=dim, profession=prof, days=days)
 
 
@@ -952,16 +982,27 @@ def market_breakdown_trend(call: ToolCall) -> dict[str, Any]:
 def hiring_velocity(call: ToolCall) -> dict[str, Any]:
     args, analytics = call.args, call.analytics
     prof = resolve_profession(args.get('profession'))
-    days = max(7, min(365, int(args.get('days') or 30)))
-    return analytics.metrics_history(profession=prof, days=days)
+    days = call.number('days', 30, 7, 365)
+    return {
+        **analytics.metrics_history(profession=prof, days=days),
+        'new_note': 'new and total_new: first seen on each day, also those that have closed since. new_7d of the other tools counts '
+                    'only the ones still open, so it is smaller.',
+    }
 
 
 @tool
 def top_companies_weekly(call: ToolCall) -> dict[str, Any]:
-    args, analytics = call.args, call.analytics
-    weeks = max(1, min(52, int(args.get('weeks') or 8)))
-    limit = max(1, min(50, int(args.get('limit') or 15)))
-    return analytics.companies_weekly(weeks=weeks, limit=limit)
+    analytics = call.analytics
+    weeks = call.number('weeks', 8, 1, 52)
+    limit = call.number('limit', 15, 1, 50)
+    found = analytics.companies_weekly(weeks=weeks, limit=limit)
+    open_now = call.postings.cached_view('employers_open', employers_open)
+    return {
+        **found,
+        'open_note': 'open_now: open today, as in top_companies. latest_open, previous_open and series: listed at any time of the '
+                     'week, so with the vacancies that have closed since.',
+        'companies': [{**row, 'open_now': open_now.get(employer_key(row['company']), 0)} for row in found['companies']],
+    }
 
 
 @tool
@@ -981,8 +1022,8 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
     work_format = resolve_choice(args.get('work_format'), WORK_FORMATS, 'work_format')
     elig = resolve_choice(args.get('eligibility'), eligibility_values(country), 'eligibility')
     city = resolve_city(args.get('city'), country)
-    missing_max = max(0, min(3, int(args.get('missing_max', 1))))
-    limit = max(1, min(20, int(args.get('limit') or 10)))
+    missing_max = call.number('missing_max', 1, 0, 3)
+    limit = call.number('limit', 10, 1, 20)
 
     targets = _targets(profs)
     before = {'all': 0, 'exact': 0, 'missing_1': 0, 'missing_2_3': 0, 'ready': 0, 'matched': 0}
@@ -1009,7 +1050,7 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
             acc['exact'] += int(c.get('exact') or 0)
             acc['missing_1'] += int(c.get('one') or 0)
             acc['missing_2_3'] += int(c.get('almost') or 0)
-            acc['ready'] += int(c.get('exact') or 0) + int(c.get('one') or 0)
+            acc['ready'] += int(c.get('exact') or 0) + (int(c.get('one') or 0) if missing_max else 0)  # as `matched`: no more missing than asked
             acc['matched'] += int(res.get('total') or 0)
         after_items.extend(a.get('items') or [])
 
@@ -1049,4 +1090,6 @@ def execute_tool(
     """Execute one read-only MCP market tool against in-process cached services."""
     if name not in TOOLS:
         raise KeyError(f'Unknown tool: {name}')
-    return TOOLS[name](ToolCall(args, get_history, get_postings, get_analytics, now_fn))
+    call = ToolCall(args, get_history, get_postings, get_analytics, now_fn)
+    answer = TOOLS[name](call)
+    return {**answer, 'adjusted': call.adjusted} if call.adjusted else answer

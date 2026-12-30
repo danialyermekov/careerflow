@@ -122,6 +122,7 @@ def list_open_by_place(since: date) -> list[dict]:
 def list_place_postings(countries: tuple[str, ...], conn: sa.Connection | None = None) -> list[dict]:
     """Every stored posting open to one of `countries`, with the fields that decide the days and the place it counts in."""
     query = sa.select(vacancies.c.profession, vacancies.c.company, vacancies.c.title, vacancies.c.location_country,
+                      vacancies.c.worldwide, vacancies.c.eligible_countries,
                       vacancies.c.published_at, vacancies.c.first_seen_at, vacancies.c.last_seen_at).where(
         sa.or_(*(_open_to(country) for country in countries))).order_by(*POSTING_ORDER)
     if conn is not None:
@@ -284,6 +285,16 @@ def list_profession_metrics_daily(country: str, profession: str, since: date) ->
     for row in rows:
         row['day'] = _normalize_date(row['day'])
     return rows
+
+
+def list_open_days(country: str, profession: str, since: date) -> dict[date, tuple[int, int]]:
+    """Open and new vacancies of each day from `since`, of a profession or language ('': of all): the market page's own counts."""
+    table = vacancy_days
+    names = table.c.profession == profession if profession else table.c.profession.not_in(LANGUAGES)
+    query = sa.select(table.c.day, sa.func.sum(table.c.open_vacancies), sa.func.sum(table.c.new_vacancies)).where(
+        table.c.country == country, names, table.c.day >= since).group_by(table.c.day)
+    with database.get_engine().connect() as conn:
+        return {_normalize_date(day): (int(open_), int(new)) for day, open_, new in conn.execute(query)}
 
 
 def list_company_weekly(country: str, since_week: date) -> list[dict]:

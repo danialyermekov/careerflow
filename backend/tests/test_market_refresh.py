@@ -147,3 +147,27 @@ def test_open_by_place_counts_each_posting_of_both_markets_once_and_keeps_earlie
         assert record_places(conn, now) == 3  # today again; the day before keeps its counts
     assert _open_by_place(DAY - timedelta(days=29), DAY) == [before, {**today, 'kazakhstan': 0}]
     assert _open_by_place(DAY, DAY) == [{**today, 'kazakhstan': 0}]
+
+
+def test_a_view_nobody_opened_for_days_is_not_answered_with_its_old_numbers():
+    """An old answer hides the reading of the new one, minutes after a collection. Four days later it is a wrong answer."""
+    version, clock, loads = [1], [0.0], []
+    market = history(version, clock, loads)
+    assert market.get('Data Analyst', 30)['snapshot'] == {'open': 1}
+    version[0], clock[0] = 2, 4 * 86400.0
+    assert market.get('Data Analyst', 30)['snapshot'] == {'open': 2}
+
+    reads = []
+    postings = MarketVacancies(lambda p: reads.append(p) or [posting(number) for number in range(len(reads))], 'RU',
+                               clock=lambda: clock[0], version=lambda: version[0])
+    assert len(postings.open_postings(None)) == 1
+    version[0], clock[0] = 3, 8 * 86400.0
+    assert len(postings.open_postings(None)) == 2
+
+
+def test_an_old_view_is_better_than_none_while_the_database_is_away():
+    version, clock, loads = [1], [0.0], []
+    market = history(version, clock, loads)
+    first = market.get(None, 30)
+    version[0], clock[0] = None, 4 * 86400.0
+    assert market.get(None, 30) is first
