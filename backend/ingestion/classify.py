@@ -491,7 +491,12 @@ _NICE_LEAD = re.compile(rf'(?<!\w){_NICE_PHRASE}\s*(?::|\s[-–—]\s)', re.IGNO
 _BARE_SECTION = re.compile(
     r'\W*(?:(?:основные\s+|наши\s+|ваши\s+)?(?:требования|обязанности|задачи|условия)(?:\s+работы)?|мы\s+предлагаем|что\s+мы\s+предлагаем|о\s+компании|о\s+нас|'
     r'(?:key\s+)?responsibilities|requirements|what\s+we\s+offer|we\s+offer|benefits|about\s+us)\W*', re.IGNORECASE)
-_SENTENCE_END = re.compile(r'(?<=[.!?;])\s+(?=[A-ZА-ЯЁ•])')
+_SENTENCE_END = re.compile(r'(?<=[.!?])\s+(?=[A-ZА-ЯЁ•])|(?<=;)\s+')
+# "SQL, желательно PostgreSQL" and "SQL (желательно диалекты PostgreSQL, MSSQL": what stands before the word is still required.
+_NICE_AHEAD = re.compile(r'(?<=[,(])\s*(?:желательно|ideally|preferably)\s+(?=\w)', re.IGNORECASE)
+# What the job does rather than what the candidate must know.
+_DUTIES_HEADING = re.compile(r'обязанност|задачи|чем\s+(?:предстоит|вы\s+будете|ты\s+будешь)|что\s+(?:предстоит|нужно\s+будет)|responsibilities|'
+                             r'what\s+you[\'’]?(?:ll|\s+will)\s+(?:do|be\s+doing)|\bduties\b|\btasks\b|your\s+mission', re.IGNORECASE)
 # What the posting says it does not do or ask for: "не дорабатываем ядро на PHP". Only up to the end of the clause.
 _NOT_ASKED = re.compile(
     r'(?<!\w)не\s+(?:дорабатыва|разрабатыва|использу|пиш|программиру|работа|применя|поддержива)(?:ем|ете|им|ут|ют)(?!\w)[^.,;:()!?—]*'
@@ -524,8 +529,12 @@ def _split_sentence(sentence: str, required_text: list[str], nice_text: list[str
     if marker is None:
         required_text.append(sentence)
         return sentence
+    ahead = _NICE_AHEAD.search(sentence)
     aside = next((m for m in _PARENTHESES.finditer(sentence) if m.start() <= marker.start() < m.end()), None)
-    if aside is None:
+    if aside is None and ahead:
+        nice_text.append(sentence[ahead.end():])
+        required_text.append(sentence[:ahead.start()])
+    elif aside is None:
         nice_text.append(sentence)
     else:
         # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
@@ -540,8 +549,9 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
 
     The employer's name is blanked out first: RUBY MARKET or Spark Логистика names no skill."""
     hide = _company_pattern(company)
-    required_text: list[str] = [hide.sub(' ', title or '') if hide else title or '',
-                                *(hide.sub(' ', part or '') if hide else part or '' for part in extra)]
+    wanted_text: list[str] = [hide.sub(' ', title or '') if hide else title or '',
+                              *(hide.sub(' ', part or '') if hide else part or '' for part in extra)]
+    duties_text: list[str] = []
     nice_text: list[str] = []
     mode = 'required'
     for raw in _BLOCK_END.sub(r'\1\n', _BLOCK_START.sub('\n', description or '')).splitlines():
@@ -553,12 +563,13 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
         if _SKIP_LINE.search(line):
             continue
         if _is_heading(line, raw) or _BARE_NICE.fullmatch(line) or _BARE_SECTION.fullmatch(line):
-            mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'required'
-            if mode != 'required':
+            mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'duties' if _DUTIES_HEADING.search(line) else 'required'
+            if mode in ('nice', 'skip'):
                 continue  # a heading such as "Python" or "Tech stack:" still names skills
         if mode == 'skip':
             continue
         line = _NOT_ASKED.sub(' ', line)
+        required_text = duties_text if mode == 'duties' else wanted_text
         if mode == 'nice':
             nice_text.append(line)
             continue
@@ -573,8 +584,11 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
                 previous = None
                 continue
             previous = _split_sentence(sentence, required_text, nice_text)
-    required = extract_skills(*required_text)
-    nice = tuple(skill for skill in extract_skills(*nice_text) if skill not in required)
+    wanted, liked = extract_skills(*wanted_text), extract_skills(*nice_text)
+    # A posting that names Go among its duties and then lists it as a plus asks for it as a plus.
+    in_duties = {skill for skill in extract_skills(*duties_text) if skill not in liked}
+    required = tuple(skill for skill in _COMPILED_SKILLS if skill in wanted or skill in in_duties)
+    nice = tuple(skill for skill in liked if skill not in required)
     return required, nice
 
 

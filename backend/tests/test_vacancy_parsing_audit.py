@@ -56,6 +56,7 @@ def test_the_next_section_ends_the_nice_one():
     'Требования: Python. Будет плюсом: Docker, Kafka.', 'Python; желательно: Docker, Kafka', 'Python. Знание Docker и Kafka будет плюсом.',
     'Знание Docker, Kafka будет преимуществом. Уверенный Python.', 'Python. Docker и Kafka. Будет плюсом.',
     'Python is a must. Docker and Kafka are a plus.',
+    'Python, желательно Docker, Kafka', 'Python (желательно знание Docker, Kafka', 'Уверенный Python; опыт с Docker и Kafka — преимущество',
 ])
 def test_a_marker_covers_only_its_own_part_of_the_line(line):
     assert sections(line) == ({'python'}, {'docker', 'kafka'})
@@ -78,3 +79,9 @@ def test_a_negation_ends_with_its_clause():
 def test_certificates_an_employer_pays_for_are_not_skills():
     assert sections('Python', '<strong>We invest in your growth</strong>', 'Cloud Certifications: GCP, Azure and AWS', title='Engineer') == ({'python'}, set())
     assert sections('Python', 'Certification compensation (AWS, PMP, etc)', title='Engineer') == ({'python'}, set())
+
+
+def test_a_skill_of_the_duties_that_is_listed_as_a_plus_is_a_plus():
+    assert sections('Обязанности:', 'Сервисы на Python и Go', 'Требования:', 'Python', 'Будет плюсом:', 'Go') == ({'python'}, {'go'})
+    assert sections('Обязанности:', 'Сервисы на Go', 'Требования:', 'Python') == ({'python', 'go'}, set())
+    assert sections('Требования:', 'Go', 'Будет плюсом:', 'Go') == ({'go'}, set())
