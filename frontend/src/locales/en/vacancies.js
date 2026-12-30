@@ -35,7 +35,7 @@ export default {
   worldwide: 'Worldwide', remote: 'Remote', onsiteKz: 'Office in Kazakhstan', kzListed: 'Remote · Kazakhstan accepted',
   openOn: source => `Open on ${source}`,
   perYear: '/year', perMonth: '/month', perHour: '/hour',
-  sourceNote: 'Jobs from hh.kz, freehire.me, Himalayas and Remote OK, collected daily. Skills are detected automatically from the posting and may be incomplete; always read the original posting.',
+  sourceNote: 'Jobs from hh.kz, hh.ru, freehire.me, Himalayas and Remote OK, collected daily. Skills are detected automatically from the posting and may be incomplete; always read the original posting.',
   marketTitle: 'What these jobs ask for',
   coverage: percent => `You cover ${percent}% of the skills these jobs ask for, weighted by how often each is asked.`,
   marketShare: percent => `in ${percent}% of jobs`,

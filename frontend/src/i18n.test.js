@@ -155,7 +155,7 @@ describe.each(supportedLanguages)('texts that say what the numbers and lists are
     expect(t.plan.projectNote).toMatch({ en: /typical of this profession/, ru: /для этой профессии/, kk: /мамандыққа тән/ }[lang])
   })
   test('every list of sources names hh.ru', () => {
-    for (const text of [t.shell.landing.sources, t.shell.marketPage.sourcesNote, textFor(t.shell.marketPage, 'RU').sourcesNote]) expect(text).toContain('hh.ru')
+    for (const text of [t.shell.landing.sources, t.shell.marketPage.sourcesNote, textFor(t.shell.marketPage, 'RU').sourcesNote, t.vacancies.sourceNote]) expect(text).toContain('hh.ru')
   })
   test('the filters by missing skills all count what is missing', () => {
     const word = { en: /missing/, ru: /Не хватает/, kk: /жетпейді/ }[lang]
