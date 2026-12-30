@@ -35,6 +35,17 @@ def test_without_any_gain_the_skill_asked_for_most_per_hour_comes_first():
     assert path['steps'][0]['share'] == 0.667 and path['steps'][0]['gain'] == 0
 
 
+def test_a_beginner_starts_with_the_skill_asked_for_most():
+    # Agile (6 h) opens a vacancy per fewer hours than Python (40 h), but somebody with no skills needs the basics first.
+    rows = jobs(['python', 'agile'], ['python', 'sql'], ['python', 'sql', 'git'], ['python', 'docker', 'sql'], ['agile', 'jira'])
+    steps = [('management', 'agile'), ('programming', 'python'), ('programming', 'sql')]
+    assert learning_path(rows, [], steps)['steps'][0]['skill'] == 'python'
+    # A skill the profession does not use is no start either.
+    assert learning_path(rows, ['Figma'], steps)['steps'][0]['skill'] == 'python'
+    # With something to build on, the fastest step still goes first.
+    assert learning_path(rows, ['SQL'], [('management', 'agile'), ('programming', 'python')])['steps'][0]['skill'] == 'agile'
+
+
 def test_a_skill_waits_for_its_prerequisites_in_the_same_path():
     rows = jobs(['sql', 'pandas'], ['sql', 'pandas'], ['sql', 'pandas'], ['sql', 'python', 'excel'])
     order = [step['skill'] for step in learning_path(rows, ['sql'], [('libraries', 'pandas'), ('programming', 'python')])['steps']]
