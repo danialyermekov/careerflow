@@ -192,8 +192,9 @@
 .breakdownStrip { display: grid; gap: 12px; }
 .breakdownCols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 0.9fr); gap: 16px 24px; align-items: start; }
 .breakdownCol { min-width: 0; }
-.bars { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.bars li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: var(--text-caption); color: var(--text-2); }
+/* One grid for all rows: the longest name of a level sets the first column. */
+.bars { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr) auto; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.bars li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-size: var(--text-caption); color: var(--text-2); }
 .bars .num { padding-left: 0; min-width: 3ch; text-align: right; color: var(--text); }
 .barTrack { height: 8px; border-radius: var(--radius-xs); background: var(--bg-tertiary); overflow: hidden; }
 .barTrack i { display: block; height: 100%; background: var(--data-bar); border-radius: 1px; }
