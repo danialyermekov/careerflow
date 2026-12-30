@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 from typing import TypeVar
 
+from application.data_version import STALE_SECONDS
 from application.market_history import segment
 from application.skill_pages import resolve_skill
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, known_skills, other_cities
@@ -86,7 +87,7 @@ class MarketVacancies:
                  version: Callable[[], object | None] | None = None) -> None:
         """`version` tells when the stored data changed (application.data_version). With it, a list older than
         CACHE_SECONDS is kept while the data is the same; when it changed, the old list is served while one thread
-        reads the new one: Russia's takes about ten seconds on the host. Without it, the list is read again."""
+        reads the new one, for at most STALE_SECONDS: Russia's takes about ten seconds on the host. Without it, the list is read again."""
         self.load, self.country, self.clock, self.now, self.version = load, country, clock, now, version
         self._versions: dict[str | None, object | None] = {}
         self._refresh_lock = Lock()
@@ -158,7 +159,7 @@ class MarketVacancies:
                 cached = (now, cached[1])
                 self._cache[key] = cached
                 current = True
-            if not current and not self._refresh_in_background(key):
+            if not current and (self._too_old(cached[0], now) or not self._refresh_in_background(key)):
                 self._cache.pop(key, None)
                 continue
             if key == profession or profession is None:
@@ -174,6 +175,10 @@ class MarketVacancies:
     def _unchanged(self, key: str | None) -> bool:
         version = self.version() if self.version else None
         return version is not None and version == self._versions.get(key)
+
+    def _too_old(self, stamp: float, now: float) -> bool:
+        """Changed so long ago that the old list would be a wrong answer. Not while the database cannot be read."""
+        return now - stamp > STALE_SECONDS and self.version is not None and self.version() is not None
 
     def _refresh_in_background(self, key: str | None) -> bool:
         """Start reading `key` again unless a thread already does. False when the list has no known version."""
