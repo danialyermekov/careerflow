@@ -20,15 +20,16 @@ from typing import Any
 
 from application import job_applications
 from application.assistant_context import COUNTRY, WINDOW_DAYS, result_country, result_skills
-from application.market_profiles import ProfessionProfile, fit
+from application.market_profiles import MIN_JOBS, ProfessionProfile, fit
 from application.mcp_arguments import format_salary
+from application.profession_names import PROFESSIONS
 from application.profession_pages import MIN_SAMPLE, salary_summary
 from application.vacancy_matches import (
     ALMOST_MAX_MISSING, MIN_JOB_SKILLS, canonical_skills, known_skills, match_vacancies,
 )
 from domain.languages import LANGUAGES
 from domain.postings import (
-    COUNTRY_NAMES, effective_work_format, every_city, in_city, matches_level, normalize_city, shareable,
+    COUNTRY_NAMES, WORK_FORMATS, effective_work_format, every_city, in_city, matches_level, normalize_city, shareable,
 )
 from core.logging import log_failure
 
@@ -56,19 +57,24 @@ GUIDE = """
 Tools: you can look up live data with tools instead of guessing. Use them when the question needs data
 that is not in the context (another profession, a skill's demand, salaries, a city, concrete vacancies or courses).
 Do not call a tool for something the context already answers.
+Of a single city the context only counts the vacancies of one profession. For its openings, levels, pay, work formats or another
+profession call find_vacancies or vacancies_by_city with the city before you answer. Never write that a search is needed or possible: make it yourself.
 Never answer a question about demand, vacancies, salaries, cities or a skill's usefulness from general knowledge: take the
 figures from the context or call the tool first, even when you are sure of the answer. You can call several tools at once.
 - which profession has the most vacancies: market_overview
 - is a skill worth learning or in demand, or does anyone need it: skill_demand (once per skill)
 - pay: salary_stats (once per profession when comparing)
 - where the jobs are, or what a city has: vacancies_by_city
-- concrete openings: find_vacancies, with city and level when the user names them; when the user names no profession,
+- remote, hybrid or office: vacancies_by_work_format in find_vacancies and vacancies_by_city
+- concrete openings: find_vacancies, with city and level only when the user names them; when the user names no profession,
   check the city with vacancies_by_city or ask which one they mean
 - "a programmer" or "a developer" without a direction is not one profession: leave the profession out of vacancies_by_city and
   use its developers part, never the total of all IT professions
 Say what a figure covers: the profession, the city or whole country, and the level. A figure for the country is not one for a
 city, and a figure for all levels is not one for juniors. Answer every part of the question; for a part the data does not
-cover, say that CareerFlow has no such data. Say nothing about the level, city or pay of vacancies unless the data states it.
+cover, say that CareerFlow has no such data. Say nothing about the level, city, pay or work format of vacancies unless the data
+states it: a total is not a number of remote vacancies, and the formats of the whole country are not those of a city.
+When a result has tell_the_user, your answer must include what it says.
 
 Actions: when the user asks you to change something on the page, call propose_action: open or show a
 profession, the roadmap or the comparison; mark roadmap skills as done; move skills to the top of the roadmap
@@ -109,15 +115,17 @@ REPLY_LANGUAGE = {
 }
 
 
-def declarations(professions: list[str], tracker: bool = False, country: str = COUNTRY) -> list[dict[str, Any]]:
+def declarations(professions: list[str], tracker: bool = False, country: str = COUNTRY, thin: list[str] | None = None) -> list[dict[str, Any]]:
     """Tool definitions in a provider-neutral shape: name, description, JSON schema of the arguments. The tracker
-    tool and actions are declared only for a signed-in user."""
+    tool and actions are declared only for a signed-in user. `thin` are professions with too few vacancies for a profile."""
     profession = {'type': 'string', 'enum': professions} if professions else {'type': 'string'}
     # Developers of one language are counted inside the wider professions and have vacancies and pay, but no profile.
-    market = {'type': 'string', 'enum': [*professions, *LANGUAGES]} if professions else {'type': 'string'}
+    counted = {'type': 'string', 'enum': [*professions, *(thin or [])]} if professions else {'type': 'string'}
+    market = {'type': 'string', 'enum': [*counted['enum'], *LANGUAGES]} if professions else {'type': 'string'}
     level = {'type': 'string', 'enum': list(LEVELS), 'description': 'Optional, when the user names a level.'}
-    city = {'type': 'string', 'description': f'Optional city in {COUNTRY_NAMES[country]}, its plain English name, e.g. '
-            + ('"moscow", "kazan".' if country == 'RU' else '"astana", "almaty".')}
+    # No example city here: the model took one from the description when the user had named none.
+    city = {'type': 'string', 'description': f'Only when the user names a city in {COUNTRY_NAMES[country]}: its plain English name. '
+            'Leave it out for the whole country and for remote work.'}
     skill = {'type': 'string', 'description': 'Canonical skill name in lowercase, e.g. "sql", "docker", "power bi".'}
     actions = list(ACTIONS) + (list(TRACKER_ACTIONS) if tracker else [])
     action_help = ('open_profession: show a profession\'s details. open_roadmap: show the learning roadmap (of a '
@@ -161,11 +169,11 @@ def declarations(professions: list[str], tracker: bool = False, country: str = C
         {'name': 'profession_overview',
          'description': 'Live profile of a profession: open vacancies, the skills they require with their share, '
                         "which of them the user has, and the user's skill fit.",
-         'parameters': {'type': 'object', 'properties': {'profession': profession}, 'required': ['profession']}},
+         'parameters': {'type': 'object', 'properties': {'profession': counted}, 'required': ['profession']}},
         {'name': 'find_vacancies',
          'description': f"Current vacancies of a profession open to candidates in {COUNTRY_NAMES[country]} that are closest to the user's "
                         'skills, with the required skills the user is missing and the salary when stated. Also how many '
-                        'vacancies each level has.',
+                        'vacancies each level and each work format (office, hybrid, remote) has.',
          'parameters': {'type': 'object', 'properties': {'profession': market, 'city': city, 'level': level},
                         'required': ['profession']}},
         {'name': 'salary_stats',
@@ -174,7 +182,8 @@ def declarations(professions: list[str], tracker: bool = False, country: str = C
                         'required': ['profession']}},
         {'name': 'vacancies_by_city',
          'description': 'Without a city: the cities with the most vacancies, of one profession (with pay) or of all. With a '
-                        'city: how many vacancies it has in each profession, and for developers of all kinds together.',
+                        'city: how many vacancies it has in each profession, and for developers of all kinds together. Both '
+                        'count the work formats (office, hybrid, remote) of each city.',
          'parameters': {'type': 'object', 'properties': {'profession': market, 'city': city, 'level': level}}},
         {'name': 'skill_demand',
          'description': 'Which professions require a skill and in what share of their current vacancies.',
@@ -226,8 +235,14 @@ class AssistantTools:
     def professions(self) -> list[str]:
         return sorted(self.profiles or self.result.get('final_scores') or {})
 
+    @property
+    def thin(self) -> list[str]:
+        """Professions with too few vacancies for skill shares; their openings and pay can still be told. None without live
+        profiles: then nothing is known about how many vacancies a profession has."""
+        return [name for name in PROFESSIONS if name not in self.profiles] if self.profiles else []
+
     def declarations(self) -> list[dict[str, Any]]:
-        return declarations(self.professions, tracker=self.tracker is not None, country=self.country)
+        return declarations(self.professions, tracker=self.tracker is not None, country=self.country, thin=self.thin)
 
     def run(self, name: str, arguments: dict | None) -> str:
         """Run one tool call and return its JSON result. Errors become results the model can read."""
@@ -254,17 +269,20 @@ class AssistantTools:
             return {'error': 'no live data'}
         return {'country': COUNTRY_NAMES[self.country], 'days': WINDOW_DAYS, 'professions': [
             {'profession': profile.name, 'open_vacancies': profile.jobs}
-            for profile in sorted(self.profiles.values(), key=lambda profile: (-profile.jobs, profile.name))]}
+            for profile in sorted(self.profiles.values(), key=lambda profile: (-profile.jobs, profile.name))],
+            'too_few_vacancies_for_skill_shares': self.thin}
 
     def _segment(self, profession: str, city: str, level: str) -> tuple[list[dict], dict[str, Any], dict | None]:
         """The open postings of a profession (every one for '') in a city, what they cover, and an error for the model.
         They are not filtered by level yet: its count and the postings that state none matter too."""
-        if profession and profession not in self.professions and profession not in LANGUAGES:
-            return [], {}, {'error': 'unknown profession', 'professions': self.professions}
+        if profession and profession not in (*self.professions, *self.thin, *LANGUAGES):
+            return [], {}, {'error': 'unknown profession', 'professions': [*self.professions, *self.thin]}
         if level and level not in LEVELS:
             return [], {}, {'error': 'unknown level', 'levels': list(LEVELS)}
-        rows = self._list_vacancies(profession or None)
+        rows = country_rows = self._list_vacancies(profession or None)
         covers: dict[str, Any] = {'profession': profession or 'all'}
+        if str(city or '').strip().lower() == COUNTRY_NAMES[self.country].lower():
+            city = ''
         if str(city or '').strip():
             name = normalize_city(city, self.country) or str(city).strip().lower()
             rows = in_city(rows, name)
@@ -272,6 +290,9 @@ class AssistantTools:
                 return [], {}, {'error': f'city "{_clip(city)}" is not recognized; use its plain English name, e.g. "astana". '
                                          'This does not mean it has no vacancies.'}
             covers['city'] = name
+            if not rows:  # a bare zero was told as "there is no data"
+                elsewhere = [row for row in country_rows if not level or matches_level(row, level)]
+                covers['whole_country'] = {'open_vacancies': len(elsewhere), 'vacancies_by_work_format': _work_formats(elsewhere)}
         else:
             covers['country'] = COUNTRY_NAMES[self.country]
         if level:
@@ -300,7 +321,8 @@ class AssistantTools:
             rows = [row for row in rows if not level or matches_level(row, level)]
             counts = Counter(row.get('profession') for row in rows)
             response = covers | {'open_vacancies': len(rows), 'by_profession': [
-                {'profession': name, 'open_vacancies': count} for name, count in counts.most_common(MAX_PROFESSIONS_IN_CITY)]}
+                {'profession': name, 'open_vacancies': count} for name, count in counts.most_common(MAX_PROFESSIONS_IN_CITY)],
+                'vacancies_by_work_format': _work_formats(rows)}
             if not profession:
                 developers = {name: counts[name] for name in DEVELOPERS if counts[name]}
                 response['developers'] = {'open_vacancies': sum(developers.values()), 'by_profession': developers}
@@ -313,24 +335,29 @@ class AssistantTools:
             for posting in every_city(row):
                 if level and not matches_level(posting, level):
                     continue
-                if posting.get('location_city') and posting.get('location_country') == self.country:
+                # Some sources name the city and no country; a city of this country is enough, as in_city has it.
+                city_here = normalize_city(posting.get('location_city'), self.country)
+                if city_here and posting.get('location_country') in (self.country, None):
                     cities.setdefault(posting['location_city'], []).append(posting)
                 else:
                     elsewhere += 1
         largest = sorted(cities.items(), key=lambda item: (-len(item[1]), item[0]))[:MAX_CITIES]
         # Pay of all professions together would describe none of them.
-        return covers | {'cities': [{'city': name, 'open_vacancies': len(found)}
+        return covers | {'cities': [{'city': name, 'open_vacancies': len(found), 'vacancies_by_work_format': _work_formats(found)}
                                     | ({'monthly_pay': salary_summary(found)['groups']} if profession else {})
                                     for name, found in largest],
                          'remote_abroad_or_no_city': elsewhere}
 
     def profession_overview(self, profession: str = '') -> dict:
         profile = self.profiles.get(profession)
+        if not profile and profession in self.thin:
+            return {'profession': profession, 'note': f'Too few vacancies (under {MIN_JOBS}) for reliable skill shares: say so. '
+                                                      'find_vacancies has its openings and salary_stats its pay.'}
         if not profile:
             return {'error': 'unknown profession or no live data', 'professions': self.professions}
         return {'profession': profession, 'open_vacancies_30_days': profile.jobs,
-                'skill_fit': fit(profile, self.known),
-                'required_skills': [{'skill': skill, 'share_of_vacancies': share, 'user_has': skill in self.known}
+                'skill_fit_percent': _percent(fit(profile, self.known)),
+                'required_skills': [{'skill': skill, 'percent_of_vacancies': _percent(share), 'user_has': skill in self.known}
                                     for skill, share in profile.shares.items()]}
 
     def find_vacancies(self, profession: str = '', city: str = '', level: str = '') -> dict:
@@ -346,17 +373,18 @@ class AssistantTools:
         jobs = [job for job in close if shareable(job)][:MAX_JOBS]
         response = covers | {'open_vacancies': data['total'],
                              'vacancies_by_level': {name: by_level[name] for name in (*LEVELS, 'not stated') if by_level[name]},
+                             'vacancies_by_work_format': _work_formats(wanted),
                              'closest': [_job(job, job['missing_skills'], job.get('nice_skills') or []) for job in jobs]}
         if len(jobs) < MAX_FURTHER_JOBS and (further := self._further(wanted)):
             response['further_from_the_user_skills'] = further
-        notes = []
+        tell = []
         if level and by_level['not stated']:
-            notes.append(f'{by_level["not stated"]} more vacancies do not state a level: tell the user to check those themselves.')
+            tell.append(f'{by_level["not stated"]} more vacancies do not state a level: the user should check those themselves.')
         if on_site := sum(not shareable(job) for job in close):
-            notes.append(f'{on_site} vacancies close to the user\'s skills are not listed here (hh terms): say they are on '
-                         'CareerFlow\'s vacancies page. An empty list does not mean nothing fits.')
-        if notes:
-            response['notes'] = notes
+            tell.append(f'{on_site} vacancies close to their skills cannot be shown in this chat; the user can open them on '
+                        'CareerFlow\'s vacancies page.')
+        if tell:
+            response['tell_the_user'] = tell
         return response
 
     def _further(self, rows: list[dict]) -> list[dict]:
@@ -372,11 +400,11 @@ class AssistantTools:
 
     def skill_demand(self, skill: str = '') -> dict:
         name = _skill(skill)
-        rows = [{'profession': profile.name, 'share_of_vacancies': profile.shares[name], 'vacancies': profile.jobs}
+        rows = [{'profession': profile.name, 'percent_of_vacancies': _percent(profile.shares[name]), 'vacancies': profile.jobs}
                 for profile in self.profiles.values() if name in profile.shares]
         minor = sorted(profile.name for profile in self.profiles.values() if name in profile.related and name not in profile.shares)
         return {'skill': name, 'user_has': name in self.known,
-                'required_by': sorted(rows, key=lambda row: -row['share_of_vacancies']),
+                'required_by': sorted(rows, key=lambda row: -row['percent_of_vacancies']),
                 'also_asked_in_a_few_vacancies_of': minor}
 
     def find_courses(self, skill: str = '') -> dict:
@@ -389,7 +417,9 @@ class AssistantTools:
         assert self.tracker is not None
         items = self.tracker.applications()
         data = job_applications.summary(items, self.tracker.profile_skills())
-        return {'summary': {key: data[key] for key in ('total', 'by_status', 'reached', 'answer_rate', 'missing_in_rejections')},
+        rate = data['answer_rate']
+        return {'summary': {key: data[key] for key in ('total', 'by_status', 'reached', 'missing_in_rejections')}
+                | {'answer_rate_percent': None if rate is None else _percent(rate)},
                 'applications': [{'id': item['id'], 'title': _clip(item.get('title')), 'company': _clip(item.get('company')),
                                   'status': item['status'], 'reason': item.get('reason'),
                                   'applied': str(item.get('applied_at') or '')[:10]} for item in items[:MAX_APPLICATIONS_SHOWN]],
@@ -486,17 +516,28 @@ def _level(row: dict) -> str:
     return next((level for level in ('junior', 'lead', 'senior', 'middle') if matches_level(row, level)), 'not stated')
 
 
+def _work_formats(rows: list[dict]) -> dict[str, int]:
+    counts = Counter(effective_work_format(row) or 'not stated' for row in rows)
+    return {name: counts[name] for name in (*WORK_FORMATS, 'not stated') if counts[name]}
+
+
 def _job(job: dict, missing: list[str], nice: list[str]) -> dict[str, Any]:
     return {'title': _clip(job.get('title')), 'company': _clip(job.get('company')), 'url': job.get('url'),
             'source': job.get('source'), 'source_id': job.get('source_id'),
             'city': job.get('location_city'), 'work_format': effective_work_format(job),
             'seniority': job.get('seniority'), 'salary': format_salary(job),
-            'missing_skills': missing, 'nice_to_have': nice}
+            'missing_skills': missing, 'nice_to_have': nice} | (
+                {'other_cities': job['other_cities']} if job.get('other_cities') else {})
 
 
 def _recent_vacancies(profession: str | None, country: str) -> list[dict]:
     from infrastructure import database, market_store
     return market_store.list_recent_vacancies(profession, country, database.now() - timedelta(days=WINDOW_DAYS))
+
+
+def _percent(share: float) -> int:
+    """Whole percent: given 0.617, the model once told the user "617 percent"."""
+    return round(share * 100)
 
 
 def _skill(value: Any) -> str:

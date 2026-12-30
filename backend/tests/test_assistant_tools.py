@@ -3,7 +3,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from application.assistant_tools import AssistantTools
+from application.assistant_tools import AssistantTools, declarations
 from application.market_profiles import build_profiles
 from infrastructure import llm_agent
 
@@ -226,14 +226,14 @@ def test_find_vacancies_filters_by_level_and_never_drops_unknown_levels_silently
     found = run(assistant, 'find_vacancies', profession='Data Analyst', city='astana', level='junior')
     assert [(item['source_id'], item['salary']) for item in found['closest']] == [('1', '300000-400000 KZT/mo')]
     assert found['open_vacancies'] == 1 and found['vacancies_by_level'] == {'junior': 1, 'middle': 1, 'not stated': 1}
-    assert found['notes'][0].startswith('1 more vacancies do not state a level')
+    assert found['tell_the_user'][0].startswith('1 more vacancies do not state a level')
     assert run(assistant, 'find_vacancies', profession='Data Analyst')['closest'][1]['salary'] is None
     assert run(assistant, 'find_vacancies', profession='Data Analyst', level='guru')['levels']
 
 
 def test_restricted_vacancies_are_counted_but_never_listed():
     found = run(market([job(1, source='hh', title='Secret title')]), 'find_vacancies', profession='Data Analyst')
-    assert found['closest'] == [] and found['open_vacancies'] == 1 and 'does not mean nothing fits' in found['notes'][0]
+    assert found['closest'] == [] and found['open_vacancies'] == 1 and '1 vacancies close to their skills' in found['tell_the_user'][0]
     assert 'Secret' not in json.dumps(found)
     far = market([job(1, source='hh', skills=['sql', 'a', 'b', 'c', 'd']), job(2, skills=['sql', 'a', 'b', 'c', 'd'])])
     further = run(far, 'find_vacancies', profession='Data Analyst')['further_from_the_user_skills']
@@ -273,6 +273,82 @@ def test_developers_are_professions_the_site_counts():
     from application.assistant_tools import DEVELOPERS
     from application.profession_names import PROFESSIONS
     assert set(DEVELOPERS) <= set(PROFESSIONS)
+
+
+def test_a_profession_with_few_vacancies_has_openings_and_pay_but_no_skill_shares():
+    paid = [job(n, profession='Mobile Developer', skills=['sql', 'dart'], is_remote=True, salary_min=500000, salary_max=500000,
+                salary_currency='KZT', salary_period='month') for n in range(1, 6)]
+    assistant = market(paid)
+    found = run(assistant, 'find_vacancies', profession='Mobile Developer')
+    assert found['open_vacancies'] == 5 and found['closest'][0]['work_format'] == 'remote'
+    assert run(assistant, 'salary_stats', profession='Mobile Developer')['monthly_pay'][0]['median'] == 500000
+    overview = run(assistant, 'profession_overview', profession='Mobile Developer')
+    assert 'required_skills' not in overview and 'Too few vacancies' in overview['note']
+    assert 'Mobile Developer' in run(assistant, 'market_overview')['too_few_vacancies_for_skill_shares']
+    offered = {item['name']: item['parameters']['properties'].get('profession', {}).get('enum', []) for item in assistant.declarations()}
+    assert 'Mobile Developer' in offered['find_vacancies'] and 'Mobile Developer' in offered['profession_overview']
+    assert run(assistant, 'find_vacancies', profession='Astronaut')['error']
+    assert AssistantTools(RESULT, None, None, 'ru').thin == []  # no live data: not the same as few vacancies
+
+
+def test_work_formats_are_counted_for_a_profession_and_for_each_city():
+    assistant = market([job(1, work_format='office'), job(2, work_format='remote', seniority='Entry-level'), job(3),
+                        job(4, location_city='almaty', work_format='hybrid'), job(5, location_city=None, is_remote=True)])
+    found = run(assistant, 'find_vacancies', profession='Data Analyst')
+    assert found['vacancies_by_work_format'] == {'office': 1, 'hybrid': 1, 'remote': 2, 'not stated': 1}
+    junior = run(assistant, 'find_vacancies', profession='Data Analyst', city='astana', level='junior')
+    assert junior['vacancies_by_work_format'] == {'remote': 1}  # of the vacancies counted in open_vacancies
+    compared = run(assistant, 'vacancies_by_city', profession='Data Analyst')['cities']
+    assert {item['city']: item['vacancies_by_work_format'] for item in compared} == {
+        'astana': {'office': 1, 'remote': 1, 'not stated': 1}, 'almaty': {'hybrid': 1}}
+    assert run(assistant, 'vacancies_by_city', city='almaty')['vacancies_by_work_format'] == {'hybrid': 1}
+
+
+def test_a_city_without_vacancies_also_tells_the_country_total():
+    assistant = market([job(1, location_city='almaty', work_format='remote', seniority='Entry-level'), job(2, location_city='almaty')])
+    for name in ('find_vacancies', 'vacancies_by_city', 'salary_stats'):
+        empty = run(assistant, name, profession='Data Analyst', city='astana')
+        assert empty['open_vacancies'] == 0
+        assert empty['whole_country'] == {'open_vacancies': 2, 'vacancies_by_work_format': {'remote': 1, 'not stated': 1}}
+    junior = run(assistant, 'find_vacancies', profession='Data Analyst', city='astana', level='junior')
+    assert junior['whole_country'] == {'open_vacancies': 1, 'vacancies_by_work_format': {'remote': 1}}
+    assert 'whole_country' not in run(assistant, 'find_vacancies', profession='Data Analyst', city='almaty')
+
+
+def test_the_country_given_as_a_city_means_no_city():
+    found = run(market([job(1), job(2, location_city=None, is_remote=True)]), 'find_vacancies', profession='Data Analyst', city='Kazakhstan')
+    assert found['country'] == 'Kazakhstan' and found['open_vacancies'] == 2 and 'city' not in found
+
+
+def test_the_city_argument_names_no_city_the_model_could_copy():
+    for country in ('KZ', 'RU'):
+        cities = [item['parameters']['properties']['city']['description'].lower() for item in declarations(['Data Analyst'], country=country)
+                  if 'city' in item['parameters']['properties']]
+        assert len(cities) == 3 and not any(name in text for text in cities for name in ('astana', 'almaty', 'moscow', 'kazan"'))
+
+
+def test_the_model_is_told_it_has_no_history():
+    from infrastructure.llm import LLMService
+    assert 'no figures for earlier periods' in LLMService().system_prompt
+
+
+def test_a_posting_with_a_city_and_no_country_counts_in_its_city():
+    rows = [job(n, location_city='almaty', location_country=None if n < 3 else 'KZ', salary_min=100000 * n, salary_max=100000 * n,
+                salary_currency='KZT', salary_period='month') for n in range(1, 6)]
+    assistant = market([*rows, job(9, location_city='moscow', location_country=None)])
+    compared = run(assistant, 'vacancies_by_city', profession='Data Analyst')
+    assert [(item['city'], item['open_vacancies']) for item in compared['cities']] == [('almaty', 5)]
+    assert compared['cities'][0]['monthly_pay'] == run(assistant, 'salary_stats', profession='Data Analyst', city='almaty')['monthly_pay'] != []
+    assert compared['remote_abroad_or_no_city'] == 1
+
+
+def test_shares_reach_the_model_as_whole_percent():
+    profiles = build_profiles([{'profession': 'Data Analyst', 'skills': ['sql', *(['python'] if n < 37 else [])]} for n in range(60)])
+    assistant = AssistantTools(RESULT, profiles, None, 'ru')
+    overview = run(assistant, 'profession_overview', profession='Data Analyst')
+    assert {item['skill']: item['percent_of_vacancies'] for item in overview['required_skills']} == {'sql': 100, 'python': 62}
+    assert run(assistant, 'skill_demand', skill='python')['required_by'][0]['percent_of_vacancies'] == 62
+    assert isinstance(overview['skill_fit_percent'], int)
 
 
 def test_an_unrecognized_city_is_an_error_not_zero_vacancies():
