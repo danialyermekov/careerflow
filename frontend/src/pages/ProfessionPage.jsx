@@ -203,7 +203,8 @@ export function ProfessionIndex() {
     {overview.status === 'error' && market.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={() => { overview.retry(); market.retry() }} />}
     {loading ? <SkeletonCards count={8} rows={2} label={t.shell.loading} />
       : <ul className={own.index}>{names.map(card)}</ul>}
-    {languages.length > 0 && <section className={own.languages} aria-labelledby="professions-languages">
+    {/* Which languages have enough vacancies is known with the numbers: before them all six would be offered to compare. */}
+    {!loading && languages.length > 0 && <section className={own.languages} aria-labelledby="professions-languages">
       <h2 id="professions-languages">{text.languagesTitle}</h2>
       <p className={styles.muted}>{text.languagesNote(languageProfessions(t, text))}</p>
       <ul className={own.index}>{languages.map(card)}</ul>
