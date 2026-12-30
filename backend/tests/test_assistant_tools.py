@@ -260,6 +260,21 @@ def test_vacancies_by_city_compares_cities_and_describes_one():
     assert city['open_vacancies'] == 3 and city['by_profession'][0] == {'profession': 'Data Analyst', 'open_vacancies': 2}
 
 
+def test_a_city_counts_developers_apart_from_the_rest_of_it():
+    assistant = market([job(1, profession='QA Engineer', seniority='Entry-level'), job(2, profession='Backend Developer', seniority='Entry-level'),
+                        job(3, profession='Frontend Developer', seniority='Entry-level'), job(4, profession='Backend Developer')])
+    city = run(assistant, 'vacancies_by_city', city='astana', level='junior')
+    assert city['open_vacancies'] == 3 and 'For programmers use developers' in city['note']
+    assert city['developers'] == {'open_vacancies': 2, 'by_profession': {'Backend Developer': 1, 'Frontend Developer': 1}}
+    assert 'developers' not in run(assistant, 'vacancies_by_city', city='astana', profession='QA Engineer')
+
+
+def test_developers_are_professions_the_site_counts():
+    from application.assistant_tools import DEVELOPERS
+    from application.profession_names import PROFESSIONS
+    assert set(DEVELOPERS) <= set(PROFESSIONS)
+
+
 def test_an_unrecognized_city_is_an_error_not_zero_vacancies():
     for name in ('find_vacancies', 'salary_stats', 'vacancies_by_city'):
         assert 'not recognized' in run(market([job(1)]), name, profession='Data Analyst', city='Экибастузе')['error']

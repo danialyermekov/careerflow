@@ -37,6 +37,9 @@ MAX_FURTHER_JOBS = 3
 MAX_CITIES = 8
 MAX_PROFESSIONS_IN_CITY = 10
 LEVELS = ('junior', 'middle', 'senior', 'lead')
+# What someone who asks for work "as a programmer" may mean; the rest of IT (QA, support, analysts) is not that.
+DEVELOPERS = ('Software Engineer', 'Backend Developer', 'Frontend Developer', 'Full-stack Developer', 'Mobile Developer',
+              '1C Developer')
 MAX_COURSES = 3
 MAX_FIELD = 120
 MAX_NOTE = 300
@@ -61,6 +64,8 @@ figures from the context or call the tool first, even when you are sure of the a
 - where the jobs are, or what a city has: vacancies_by_city
 - concrete openings: find_vacancies, with city and level when the user names them; when the user names no profession,
   check the city with vacancies_by_city or ask which one they mean
+- "a programmer" or "a developer" without a direction is not one profession: leave the profession out of vacancies_by_city and
+  use its developers part, never the total of all IT professions
 Say what a figure covers: the profession, the city or whole country, and the level. A figure for the country is not one for a
 city, and a figure for all levels is not one for juniors. Answer every part of the question; for a part the data does not
 cover, say that CareerFlow has no such data. Say nothing about the level, city or pay of vacancies unless the data states it.
@@ -169,7 +174,7 @@ def declarations(professions: list[str], tracker: bool = False, country: str = C
                         'required': ['profession']}},
         {'name': 'vacancies_by_city',
          'description': 'Without a city: the cities with the most vacancies, of one profession (with pay) or of all. With a '
-                        'city: how many vacancies it has in each profession.',
+                        'city: how many vacancies it has in each profession, and for developers of all kinds together.',
          'parameters': {'type': 'object', 'properties': {'profession': market, 'city': city, 'level': level}}},
         {'name': 'skill_demand',
          'description': 'Which professions require a skill and in what share of their current vacancies.',
@@ -294,8 +299,14 @@ class AssistantTools:
         if 'city' in covers:
             rows = [row for row in rows if not level or matches_level(row, level)]
             counts = Counter(row.get('profession') for row in rows)
-            return covers | {'open_vacancies': len(rows), 'by_profession': [
+            response = covers | {'open_vacancies': len(rows), 'by_profession': [
                 {'profession': name, 'open_vacancies': count} for name, count in counts.most_common(MAX_PROFESSIONS_IN_CITY)]}
+            if not profession:
+                developers = {name: counts[name] for name in DEVELOPERS if counts[name]}
+                response['developers'] = {'open_vacancies': sum(developers.values()), 'by_profession': developers}
+                response['note'] = ('open_vacancies counts every IT profession, also QA, support and analysts. For programmers use '
+                                    'developers.')
+            return response
         cities: dict[str, list[dict]] = {}
         elsewhere = 0  # remote jobs, and jobs of other countries open to people here
         for row in rows:
