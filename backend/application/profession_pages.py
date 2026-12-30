@@ -21,7 +21,7 @@ from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
 MONTHLY = {'month': 1, 'monthly': 1, 'annual': 12, 'year': 12, 'yearly': 12}
-_CURRENCY_TO_KZT = {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0}
+KZT_PER_RUB = 5  # as in frontend/src/pages/ProfessionPage.jsx, which divides by it
 
 
 def _aware(value: datetime) -> datetime:
@@ -85,17 +85,6 @@ def salaries_by_level(rows: list[dict]) -> list[dict]:
     return [{'level': level, **salary_summary([row for row in rows if matches_level(row, level)])} for level in VACANCY_LEVELS]
 
 
-def _median_kzt(groups: list[dict]) -> int | None:
-    for group in groups:
-        if group['currency'] == 'KZT':
-            return int(group['median'])
-    for group in groups:
-        rate = _CURRENCY_TO_KZT.get(group['currency'])
-        if rate is not None:
-            return round(group['median'] * rate)
-    return None
-
-
 def newly_posted(rows: Iterable[dict], now: datetime) -> int:
     """How many of the open postings were first seen in the last seven days."""
     since = _aware(now) - timedelta(days=7)
@@ -103,9 +92,13 @@ def newly_posted(rows: Iterable[dict], now: datetime) -> int:
 
 
 def professions_overview(rows: Iterable[dict], now: datetime | None = None,
-                         names: Iterable[str] = tuple(PROFESSIONS_BY_SLUG.values())) -> list[dict]:
+                         names: Iterable[str] = tuple(PROFESSIONS_BY_SLUG.values()), country: str = 'KZ') -> list[dict]:
     """Per-profession (or per-language, with `names`) summary over already-loaded open postings: open count, new_7d, median monthly salary (if enough
-    postings state one), KZT median, junior share and top required skills."""
+    postings state one), junior share and top required skills.
+
+    The salary is in the market's currency, as on the salaries page, and never converted from another: the largest group was
+    dollars for some professions, so one page said $6,042 and the next one 900,000 tenge. `salary_kzt` is the same median in
+    the unit the comparison sorts by: roubles times KZT_PER_RUB."""
     all_rows = list(rows)
     ref_now = _aware(now) if now is not None else max(
         (_aware(row['last_seen_at']) for row in all_rows if isinstance(row.get('last_seen_at'), datetime)),
@@ -124,7 +117,7 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None,
         skills = Counter(skill for row in prof_rows for skill in set(row.get('skills') or []))
         ranked_skills = [skill for skill, _ in sorted(skills.items(), key=lambda pair: (-pair[1], pair[0]))]
         top_skills = ranked_skills[:3]
-        salary_groups = salary_summary(prof_rows)['groups'] if open_count else []
+        salary = market_salary(prof_rows, country)
         items.append({
             'profession': name,
             'slug': profession_slug(name),
@@ -134,14 +127,14 @@ def professions_overview(rows: Iterable[dict], now: datetime | None = None,
             'junior_share': round(junior_count / open_count, 3) if open_count else None,
             'top_skills': top_skills,
             'skills': ranked_skills[:8],
-            'salary': salary_groups[0] if salary_groups else None,
-            'salary_kzt': _median_kzt(salary_groups),
+            'salary': salary,
+            'salary_kzt': salary['median'] * (KZT_PER_RUB if country == 'RU' else 1) if salary else None,
         })
     items.sort(key=lambda item: (-item['open'], item['profession']))
     return items
 
 
-def languages_overview(rows: Iterable[dict]) -> list[dict]:
+def languages_overview(rows: Iterable[dict], country: str = 'KZ') -> list[dict]:
     """`professions_overview` of the languages with enough open postings to show. A posting counts under every language it
     names and under its profession, so these do not add up with the professions."""
-    return [item for item in professions_overview(rows, names=LANGUAGES) if item['open'] >= LANGUAGE_MIN_JOBS]
+    return [item for item in professions_overview(rows, names=LANGUAGES, country=country) if item['open'] >= LANGUAGE_MIN_JOBS]

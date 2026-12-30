@@ -7,6 +7,9 @@ from threading import Lock
 log = logging.getLogger(__name__)
 
 CHECK_SECONDS = 60
+# How long after it was last known to be current an old view may still be served while the new one is read. It is meant for
+# the minutes after a collection: without a limit, a view nobody opened for days answered with the numbers of days ago.
+STALE_SECONDS = 3600
 
 
 class DataVersion:

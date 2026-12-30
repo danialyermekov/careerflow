@@ -1,6 +1,7 @@
 """Public pages of cities: how many IT vacancies a city has, who is wanted there, what they pay and how they work.
 
-Only postings located in the city are counted: remote work for a company elsewhere is on the market page. A city belongs to one
+Postings that name the city are counted, as in the city filter of the market page and in the daily history: for a remote job
+that is its employer's city. Remote work for a company elsewhere is on the market page. A city belongs to one
 market. The list is fixed, because the site's pages are built before any vacancy is read (frontend/src/data/cityPages.js holds
 the same one; tests/test_city_pages.py compares them): the regional centres of Kazakhstan and the largest IT cities of Russia.
 """
@@ -9,7 +10,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 
 from application.profession_pages import market_salary, newly_posted, profession_slug, salaries_by_level, salary_summary
-from domain.postings import distinct_postings, effective_work_format, every_city, in_city, is_junior, normalize_city
+from domain.postings import CITY_TABLES, distinct_postings, effective_work_format, every_city, in_city, is_junior, normalize_city
 
 # slug: its name in English, Russian and Kazakh
 CITY_PAGES: dict[str, dict[str, tuple[str, str, str]]] = {
@@ -54,8 +55,17 @@ def city_name(slug: str, lang: str) -> str:
     return CITY_PAGES[MARKET_OF_CITY[slug]][slug][{'en': 0, 'ru': 1, 'kk': 2}[lang]]
 
 
+_CITIES = {country: frozenset(table.values()) for country, table in CITY_TABLES.items()}
+
+
+def is_local(row: dict, country: str) -> bool:
+    """Located in the country, or in a city of it when the posting names no country, as hh's remote ones do not."""
+    located = row.get('location_country')
+    return located == country or (not located and row.get('location_city') in _CITIES[country])
+
+
 def _local(rows: Iterable[dict], country: str) -> list[dict]:
-    return [row for row in rows if row.get('location_country') == country]
+    return [row for row in rows if is_local(row, country)]
 
 
 def city_postings(rows: Iterable[dict], city: str) -> list[dict]:

@@ -86,8 +86,7 @@ def test_professions_overview_and_endpoint(client, monkeypatch):
     assert da['open'] == MIN_SAMPLE
     assert da['new_7d'] == 3
     assert da['junior'] == 2 and da['junior_share'] == round(2 / MIN_SAMPLE, 3)
-    assert da['salary']['median'] == 2000 and da['salary']['currency'] == 'USD'
-    assert da['salary_kzt'] == 1_000_000
+    assert da['salary'] is None and da['salary_kzt'] is None  # dollars only: not the market's currency, and not converted
     assert len(da['top_skills']) == 3 and 'sql' in da['top_skills']
     assert by_name['QA Engineer']['salary'] is None and by_name['QA Engineer']['junior_share'] == 1.0
     assert by_name['QA Engineer']['new_7d'] == 1
