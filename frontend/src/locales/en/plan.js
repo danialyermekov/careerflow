@@ -46,6 +46,6 @@ export default {
   remindNote: 'Telegram is linked on the applications page.',
   remindLink: 'Link Telegram',
   projectLabel: 'Last step · portfolio project',
-  projectNote: 'A small project with the skills of this plan: something to show and discuss at an interview.',
+  projectNote: 'A small project typical of this profession, the same for every plan: something to show and discuss at an interview.',
   projectSkills: 'Skills',
 }

@@ -9,6 +9,7 @@ import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoPr
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
 import { forgetDraft, rememberDraft } from './utils/profileDraft'
+import { readTarget, rememberTarget } from './utils/targetProfession'
 import './fonts.css'
 import './index.css'
 import './beta.css'
@@ -152,11 +153,12 @@ function AppInner() {
               forgetGuestProfile(sessionId)
               if (!user || saved.demo) rememberGuestProfile(data.session_id, saved.profile, saved.demo, saved.progress)
               if (saved.demo) rememberDemoSession(data.session_id)
+              rememberTarget(data.session_id, readTarget(sessionId))
               if (saved.progress && typeof saved.progress === 'object') {
                 await saveRoadmapProgress(data.session_id, saved.progress).catch(() => {})
               }
               rememberLastResult(data.session_id)
-              window.history.replaceState({}, '', `/#results/${data.session_id}`)
+              window.history.replaceState(window.history.state, '', link(`/#results/${data.session_id}`)) // the open tab stays
               setResults({ ...data, _formData: saved.profile, _isDemo: saved.demo })
               setPage('results')
               return
@@ -212,16 +214,19 @@ function AppInner() {
   }, [page])
   useEffect(() => { if (NEXT_PAGE[page]) preloadPage(NEXT_PAGE[page]).catch(() => {}) }, [page])
 
-  const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
+  const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', link('/#profile')); setPage('form'); track('form_started', 'landing') }
   useEffect(() => { track('page_view', pageName(page)) }, [page])
-  const handleEditProfile = profile => { handleStart(); rememberDraft(profile); setProfileDraft(profile) }
+  const handleEditProfile = profile => {
+    const draft = { ...profile, target: readTarget(results?.session_id) }
+    handleStart(); rememberDraft(draft); setProfileDraft(draft)
+  }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
-  const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
+  const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', link('/')); setPage('hero') }
   const showResult = data => {
     cancelPendingRequest()
     if (data?.session_id) rememberLastResult(data.session_id)
     setResults(data)
-    window.history.pushState({}, '', `/#results/${data.session_id}`)
+    window.history.pushState({}, '', link(`/#results/${data.session_id}`))
     setPage('results')
   }
   const exploreAdvisor = () => {
@@ -230,7 +235,7 @@ function AppInner() {
     else handleStart()
   }
 
-  const handleSubmit = async (profile, isDemo = false) => {
+  const handleSubmit = async (profile, isDemo = false, target = '') => {
     if (pendingRequest.current) return
     const request = {}
     const routeUrl = currentRoute()
@@ -242,6 +247,7 @@ function AppInner() {
       if (pendingRequest.current !== request || currentRoute() !== routeUrl) return
       if (isDemo) rememberDemoSession(data.session_id)
       if (!user) rememberGuestProfile(data.session_id, profile, isDemo)
+      rememberTarget(data.session_id, target)
       showResult({ ...data, _formData: profile, _isDemo: isDemo })
     } catch (e) {
       if (pendingRequest.current === request && currentRoute() === routeUrl) {
@@ -339,7 +345,7 @@ function AppInner() {
 
       {page === 'results' && results && (
         <div className="pageEnter">
-          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile, false, readTarget(results.session_id))} onHistorySelect={showResult} openAdvisor={advisorRequested} />
         </div>
       )}
       </Suspense></PageBoundary>}

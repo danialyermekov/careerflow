@@ -8,6 +8,7 @@ import { clearLLMSettings, getLLMSettings, saveLLMSettings } from '../utils/llmS
 import * as api from '../utils/api'
 import * as usage from '../utils/usage'
 import Results from './Results'
+import { rememberTarget } from '../utils/targetProfession'
 import { brokenLinkDetail, getCourseProviderUrl } from '../utils/courses'
 import * as auth from '../context/AuthContext'
 import { portfolioProject } from '../data/portfolioProjects'
@@ -163,6 +164,53 @@ describe('Results component', () => {
     expect(log).toContain('Partial answer.')
     expect(log).toContain(translations.en.llm.errors.provider_unavailable)
     expect(container.querySelector('.advisorByok .assistantAction')).not.toBeNull()
+  })
+
+  test.each(['en', 'ru', 'kk'])('the target of the form is found in the ranking, or its absence is explained in %s', async lang => {
+    const text = translations[lang], name = profession => text.professions[profession] || profession
+    const live = { ...result, session_id: 'aimed', scoring_weights: { skill_matcher: .85, demand_market_share: .15 },
+      skill_scores: { 'Data Analyst': .5, 'Data Scientist': .4 } }
+    const show = async key => {
+      await act(async () => root.render(<AppProvider key={key} initialLanguage={lang}><Results results={live} /></AppProvider>))
+      return container.querySelector('[data-target]')
+    }
+    expect(await show('none')).toBeNull()
+    rememberTarget('aimed', 'Data Analyst') // the open one needs no notice
+    expect(await show('top')).toBeNull()
+    rememberTarget('aimed', 'Data Scientist')
+    const ranked = await show('ranked')
+    expect(ranked.textContent).toContain(text.review.targetRanked(name('Data Scientist'), 2, 2))
+    await act(async () => ranked.querySelector('button').click())
+    expect(container.querySelector('.bestName').textContent).toBe(name('Data Scientist'))
+    rememberTarget('aimed', 'Mobile Developer')
+    const missing = await show('missing')
+    expect(missing.textContent).toContain(text.review.targetMissing(name('Mobile Developer')))
+    expect(missing.textContent).toContain(text.review.targetMissingWhy)
+    expect(missing.querySelector('a').getAttribute('href')).toContain('/market?profession=Mobile%20Developer')
+    await act(async () => container.querySelector('#results-tab-all').click())
+    expect(container.querySelector('[data-target]').textContent).toContain(text.review.targetMissing(name('Mobile Developer')))
+  })
+
+  test('with no recognised skill there are no "vacancies for your skills"', async () => {
+    api.getVacancyMatches.mockResolvedValue({ total: 30, ready: [], almost: [], market: { sample: 30, reliable: true, coverage: 0, skills: [] } })
+    const show = async (key, extra) => act(async () => root.render(<AppProvider key={key}><Results results={{ ...result, session_id: key, ...extra }} /></AppProvider>))
+    await show('some-known', { _formData: { skills: ['sql', 'Microsoft Word'] }, unrecognized_skills: ['Microsoft Word'] })
+    expect(container.querySelector('#vacancy-matches-title')).not.toBeNull()
+    await show('none-known', { _formData: { skills: ['Microsoft Word'] }, unrecognized_skills: ['Microsoft Word'] })
+    expect(container.querySelector('#vacancy-matches-title')).toBeNull()
+  })
+
+  test('with every step of the plan marked, a skill the plan left out is not the next step', async () => {
+    const gap = { programming: ['python'] }
+    const planned = { ...result, session_id: 'marked', _formData: { skills: ['docker'] }, roadmap_with_courses: { programming: { python: { courses: [] } } },
+      roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python'], devops: ['docker'] }, gap, instead: {}, roadmap_with_courses: { programming: { python: { courses: [] } } } } } }
+    api.getRecommendationState.mockResolvedValue({ progress: { doneSkills: ['programming::python'] } })
+    api.getVacancyMatches.mockResolvedValue({ total: 30, ready: [], almost: [], market: { sample: 30, reliable: true, coverage: .1, skills: [
+      { skill: 'python', share: .5, known: false, vacancies: 15, unlocks: 0 }, { skill: 'c++', share: .4, known: false, vacancies: 12, unlocks: 4 }] } })
+    await act(async () => root.render(<AppProvider key="marked"><Results results={planned} /></AppProvider>))
+    const step = container.querySelector('[aria-labelledby="next-step-title"]').textContent
+    expect(step).toContain(translations.en.shell.nextDone)
+    expect(step).not.toContain('C++')
   })
 
   test('one assistant button in the top bar names the configured provider', async () => {
@@ -979,6 +1027,25 @@ describe('editorial Learning Roadmap', () => {
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 5')
     expect(skill('python').querySelector('.practicePassed')).toBeNull()
     localStorage.removeItem('careerflow-learn-python')
+  })
+
+  test('the overview waits for the live count and the path instead of showing numbers that change', async () => {
+    window.history.replaceState({}, '')
+    let answerPath, answerMarket
+    api.getLearningPath.mockReturnValue(new Promise(resolve => { answerPath = resolve }))
+    api.getMarket.mockReturnValue(new Promise(resolve => { answerMarket = resolve }))
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'waiting', demand_scores: { ...result.demand_scores, 'Data Analyst': { ...result.demand_scores?.['Data Analyst'], vacancies: 227 } } })
+    const next = () => container.querySelector('[aria-labelledby="next-step-title"]')
+    expect(next().querySelector('strong')).toBeNull()
+    expect(next().querySelector('[role="status"], [aria-busy="true"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('227')
+    await act(async () => {
+      answerPath({ profession: 'Data Analyst', total: 20, ready_before: 2, steps: [{ category: 'analyst_tools', skill: 'tableau', hours: 15, hours_estimated: true, share: 0.4, unlocks: 3, gain: 3, ready_after: 5 }] })
+      answerMarket({ series: [], snapshot: { open: 209, country: 1, remote: 1, sources: {} }, professions: [], skills: [] })
+    })
+    expect(next().querySelector('strong').textContent).toMatch(/tableau/i)
+    expect(container.textContent).toContain('209')
   })
 
   test('without a learning path the plan keeps the roadmap order and says so on failure', async () => {

@@ -182,6 +182,9 @@ def test_a_plan_asks_for_one_of_the_technologies_that_do_the_same_job():
     assert roadmap(MARKET['Backend Developer'], {'php'})['instead']['java'] == 'php'
     beginner = missing('Backend Developer')
     assert 'python' in beginner and not {'java', 'go'} & beginner
+    # "Python instead" is said only to someone who knows Python: the plan leaves Java and Go out without a reason to show.
+    assert roadmap(MARKET['Backend Developer'], set())['instead'] == {}
+    assert roadmap(MARKET['Backend Developer'], {'docker'})['instead'] == {}
     assert 'python' in missing('Data Analyst', 'PHP')  # PHP does not do Python's job there
 
 

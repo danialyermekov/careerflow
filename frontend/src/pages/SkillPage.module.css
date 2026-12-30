@@ -12,8 +12,14 @@
 .cities th:first-child { padding-left: 0; }
 .cities .top { padding-left: 32px; text-align: left; }
 .cities td.top { color: var(--text-2); }
-@media (max-width: 1023px) { .cities .wide { display: none; } }
-@media (max-width: 640px) { .cities .top { display: none; } }
+/* On a narrow screen the table scrolls sideways, with the city in place; the fade says there is more. */
+@media (max-width: 1023px) {
+  .scroll { position: relative; overflow-x: auto; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .scroll:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: -2px; }
+  .scroll .cities { width: calc(100% - 28px); min-width: 760px; margin-right: 28px; }
+  .cities .top { white-space: nowrap; }
+  .cities th:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+}
 /* Free courses: the name of the course, and under it where it is, how long and for what price. */
 .courses { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-ui); }
 .courses li { padding: 10px 0; border-top: 1px solid var(--border-subtle); }

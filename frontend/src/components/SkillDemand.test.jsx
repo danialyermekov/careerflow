@@ -119,3 +119,13 @@ test('a skill whose job another one does is not called missing', async () => {
   expect(rows[1]).not.toContain(text.missing)
   expect(rows[2]).toContain(text.missing)
 })
+
+test('"X instead" is said only when the person has X', async () => {
+  const text = translations.en.shell
+  await render(<SkillDemand matches={matches([
+    { skill: 'python', share: 0.4, known: false, unlocks: 0 }, { skill: 'c++', share: 0.3, known: false, unlocks: 0 },
+  ])} instead={{ 'c++': 'python' }} />)
+  const rows = [...container.querySelectorAll('tbody tr')].map(row => row.textContent)
+  expect(rows[1]).toContain(text.missing)
+  expect(container.textContent).not.toContain(text.instead('Python'))
+})
