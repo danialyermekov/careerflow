@@ -150,7 +150,9 @@ class RecommendationService:
         courses = fill_from_other_languages(names, not_paid(content_store.get_skill_courses(names, lang) or {}), lang)
 
         def main_course(skill: str) -> dict | None:
-            return next(iter(courses.get(skill) or []), None)
+            # The one the page shows first: free courses go before those of an unknown price (utils/courses.js).
+            found = courses.get(skill) or []
+            return next((course for course in found if course.get('price_type') == 'free'), next(iter(found), None))
 
         return {'profession': profession, **learning_path(rows, skills, steps, main_course)}
 

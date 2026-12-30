@@ -79,7 +79,8 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
     client.app.dependency_overrides[get_recommendation_service] = lambda: service
     monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
     monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: {
-        'powerbi': [{'title': 'paid', 'price_type': 'paid', 'hours': 2}, {'title': 'free', 'price_type': 'free', 'hours': 7}]})
+        'powerbi': [{'title': 'paid', 'price_type': 'paid', 'hours': 2},
+                    {'title': 'price not known', 'price_type': 'unknown', 'hours': 5}, {'title': 'free', 'price_type': 'free', 'hours': 7}]})
     try:
         response = client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'skills': ['Python', 'SQL'], 'lang': 'ru'})
         assert response.status_code == 200, response.text
@@ -87,7 +88,7 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
         assert body['profession'] == 'Data Analyst' and body['total'] == 3 and body['ready_before'] == 1
         assert {step['skill'] for step in body['steps']} == {'powerbi', 'excel'}
         powerbi = next(step for step in body['steps'] if step['skill'] == 'powerbi')
-        assert powerbi['hours'] == 7 and powerbi['hours_estimated'] is False  # the paid course is not the main one
+        assert powerbi['hours'] == 7 and powerbi['hours_estimated'] is False  # the page shows the free course first
         unknown = client.post('/recommendation/learning-path', json={'profession': 'Astronaut', 'skills': []}).json()
         assert unknown['steps'] == []
         assert client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'lang': 'de'}).status_code == 422
