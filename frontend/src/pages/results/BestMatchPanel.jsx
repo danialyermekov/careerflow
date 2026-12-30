@@ -140,7 +140,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 }
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
-  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, headingRef, planNext,
+  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, targetNotice = null, headingRef, planNext,
   progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
   const { lang, link } = useApp()
   const text = t.shell
@@ -179,6 +179,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       {missingSkills == null && <p className={`${styles.note} gapUnavailable`}>{t.review.gapUnavailable}</p>}
     </header>
     {incompleteProfile}
+    {targetNotice}
 
     <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
       <div className={styles.stat} data-main="true">

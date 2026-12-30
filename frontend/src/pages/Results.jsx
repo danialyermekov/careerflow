@@ -46,6 +46,7 @@ import {
 } from '../utils/api';
 import { rememberReturn } from '../utils/authReturn'
 import { printDocument } from '../utils/printDocument'
+import { readTarget } from '../utils/targetProfession'
 import { copyText } from '../utils/copyText'
 import { cap } from '../utils/skillName'
 import { CheckIcon, CopyIcon } from '../components/icons'
@@ -909,6 +910,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
     meta: stepMeta(planNextEntry.step, null, t),
     course: prioritizeCourses(filterCourses(planNextEntry.item.courses || [], COURSE_FILTER_DEFAULTS))[0] || null,
   } : null
+  // The target chosen in the form: its place while another profession is open, or why the ranking does not have it.
+  const target = readTarget(results.session_id)
+  const targetRank = professionRanks[target]
+  const targetNotice = !target || target === activeProfName ? null : targetRank
+    ? <p className={styles.profileNotice} data-target>{t.review.targetRanked(profLabel(target), targetRank, rankedProfessions.length)}{' '}
+      <button type="button" className={styles.secondaryAction} onClick={() => handleSelectProf(target)}>{t.review.openCareer(profLabel(target))}</button></p>
+    : <p className={styles.profileNotice} data-target>{t.review.targetMissing(profLabel(target))}{isLiveScoring(results) && ` ${t.review.targetMissingWhy}`}{' '}
+      <a className={styles.guestSignIn} href={link(`/market?profession=${encodeURIComponent(target)}${country === 'RU' ? '&country=ru' : ''}`)}>{t.shell.marketFor(profLabel(target))}</a></p>
   const showVacancies = () => {
     setTab('best')
     setTimeout(() => document.getElementById('vacancy-matches-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
@@ -1037,13 +1046,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
               country={country} matches={matches} market={market} missingSkills={missingSkills}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
-              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null}
+              incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null} targetNotice={targetNotice}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
               vacancies={<VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 
           {/* ─ ALL PROFESSIONS ─ */}
+          {tab === 'all' && !targetRank && targetNotice}
           {tab === 'all' && (
             <AllProfessionsPanel professions={sorted} selected={activeProf} ranks={professionRanks} topName={byDemand ? null : top_profession} formatSkill={formatSkill}
               marketTrackCount={Object.keys(results.demand_scores || {}).length}

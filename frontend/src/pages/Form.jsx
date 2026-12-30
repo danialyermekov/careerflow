@@ -252,7 +252,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
       return
     }
     if (!isDemo) rememberDraft({ skills, country })
-    onSubmit({ skills, lang, ...countryParam(country) }, isDemo)
+    onSubmit({ skills, lang, ...countryParam(country) }, isDemo, target)
   }
 
   const handleResumeUpload = async (file) => {
@@ -288,6 +288,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
 
   const useDemo = () => {
     setForm({ ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] })
+    setTarget('')
     setIsDemo(true)
     setErrors({})
     setSkillInput('')
@@ -431,7 +432,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
             {/* Beside the button that was pressed: the top of the form is far off the screen then. */}
             {error && !loading && <p className={styles.sendError} role="alert">{error}</p>}
             <div className={styles.actions}>
-            <button type="button" className={styles.resetButton} disabled={loading || resumeLoading} onClick={() => { setForm(DEFAULT); setIsDemo(false); setErrors({}); setSkillInput(''); setAcVisible(false); setAcIndex(-1); clearParsedResume() }}>{t.form.reset}</button>
+            <button type="button" className={styles.resetButton} disabled={loading || resumeLoading} onClick={() => { setForm(DEFAULT); setTarget(''); setIsDemo(false); setErrors({}); setSkillInput(''); setAcVisible(false); setAcIndex(-1); clearParsedResume() }}>{t.form.reset}</button>
             <button type="submit" className={styles.submit} disabled={loading} aria-busy={loading}>
               {loading && <ButtonSpinner />}
               {loading ? t.form.submitting : t.form.submit}

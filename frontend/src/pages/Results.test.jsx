@@ -8,6 +8,7 @@ import { clearLLMSettings, getLLMSettings, saveLLMSettings } from '../utils/llmS
 import * as api from '../utils/api'
 import * as usage from '../utils/usage'
 import Results from './Results'
+import { rememberTarget } from '../utils/targetProfession'
 import { brokenLinkDetail, getCourseProviderUrl } from '../utils/courses'
 import * as auth from '../context/AuthContext'
 import { portfolioProject } from '../data/portfolioProjects'
@@ -163,6 +164,31 @@ describe('Results component', () => {
     expect(log).toContain('Partial answer.')
     expect(log).toContain(translations.en.llm.errors.provider_unavailable)
     expect(container.querySelector('.advisorByok .assistantAction')).not.toBeNull()
+  })
+
+  test.each(['en', 'ru', 'kk'])('the target of the form is found in the ranking, or its absence is explained in %s', async lang => {
+    const text = translations[lang], name = profession => text.professions[profession] || profession
+    const live = { ...result, session_id: 'aimed', scoring_weights: { skill_matcher: .85, demand_market_share: .15 },
+      skill_scores: { 'Data Analyst': .5, 'Data Scientist': .4 } }
+    const show = async key => {
+      await act(async () => root.render(<AppProvider key={key} initialLanguage={lang}><Results results={live} /></AppProvider>))
+      return container.querySelector('[data-target]')
+    }
+    expect(await show('none')).toBeNull()
+    rememberTarget('aimed', 'Data Analyst') // the open one needs no notice
+    expect(await show('top')).toBeNull()
+    rememberTarget('aimed', 'Data Scientist')
+    const ranked = await show('ranked')
+    expect(ranked.textContent).toContain(text.review.targetRanked(name('Data Scientist'), 2, 2))
+    await act(async () => ranked.querySelector('button').click())
+    expect(container.querySelector('.bestName').textContent).toBe(name('Data Scientist'))
+    rememberTarget('aimed', 'Mobile Developer')
+    const missing = await show('missing')
+    expect(missing.textContent).toContain(text.review.targetMissing(name('Mobile Developer')))
+    expect(missing.textContent).toContain(text.review.targetMissingWhy)
+    expect(missing.querySelector('a').getAttribute('href')).toContain('/market?profession=Mobile%20Developer')
+    await act(async () => container.querySelector('#results-tab-all').click())
+    expect(container.querySelector('[data-target]').textContent).toContain(text.review.targetMissing(name('Mobile Developer')))
   })
 
   test('with every step of the plan marked, a skill the plan left out is not the next step', async () => {
