@@ -303,12 +303,12 @@ class MarketVacancies:
         limit: int = 20,
         skill: str | None = None,
     ) -> list[dict]:
-        """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills and sources."""
+        """Top hiring companies matching the given filters, with normalized names, salary count, top 3 skills, sources and their sites."""
         def build(_: list[dict]) -> list[dict]:
             return aggregate_companies(self._filtered(
                 profession, place, level,
                 city=city, work_format=work_format, source=source, eligibility_filter=eligibility_filter, skill=skill,
-            ), limit=limit)
+            ), limit=limit, country=self.country)
 
         key = ('companies', profession, place, level, city, work_format, source, eligibility_filter, limit, skill)
         return self.cached_view(key, build)
@@ -572,8 +572,9 @@ def _count_cities(rows: Iterable[dict]) -> list[dict]:
     return [{'city': city, 'count': count} for city, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
 
 
-def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1) -> list[dict]:
-    """Group postings by normalized company name and return open count, with_salary, top 3 skills and sources."""
+def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1, country: str = 'KZ') -> list[dict]:
+    """Group postings by normalized company name and return open count, with_salary, top 3 skills, sources and `sites`:
+    the sources as people see them, hh.kz and hh.ru apart (application.source_names)."""
     groups: dict[str, dict] = {}
     for row in rows:
         raw = ' '.join(str(row.get('company') or '').split())
@@ -586,6 +587,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
             'with_salary': 0,
             'skills': Counter(),
             'sources': set(),
+            'sites': set(),
         })
         group['names'][raw] += 1
         group['open'] += 1
@@ -597,6 +599,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
         src = row.get('source')
         if src:
             group['sources'].add(src)
+            group['sites'].add(source_display(src, row.get('url'), country))
 
     items: list[dict] = []
     for group in groups.values():
@@ -610,6 +613,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
             'with_salary': group['with_salary'],
             'top_skills': top_skills,
             'sources': sorted(group['sources']),
+            'sites': sorted(group['sites']),
         })
     items.sort(key=lambda item: (-item['open'], -item['with_salary'], item['company'].lower()))
     return items[:limit]
