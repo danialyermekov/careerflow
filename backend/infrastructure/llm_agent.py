@@ -4,16 +4,19 @@ A round streams one model response. When it asks for tools, each call runs, its 
 model, and the next round starts. `max_steps` caps the rounds that may call tools; after the cap the model
 gets one more round with tools turned off, so it answers with what it has. The free preview caps steps
 because it runs on the maintainer's key; with the user's own key only GUARD_STEPS applies, against a model
-stuck in a loop.
+stuck in a loop. A provider may still send a call with tools off (Gemini has); it is refused, not run, and the model
+gets one last round to answer.
 
 Events: {'type': 'text' | 'thought', 'content'}, {'type': 'tool', 'name'} when a tool starts, and
 {'type': 'action', 'action'} when the model proposes an action for the user to confirm.
 """
+import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 GUARD_STEPS = 12
+REFUSED = json.dumps({'error': 'no tool calls left; answer now with what you have and say what you could not check'})
 
 
 class Tools(Protocol):
@@ -42,11 +45,22 @@ class Rounds(Protocol):
 def run(rounds: Rounds, tools: Tools | None, max_steps: int | None) -> Iterator[dict]:
     limit = GUARD_STEPS if max_steps is None else min(max_steps, GUARD_STEPS)
     steps = 0
+    refused = False
     while True:
-        yield from rounds.round(tools is not None and steps < limit)
+        allowed = tools is not None and steps < limit
+        answered = False
+        for event in rounds.round(allowed):
+            answered = answered or (event['type'] == 'text' and bool(event['content'].strip()))
+            yield event
         calls = rounds.calls
         if not calls or tools is None:
             return
+        if not allowed:
+            if answered or refused:
+                return
+            refused = True
+            rounds.add_results(calls, [REFUSED] * len(calls))
+            continue
         steps += 1
         results = []
         for call in calls:

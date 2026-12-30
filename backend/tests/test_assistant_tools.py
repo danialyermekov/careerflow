@@ -277,3 +277,39 @@ def test_every_declared_tool_and_argument_is_accepted():
     from application import assistant_tools
     declared = {item['name']: set(item['parameters']['properties']) for item in tools(tracker=FakeTracker()).declarations()}
     assert declared == assistant_tools._PARAMETERS
+
+
+class StubbornRounds:
+    """A provider that sends calls even with tools off, as Gemini did in the evaluation (CF-073)."""
+
+    def __init__(self, script):
+        self.script, self.allowed, self.results, self.calls = script, [], [], []
+
+    def round(self, allow_tools):
+        self.allowed.append(allow_tools)
+        text, wants_tool = self.script.pop(0)
+        self.calls = [llm_agent.Call('1', 'skill_demand', {'skill': 'sql'})] if wants_tool else []
+        if text:
+            yield {'type': 'text', 'content': text}
+
+    def add_results(self, calls, results):
+        self.results.append(results)
+
+
+def test_a_call_sent_while_tools_are_off_never_runs():
+    rounds = StubbornRounds([('', True), ('', True), ('Answer', False)])
+    events = list(llm_agent.run(rounds, tools(), 1))
+    assert [event['type'] for event in events] == ['tool', 'text']  # one tool ran, the refused one did not
+    assert rounds.allowed == [True, False, False] and 'answer now' in rounds.results[1][0]
+
+
+def test_a_model_that_keeps_calling_is_stopped():
+    rounds = StubbornRounds([('', True)] * 9)
+    assert [event['type'] for event in llm_agent.run(rounds, tools(), 1)] == ['tool']
+    assert len(rounds.allowed) == 3
+
+
+def test_text_sent_with_a_refused_call_is_the_answer():
+    rounds = StubbornRounds([('', True), ('Answer', True)])
+    assert [event['type'] for event in llm_agent.run(rounds, tools(), 1)] == ['tool', 'text']
+    assert len(rounds.allowed) == 2
