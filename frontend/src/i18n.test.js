@@ -114,3 +114,8 @@ describe('translations', () => {
     expect(translations[lang].results.chartModes.gap).toBeTruthy()
   })
 })
+
+test.each(['en', 'ru', 'kk'])('the privacy page has no notes to ourselves in %s', lang => {
+  const text = [...translations[lang].beta.privacyText, translations[lang].experience.privacy].join(' ')
+  expect(text).not.toMatch(/wider release|billing.tier|расширения релиза|требуют проверки|billing деңгейі|кеңейтілген шығарылым/i)
+})

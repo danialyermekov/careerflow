@@ -88,6 +88,16 @@ def test_a_guests_result_stays_after_signing_in(page):
     assert page.url.split('#')[1] == result.split('#')[1]
 
 
+def test_how_the_place_is_calculated_opens_on_the_screen(page, phone):
+    for screen in (page, phone):
+        recommend(screen)
+        screen.locator('button[aria-haspopup=dialog]', has_text='Как считается').click()
+        window = screen.locator('[role=dialog][aria-labelledby=formula-dialog-title]')
+        expect(window).to_be_in_viewport(ratio=1)
+        screen.keyboard.press('Escape')
+        expect(window).to_have_count(0)
+
+
 def test_the_russian_market_stays_russian_through_its_links(page):
     page.goto('/ru/market')
     with page.expect_response(re.compile(r'/market/history.*country=RU')):

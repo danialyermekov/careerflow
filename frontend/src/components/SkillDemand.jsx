@@ -11,7 +11,7 @@ import styles from './SkillDemand.module.css'
 
 // The skills a profession's vacancies require, with the share of vacancies asking for each.
 // Skills the user has are green; missing ones stay calm, with the vacancies where they are the only gap.
-// `instead`: skills the plan leaves out and the one that does the same job (Java for a PHP developer).
+// `instead`: skills the plan leaves out and the person's own one that does the same job (Java for a PHP developer).
 // `compact` leaves out the frame, the heading and the button for the example on the home page.
 export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ', instead = {} }) {
   const { lang, t } = useApp()
@@ -22,6 +22,8 @@ export default function SkillDemand({ matches, visible = 8, compact = false, cou
   if (matches?.status === 'loading') return <section className={frame} aria-busy="true">{!compact && <h2>{text.skillDemand}</h2>}<SkeletonLines lines={6} label={text.loading} /></section>
   if (!market?.skills?.length) return null
   const skills = expanded ? market.skills : market.skills.slice(0, visible)
+  // Results saved earlier also name a skill the person does not have; that one is missing as well, nothing does its job.
+  const replacement = skill => market.skills.some(item => item.skill === instead[skill] && !item.known) ? null : instead[skill]
   const limit = shareLimit(market.skills.map(item => item.share))
   return (
     <section className={frame} aria-labelledby={compact ? undefined : 'skill-demand-title'}>
@@ -37,7 +39,7 @@ export default function SkillDemand({ matches, visible = 8, compact = false, cou
           <td><ShareBar share={item.share} limit={limit} own={item.known} /></td>
           <td className={styles.status}>{item.known
             ? <span className={styles.have}>{text.have}</span>
-            : <span className={styles.missing}>{instead[item.skill] ? text.instead(skillLabel(instead[item.skill], lang)) : text.missing}</span>}</td>
+            : <span className={styles.missing}>{replacement(item.skill) ? text.instead(skillLabel(replacement(item.skill), lang)) : text.missing}</span>}</td>
         </tr>)}</tbody>
       </table>
       {!compact && market.skills.length > visible && <button type="button" className={styles.more} aria-expanded={expanded}

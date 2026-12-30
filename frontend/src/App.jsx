@@ -9,6 +9,7 @@ import { DEMO_PROFILE, rememberDemoSession, isDemoSession } from './utils/demoPr
 import { clearLastResult, readLastResult, rememberLastResult } from './utils/lastResult'
 import { forgetGuestProfile, readGuestProfile, rememberGuestProfile } from './utils/guestResults'
 import { forgetDraft, rememberDraft } from './utils/profileDraft'
+import { readTarget, rememberTarget } from './utils/targetProfession'
 import './fonts.css'
 import './index.css'
 import './beta.css'
@@ -152,6 +153,7 @@ function AppInner() {
               forgetGuestProfile(sessionId)
               if (!user || saved.demo) rememberGuestProfile(data.session_id, saved.profile, saved.demo, saved.progress)
               if (saved.demo) rememberDemoSession(data.session_id)
+              rememberTarget(data.session_id, readTarget(sessionId))
               if (saved.progress && typeof saved.progress === 'object') {
                 await saveRoadmapProgress(data.session_id, saved.progress).catch(() => {})
               }
@@ -230,7 +232,7 @@ function AppInner() {
     else handleStart()
   }
 
-  const handleSubmit = async (profile, isDemo = false) => {
+  const handleSubmit = async (profile, isDemo = false, target = '') => {
     if (pendingRequest.current) return
     const request = {}
     const routeUrl = currentRoute()
@@ -242,6 +244,7 @@ function AppInner() {
       if (pendingRequest.current !== request || currentRoute() !== routeUrl) return
       if (isDemo) rememberDemoSession(data.session_id)
       if (!user) rememberGuestProfile(data.session_id, profile, isDemo)
+      rememberTarget(data.session_id, target)
       showResult({ ...data, _formData: profile, _isDemo: isDemo })
     } catch (e) {
       if (pendingRequest.current === request && currentRoute() === routeUrl) {
@@ -339,7 +342,7 @@ function AppInner() {
 
       {page === 'results' && results && (
         <div className="pageEnter">
-          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile)} onHistorySelect={showResult} openAdvisor={advisorRequested} />
+          <Results results={results} onBack={handleBack} onRetry={handleStart} onEditProfile={handleEditProfile} onRecalculate={profile => handleSubmit(profile, false, readTarget(results.session_id))} onHistorySelect={showResult} openAdvisor={advisorRequested} />
         </div>
       )}
       </Suspense></PageBoundary>}

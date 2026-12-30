@@ -35,6 +35,17 @@ def test_without_any_gain_the_skill_asked_for_most_per_hour_comes_first():
     assert path['steps'][0]['share'] == 0.667 and path['steps'][0]['gain'] == 0
 
 
+def test_a_beginner_starts_with_the_skill_asked_for_most():
+    # Agile (6 h) opens a vacancy per fewer hours than Python (40 h), but somebody with no skills needs the basics first.
+    rows = jobs(['python', 'agile'], ['python', 'sql'], ['python', 'sql', 'git'], ['python', 'docker', 'sql'], ['agile', 'jira'])
+    steps = [('management', 'agile'), ('programming', 'python'), ('programming', 'sql')]
+    assert learning_path(rows, [], steps)['steps'][0]['skill'] == 'python'
+    # A skill the profession does not use is no start either.
+    assert learning_path(rows, ['Figma'], steps)['steps'][0]['skill'] == 'python'
+    # With something to build on, the fastest step still goes first.
+    assert learning_path(rows, ['SQL'], [('management', 'agile'), ('programming', 'python')])['steps'][0]['skill'] == 'agile'
+
+
 def test_a_skill_waits_for_its_prerequisites_in_the_same_path():
     rows = jobs(['sql', 'pandas'], ['sql', 'pandas'], ['sql', 'pandas'], ['sql', 'python', 'excel'])
     order = [step['skill'] for step in learning_path(rows, ['sql'], [('libraries', 'pandas'), ('programming', 'python')])['steps']]
@@ -68,7 +79,8 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
     client.app.dependency_overrides[get_recommendation_service] = lambda: service
     monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda profession, country, since: VACANCY_ROWS)
     monkeypatch.setattr(content_store, 'get_skill_courses', lambda skills, lang: {
-        'powerbi': [{'title': 'paid', 'price_type': 'paid', 'hours': 2}, {'title': 'free', 'price_type': 'free', 'hours': 7}]})
+        'powerbi': [{'title': 'paid', 'price_type': 'paid', 'hours': 2},
+                    {'title': 'price not known', 'price_type': 'unknown', 'hours': 5}, {'title': 'free', 'price_type': 'free', 'hours': 7}]})
     try:
         response = client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'skills': ['Python', 'SQL'], 'lang': 'ru'})
         assert response.status_code == 200, response.text
@@ -76,7 +88,7 @@ def test_endpoint_orders_the_plan_of_the_profession(client, monkeypatch):
         assert body['profession'] == 'Data Analyst' and body['total'] == 3 and body['ready_before'] == 1
         assert {step['skill'] for step in body['steps']} == {'powerbi', 'excel'}
         powerbi = next(step for step in body['steps'] if step['skill'] == 'powerbi')
-        assert powerbi['hours'] == 7 and powerbi['hours_estimated'] is False  # the paid course is not the main one
+        assert powerbi['hours'] == 7 and powerbi['hours_estimated'] is False  # the page shows the free course first
         unknown = client.post('/recommendation/learning-path', json={'profession': 'Astronaut', 'skills': []}).json()
         assert unknown['steps'] == []
         assert client.post('/recommendation/learning-path', json={'profession': 'Data Analyst', 'lang': 'de'}).status_code == 422
