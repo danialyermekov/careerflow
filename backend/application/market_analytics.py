@@ -13,6 +13,7 @@ from threading import Lock
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from application.data_version import DataVersion
+from application.employers import employer_key
 from application.market_history import CACHE_SECONDS, MAX_CACHE_ENTRIES, chart_notes, comparable_day, enough_history
 from application.profession_pages import MIN_SAMPLE
 from domain.postings import market_day
@@ -352,6 +353,19 @@ def build_metrics_history(
     }
 
 
+def _one_row_per_employer(rows: list[dict]) -> list[dict]:
+    """A week's rows with the names of one employer added up: earlier weeks are stored under each name."""
+    merged: dict[str, dict] = {}
+    for row in sorted(rows, key=lambda row: (-int(row['open_vacancies']), str(row['company']))):
+        key = employer_key(str(row['company'])) or str(row['company'])
+        if (first := merged.get(key)) is None:
+            merged[key] = dict(row)
+        else:
+            for count in ('open_vacancies', 'with_salary_count'):
+                first[count] = int(first.get(count) or 0) + int(row.get(count) or 0)
+    return list(merged.values())
+
+
 def build_companies_weekly(
     rows: list[dict],
     *,
@@ -360,7 +374,8 @@ def build_companies_weekly(
     limit: int,
     today: date | None = None,
 ) -> dict:
-    """Build `/market/companies/weekly` payload from `company_weekly` rows."""
+    """Build `/market/companies/weekly` payload from `company_weekly` rows. Their counts are of every posting listed at any time
+    of the week, those that have closed since too: more than the employer has open now."""
     by_week: dict[date, list[dict]] = defaultdict(list)
     week_reconstructed: dict[date, bool] = {}
     for row in rows:
@@ -368,6 +383,7 @@ def build_companies_weekly(
         by_week[ws].append(row)
         week_reconstructed[ws] = week_reconstructed.get(ws, False) or bool(row.get('reconstructed'))
 
+    by_week = {week: _one_row_per_employer(found) for week, found in by_week.items()}
     all_weeks = sorted(by_week)
     required_weeks = max(2, weeks)
     if not all_weeks:
@@ -400,7 +416,7 @@ def build_companies_weekly(
     by_company: dict[str, dict[date, dict]] = defaultdict(dict)
     for ws in ordered_weeks:
         for row in by_week[ws]:
-            by_company[str(row['company'])][ws] = row
+            by_company[employer_key(str(row['company'])) or str(row['company'])][ws] = row
 
     latest_rows = sorted(
         by_week[latest_week],
@@ -410,7 +426,7 @@ def build_companies_weekly(
     companies: list[dict] = []
     for row in latest_rows:
         name = str(row['company'])
-        wmap = by_company[name]
+        wmap = by_company[employer_key(name) or name]
         latest_open = int(row['open_vacancies'])
         prev_open = int(wmap[prev_week]['open_vacancies']) if prev_week and prev_week in wmap else None
         change = (latest_open - prev_open) if (not insufficient and prev_open is not None) else None

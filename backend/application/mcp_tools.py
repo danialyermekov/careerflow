@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import Any
 
 from application.course_lookup import OTHER_LANGUAGES, free_courses
+from application.employers import employer_key, employers_open
 from application.market_analytics import MarketAnalytics
 from application.market_history import enough_history, MarketHistory, segment, SKILL_MIN_SHARE
 from application.market_vacancies import MarketVacancies
@@ -954,7 +955,14 @@ def top_companies_weekly(call: ToolCall) -> dict[str, Any]:
     args, analytics = call.args, call.analytics
     weeks = max(1, min(52, int(args.get('weeks') or 8)))
     limit = max(1, min(50, int(args.get('limit') or 15)))
-    return analytics.companies_weekly(weeks=weeks, limit=limit)
+    found = analytics.companies_weekly(weeks=weeks, limit=limit)
+    open_now = call.postings.cached_view('employers_open', employers_open)
+    return {
+        **found,
+        'open_note': 'open_now: open today, as in top_companies. latest_open, previous_open and series: listed at any time of the '
+                     'week, so with the vacancies that have closed since.',
+        'companies': [{**row, 'open_now': open_now.get(employer_key(row['company']), 0)} for row in found['companies']],
+    }
 
 
 @tool

@@ -14,13 +14,13 @@ from statistics import median
 import sqlalchemy as sa
 
 from application.city_pages import CITY_PAGES
+from application.employers import employer_key
 from application.market_history import SEGMENTS, segment, segment_name
 from application.profession_pages import MIN_SAMPLE, _monthly, _quantile
 from domain.languages import counted_as
 from domain.postings import (
     STALE_AFTER,
     VACANCY_LEVELS,
-    company_group_key,
     distinct_postings,
     effective_work_format,
     eligibility,
@@ -297,7 +297,7 @@ def _metrics_row(
     new_count = sum(1 for row in open_rows if market_day(row['first_seen_at']) == day)
     companies = {
         key for row in open_rows
-        if (key := company_group_key(row.get('company')))
+        if (key := employer_key(row.get('company')))
     }
     lifespans = [
         max(1, (market_day(row['last_seen_at']) - market_day(row['first_seen_at'])).days + 1)
@@ -382,7 +382,7 @@ def compute_company_weekly(
 
     by_company: dict[str, list[dict]] = defaultdict(list)
     for row in active:
-        key = company_group_key(_company_name(row))
+        key = employer_key(_company_name(row))
         if key:
             by_company[key].append(row)
 
@@ -445,9 +445,9 @@ def _keep_week(connection: sa.Connection, country: str, week_start: date, rows: 
     """This week's `rows` with the larger numbers of its earlier days: hh postings go as soon as they close."""
     earlier = [dict(row._mapping) for row in connection.execute(
         sa.select(company_weekly).where(company_weekly.c.country == country, company_weekly.c.week_start == week_start))]
-    best = {company_group_key(row['company']): row for row in earlier}
+    best = {employer_key(row['company']): row for row in earlier}
     for row in rows:
-        key = company_group_key(row['company'])
+        key = employer_key(row['company'])
         if key not in best or row['open_vacancies'] >= best[key]['open_vacancies']:
             best[key] = row
     return sorted(best.values(), key=lambda row: (-row['open_vacancies'], row['company']))[:TOP_COMPANIES_WEEKLY]

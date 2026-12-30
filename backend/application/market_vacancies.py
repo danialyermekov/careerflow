@@ -12,11 +12,12 @@ from threading import Lock, Thread
 from typing import TypeVar
 
 from application.data_version import STALE_SECONDS
+from application.employers import employer_key
 from application.market_history import segment
 from application.skill_pages import resolve_skill
 from application.vacancy_matches import ALMOST_MAX_MISSING, MIN_JOB_SKILLS, PUBLIC_FIELDS, known_skills, other_cities
 from domain.languages import is_counted_as
-from domain.postings import MARKET_CURRENCY, market_day, company_group_key, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
+from domain.postings import MARKET_CURRENCY, market_day, effective_work_format, eligibility, every_city, in_city, listed_at, normalize_city
 
 T = TypeVar('T')
 log = logging.getLogger(__name__)
@@ -248,11 +249,11 @@ class MarketVacancies:
                     if query in (row.get('title') or '').lower() or query in (row.get('company') or '').lower()]
         company_q = (company or '').strip().lower()
         if company_q:
-            target_key = company_group_key(company_q)
+            target_key = employer_key(company_q)
             rows = [
                 row for row in rows
                 if company_q in (row.get('company') or '').lower()
-                or (target_key and company_group_key(row.get('company')) == target_key)
+                or (target_key and employer_key(row.get('company')) == target_key)
             ]
         if skill:
             asked = resolve_skill(skill)
@@ -567,7 +568,7 @@ def aggregate_companies(rows: Iterable[dict], limit: int = 20, min_open: int = 1
         raw = ' '.join(str(row.get('company') or '').split())
         if not raw:
             continue
-        key = company_group_key(raw) or raw.lower()
+        key = employer_key(raw) or raw.lower()
         group = groups.setdefault(key, {
             'names': Counter(),
             'open': 0,
