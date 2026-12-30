@@ -79,7 +79,7 @@ export default function SalariesPage() {
         <div className={own.levels}><div className={styles.periods} role="group" aria-label={marketText.level}>
           {LEVELS.map(value => <button key={value || 'all'} type="button" aria-pressed={level === value} onClick={() => chooseLevel(value)}>{marketText.levels[value || 'all']}</button>)}
         </div></div>
-        {overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}{isFew(overall) && ` ${text.check.few}`}</span></p>}
+        {overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}</span></p>}
         {rows.length > 0 ? <table className={`${styles.table} ${own.table}`}>
           <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.median}</th>
             <th scope="col" className={own.rangeCell}>{text.half} <span className={own.scale} aria-hidden="true">0–{amount(limit)}</span></th><th scope="col" className={own.count}>{text.sample}</th></tr></thead>
@@ -90,7 +90,7 @@ export default function SalariesPage() {
             <td className={own.count}><Sample salary={row.salary} /></td>
           </tr>)}</tbody>
         </table> : <p className={styles.muted}>{text.noneAtLevel}</p>}
-        {rows.some(row => isFew(row.salary)) && <p className={styles.muted}>{text.fewNote(FEW_SALARIES)}</p>}
+        {[overall, ...rows.map(row => row.salary)].some(salary => salary && isFew(salary)) && <p className={styles.muted}>{text.fewNote(FEW_SALARIES)} {text.fewLevels}</p>}
         <p className={styles.muted}>{text.note(formatCount(data.with_salary, lang), formatCount(data.open, lang), percentOf(data.with_salary / data.open))}</p>
       </section>
       <SalaryCheck key={country} data={data} country={country} />

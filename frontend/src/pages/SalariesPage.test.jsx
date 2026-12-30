@@ -106,5 +106,10 @@ test('marks a median of few vacancies, for a profession, a level and a city, and
   await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Lead').click())
   expect(rows('salaries-professions')).toEqual([true])
   expect(card('salaries-professions').textContent).toContain(text.fewNote(10))
-  expect(container.querySelector('[aria-live]').textContent).toContain(text.check.few)
+  // The audit's case: the level as a whole rests on five salaries, and no profession has enough of them.
+  act(() => root.unmount()); root = createRoot(container)
+  api.getMarketSalariesOverview.mockResolvedValue({ ...only, professions: [{ ...only.professions[0], levels }] })
+  await render()
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Lead').click())
+  expect(card('salaries-professions').textContent).toContain(text.fewNote(10))
 })
