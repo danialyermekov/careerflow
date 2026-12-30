@@ -277,7 +277,7 @@ test('resume service failure keeps the text fallback and reports files it could 
     await new Promise(resolve => setTimeout(resolve, 50))
   })
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).not.toBeNull()
-  expect(container.textContent).toContain('Review those chips before you submit.')
+  expect(container.textContent).toContain(translations.en.form.importReview)
   await act(async () => button('Dismiss import summary').click())
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).not.toBeNull()
   await act(async () => {

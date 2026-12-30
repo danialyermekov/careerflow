@@ -1029,6 +1029,25 @@ describe('editorial Learning Roadmap', () => {
     localStorage.removeItem('careerflow-learn-python')
   })
 
+  test('the overview waits for the live count and the path instead of showing numbers that change', async () => {
+    window.history.replaceState({}, '')
+    let answerPath, answerMarket
+    api.getLearningPath.mockReturnValue(new Promise(resolve => { answerPath = resolve }))
+    api.getMarket.mockReturnValue(new Promise(resolve => { answerMarket = resolve }))
+    act(() => root.unmount()); root = createRoot(container)
+    await render({ ...result, session_id: 'waiting', demand_scores: { ...result.demand_scores, 'Data Analyst': { ...result.demand_scores?.['Data Analyst'], vacancies: 227 } } })
+    const next = () => container.querySelector('[aria-labelledby="next-step-title"]')
+    expect(next().querySelector('strong')).toBeNull()
+    expect(next().querySelector('[role="status"], [aria-busy="true"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('227')
+    await act(async () => {
+      answerPath({ profession: 'Data Analyst', total: 20, ready_before: 2, steps: [{ category: 'analyst_tools', skill: 'tableau', hours: 15, hours_estimated: true, share: 0.4, unlocks: 3, gain: 3, ready_after: 5 }] })
+      answerMarket({ series: [], snapshot: { open: 209, country: 1, remote: 1, sources: {} }, professions: [], skills: [] })
+    })
+    expect(next().querySelector('strong').textContent).toMatch(/tableau/i)
+    expect(container.textContent).toContain('209')
+  })
+
   test('without a learning path the plan keeps the roadmap order and says so on failure', async () => {
     api.getLearningPath.mockRejectedValue(new Error('down'))
     act(() => root.unmount()); root = createRoot(container)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
+import { SkeletonLines, SkeletonPill } from '../../components/Skeleton'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../data/skillLabels'
 import styles from './Overview.module.css'
@@ -140,7 +141,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 }
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
-  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, targetNotice = null, headingRef, planNext,
+  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, targetNotice = null, headingRef, planNext, planNextPending = false,
   progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
   const { lang, link } = useApp()
   const text = t.shell
@@ -168,6 +169,8 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
   const series = market?.data?.series || []
   const counted = series.filter(point => !point.reconstructed)
   // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
+  // The count saved with the result is of another day: it stands in for the live one only when that did not load.
+  const openPending = market?.status === 'loading' || (market?.data?.snapshot?.open == null && matches?.status === 'loading')
   const openCount = market?.data?.snapshot?.open ?? matches?.data?.total ?? profession.vacancy_count ?? null
 
   return <div className={styles.bestPanel}>
@@ -187,7 +190,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <span>{text.keySkills}</span>
       </div>
       <div className={styles.stat}>
-        <strong>{openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
+        <strong>{openPending ? <SkeletonPill label={text.loading} /> : openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
         <span>{text.openVacancies(openCount ?? 0)}</span>
       </div>
       {market?.data?.counted_since && <div className={styles.stat}>
@@ -228,7 +231,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
         <section className={styles.card} aria-labelledby="next-step-title">
           <h2 id="next-step-title">{text.nextStep}</h2>
-          {planNext ? <div className={styles.nextText}>
+          {planNextPending && missingSkills?.length > 0 ? <SkeletonLines lines={2} label={text.loading} /> : planNext ? <div className={styles.nextText}>
             <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
             {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
           </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, lang, coverage?.instead)}</p>}

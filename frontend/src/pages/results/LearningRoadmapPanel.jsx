@@ -27,7 +27,7 @@ export function orderSteps(entries, pathSteps, priority = []) {
 }
 
 // What a step gives, in one line: the vacancies it opens or, when it opens none, how often it is asked and is the last gap;
-// then its hours. "+1" next to "the only gap in 2" reads as a contradiction: the first counts after the steps before it.
+// then its hours. "+1" next to "the only gap in 2" reads as a contradiction: a gain counts vacancies with one skill missing at most.
 export function stepMeta(step, demand, t) {
   const parts = []
   if (step?.gain > 0) parts.push(t.plan.gain(step.gain))

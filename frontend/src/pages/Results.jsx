@@ -893,18 +893,21 @@ export default function Results({ results: initialResults, formData, onBack, onR
   }, [profileSkillsKey, doneSkillsKey])
   // The plan as one ordered path, for the plan and the overview's next step.
   const [learningPath, setLearningPath] = useState({ loading: false, data: null, error: false })
+  const pathKey = `${activeProfName}\u0001${profileSkillsKey}${lang}${country}`
   useEffect(() => {
     if (!activeProfName || (tab !== 'best' && tab !== 'roadmap')) return undefined
-    if (learningPath.data?.profession === activeProfName && learningPath.key === `${profileSkillsKey}${lang}${country}`) return undefined
+    if (learningPath.data?.profession === activeProfName && learningPath.key === pathKey) return undefined
     const controller = new AbortController()
     setLearningPath(prev => ({ ...prev, loading: true, error: false }))
     Promise.resolve(getLearningPath(activeProfName, profile.skills || [], lang, { ...countryParam(country), signal: controller.signal }))
-      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: `${profileSkillsKey}${lang}${country}` }) })
+      .then(data => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: data || null, error: false, key: pathKey }) })
       .catch(() => { if (!controller.signal.aborted) setLearningPath({ loading: false, data: null, error: true }) })
     return () => controller.abort()
   }, [activeProfName, profileSkillsKey, lang, tab, country])
   const planNextEntry = orderSteps(orderedRoadmapEntries, learningPath.data?.profession === activeProfName ? learningPath.data.steps : null, priority)
     .find(entry => !doneSkills.has(`${entry.cat}::${entry.item.skill}`))
+  // Until the path is here its first step is not known: the order of the categories would name another skill for a second.
+  const planNextPending = !learningPath.error && learningPath.key !== pathKey
   const planNext = planNextEntry ? {
     skill: formatSkill(planNextEntry.item.skill),
     meta: stepMeta(planNextEntry.step, null, t),
@@ -1045,7 +1048,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
               onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
               country={country} matches={matches} market={market} missingSkills={missingSkills}
-              progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext}
+              progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext} planNextPending={planNextPending}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null} targetNotice={targetNotice}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
               vacancies={(!noSkills || learnedSkills.length > 0) && <VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
