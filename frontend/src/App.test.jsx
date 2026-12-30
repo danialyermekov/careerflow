@@ -641,3 +641,36 @@ test('a /ru page opens in Russian and switching language moves to that language\
   await act(async () => Simulate.click([...container.querySelectorAll('button[aria-pressed]')].find(el => el.textContent.trim().toLowerCase() === 'kz')))
   expect(window.location.pathname).toBe('/kk/contact')
 })
+
+test.each(['ru', 'kk'])('the address keeps the language on the way from the /%s form to the result', async lang => {
+  localStorage.setItem('lang', lang)
+  window.history.replaceState({}, '', `/${lang}#profile`)
+  await act(async () => root.render(<App />))
+  const input = container.querySelector('input[role="combobox"]')
+  await act(async () => Simulate.change(input, { target: { value: 'Python' } }))
+  await act(async () => Simulate.keyDown(input, { key: 'Enter' }))
+  await act(async () => Simulate.submit(container.querySelector('#career-profile')))
+  expect(window.location.pathname + window.location.hash).toBe(`/${lang}#results/${result.session_id}`)
+})
+
+test('editing the profile of a result keeps the target profession', async () => {
+  window.history.replaceState({}, '', '/#profile')
+  await act(async () => root.render(<App />))
+  const input = container.querySelector('input[role="combobox"]')
+  await act(async () => Simulate.change(input, { target: { value: 'Python' } }))
+  await act(async () => Simulate.keyDown(input, { key: 'Enter' }))
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Scientist' } }))
+  await act(async () => Simulate.submit(container.querySelector('#career-profile')))
+  await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === translations.en.shell.editSkills).click())
+  expect(container.querySelector('#target-profession').value).toBe('Data Scientist')
+})
+
+test('a result calculated again after a refresh stays on the open tab', async () => {
+  const profile = { skills: ['Python', 'SQL'], lang: 'en' }
+  sessionStorage.setItem('careerflow-guest-profile:lost-result', JSON.stringify({ profile, demo: false }))
+  window.history.replaceState({ resultsTab: 'roadmap' }, '', '/#results/lost-result')
+  api.getRecommendationState.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 })).mockResolvedValue({})
+  await act(async () => root.render(<App />))
+  expect(window.location.hash).toBe(`#results/${result.session_id}`)
+  expect(window.history.state.resultsTab).toBe('roadmap')
+})

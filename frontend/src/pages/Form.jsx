@@ -133,8 +133,8 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   const [resumeLoading, setResumeLoading] = useState(false)
   // A link from a page about Russia names the market; the draft's own is for coming back.
   const [country, setCountry] = useState(() => draft && !(!initialProfile && initialCountry() === 'RU') ? (draft.country === 'RU' ? 'RU' : 'KZ') : initialCountry())
-  useEffect(() => { if (!isDemo) rememberDraft({ skills: form.skills, country }) }, [form.skills, country, isDemo])
-  const [target, setTarget] = useState('')
+  const [target, setTarget] = useState(() => PROFESSION_NAMES.includes(draft?.target) ? draft.target : '')
+  useEffect(() => { if (!isDemo) rememberDraft({ skills: form.skills, country, target }) }, [form.skills, country, target, isDemo])
   const targetMarket = useMarket(target || null, 30, { country })
   const targetSkills = targetMarket.status === 'done'
     ? targetMarket.data.skills.slice(0, PROFESSION_SKILLS_SHOWN).map(item => skillLabel(item.skill)) : []
@@ -251,7 +251,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
       inputRef.current?.focus()
       return
     }
-    if (!isDemo) rememberDraft({ skills, country })
+    if (!isDemo) rememberDraft({ skills, country, target })
     onSubmit({ skills, lang, ...countryParam(country) }, isDemo, target)
   }
 
