@@ -396,3 +396,17 @@ test('a failed link request closes the opened tab and says so', async () => {
   expect(telegramCard().textContent).toContain(text.error)
   open.mockRestore()
 })
+
+test('a step of the plan gives one reason, and its skill is read once', async () => {
+  const { default: LearningRoadmapPanel, stepMeta } = await import('./results/LearningRoadmapPanel')
+  const t = translations.en
+  const step = { gain: 1, share: 0.4, unlocks: 2, hours: 3 }
+  expect(stepMeta(step, null, t)).toBe([t.plan.gain(1), t.plan.hours(3)].join(' · '))
+  expect(stepMeta({ ...step, gain: 0 }, null, t)).toContain(t.shell.onlyGap(2))
+  await render(<LearningRoadmapPanel profession="Data Analyst" total={1} completed={0} doneSkills={new Set()} openCats={new Set()} dragItem={null}
+    entries={[['tools', [{ skill: 'LLM' }]]]} onDragChange={vi.fn()} onMoveCategory={vi.fn()} onMoveSkill={vi.fn()} onToggleCategory={vi.fn()}
+    onToggleSkill={vi.fn()} catLabel={value => value} t={t} formatSkill={value => value} demand={[]} renderCourses={() => null} />, 'en')
+  const title = container.querySelector('#plan-now-title')
+  expect(title.querySelector('input').getAttribute('aria-label')).toBe('LLM')
+  expect(title.querySelector('span').getAttribute('aria-hidden')).toBe('true')
+})
