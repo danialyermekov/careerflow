@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { formatCount } from './MarketChart'
-import { RangeBand, salaryLimit } from './SalaryBand'
+import { FEW_SALARIES, RangeBand, salaryLimit } from './SalaryBand'
 import { money, moneyRange } from '../utils/money'
 import { track } from '../utils/usage'
 import { VACANCIES_ID, marketText as textFor } from '../data/marketText'
@@ -9,7 +9,6 @@ import styles from '../pages/MarketPage.module.css'
 import own from './SalaryCheck.module.css'
 
 const LEVELS = ['junior', 'junior-1-3', 'middle', 'senior', 'lead']
-const FEW = 10
 const MAX_DIGITS = 9
 const MAX_FILTER = 100_000_000 // the list of vacancies takes no more
 
@@ -64,7 +63,7 @@ export default function SalaryCheck({ data, country }) {
         <p><strong>{text.verdicts[answer.key](answer.percent)}</strong></p>
         <RangeBand salary={salary} limit={limit} mark={amount} />
         <p className={own.detail}>{text.detail(money(salary.median, data.currency, lang), moneyRange(salary.p25, salary.p75, data.currency, lang), formatCount(salary.count, lang))}
-          {salary.count < FEW && ` ${text.few}`}</p>
+          {salary.count < FEW_SALARIES && ` ${text.few}`}</p>
       </>}
     </div>
     {answer && amount <= MAX_FILTER && <p className={own.link}><a className={styles.rowLink} href={`${link(`/market?${params}`)}#${VACANCIES_ID}`}>{text.vacancies} →</a></p>}

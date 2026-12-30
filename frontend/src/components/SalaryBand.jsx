@@ -1,5 +1,8 @@
 import styles from './SalaryBand.module.css'
 
+// Under so many salaries a median is a rough one.
+export const FEW_SALARIES = 10
+
 // The end of the scale: a round number just above the largest value, in halves of its order (1.5 million, 300 thousand).
 export function salaryLimit(values) {
   const largest = Math.max(0, ...values)
