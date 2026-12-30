@@ -15,13 +15,14 @@ import re
 from datetime import date
 
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
-# (1C analysts and administrators as 1C developers, project administrators as system ones), so changes are not measured across it.
-RULES_SINCE = date(2026, 12, 26)
+# (nice-to-have skills as required ones, QA/QC of building sites as software testing), so changes are not measured across it.
+# Both days are the first collection after the merge: move them if the change is merged later.
+RULES_SINCE = date(2026, 12, 31)
 # The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
 # in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
-SKILLS_SINCE = date(2026, 12, 25)
+SKILLS_SINCE = date(2026, 12, 31)
 # Every such day: the charts keep a mark on each.
-RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), RULES_SINCE)
+RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
@@ -218,6 +219,11 @@ NOT_IT_TITLE = re.compile('|'.join((
     r'(?<!\w)(?:доцент|преподавател|педагог|учител|бухгалтер(?!и|ск)|уч[её]тчик)', r'^\W*экономист', r'(?<!\w)оператор\w*\s+1[сc](?!\w)',
     r'developer\s+advocate', r'\brater\b', r'subject\s+matter\s+expert', r'quality\s+control\s+specialist',
     r'техническ\w+\s+писател', r'дессинатор',
+    # Whoever rates or checks what a model writes ("AI Evaluation Specialist", "Generative AI Content Reviewer") does not build it.
+    r'\bai\s+(?:evaluation|language|content)\s+(?:specialist|reviewer|evaluator|editor)', r'\bcontent\s+reviewer',
+    # QA/QC of a building site or a plant, and quality assurance in insurance, are not software testing.
+    r'^(?=.*(?<!\w)qa\s*[/&-]?\s*qc(?!\w)).*(?:electric|mechanic|civil|\bcsa\b|weld|\bndt\b|piping|construction|coating|instrumentation|'
+    r'электрик|электромонтаж|механик|механическ|сварк|сварочн|строительн|монтаж|неразрушающ)', r'quality\s+assurance\b.*underwriting',
     r'верстальщик\w*\s+(?:книг|журнал|газет|карточ)', r'^(?!.*(?:веб|web|ui|ux|html)).*(?:дизайнер[\s-]+верстальщик|верстальщик[\s-]+дизайнер)',
     r'^(?!.*(?:системн|сетев|сервер|(?<!\w)(?:it|ит)(?!\w))).*администратор.*(?:магазин|клуб|салон|отел(?:ь|я)|помощник\s+руководител)',
     r'(?:техническ\w+|сервисн\w+|поддержк\w*)\s.*(?:насосн|вентиляц|лазер|дилинг|торгов\w+\s+зал)',
@@ -227,12 +233,13 @@ NOT_IT_TITLE = re.compile('|'.join((
 # Canonical skill -> patterns. Canonical names follow models/profession_profiles.json where it has them.
 SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'python': (r'\bpython\d?\b', r'\bpyspark\b', r'\bпитон(?:а|е|ом)?\b'),
-    'sql': (r'\bsql\b', r'\bt-sql\b', r'\bpl/sql\b', r'\bmysql\b', r'\bmssql\b', r'\bmariadb\b', r'\bpl/pgsql\b'),
+    # Not the attack ("SQL Injection") and not "No SQL".
+    'sql': (r'(?<!\bno[\s-])\bsql\b(?![\s-]*(?:injection|инъекц))', r'\bt-sql\b', r'\bpl/sql\b', r'\bmysql\b', r'\bmssql\b', r'\bmariadb\b', r'\bpl/pgsql\b'),
     'r': (r'(?-i:(?<![\w&-])R(?![\w&\'-])(?!\s+(?!(?:or|and|for|with)\b)[a-z]))', r'\br\s+(?:programming|language|studio)\b', r'\brstudio\b', r'\btidyverse\b', r'\bggplot2?\b', r'\bdplyr\b'),
     'java': (r'\bjava\b(?!\s*script)', r'\bjava\s?(?:ee|se)\b'),
     'scala': (r'\bscala\b',),
     # "Go" and "C" are only trusted capitalised and outside a phrase ("Go beyond", "C-level", "Objective-C").
-    'go': (r'\bgolang\b', r'\bgo\s+(?:developer|engineer|language|programming)\b', r'(?-i:(?<![\w-])Go(?![\w-])(?!\s+(?!(?:or|and)\b)[a-z]))'),
+    'go': (r'\bgolang\b', r'\bgo\s+(?:developer|engineer|language|programming)\b', r'(?-i:(?<![\w-])Go(?![\w-])(?!\s+(?!(?:or|and)\b)[a-z]))', r'(?-i:\bна\s+GO\b)'),
     'c': (r'(?-i:(?<![\w+#/.-])C(?![\w+#/.-])(?!\s+(?!(?:or|and)\b)[a-z]))', r'\bansi\s+c\b', r'\bembedded\s+c\b'),
     # "Java Script" only capitalised: "java, script" and "java script" are two words about Java. "JS" only in capitals.
     'javascript': (r'\bjavascript\b', r'\bes6\b', r'(?-i:\bJava Script\b)', r'(?-i:(?<![\w.])JS(?!\w))'),
@@ -240,7 +247,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     # The Cyrillic letter looks the same and is typed as often in Russian postings.
     'c++': (r'(?<![\w+])[cс]\+\+(?![\w+])', r'\bcpp\b'),
     'c#': (r'(?<![\w#])[cс]#(?![\w#])', r'\.net\b', r'\bdotnet\b', r'\bcsharp\b'),
-    'php': (r'\bphp\b',),
+    'php': (r'\bphp\b(?!\s*\d{1,3}[,\s]\d{3})',),  # "PHP 30,000" is pesos
     'ruby': (r'\bruby\b',),
     'rust': (r'\brust\b',),
     'dart': (r'\bdart\b',),
@@ -260,7 +267,8 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'pytorch': (r'\bpytorch\b',),
     'spark': (r'\b(?:apache\s+)?spark\b(?!\s+capital)', r'\bpyspark\b'),
     'etl': (r'\betl\b', r'(?-i:\bELT\b)', r'\bdata\s+pipelines?\b'),
-    'data modeling': (r'\bdata\s+modell?ing\b', r'\bdimensional\s+model', r'\bstar\s+schema\b', r'\bdata\s+vault\b', r'моделировани\w+\s+данных'),
+    'data modeling': (r'\bdata\s+modell?ing\b', r'\bdimensional\s+model', r'\bstar\s+schemas?\b', r'\bsnowflake\s+schemas?\b', r'\bdata\s+vault\b', r'моделировани\w+\s+данных',
+                      r'(?:проектировани|разработк|построени)\w*\s+(?:\w+\s+){0,2}модел\w+\s+данных', r'схем\w*\s+[«"]?(?:зв[её]зд|снежинк)'),
     'bigquery': (r'\bbigquery\b',),
     'clickhouse': (r'\bclickhouse\b',),
     'rabbitmq': (r'\brabbitmq\b',),
@@ -272,7 +280,8 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'airflow': (r'\bairflow\b',),
     'kafka': (r'\bkafka\b',),
     'databricks': (r'\bdatabricks\b',),
-    'snowflake': (r'\bsnowflake\b',),
+    # The product, not the model of tables ("star/snowflake schema").
+    'snowflake': (r'(?<!\bstar/)(?<!\bstar\s/\s)\bsnowflake\b(?!\s+(?:schema|model|dimension))(?!\s*(?:/|and|or|&)\s*star\b)',),
     'dbt': (r'\bdbt\b',),
     'hadoop': (r'\bhadoop\b', r'\bhdfs\b', r'(?-i:\bHive\b)'),
     'postgresql': (r'\bpostgres(?:ql)?\b', r'\bpostgre(?:\s+sql)?\b', r'\bpl/pgsql\b'),
@@ -282,13 +291,14 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
                r'(?:postgres(?:ql)?|mysql|ms\s*sql|mssql|sql\s+server)\s*(?:[,/]|или|or|и|and)\s*oracle\b(?!\s+(?:linux|cloud))',
                # an item of its own in a list ("Kafka, Oracle, Redis")
                r'(?:^|[,;•]\s*)oracle\s*(?=[,;•]|$)',
+               r'(?:знани\w*|стек\s*:|субд\s*:)\s+oracle\b(?!\s+(?:linux|cloud|apps|erp|ebs))',
                r'\boracle\s*(?:[,/]|или|or|и|and)\s*(?:postgres(?:ql)?|mysql|ms\s*sql|mssql|sql\s+server)\b'),
     'mongodb': (r'\bmongo(?:db)?\b',),
     'redis': (r'\bredis\b',),
     'elasticsearch': (r'\belasticsearch\b', r'(?-i:\bELK\b)', r'\belastic\b(?!\s+(?:cloud\s+)?(?:compute|load|beanstalk))', r'\bkibana\b', r'\bopensearch\b'),
     'cassandra': (r'\bcassandra\b',),
     'no-sql': (r'\bno-?sql\b',),
-    'aws': (r'\baws\b', r'\bamazon\s+web\s+services\b'),
+    'aws': (r'\baws\b(?!\s*(?:d1\b|d1\.|cwi\b))', r'\bamazon\s+web\s+services\b'),
     'azure': (r'\bazure\b',),
     'gcp': (r'\bgcp\b', r'\bgoogle\s+cloud\b'),
     'docker': (r'\bdocker\b', r'\bдокер(?:а|е|ом)?\b'),
@@ -297,13 +307,14 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'ansible': (r'\bansible\b',),
     'jenkins': (r'\bjenkins\b',),
     'linux': (r'\blinux\b', r'\bubuntu\b', r'\bdebian\b', r'\bred\s*hat\b', r'\bcentos\b', r'\brhel\b', r'\bлинукс', r'(?-i:(?<![\w*])\*?(?:UNIX|Unix|nix)\b)'),
-    'networking': (r'\btcp\s*[/\\-]\s*ip\b', r'\bnetworking\b(?!\s+(?:events?|opportunit))', r'\bnetwork\s+protocols?\b', r'\bdns\b',
+    'networking': (r'\btcp\s*[/\\-]\s*ip\b', r'\bnetworking\b(?!\s+(?:events?|opportunit))', r'\bnetwork\s+protocols?\b', r'\bdns\b', r'\bdhcp\b', r'\bvlan',
                    r'(?-i:\b(?:BGP|OSPF)\b)', r'сетев\w+\s+(?:протокол|технологи|оборудовани|инфраструктур)', r'маршрутизаци\w*\s+(?:и\s+коммутац|сет|трафик|ip)',
                    r'маршрутизатор', r'(?<!\w)лвс(?!\w)', r'локальн\w+\s+(?:вычислительн\w+\s+)?сет', r'модел\w+\s+osi\b', r'\bosi\s+model\b'),
     'ci/cd': (r'\bci\s*[/\\&-]?\s*cd\b', r'\bteamcity\b', r'\bcontinuous\s+(?:integration|delivery|deployment)\b', r'\bgithub\s+actions\b', r'\bgitlab\s+ci\b', r'\bargo\s*cd\b'),
     'helm': (r'\bhelm\b',),
-    'monitoring': (r'\bprometheus\b', r'\bvictoria\s*metrics\b', r'\bgrafana\b', r'\bdatadog\b', r'\bobservability\b'),
-    'microservices': (r'\bmicro-?services?\b', r'микросервис'),
+    'monitoring': (r'\bprometheus\b', r'\bvictoria\s*metrics\b', r'\bgrafana\b', r'\bdatadog\b', r'\bobservability\b', r'\bmonitoring\s+(?:tools?|systems?|stack)\b',
+                   r'(?:настройк|систем)\w*\s+мониторинга(?!\s+(?:цен|сми|рынк|конкурент|качеств))', r'мониторинг\w*\s+и\s+(?:логировани|алертинг)'),
+    'microservices': (r'\bmicro-?services?\b', r'\bmicroservicios?\b', r'микросервис'),
     'git': (r'\bgit\b', r'\bgit(?:hub|lab)\b(?!\s+(?:username|profile|account|handle|link|url)s?\b)'),
     'react.js': (r'\breact(?:\.?\s?js)?\b(?!\s+native)(?!\s+(?:to|quickly|fast)\b)',),
     'react native': (r'\breact\s+native\b',),
@@ -330,14 +341,15 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'jira': (r'\bjira\b',),
     'agile': (r'\bagile\b', r'\bscrum\b', r'\bkanban\b', r'\bаджайл', r'\bскрам\b', r'\bканбан'),
     # Business analysis and management
-    'bpmn': (r'\bbpmn\b', r'\bprocess\s+(?:modell?ing|mapping)\b', r'(?:моделировани|описани|оптимизаци)\w+\s+(?:бизнес[\s-]*)?процесс'),
+    'bpmn': (r'\bbpmn\b', r'\bprocess\s+(?:modell?ing|mapping)\b', r'(?:моделировани|описани)\w+\s+(?:бизнес[\s-]*)?процесс'),
     'uml': (r'\buml\b',),
     'requirements': (r'\brequirements?\s+(?:gathering|elicitation|analysis|management|engineering)\b', r'\buser\s+stor(?:y|ies)\b',
-                     r'\bbrd\b', r'(?:сбор|анализ|выявлени|формализаци|проработк|документировани|согласовани)\w*\s+(?:и\s+\w+\s+)?(?:\w+\s+)?требовани', r'\buse[\s-]cases?\b',
+                     r'\bbrd\b', r'(?:сбор|анализ|выявлени|формализаци|проработк|документировани|согласовани)\w*\s+(?:и\s+\w+\s+)?(?:\w+\s+)?требовани', r'\buse[\s-]cases?\s+(?:diagrams?|specifications?|modell?ing)\b',
+                     r'\b(?:write|writing|document(?:ing)?)\s+(?:\w+\s+){0,2}use[\s-]cases?\b', r'(?:описани|написани|составлени|разработк)\w*\s+(?:\w+\s+)?use[\s-]cases?\b',
                      # Writing a specification is the skill; a developer who works to one has not got it by that.
                      r'(?:написани|составлени|разработк|подготовк|формировани|согласовани|постановк|проработк)\w*\s+(?:(?!по\s)[\w,/-]+\s+){0,4}(?:техническ\w+\s+задани|тз(?!\w))',
                      r'(?:писать|составлять|разрабатывать|готовить|формировать|согласовывать|пишешь|пишет|пишем)\s+(?:(?!по\s)[\w,/-]+\s+){0,4}(?:техническ\w+\s+задани|тз(?!\w))'),
-    'stakeholder management': (r'\bstakeholder\s+management\b', r'\bmanag\w+\s+stakeholders?\b', r'(?:управлени|взаимодействи|работ|коммуникаци)\w*\s+(?:со?\s+)?(?:\w+\s+)?ст[еэ]йкхолдер'),
+    'stakeholder management': (r'\bstakeholder\s+management\b', r'\bmanag(?:e|es|ing)\s+stakeholders?\b', r'(?:управлени|взаимодействи|работ|коммуникаци)\w*\s+(?:со?\s+)?(?:\w+\s+)?ст[еэ]йкхолдер'),
     'product management': (r'\bproduct\s+management\b', r'\bproduct\s+roadmaps?\b', r'\broadmap\s+planning\b', r'\bproduct\s+strategy\b', r'\bproduct\s+discovery\b',
                            r'управлени\w+\s+(?:it|ит)?[\s-]*продукт', r'(?:дорожн\w+\s+карт\w*|roadmap|бэклог\w*|стратеги\w+)\s+продукт'),
     'product analytics': (r'\bproduct\s+analytics\b', r'\bamplitude\b', r'\bmixpanel\b', r'\bgoogle\s+analytics\b', r'\bga4\b',
@@ -352,7 +364,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'llm': (r'\bllms?\b', r'\blarge\s+language\s+models?\b', r'(?:больш\w+\s+)?языков\w+\s+модел', r'\blang(?:chain|graph)\b', r'\bpro?mpt[\s-]+engineering\b', r'промпт[\s-]*инжиниринг'),
     # "Ведение статистики" is reporting, not statistics.
     'statistics': (r'\bstatistics\b', r'\bstatistical\b', r'(?:математическ|матем|прикладн)\w*\.?\s+статистик', r'\bматстат', r'статистическ\w+\s+(?:анализ|метод|модел|гипотез|критери|тест)',
-                   r'теори\w+\s+вероятност'),
+                   r'теори\w+\s+вероятност', r'(?:знани|основ|понимани|метод)\w*\s+(?:[\w-]+,?\s+){0,3}статистики(?!\w)', r'(?:^|[,;]\s*)статистика\s*(?=[,;]|$)'),
     # Design
     'figma': (r'\bfigma\b', r'\bфигм[аеуы]\b'),
     'adobe photoshop': (r'\bphotoshop\b', r'\bфотошоп'),
@@ -361,10 +373,14 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'adobe indesign': (r'\bindesign\b',),
     'ux research': (r'\bux\s+research', r'\buser\s+research\b', r'\busability\s+test', r'\buser\s+interviews?\b',
                     r'\b(?:ux|юзабилити)[\s-]*(?:исследовани|тест)', r'пользовательск\w+\s+(?:исследовани|интервью)', r'исследовани\w+\s+пользовател', r'\bcust[\s-]?dev', r'\bкастдев'),
-    'prototyping': (r'\bprototyp(?:e|es|ing)\b', r'\bwireframe', r'вайрфрейм', r'\bуровн\w+\s+прототип', r'прототип'),
+    # Designers' prototypes. A prototype of a service or a model is an early version of it, not a skill.
+    'prototyping': (r'\bprototyping\b', r'\bwireframe', r'вайрфрейм', r'прототипировани',
+                    r'\b(?:interactive|clickable|hi-fi|lo-fi|(?:high|low)[\s-]fidelity|figma|ui|ux|ui/ux)\s+prototypes?\b', r'\bprototypes?\s+(?:in|with)\s+figma\b', r'\bprototypes?\s*(?:,|and|/)\s*(?:mock|wireframe)',
+                    r'(?:интерактивн|кликабельн|низкодетализированн|высокодетализированн)\w*\s+(?:\S+\s+)?прототип', r'прототип\w*\s+(?:интерфейс|экран|страниц|макет|в\s+figma)',
+                    r'(?:макет|интерфейс|экран)\w*\s*(?:,|и|/)\s*(?:\w+\s+)?прототип', r'прототип\w*\s*(?:,|и|/)\s*(?:\w+\s+)?(?:макет|экран|интерфейс)'),
     'design systems': (r'\bdesign\s+systems?\b', r'дизайн[\s-]*систем', r'\bui[\s-]+kits?\b'),
     # Testing
-    'test automation': (r'\btest\s+automation\b', r'\bautomated\s+tests?\b', r'\bавтотест', r'автоматизаци\w+\s+тестировани', r'автоматизированн\w+\s+тест'),
+    'test automation': (r'\btest\s+automation\b', r'\bautomated\s+tests?\b', r'\bautomat(?:ed|ion)\s+testing\b', r'automatizaci[oó]n\s+de\s+pruebas', r'\bавтотест', r'автоматизаци\w+\s+тестировани', r'автоматизированн\w+\s+тест'),
     'manual testing': (r'\bmanual\s+test', r'\bручн\w+\s+тестирован', r'(?:функциональн|регрессионн|смоук|дымов)\w*\s+(?:и\s+\w+\s+)?тестирован', r'\b(?:functional|regression|smoke)\s+testing\b'),
     'selenium': (r'\bselenium\b',),
     'playwright': (r'\bplaywright\b',),
@@ -385,7 +401,7 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'active directory': (r'\bactive\s+directory\b', r'групповы\w+\s+политик', r'(?-i:(?<=[,/;(] )AD(?=\s*[,/;)]))', r'(?-i:\bGPO\b)', r'\bentra\s+id\b', r'\bazure\s+ad\b'),
     'vmware': (r'\bvmware\b', r'\bvsphere\b', r'\besxi\b', r'\bhyper-?v\b', r'\bproxmox\b', r'(?-i:\bKVM\b)', r'(?:сред|платформ|систем|средств|технологи)\w*\s+виртуализаци'),
     'cisco': (r'\bcisco\b', r'\bccna\b', r'\bccnp\b', r'\bmikrotik\b', r'\bjuniper\b', r'\bмикротик', r'\bциско\b'),
-    'vpn': (r'\bvpn\b', r'\bvlan\b', r'\bdhcp\b'),
+    'vpn': (r'\bvpn\b',),
     'zabbix': (r'\bzabbix\b', r'\bnagios\b', r'\bзаббикс'),
     'microsoft 365': (r'\b(?:microsoft|office)\s*365\b', r'\bm365\b', r'\bo365\b', r'\bintune\b', r'\bexchange\s+(?:server|online)\b'),
     'itil': (r'\bitil\b', r'\bitsm\b', r'\bservicenow\b'),
@@ -436,6 +452,18 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'plc': (r'(?-i:\bPLC\b)', r'(?<!\w)плк(?!\w)', r'\bscada\b', r'\btia\s+portal\b', r'\bcodesys\b', r'\bsimatic\b'),
     'microcontrollers': (r'\bstm32\b', r'\bmicrocontrollers?\b', r'микроконтроллер', r'\bfreertos\b', r'\besp32\b'),
     'fpga': (r'\bfpga\b', r'(?<!\w)плис(?!\w)', r'\bverilog\b', r'\bvhdl\b', r'\bsystemverilog\b'),
+    # Building with language models, and writing code with them
+    'ai agents': (r'\b(?:ai|llm)[\s-]+agents?\b', r'\bagentic\b(?!\s+(?:development|coding))', r'\bagentes?\s+de\s+ia\b', r'\bmulti[\s-]?agents?\s+(?:system|architect|workflow|orchestrat|framework)', r'\b(?:function|tool)[\s-]calling\b',
+                  r'(?<!\w)(?:ии|ai|llm)[\s-]*агент', r'(?:мульти)?агентн\w+\s+(?:систем|архитектур|фреймворк|сценари)'),
+    # "Cursor" only capitalised: a lowercase one is a cursor of a database.
+    'ai coding tools': (r'\bclaude\s+code\b', r'\bai[\s-]+coding\s+(?:tools?|assistants?|agents?)\b', r'\bagentic\s+(?:development|coding)\b', r'(?-i:(?<!Anysphere \()\bCursor\b)(?!\s+(?:pagination|based))', r'\bgithub\s+copilot\b', r'(?-i:\bWindsurf\b)', r'(?-i:\bCodex\b)'),
+    'vector databases': (r'\bvector\s+(?:databases?|dbs?|stores?|search)\b', r'векторн\w+\s+(?:баз|бд|субд|хранилищ|поиск)', r'\bqdrant\b', r'\bpinecone\b', r'\bmilvus\b',
+                         r'\bweaviate\b', r'\bchroma\s?db\b', r'\bpgvector\b', r'\bfaiss\b'),
+    # How code is written
+    'unit testing': (r'\bunit[\s-]*test(?:s|ing)?\b', r'(?:модульн|юнит)\w*[\s-]*тест', r'\b[jnx]unit\d?\b', r'\bphpunit\b', r'\bmockito\b', r'(?-i:\bJest\b)', r'\bvitest\b'),
+    'code review': (r'\bcode[\s-]*reviews?\b', r'код[\s‑-]*ревью', r'ревью\s+кода'),
+    'oop': (r'\boop\b', r'(?<!\w)ооп(?!\w)', r'\bobject[\s-]oriented\s+(?:programming|design|analysis|principles|development)', r'объектно[\s-]*ориентированн', r'(?-i:\bSOLID\b)',
+            r'\bdesign\s+patterns?\b', r'(?:паттерн|шаблон)\w*\s+(?:проектировани|программировани)'),
 }
 _COMPILED_SKILLS = {skill: re.compile('|'.join(patterns), re.IGNORECASE) for skill, patterns in SKILL_PATTERNS.items()}
 _COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in FIRST_RULES + PROFESSION_RULES)
@@ -471,17 +499,42 @@ _EMPHASIS = re.compile(r'<\s*(h\d|strong|b)\b[^>]*>.*?</\s*\1\s*>', re.IGNORECAS
 _NICE_HEADING = re.compile(
     r'nice[\s-]+to[\s-]+have|bonus\s+points|bonus(?:es)?\s*(?:if|skills|qualifications)|\bpreferred\b|\bpluses\b|\bplus(?:es)?\s*:'
     r'|would\s+be\s+a\s+plus|good\s+to\s+have|additional\s+skills|desired|desirable|optional|appreciate|would\s+be\s+great|extra\s+credit|не\s+обязательно'
-    r'|будет\s+плюсом|желательно|преимуществом|плюсом\s+будет|бонусом\s+будет|будет\s+бонусом|приветствуется',
+    r'|буд(?:ет|ут)\s+плюсом|желательно|преимуществом|плюсом\s+буд(?:ет|ут)|бонусом\s+будет|будет\s+бонусом|приветствуется'
+    r'|как\s+(?:преимущество|плюс)|желательн\w+\s+(?:требовани|навык|опыт|знани)|дополнительн\w+\s+(?:навык|преимуществ)'
+    r'|\bvalorables?\b|\bdeseables?\b|se\s+valorar[áa]',
     re.IGNORECASE)
+# The words of such a heading, for a line that is nothing else ("Будет преимуществом", "Nice to have") and so needs no colon or bold.
+_NICE_PHRASE = (r'(?:(?:(?:также|большим|дополнительным|вашим|огромным|несомненным)\s+)*(?:будет|будут|является)\s+(?:(?:большим|дополнительным|вашим|огромным)\s+)?'
+                r'(?:плюсом|преимуществом|бонусом)|(?:(?:большим|дополнительным|вашим|огромным)\s+)?(?:плюсом|преимуществом|бонусом)\s+(?:будет|будут|является|станет)|как\s+(?:плюс|преимущество)|'
+                r'желательно|приветствуется|nice[\s-]+to[\s-]+haves?|good\s+to\s+have|would\s+be\s+a\s+plus|will\s+be\s+a\s+plus)')
+_BARE_NICE = re.compile(rf'\W*{_NICE_PHRASE}(?:\s*,?\s*если(?:\s+(?:вы|ты|у\s+вас|у\s+тебя))?)?\W*', re.IGNORECASE)
+# The marker in front of its list inside a line: "Требования: Python. Будет плюсом: Docker, Kafka."
+_NICE_LEAD = re.compile(rf'(?<!\w){_NICE_PHRASE}\s*(?::|\s[-–—]\s)', re.IGNORECASE)
+# The other sections by their bare names: without them a list of nice-to-have skills would run on into the next section.
+_BARE_SECTION = re.compile(
+    r'\W*(?:(?:основные\s+|наши\s+|ваши\s+)?(?:требования|обязанности|задачи|условия)(?:\s+работы)?|мы\s+предлагаем|что\s+мы\s+предлагаем|о\s+компании|о\s+нас|'
+    r'(?:key\s+)?responsibilities|requirements|what\s+we\s+offer|we\s+offer|benefits|about\s+us)\W*', re.IGNORECASE)
+_SENTENCE_END = re.compile(r'(?<=[.!?])\s+(?=[A-ZА-ЯЁ•])|(?<=;)\s+')
+# "SQL, желательно PostgreSQL" and "SQL (желательно диалекты PostgreSQL, MSSQL": what stands before the word is still required.
+_NICE_AHEAD = re.compile(r'(?<=[,(])\s*(?:желательно|ideally|preferably)\s+(?=\w)', re.IGNORECASE)
+# What the job does rather than what the candidate must know.
+_DUTIES_HEADING = re.compile(r'обязанност|задачи|чем\s+(?:предстоит|вы\s+будете|ты\s+будешь)|что\s+(?:предстоит|нужно\s+будет)|responsibilities|'
+                             r'what\s+you[\'’]?(?:ll|\s+will)\s+(?:do|be\s+doing)|\bduties\b|\btasks\b|your\s+mission', re.IGNORECASE)
+# What the posting says it does not do or ask for: "не дорабатываем ядро на PHP". Only up to the end of the clause.
+_NOT_ASKED = re.compile(
+    r'(?<!\w)не\s+(?:дорабатыва|разрабатыва|использу|пиш|программиру|работа|применя|поддержива)(?:ем|ете|им|ут|ют)(?!\w)[^.,;:()!?—]*'
+    r'|\b(?:we\s+)?(?:do\s+not|don[\'’]t)\s+(?:use|write|work\s+with)\b[^.,;:()!?—]*', re.IGNORECASE)
 _NICE_LINE = re.compile(
     r'\b(?:is|are|would\s+be|as)\s+an?\s+(?:big\s+|huge\s+|strong\s+)?(?:plus|bonus|advantage|asset)\b|\ba\s+plus\b|\bnice[\s-]+to[\s-]+have\b'
-    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b',
+    r'|\bbonus\s+(?:points\s+)?(?:if|for)\b|\b(?:is\s+)?preferred\b|\bideally\b|\bnot\s+(?:strictly\s+)?required\b|будет\s+плюсом|желательно|преимуществ|бонусом|приветствуется|будет\s+плюс\b|плюсом\s+буд(?:ет|ут)|будут\s+плюсом|не\s+обязател\w+',
     re.IGNORECASE)
 _SKIP_HEADING = re.compile(
     r'about\s+(?:us|the\s+company|[A-Z]\w+$)|who\s+we\s+are|what\s+we\s+offer|benefits|perks|compensation|our\s+(?:offer|benefits|investors)'
     r'|why\s+(?:join|work)|how\s+to\s+apply|^process\b|hiring\s+process|application\s+process|process\s+overview|in\s+it\s+for\s+you|equal\s+opportunit'
-    r'|о\s+компании|мы\s+предлагаем|условия',
+    r'|(?:we\s+)?invest\s+in\s+you|о\s+компании|мы\s+предлагаем|условия',
     re.IGNORECASE)
+# A perk or the employer's own certificates named in a line of their own.
+_SKIP_LINE = re.compile(r'\bcertifications?\s+compensation\b|^\W*cloud\s+certifications\s*:', re.IGNORECASE)
 _PARENTHESES = re.compile(r'\([^()]*\)')
 _HEADING_MAX_WORDS = 8
 
@@ -493,14 +546,35 @@ def _is_heading(line: str, raw: str) -> bool:
     return line.endswith(':') or (_EMPHASIS.search(raw) is not None and not plain_text(_EMPHASIS.sub('', raw)).strip(' :.-–—'))
 
 
+def _split_sentence(sentence: str, required_text: list[str], nice_text: list[str]) -> str | None:
+    """Add a sentence to what the posting requires or to what it would like; returns it when all of it is required."""
+    marker = _NICE_LINE.search(sentence)
+    if marker is None:
+        required_text.append(sentence)
+        return sentence
+    ahead = _NICE_AHEAD.search(sentence)
+    aside = next((m for m in _PARENTHESES.finditer(sentence) if m.start() <= marker.start() < m.end()), None)
+    if aside is None and ahead:
+        nice_text.append(sentence[ahead.end():])
+        required_text.append(sentence[:ahead.start()])
+    elif aside is None:
+        nice_text.append(sentence)
+    else:
+        # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
+        nice_text.append(aside.group())
+        required_text.append(sentence[:aside.start()] + sentence[aside.end():])
+    return None
+
+
 def extract_skill_sections(title: str | None, description: str | None, *extra: str | None,
                            company: str | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Canonical skills a posting requires, and those it only lists as nice to have.
 
     The employer's name is blanked out first: RUBY MARKET or Spark Логистика names no skill."""
     hide = _company_pattern(company)
-    required_text: list[str] = [hide.sub(' ', title or '') if hide else title or '',
-                                *(hide.sub(' ', part or '') if hide else part or '' for part in extra)]
+    wanted_text: list[str] = [hide.sub(' ', title or '') if hide else title or '',
+                              *(hide.sub(' ', part or '') if hide else part or '' for part in extra)]
+    duties_text: list[str] = []
     nice_text: list[str] = []
     mode = 'required'
     for raw in _BLOCK_END.sub(r'\1\n', _BLOCK_START.sub('\n', description or '')).splitlines():
@@ -509,25 +583,35 @@ def extract_skill_sections(title: str | None, description: str | None, *extra: s
             line = ' '.join(hide.sub(' ', line).split())
         if not line:
             continue
-        if _is_heading(line, raw):
-            mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'required'
-            if mode != 'required':
+        if _SKIP_LINE.search(line):
+            continue
+        if _is_heading(line, raw) or _BARE_NICE.fullmatch(line) or _BARE_SECTION.fullmatch(line):
+            mode = 'nice' if _NICE_HEADING.search(line) else 'skip' if _SKIP_HEADING.search(line) else 'duties' if _DUTIES_HEADING.search(line) else 'required'
+            if mode in ('nice', 'skip'):
                 continue  # a heading such as "Python" or "Tech stack:" still names skills
         if mode == 'skip':
             continue
+        line = _NOT_ASKED.sub(' ', line)
+        required_text = duties_text if mode == 'duties' else wanted_text
         if mode == 'nice':
             nice_text.append(line)
             continue
-        marker = _NICE_LINE.search(line)
-        aside = next((m for m in _PARENTHESES.finditer(line) if marker and m.start() <= marker.start() < m.end()), None)
-        if aside is None:
-            (nice_text if marker else required_text).append(line)
-        else:
-            # "REST APIs (bonus if you've used DRF)" or "Azure DevOps (preferred)": the marker only covers the aside.
-            nice_text.append(aside.group())
-            required_text.append(line[:aside.start()] + line[aside.end():])
-    required = extract_skills(*required_text)
-    nice = tuple(skill for skill in extract_skills(*nice_text) if skill not in required)
+        lead = _NICE_LEAD.search(line)
+        if lead:  # the marker stands before its list, and the list runs to the end of the line
+            nice_text.append(line[lead.end():])
+            line = line[:lead.start()]
+        previous = None
+        for sentence in _SENTENCE_END.split(line):
+            if previous is not None and _BARE_NICE.fullmatch(sentence):  # "Знание Docker и Kafka. Будет плюсом."
+                nice_text.append(required_text.pop())
+                previous = None
+                continue
+            previous = _split_sentence(sentence, required_text, nice_text)
+    wanted, liked = extract_skills(*wanted_text), extract_skills(*nice_text)
+    # A posting that names Go among its duties and then lists it as a plus asks for it as a plus.
+    in_duties = {skill for skill in extract_skills(*duties_text) if skill not in liked}
+    required = tuple(skill for skill in _COMPILED_SKILLS if skill in wanted or skill in in_duties)
+    nice = tuple(skill for skill in liked if skill not in required)
     return required, nice
 
 
@@ -573,8 +657,15 @@ GENERIC_SKILLS = frozenset({
 _BARE_ADMINISTRATOR = re.compile(r'^\W*(?:(?:старший|главный|дежурный|ведущий)\s+)?администратор\w*\s*(?:$|[(,/]|в\s)(?!.*систем)', re.IGNORECASE)
 
 
+# "QA/QC Manager" with no trade named: a construction site's as often as not. Its inspection and test plans read as test design.
+_QA_QC = re.compile(r'(?<!\w)qa\s*[/&-]?\s*qc(?!\w)', re.IGNORECASE)
+_QA_QC_SKILLS = GENERIC_SKILLS | {'test design', 'manual testing'}
+
+
 def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> bool:
-    """Whether a posting of `profession` is IT work: checked for IT_CONTEXT_PROFESSIONS and bare administrators."""
+    """Whether a posting of `profession` is IT work: checked for IT_CONTEXT_PROFESSIONS, bare administrators and QA/QC."""
+    if profession == 'QA Engineer' and _QA_QC.search(title):
+        return bool(IT_TITLE.search(title)) or any(skill not in _QA_QC_SKILLS for skill in skills)
     if profession not in IT_CONTEXT_PROFESSIONS and not (profession == 'System Administrator' and _BARE_ADMINISTRATOR.search(title)):
         return True
     return bool(IT_TITLE.search(title)) or any(skill not in GENERIC_SKILLS for skill in skills)
@@ -584,7 +675,9 @@ def is_it_role(profession: str, title: str, skills: tuple[str, ...] = ()) -> boo
 # "Senior Data Analyst" asking for 3-6 years under the same experience as a middle one.
 TITLE_LEVELS = (
     ('Senior', re.compile(r'(?<!\w)(?:senior|sr\.?|lead|team\s*lead|tech\s*lead|principal|(?<!technical )staff|head|chief|'
-                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид)(?!\w)', re.IGNORECASE)),
+                          r'ведущ\w*|старш\w*|главн\w*|тимлид\w*|лид|ciso|cto|cio|начальник|'
+                          # "Руководитель проектов" is a project manager of any level, not a head of others.
+                          r'руководитель(?!\s+(?:(?:\w+[\s-]+){0,2}проект|(?:[\w-]+\s+)?продукт)))(?!\w)', re.IGNORECASE)),
     ('Mid-level', re.compile(r'(?<!\w)(?:middle|mid)(?!\w)', re.IGNORECASE)),
     ('Entry-level', re.compile(r'(?<!\w)(?:junior|jr\.?|intern(?:ship)?|trainee|младш\w*|стаж[её]р\w*|джун\w*)(?!\w)',
                                re.IGNORECASE)),
