@@ -179,6 +179,8 @@ const professionPage = {
   levelsTitle: 'Деңгей бойынша бос орындар мен жалақы', levelsSalary: 'Айлық медиана',
   levelsSample: count => `${count} бос орын бойынша`,
   levelsNote: 'Көп бос орында деңгей көрсетілмейді, олар бұл кестеде жоқ, ал «junior/middle» екі жолға да кіреді. Сызықша жалақыны бестен аз бос орын көрсеткенін білдіреді.',
+  planFromZero: 'Дағдым жоқ: нөлден жоспар',
+  planFew: 'Бос орындар әзірге аз, жоспар құру мүмкін емес.',
   salaryTitle: 'Бос орындардағы жалақы',
   salaryPerMonth: 'айына',
   salaryMedian: 'медиана', salaryRange: 'ортаңғы жартысы',
@@ -201,8 +203,6 @@ const professionPage = {
   openCount: n => `қазір ${n} ашық`,
   juniorShare: pct => `${pct}% джуниорларға`,
   medianShort: amount => `${amount}/ай`,
-  planFromZero: 'Дағдым жоқ: нөлден жоспар',
-  planFew: 'Бос орындар әзірге аз, жоспар құру мүмкін емес.',
   topSkillsLabel: 'Негізгі дағдылар',
   compare: {
     checkbox: 'Салыстыру',

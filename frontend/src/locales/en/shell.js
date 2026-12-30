@@ -181,6 +181,8 @@ const professionPage = {
   levelsTitle: 'Vacancies and salaries by level', levelsSalary: 'Median a month',
   levelsSample: (count, number) => `from ${count} ${plural('en', number, ['vacancy', 'vacancies'])}`,
   levelsNote: 'Many vacancies state no level and are in no row; one for “junior/middle” is in both. A dash means fewer than five state a salary.',
+  planFromZero: 'No skills: a plan from zero',
+  planFew: 'There are too few vacancies to make a plan yet.',
   salaryTitle: 'Salaries stated in postings',
   salaryPerMonth: 'per month',
   salaryMedian: 'median', salaryRange: 'middle half',
@@ -203,8 +205,6 @@ const professionPage = {
   openCount: n => `${n} open now`,
   juniorShare: pct => `${pct}% junior`,
   medianShort: amount => `${amount}/mo`,
-  planFromZero: 'No skills: a plan from zero',
-  planFew: 'There are too few vacancies to make a plan yet.',
   topSkillsLabel: 'Top skills',
   compare: {
     checkbox: 'Compare',
