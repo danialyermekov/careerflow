@@ -8,10 +8,10 @@ import SkillTrendsCard from '../components/SkillTrendsCard'
 import MarketVacancyList from '../components/MarketVacancyList'
 import { CountrySwitch, LevelsTable, SalaryCards, useCountry } from '../components/MarketParts'
 import TelegramFollow from '../components/TelegramFollow'
-import { SkeletonCards, SkeletonLines } from '../components/Skeleton'
+import { ButtonSpinner, SkeletonCards, SkeletonLines } from '../components/Skeleton'
 import { ErrorState } from '../components/DataState'
 import { skillLabel } from '../data/skillLabels'
-import { useMarket, useMarketProfessions, useMarketSalaries } from '../utils/useMarketData'
+import { useMarket, useMarketProfessions, useMarketSalaries, usePlanFromZero } from '../utils/useMarketData'
 import { LANGUAGE_NAMES, LANGUAGE_PROFESSIONS, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
 import { countryParam, marketText as textFor, profileRoute } from '../data/marketText'
 import { money } from '../utils/money'
@@ -391,23 +391,30 @@ function Languages({ profession, country, withCountry }) {
 }
 
 // One profession: demand by day, the skills its vacancies ask for, stated salaries and open postings.
-export default function ProfessionPage({ page }) {
+export default function ProfessionPage({ page, onPlanFromZero, planLoading = false, planError = '' }) {
   const { t, lang, link } = useApp()
   const [companySearch, setCompanySearch] = useState(null)
   const selectCompany = company => setCompanySearch({ value: company, nonce: Date.now() })
   const [country, setCountry, withCountry] = useCountry()
   const profession = professionFromPage(page)
   const market = useMarket(profession, 30, countryParam(country))
+  // The one-language pages are parts of other professions and have no plan of their own.
+  const planned = onPlanFromZero && PROFESSION_NAMES.includes(profession) ? profession : null
+  const zeroPlan = usePlanFromZero(planned, lang, country)
   if (page === 'professions/compare') return <ProfessionCompare />
   if (!profession) return <ProfessionIndex />
   const text = pageText(t, country)
   const marketText = textFor(t.shell.marketPage, country)
   const name = t.professions[profession] || profession
   const data = market.status === 'done' ? market.data : null
+  const planButton = className => !planned ? null : zeroPlan.data && !zeroPlan.data.steps.length
+    ? <p className={own.planFew}>{text.planFew}</p>
+    : <button type="button" className={className} disabled={planLoading || zeroPlan.status === 'loading'} aria-busy={planLoading || undefined} onClick={() => onPlanFromZero(profession, country)}>
+      {planLoading && <ButtonSpinner />}{text.planFromZero}</button>
   return <main id="main" className={styles.page}>
     <MarketNav current="professions" inside />
     <nav className={own.breadcrumb} aria-label={text.breadcrumb}><a href={withCountry(link('/professions'))}>{text.breadcrumb}</a> / <span>{name}</span></nav>
-    <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p></header>
+    <header className={styles.header}><h1>{text.title(name)}</h1><p>{text.intro(name)}</p>{planButton(own.planLink)}{planned && planError && <p role="alert">{planError}</p>}</header>
     <CountrySwitch country={country} onChange={value => { setCompanySearch(null); setCountry(value, companySearch?.value) }} />
     {market.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={market.retry} />}
     {market.status === 'loading' && <SkeletonCards count={2} rows={3} label={t.shell.loading} />}
@@ -438,7 +445,7 @@ export default function ProfessionPage({ page }) {
       <TelegramFollow profession={profession} country={country} />
       <section className={`${styles.card} ${styles.cta}`} aria-labelledby="profession-cta">
         <div><h2 id="profession-cta">{marketText.ctaTitle}</h2><p>{marketText.ctaText}</p></div>
-        <a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>
+        <div className={own.ctaActions}><a className={styles.ctaButton} href={link(profileRoute(country))}>{marketText.ctaButton}</a>{planButton(own.planButton)}</div>
       </section>
     </>}
     <p className={styles.muted}>

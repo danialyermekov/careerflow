@@ -201,6 +201,8 @@ const professionPage = {
   openCount: n => `қазір ${n} ашық`,
   juniorShare: pct => `${pct}% джуниорларға`,
   medianShort: amount => `${amount}/ай`,
+  planFromZero: 'Дағдым жоқ: нөлден жоспар',
+  planFew: 'Бос орындар әзірге аз, жоспар құру мүмкін емес.',
   topSkillsLabel: 'Негізгі дағдылар',
   compare: {
     checkbox: 'Салыстыру',

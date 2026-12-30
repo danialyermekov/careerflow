@@ -203,6 +203,8 @@ const professionPage = {
   openCount: n => `${n} open now`,
   juniorShare: pct => `${pct}% junior`,
   medianShort: amount => `${amount}/mo`,
+  planFromZero: 'No skills: a plan from zero',
+  planFew: 'There are too few vacancies to make a plan yet.',
   topSkillsLabel: 'Top skills',
   compare: {
     checkbox: 'Compare',

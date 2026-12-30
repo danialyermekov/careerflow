@@ -166,6 +166,24 @@ describe('Results component', () => {
     expect(container.querySelector('.advisorByok .assistantAction')).not.toBeNull()
   })
 
+  test('a result without skills opens the profession the plan was asked for, saves it and leads to adding skills', async () => {
+    const onEditProfile = vi.fn(), name = profession => translations.ru.professions[profession]
+    const zero = { ...result, session_id: 'zero', _formData: { skills: [] }, scoring_weights: { skill_matcher: .85, demand_market_share: .15 }, skill_scores: { 'Data Analyst': 0, 'Data Scientist': 0 } }
+    rememberTarget('zero', 'Data Scientist')
+    window.history.replaceState({ resultsTab: 'roadmap' }, '')
+    vi.spyOn(auth, 'useAuth').mockReturnValue({ user: { id: 'u' }, loading: false })
+    vi.useFakeTimers()
+    try {
+      await act(async () => root.render(<AppProvider key="zero" initialLanguage="ru"><Results results={zero} onEditProfile={onEditProfile} /></AppProvider>))
+      await act(async () => vi.advanceTimersByTime(1000))
+    } finally { vi.useRealTimers() }
+    expect(container.querySelector('#learning-roadmap-title').textContent).toBe(translations.ru.plan.zeroTitle(name('Data Scientist')))
+    expect(container.textContent).toContain(translations.ru.plan.zeroText)
+    expect(api.saveRoadmapProgress.mock.calls.at(-1)?.[1]).toMatchObject({ selectedProfession: 'Data Scientist' })
+    await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === translations.ru.review.addSkills).click())
+    expect(onEditProfile).toHaveBeenCalled()
+  })
+
   test.each(['en', 'ru', 'kk'])('the target of the form is found in the ranking, or its absence is explained in %s', async lang => {
     const text = translations[lang], name = profession => text.professions[profession] || profession
     const live = { ...result, session_id: 'aimed', scoring_weights: { skill_matcher: .85, demand_market_share: .15 },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSalariesOverview, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getSkillCourses, getVacancyMatches } from './api'
+import { getLearningPath, getMarket, getMarketCities, getMarketCity, getMarketCompanies, getMarketJuniors, getMarketProfessions, getMarketSalaries, getMarketSalariesOverview, getMarketSkill, getMarketSkills, getMarketSkillsHistory, getSkillCourses, getVacancyMatches } from './api'
 
 // Loads data for one profession; returns { status: 'loading' | 'done' | 'error', data, retry }.
 function useLoad(load, key, valid) {
@@ -30,6 +30,12 @@ export function useVacancyMatches(profession, skills, country = 'KZ') {
   return useLoad(() => (country === 'KZ' ? getVacancyMatches(profession, list) : getVacancyMatches(profession, list, country)),
     profession == null ? null : `${profession}\u0001${skillKey}\u0001${country}`,
     data => !!data && Array.isArray(data.ready) && Array.isArray(data.almost))
+}
+
+// Whether a plan can be made for someone without skills: too few vacancies give no steps. Pass profession null to skip loading.
+export function usePlanFromZero(profession, lang, country = 'KZ') {
+  return useLoad(() => getLearningPath(profession, [], lang, { country }), profession == null ? null : `${profession}\u0001${lang}\u0001${country}`,
+    data => !!data && Array.isArray(data.steps))
 }
 
 // Daily history of open vacancies for a profession, or the whole market when profession is ''.

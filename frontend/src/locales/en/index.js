@@ -203,6 +203,7 @@ export default {
     title: 'What skills do you already have?',
     subtitle: 'Add your technical skills or upload a CV to explore your career recommendations.',
     step: 'Profile → Recommendation',
+    noSkills: { text: 'No skills yet? Look at the demand and salaries first.', open: name => `See the profession: ${name}`, choose: 'If you have none yet, choose a target profession below.', see: 'If you have none yet, see the profession below.' },
     addSkill: '+ Add', reset: 'Reset form', selected: 'selected', average: 'Avg',
     country: { label: 'Where you look for work', hint: 'Professions, vacancies and the learning plan are taken from this market, remote jobs included.' },
     target: { label: 'Aiming for', none: 'Any profession', addAll: '+ Add all', loading: 'Loading the skills its vacancies ask for…', hint: 'Skills its open vacancies ask for most. Add the ones you have.' },

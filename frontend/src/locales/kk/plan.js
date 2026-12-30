@@ -35,6 +35,8 @@ export default {
   viewDependencies: 'Дағды байланыстары',
   hideExtraCourses: 'Қосымша курстарды жасыру',
   openPlan: 'Жоспарды ашу',
+  zeroTitle: name => `Нөлден жоспар: ${name}`,
+  zeroText: 'Сіз дағдыларды көрсетпедіңіз, сондықтан жоспар ең қажеттісінен басталады.',
   stepsLeft: n => `${n} қадам қалды`,
   courseHours: n => `${n} сағ`,
   paceLabel: 'Аптасына сағат',
