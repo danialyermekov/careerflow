@@ -5,7 +5,7 @@ import httpx
 import pytest
 import sqlalchemy as sa
 
-from application.market_history import MarketHistory, counted_tables, in_segment
+from application.market_history import SEGMENTS, MarketHistory, counted_tables, in_segment
 from infrastructure import market_store, tables
 from ingestion import run
 from ingestion.analytics import compute_company_weekly, compute_profession_metrics_daily, record_analytics, week_monday
@@ -166,3 +166,21 @@ def test_a_language_is_named_in_its_filtered_view(isolated_db):
         lambda profession, since: ([], [], {}), lambda: TODAY, country='KZ',
         load_postings=lambda since: market_store.list_market_postings('KZ', _dt(since))).get('Java Developer', 7, 'country', None)
     assert [(row['profession'], row['open']) for row in view['professions']] == [('Java Developer', 1)]
+
+
+@pytest.mark.parametrize(('place', 'level'), SEGMENTS)
+def test_a_filtered_view_reads_a_job_published_twice(isolated_db, place, level):
+    """The merged row keeps when its first copy was listed, also in the compact rows the filtered views are counted from."""
+    titles = {'junior': 'Junior', 'junior-1-3': 'Junior', 'middle': 'Middle', 'senior': 'Senior', 'lead': 'Lead'}
+    job = {'company': 'Acme', 'seniority': None, 'title': f'{titles.get(level, "")} Data Scientist'.strip()}
+    if place == 'remote':
+        job |= {'location_country': None, 'worldwide': True}
+    _insert_vacancies(isolated_db, [
+        _posting('first', TODAY - timedelta(days=5), TODAY, published_at=_dt(TODAY - timedelta(days=5)), **job),
+        _posting('again', TODAY - timedelta(days=1), TODAY, published_at=_dt(TODAY - timedelta(days=1)), **job)])
+    history = MarketHistory(
+        lambda profession, since: ([], [], {}), lambda: TODAY, country='KZ',
+        load_postings=lambda since: market_store.list_market_postings('KZ', _dt(since)))
+    view = history.get(None, 7, place, level)
+    assert (view['snapshot']['open'], view['series'][-1]['open']) == (1, 1)
+    assert history.skills_history(None, 7, place=place, level=level)['totals'][-1] == 1
