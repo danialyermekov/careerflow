@@ -48,6 +48,8 @@ export const completeSkill = (typed, suggestions, lang) => {
   return starts.length === 1 && /[\p{L}\d]/u.test(starts[0][1][text.length]) ? starts[0][0] : typed
 }
 
+const NO_RESUME = { skills: [], unknown: [], role: '', fileName: '' }
+
 // For a plain-text resume when the server does not answer. The server's parser knows more skills and formats.
 // No lookbehind here: Safari before 16.4 cannot parse it, and the whole bundle would fail to load.
 const FALLBACK_RULES = [
@@ -128,7 +130,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   const [errors,     setErrors]     = useState({})
   const [acVisible,  setAcVisible]  = useState(false)  // autocomplete dropdown
   const [acIndex,    setAcIndex]    = useState(-1)      // selected item in dropdown
-  const [parsedResume, setParsedResume] = useState({ skills: [], role: '', fileName: '' })
+  const [parsedResume, setParsedResume] = useState(NO_RESUME)
   const [resumeNotice, setResumeNotice] = useState('')
   const [resumeLoading, setResumeLoading] = useState(false)
   // A link from a page about Russia names the market; the draft's own is for coming back.
@@ -262,16 +264,17 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
     try {
       const parsed = await parseResume(file)
       const detectedSkills = parsed.skills || []
+      const unknown = parsed.unknown || []
       const detectedRole = parsed.role || ''
-      setParsedResume({ skills: detectedSkills, role: detectedRole, fileName: file.name })
+      setParsedResume({ skills: detectedSkills, unknown, role: detectedRole, fileName: file.name })
       if (detectedSkills.length) mergeSkills(detectedSkills)
       // The skills of the resume's profession are offered next to the field, unless another one was chosen.
       if (PROFESSION_NAMES.includes(detectedRole)) setTarget(current => current || detectedRole)
-      if (!detectedSkills.length) setResumeNotice(t.form.resume.unsupported)
+      if (!detectedSkills.length && !unknown.length) setResumeNotice(t.form.resume.unsupported)
     } catch (error) {
       const refused = error.status === 400 || error.status === 413
       const detectedSkills = !refused && isTextFile(file) ? skillsInText(await readText(file)) : []
-      setParsedResume({ skills: detectedSkills, role: '', fileName: detectedSkills.length ? file.name : '' })
+      setParsedResume({ skills: detectedSkills, unknown: [], role: '', fileName: detectedSkills.length ? file.name : '' })
       if (detectedSkills.length) mergeSkills(detectedSkills)
       else setResumeNotice(refused ? t.form.resume.unreadable : t.form.resume.failed)
     } finally {
@@ -281,7 +284,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   }
 
   const clearParsedResume = () => {
-    setParsedResume({ skills: [], role: '', fileName: '' })
+    setParsedResume(NO_RESUME)
     setResumeNotice('')
     if (resumeRef.current) resumeRef.current.value = ''
   }
@@ -420,12 +423,13 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
                 {resumeLoading && <ButtonSpinner />}
                 {resumeLoading ? t.form.submitting : (parsedResume.fileName || t.form.resume.upload)}
               </button>
-              {(parsedResume.skills.length > 0 || parsedResume.role || resumeNotice) && <div className={styles.resumeParsed} role="status">
+              {(parsedResume.skills.length > 0 || parsedResume.unknown.length > 0 || parsedResume.role || resumeNotice) && <div className={styles.resumeParsed} role="status">
                 {parsedResume.role && <p>{t.form.resume.role}: <strong>{t.professions[parsedResume.role] || parsedResume.role}</strong></p>}
                 <div className={styles.resumeParsedHeader}><span>{t.form.resume.parsed}</span><button type="button" onClick={clearParsedResume}>{t.form.resume.clear}</button></div>
                 <div className={styles.tags}>{parsedResume.skills.map(skill => <span key={skill} className={styles.tag}>{ownSkill(skill, lang)}</span>)}</div>
                 {parsedResume.skills.length > 0 && <p className={styles.hint}>{t.form.importReview}</p>}
                 {!parsedResume.skills.length && <p>{resumeNotice || t.form.resume.empty}</p>}
+                {parsedResume.unknown.length > 0 && <p className={styles.hint}>{t.form.resume.unknown(parsedResume.unknown.join(', '))}</p>}
               </div>}
             </section>
 

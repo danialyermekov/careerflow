@@ -66,6 +66,16 @@ test('the profession of a resume is named in the language of the page and its sk
   expect(container.querySelector('#target-profession').value).toBe('Data Analyst')
 })
 
+test.each([[['SQL']], [[]]])('what a resume lists and the site does not know is named and not added (known: %j)', async skills => {
+  api.parseResume.mockResolvedValue({ skills, unknown: ['SHAP', 'Optuna'], role: '' })
+  await render()
+  await act(async () => Simulate.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'cv.txt')] } }))
+  expect(chips()).toEqual(skills)
+  const said = container.textContent
+  expect(said).toContain(translations.en.form.resume.unknown('SHAP, Optuna'))
+  expect(said).not.toContain(translations.en.form.resume.unsupported)
+})
+
 test('the text fallback finds C++ and C# and does not take "the rest" for REST', () => {
   expect(skillsInText('C++, C#, Node.js; the rest of the team')).toEqual(['C++', 'C#'])
   expect(skillsInText('REST API, JS')).toEqual(['JavaScript', 'REST API'])
