@@ -158,7 +158,7 @@ function AppInner() {
                 await saveRoadmapProgress(data.session_id, saved.progress).catch(() => {})
               }
               rememberLastResult(data.session_id)
-              window.history.replaceState({}, '', `/#results/${data.session_id}`)
+              window.history.replaceState(window.history.state, '', link(`/#results/${data.session_id}`)) // the open tab stays
               setResults({ ...data, _formData: saved.profile, _isDemo: saved.demo })
               setPage('results')
               return
@@ -214,16 +214,19 @@ function AppInner() {
   }, [page])
   useEffect(() => { if (NEXT_PAGE[page]) preloadPage(NEXT_PAGE[page]).catch(() => {}) }, [page])
 
-  const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', '/#profile'); setPage('form'); track('form_started', 'landing') }
+  const handleStart = () => { cancelPendingRequest(); forgetDraft(); setProfileDraft(null); setDemo(false); setError(''); window.history.pushState({}, '', link('/#profile')); setPage('form'); track('form_started', 'landing') }
   useEffect(() => { track('page_view', pageName(page)) }, [page])
-  const handleEditProfile = profile => { handleStart(); rememberDraft(profile); setProfileDraft(profile) }
+  const handleEditProfile = profile => {
+    const draft = { ...profile, target: readTarget(results?.session_id) }
+    handleStart(); rememberDraft(draft); setProfileDraft(draft)
+  }
   const handleDemo = () => { if (pendingRequest.current) return; setDemo(true); handleSubmit({ ...DEMO_PROFILE, lang }, true) }
-  const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', '/'); setPage('hero') }
+  const handleBack = () => { cancelPendingRequest(); setError(''); window.history.pushState({}, '', link('/')); setPage('hero') }
   const showResult = data => {
     cancelPendingRequest()
     if (data?.session_id) rememberLastResult(data.session_id)
     setResults(data)
-    window.history.pushState({}, '', `/#results/${data.session_id}`)
+    window.history.pushState({}, '', link(`/#results/${data.session_id}`))
     setPage('results')
   }
   const exploreAdvisor = () => {

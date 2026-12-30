@@ -8,6 +8,8 @@ import styles from './MarketChart.module.css'
 
 const WIDTH = 360
 const HEIGHT = 200
+// The collection of the Russian market began on this day: before it the chart holds only remote vacancies open to everyone.
+const RUSSIA_ADDED = '2026-12-19'
 const PAD = { top: 8, right: 6, bottom: 8, left: 6 }
 
 export const formatDay = (day, lang, options = { day: 'numeric', month: 'long' }) => {
@@ -80,7 +82,9 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const lastDay = formatDay(last.day, lang, { day: 'numeric', month: 'short' })
   const yTop = PAD.top
   const yBot = HEIGHT - PAD.bottom
-  const marks = (notes || []).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
+  const marks = [...(notes || []).filter(note => !(country === 'RU' && note.day === RUSSIA_ADDED && note.kind === 'rules')),
+    ...(country === 'RU' ? [{ day: RUSSIA_ADDED, kind: 'russia', source: null }] : [])]
+    .sort((a, b) => a.day.localeCompare(b.day)).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
   const noteText = note => note.kind === 'rules' ? text.chartNoteRules(note.day) : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(sourceName(note.source, country))
 

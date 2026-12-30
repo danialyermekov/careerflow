@@ -26,14 +26,15 @@ export function orderSteps(entries, pathSteps, priority = []) {
     })
 }
 
-// What a step gives, in one line: vacancies it opens or how often it is asked, the last-gap count, and its hours.
+// What a step gives, in one line: the vacancies it opens or, when it opens none, how often it is asked and is the last gap;
+// then its hours. "+1" next to "the only gap in 2" reads as a contradiction: a gain counts vacancies with one skill missing at most.
 export function stepMeta(step, demand, t) {
   const parts = []
   if (step?.gain > 0) parts.push(t.plan.gain(step.gain))
   const share = step ? step.share : demand?.share
   if (!(step?.gain > 0) && share > 0) parts.push(t.plan.share(Math.round(share * 100)))
   const unlocks = step ? step.unlocks : demand?.unlocks
-  if (unlocks > 0) parts.push(t.shell.onlyGap(unlocks))
+  if (!(step?.gain > 0) && unlocks > 0) parts.push(t.shell.onlyGap(unlocks))
   if (step?.hours) parts.push(t.plan.hours(step.hours, step.hours_estimated))
   return parts.join(' · ')
 }
@@ -107,7 +108,8 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   const checkbox = entry => <label className={styles.skillCompletion}>
     <input type="checkbox" aria-label={formatSkill(entry.item.skill)} checked={isDone(entry)}
       onChange={() => onToggleSkill(entry.cat, entry.item.skill)} />
-    <span className={styles.skillName}>{formatSkill(entry.item.skill)}</span>
+    {/* The checkbox has the name already: a screen reader would read it twice. */}
+    <span className={styles.skillName} aria-hidden="true">{formatSkill(entry.item.skill)}</span>
   </label>
   const badges = entry => <>
     {rejectionsOf(entry.item.skill) > 0 && <span className={styles.skillRejectionMeta}>{t.applications.planBadge(rejectionsOf(entry.item.skill))}</span>}

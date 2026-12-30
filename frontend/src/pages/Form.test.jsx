@@ -162,3 +162,13 @@ test('the target profession goes along with the profile', async () => {
   expect(onSubmit.mock.calls[0][2]).toBe('Data Scientist')
   expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('target')
 })
+
+test('the target profession is still chosen after a refresh', async () => {
+  await render()
+  await type('Python')
+  await act(async () => Simulate.change(container.querySelector('#target-profession'), { target: { value: 'Data Scientist' } }))
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  await render()
+  expect(container.querySelector('#target-profession').value).toBe('Data Scientist')
+})
