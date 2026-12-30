@@ -354,3 +354,25 @@ def test_the_open_tab_and_the_language_survive_a_refresh(page):
     page.reload()
     expect(page.locator('#plan-now-title')).to_be_visible()
     expect(page).to_have_url(re.compile(r'/ru#results/'))
+
+
+def test_a_newcomer_goes_from_a_profession_to_a_plan_from_zero(page):
+    page.goto('/ru#profile')
+    page.get_by_label('Целевая профессия').select_option('Data Analyst')
+    page.get_by_role('link', name='Посмотреть профессию: Аналитик данных').click()
+    page.wait_for_url(re.compile(r'/ru/professions/data-analyst$'))
+    page.get_by_role('button', name='Навыков нет: план с нуля').first.click()
+    page.wait_for_url(re.compile('#results/'))
+    expect(page.get_by_role('tab', name='План обучения')).to_have_attribute('aria-selected', 'true')
+    heading = page.get_by_role('heading', name='План с нуля: Аналитик данных')
+    expect(heading).to_be_visible()
+    expect(page.locator('[data-skill]').first).to_be_visible(timeout=15_000)
+    page.reload()
+    expect(heading).to_be_visible(timeout=15_000)
+    page.locator('#results-panel').get_by_role('button', name='Добавить навыки').click()
+    expect(page.get_by_label('Целевая профессия')).to_have_value('Data Analyst')
+    # Back from the plan is the profession it was asked on.
+    page.go_back()
+    expect(heading).to_be_visible(timeout=15_000)
+    page.go_back()
+    expect(page.get_by_role('heading', level=1)).to_contain_text('Аналитик данных')

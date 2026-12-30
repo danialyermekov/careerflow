@@ -232,6 +232,8 @@
 .learningPanel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .roadmapOverview { display: block; }
 .roadmapOverviewHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.planAddSkills { padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.planAddSkills:hover { text-decoration-color: currentColor; }
 .roadmapViewToggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .roadmapViewToggle button {
   min-height: var(--control-sm);

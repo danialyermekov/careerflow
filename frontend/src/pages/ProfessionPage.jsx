@@ -391,6 +391,9 @@ function Languages({ profession, country, withCountry }) {
 }
 
 // One profession: demand by day, the skills its vacancies ask for, stated salaries and open postings.
+// A plan needs 25 vacancies of the last 30 days (backend application/market_profiles.py), the page counts 60 days.
+const MAYBE_FEW = 50
+
 export default function ProfessionPage({ page, onPlanFromZero, planLoading = false, planError = '' }) {
   const { t, lang, link } = useApp()
   const [companySearch, setCompanySearch] = useState(null)
@@ -400,7 +403,8 @@ export default function ProfessionPage({ page, onPlanFromZero, planLoading = fal
   const market = useMarket(profession, 30, countryParam(country))
   // The one-language pages are parts of other professions and have no plan of their own.
   const planned = onPlanFromZero && PROFESSION_NAMES.includes(profession) ? profession : null
-  const zeroPlan = usePlanFromZero(planned, lang, country)
+  // Asked only where vacancies may be too few: the check counts towards the visitor's limit of plan requests.
+  const zeroPlan = usePlanFromZero(market.data?.snapshot.open < MAYBE_FEW ? planned : null, lang, country)
   if (page === 'professions/compare') return <ProfessionCompare />
   if (!profession) return <ProfessionIndex />
   const text = pageText(t, country)
@@ -409,7 +413,7 @@ export default function ProfessionPage({ page, onPlanFromZero, planLoading = fal
   const data = market.status === 'done' ? market.data : null
   const planButton = className => !planned ? null : zeroPlan.data && !zeroPlan.data.steps.length
     ? <p className={own.planFew}>{text.planFew}</p>
-    : <button type="button" className={className} disabled={planLoading || zeroPlan.status === 'loading'} aria-busy={planLoading || undefined} onClick={() => onPlanFromZero(profession, country)}>
+    : <button type="button" className={className} disabled={planLoading || market.status === 'loading' || zeroPlan.status === 'loading'} aria-busy={planLoading || undefined} onClick={() => onPlanFromZero(profession, country)}>
       {planLoading && <ButtonSpinner />}{text.planFromZero}</button>
   return <main id="main" className={styles.page}>
     <MarketNav current="professions" inside />

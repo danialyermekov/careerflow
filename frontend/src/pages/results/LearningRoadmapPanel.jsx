@@ -124,7 +124,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       <div className={styles.roadmapOverviewHead}>
         <div>
           <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{onAddSkills ? t.plan.zeroTitle(profession) : t.plan.title(profession)}</h2>
-          {onAddSkills && <p>{t.plan.zeroText} <button type="button" className={styles.secondaryAction} onClick={onAddSkills}>{t.review.addSkills}</button></p>}
+          {onAddSkills && <p>{t.plan.zeroText} <button type="button" className={styles.planAddSkills} onClick={onAddSkills}>{t.review.addSkills}</button></p>}
           <p>{t.plan.method}</p>
         </div>
         {showDepsToggle && <div className={styles.roadmapViewToggle} role="group" aria-label={t.plan.moreTools}>
