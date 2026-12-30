@@ -125,3 +125,24 @@ def test_reporting_and_watching_prices_are_not_technical_skills(text):
 ])
 def test_heads_of_teams_are_senior_whatever_the_experience(title, level):
     assert stated_level(title, 'Mid-level') == level
+
+
+@pytest.mark.parametrize('skill, texts', [
+    ('ai agents', ('Building AI agents', 'Agentic workflows', 'Разработка ИИ-агентов', 'Function calling, RAG', 'Мультиагентные системы')),
+    ('ai coding tools', ('Claude Code or Cursor', 'GitHub Copilot', 'Опыт работы с Cursor')),
+    ('vector databases', ('Vector databases', 'Qdrant, Redis', 'Векторные базы данных', 'pgvector')),
+    ('unit testing', ('Unit tests', 'unit-testing', 'Модульное тестирование', 'Юнит-тесты', 'JUnit 5, Mockito', 'Jest')),
+    ('code review', ('Code reviews', 'Участие в код-ревью', 'Ревью кода')),
+    ('oop', ('OOP', 'Знание ООП', 'Принципы SOLID', 'Design patterns', 'Паттерны проектирования', 'Object-oriented programming')),
+])
+def test_skills_added_after_the_audit(skill, texts):
+    for text in texts:
+        assert skill in extract_skills(text), text
+
+
+@pytest.mark.parametrize('text', [
+    'Агентские договоры, страховой агент, support agents', 'Database cursors and a cursor in PL/SQL', 'Cursor pagination', 'Vector graphics, векторная графика',
+    'Business unit, test environment', 'Review of documents, peer review', 'Solid experience, solid knowledge', 'We jest a lot', 'Design systems and patterns',
+])
+def test_words_close_to_the_added_skills(text):
+    assert not set(extract_skills(text)) & {'ai agents', 'ai coding tools', 'vector databases', 'unit testing', 'code review', 'oop'}

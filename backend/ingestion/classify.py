@@ -452,6 +452,18 @@ SKILL_PATTERNS: dict[str, tuple[str, ...]] = {
     'plc': (r'(?-i:\bPLC\b)', r'(?<!\w)плк(?!\w)', r'\bscada\b', r'\btia\s+portal\b', r'\bcodesys\b', r'\bsimatic\b'),
     'microcontrollers': (r'\bstm32\b', r'\bmicrocontrollers?\b', r'микроконтроллер', r'\bfreertos\b', r'\besp32\b'),
     'fpga': (r'\bfpga\b', r'(?<!\w)плис(?!\w)', r'\bverilog\b', r'\bvhdl\b', r'\bsystemverilog\b'),
+    # Building with language models, and writing code with them
+    'ai agents': (r'\b(?:ai|llm)[\s-]+agents?\b', r'\bagentic\b(?!\s+(?:development|coding))', r'\bagentes?\s+de\s+ia\b', r'\bmulti[\s-]?agents?\s+(?:system|architect|workflow|orchestrat|framework)', r'\b(?:function|tool)[\s-]calling\b',
+                  r'(?<!\w)(?:ии|ai|llm)[\s-]*агент', r'(?:мульти)?агентн\w+\s+(?:систем|архитектур|фреймворк|сценари)'),
+    # "Cursor" only capitalised: a lowercase one is a cursor of a database.
+    'ai coding tools': (r'\bclaude\s+code\b', r'\bai[\s-]+coding\s+(?:tools?|assistants?|agents?)\b', r'\bagentic\s+(?:development|coding)\b', r'(?-i:(?<!Anysphere \()\bCursor\b)(?!\s+(?:pagination|based))', r'\bgithub\s+copilot\b', r'(?-i:\bWindsurf\b)', r'(?-i:\bCodex\b)'),
+    'vector databases': (r'\bvector\s+(?:databases?|dbs?|stores?|search)\b', r'векторн\w+\s+(?:баз|бд|субд|хранилищ|поиск)', r'\bqdrant\b', r'\bpinecone\b', r'\bmilvus\b',
+                         r'\bweaviate\b', r'\bchroma\s?db\b', r'\bpgvector\b', r'\bfaiss\b'),
+    # How code is written
+    'unit testing': (r'\bunit[\s-]*test(?:s|ing)?\b', r'(?:модульн|юнит)\w*[\s-]*тест', r'\b[jnx]unit\d?\b', r'\bphpunit\b', r'\bmockito\b', r'(?-i:\bJest\b)', r'\bvitest\b'),
+    'code review': (r'\bcode[\s-]*reviews?\b', r'код[\s‑-]*ревью', r'ревью\s+кода'),
+    'oop': (r'\boop\b', r'(?<!\w)ооп(?!\w)', r'\bobject[\s-]oriented\s+(?:programming|design|analysis|principles|development)', r'объектно[\s-]*ориентированн', r'(?-i:\bSOLID\b)',
+            r'\bdesign\s+patterns?\b', r'(?:паттерн|шаблон)\w*\s+(?:проектировани|программировани)'),
 }
 _COMPILED_SKILLS = {skill: re.compile('|'.join(patterns), re.IGNORECASE) for skill, patterns in SKILL_PATTERNS.items()}
 _COMPILED_PROFESSIONS = tuple((name, re.compile('|'.join(rules), re.IGNORECASE)) for name, rules in FIRST_RULES + PROFESSION_RULES)
