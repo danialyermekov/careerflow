@@ -130,10 +130,10 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
       {parts && <ul className={styles.legend}>{parts.map(part => <li key={part.key}>
         <span className={`${styles.swatch} ${styles[part.key]}`} aria-hidden="true" />{part.label} <strong>{formatCount(point[part.key], lang)}</strong>
       </li>)}</ul>}
-      {marks.length > 0 && <ul className={styles.notes}>{marks.map(note =>
+      {marks.length > 0 && <details className={styles.why}><summary>{text.chartWhy(marks.length)}</summary><ul className={styles.notes}>{marks.map(note =>
         <li key={`${note.day}-${note.kind}-${note.source}`}>
           <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
-        </li>)}</ul>}
+        </li>)}</ul></details>}
       {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), detail || (series.some(item => item.reconstructed) && text.chartReconstructed)].filter(Boolean).join(' · ')}</p>}
     </figure>
   )

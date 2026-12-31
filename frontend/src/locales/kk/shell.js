@@ -416,6 +416,7 @@ export default {
   chartNoteRussia: 'Ресей қосылды',
   chartSince: date => `Тарих ${date} күнінен бастап`,
   chartReconstructed: 'үзік сызық — сақталған бос орындардан қалпына келтірілген',
+  chartWhy: n => `Есептеуде не өзгерді (${n})`,
   chartNoteSource: source => `${source} дереккөзі қосылды`,
   // What changed, by the days of RULES_CHANGES in backend/ingestion/classify.py
   chartNoteRules: day => ({
@@ -439,6 +440,7 @@ export default {
   nextUnlock: (skill, n) => `«${skill}» дағдысын үйреніңіз: тағы ${n} ${vacanciesWord[0]} бұл сізге жетіспейтін жалғыз дағды.`,
   nextLearn: skill => `«${skill}» дағдысынан бастаңыз: сізде жоқ дағдылардың ішінде оны бос орындар жиі талап етеді.`,
   nextDone: 'Барлық негізгі дағдыларды меңгергенсіз. Төмендегі бос орындарды қараңыз.',
+  seeVacancies: 'Бос орындарды көру',
   otherProfessions: 'Басқа мамандықтар',
   compareAll: 'Барлығын салыстыру',
   vacanciesCount: (n, shown = n) => `${shown} бос орын`,

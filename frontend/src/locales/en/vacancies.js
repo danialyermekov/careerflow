@@ -2,10 +2,10 @@
 export default {
   learned: skills => `Including what you marked in the plan: ${skills}.`,
   title: 'Jobs that match your skills',
-  summary: (total, profession, days) => `${total} ${profession} ${total === 1 ? 'job is' : 'jobs are'} open now to candidates in Kazakhstan, remote or on-site.`,
+  summary: total => `${total} open to candidates in Kazakhstan, on-site and remote. The list shows those where you have some of the skills and miss three at most.`,
   // Russia's market (data/marketText.js, vacanciesText).
   russia: {
-    summary: (total, profession, days) => `${total} ${profession} ${total === 1 ? 'job is' : 'jobs are'} open now to candidates in Russia, remote or on-site.`,
+    summary: total => `${total} open to candidates in Russia, on-site and remote. The list shows those where you have some of the skills and miss three at most.`,
     country: 'Russia', onsiteKz: 'Office in Russia', kzListed: 'Remote · Russia accepted',
     sourceNote: 'Jobs from hh.ru and freehire.me, plus remote ones open to any country from Himalayas and Remote OK, collected daily. Skills are detected automatically from the posting and may be incomplete; always read the original posting.',
   },
@@ -35,7 +35,7 @@ export default {
   worldwide: 'Worldwide', remote: 'Remote', onsiteKz: 'Office in Kazakhstan', kzListed: 'Remote · Kazakhstan accepted',
   openOn: source => `Open on ${source}`,
   perYear: '/year', perMonth: '/month', perHour: '/hour',
-  sourceNote: 'Jobs from hh.kz, hh.ru, freehire.me, Himalayas and Remote OK, collected daily. Skills are detected automatically from the posting and may be incomplete; always read the original posting.',
+  sourceNote: 'Sources: hh.kz, hh.ru, freehire.me, Himalayas, Remote OK, updated daily. Skills are detected automatically: check the original posting.',
   marketTitle: 'What these jobs ask for',
   coverage: percent => `You cover ${percent}% of the skills these jobs ask for, weighted by how often each is asked.`,
   marketShare: percent => `in ${percent}% of jobs`,

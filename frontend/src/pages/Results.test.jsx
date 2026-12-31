@@ -231,6 +231,26 @@ describe('Results component', () => {
     expect(step).not.toContain('C++')
   })
 
+  test('with every key skill covered the main button leads to the vacancies, and the empty plan says why it is empty', async () => {
+    const covered = { ...result, session_id: 'covered', _formData: { skills: ['python'] }, roadmap_with_courses: {},
+      roadmaps_by_profession: { 'Data Analyst': { full: { programming: ['python'] }, gap: {}, instead: {}, roadmap_with_courses: {} } } }
+    api.getVacancyMatches.mockResolvedValue({ total: 30, ready: [], almost: [], market: { sample: 30, reliable: true, coverage: .5, skills: [
+      { skill: 'tableau', share: .2, known: false, vacancies: 6, unlocks: 3 }] } })
+    await act(async () => root.render(<AppProvider key="covered"><Results results={covered} /></AppProvider>))
+    const card = container.querySelector('[aria-labelledby="next-step-title"]')
+    expect(card.textContent).not.toContain(translations.en.results.viewFullRoadmap)
+    expect(card.textContent).toContain(translations.en.shell.nextDone) // not "Learn Tableau", which the plan leaves out
+    expect(card.querySelector('button').textContent).toBe(translations.en.shell.seeVacancies)
+    await act(async () => container.querySelector('#results-tab-roadmap').click())
+    const plan = container.querySelector('[aria-labelledby="learning-roadmap-title"]')
+    expect(plan.textContent).toContain(translations.en.plan.covered)
+    expect(plan.textContent).not.toContain(translations.en.review.roadmapNote)
+    await act(async () => plan.querySelector('.planVacancies').click())
+    expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
+    await act(async () => new Promise(resolve => setTimeout(resolve, 60)))
+    expect(document.activeElement.id).toBe('vacancy-matches-title')
+  })
+
   test('one assistant button in the top bar names the configured provider', async () => {
     expect(container.querySelectorAll('[data-assistant-open]')).toHaveLength(1)
     expect(container.querySelector('.aiFab')).toBeNull()
@@ -710,7 +730,7 @@ describe('editorial All Professions master-detail', () => {
     await act(async () => container.querySelector('.careerSort button[data-sort="skill"]').click())
     await act(async () => container.querySelector('.careerRowSelected .careerOpen').click())
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
-    await act(async () => button(translations.en.results.viewFullRoadmap).click())
+    await act(async () => container.querySelector('#results-tab-roadmap').click())
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain('1 of 1')
   })
 })
@@ -806,7 +826,7 @@ describe('editorial Learning Roadmap', () => {
     expect(api.getProgressImpact).toHaveBeenCalledTimes(1)
     const impact = container.querySelector('.planImpact')
     expect(impact.textContent).toContain(translations.en.plan.impact(3, 7))
-    expect(impact.textContent).toContain(translations.en.plan.impactRank(2, 1))
+    expect(impact.textContent).toContain(translations.en.plan.impactRank(2, 1, 20))
     await click(impact.querySelector('button'))
     expect(container.querySelector('#results-tab-best').getAttribute('aria-selected')).toBe('true')
     await settleWrites()
@@ -1085,6 +1105,7 @@ describe('editorial Learning Roadmap', () => {
     expect(stepOrder()).toEqual(['python', 'r', 'pandas', 'numpy', 'tableau'])
     expect(container.querySelector('.roadmapProgressPanel').textContent).toContain(translations.en.plan.unordered)
     expect(container.querySelector('.courseFilterPanel .courseFilterGrid')).not.toBeNull()
+    expect(container.querySelector('.courseFilterPanel').open).toBe(false)
   })
 
   test.each([

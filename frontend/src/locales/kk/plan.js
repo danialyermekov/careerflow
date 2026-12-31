@@ -25,7 +25,7 @@ export default {
   impact: (before, after) => after > before
     ? `Белгіленген дағдылармен: ${before} орнына ${count(after)} өтініш беруге болады.`
     : `Белгіленген дағдылармен ${count(after)} өтініш беруге болады.`,
-  impactRank: (before, after) => before !== after ? ` Мамандық 20-ның ішінде ${before}-орыннан ${after}-орынға көтерілді.` : '',
+  impactRank: (before, after, total) => before !== after ? ` Мамандық ${total} мамандықтың ішінде ${before}-орыннан ${after}-орынға көтерілді.` : '',
   impactLoading: 'Бос орындарды санап жатырмыз…',
   seeVacancies: 'Осы бос орындарды ашу',
   loading: 'Қадамдарды ретке келтіріп жатырмыз…',
@@ -37,6 +37,7 @@ export default {
   openPlan: 'Жоспарды ашу',
   zeroTitle: name => `Нөлден жоспар: ${name}`,
   zeroText: 'Сіз дағдыларды көрсетпедіңіз, сондықтан жоспар ең қажеттісінен басталады.',
+  covered: 'Осы мамандықтың барлық негізгі дағдыларын меңгергенсіз. Бос орындарды қараңыз.',
   stepsLeft: n => `${n} қадам қалды`,
   courseHours: n => `${n} сағ`,
   paceLabel: 'Аптасына сағат',

@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.clearAllMocks() })
 
 const render = async (lang = 'en') => act(async () => root.render(
-  <AppProvider initialLanguage={lang}><VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['Python', 'SQL']} /></AppProvider>))
+  <AppProvider initialLanguage={lang}><VacancyMatches profession="Data Engineer" skills={['Python', 'SQL']} /></AppProvider>))
 
 test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable titles, and followed links in %s', async lang => {
   const text = translations[lang].vacancies
@@ -31,7 +31,7 @@ test.each(['en', 'ru', 'kk'])('lists matched jobs with missing skills, clickable
     almost: [job('streaming', { missing_skills: ['kafka', 'spark'], eligibility: 'kz_listed' })] })
   await render(lang)
   expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['Python', 'SQL'])
-  expect(container.textContent).toContain(text.summary(12, 'Data Engineer', 30))
+  expect(container.textContent).toContain(text.summary(12))
   expect(container.textContent).toContain(text.allMatched(3))
   expect(container.textContent).toContain(text.oneAway(2))
   expect(container.textContent).toContain(text.almost(1))
@@ -95,7 +95,7 @@ test('explains an empty market and a failed request', async () => {
   await render()
   expect(container.textContent).toContain(translations.en.vacancies.noJobs)
   api.getVacancyMatches.mockRejectedValue(new Error('503'))
-  await act(async () => root.render(<AppProvider initialLanguage="en"><VacancyMatches profession="Data Analyst" professionLabel="Data Analyst" skills={[]} /></AppProvider>))
+  await act(async () => root.render(<AppProvider initialLanguage="en"><VacancyMatches profession="Data Analyst" skills={[]} /></AppProvider>))
   expect(container.textContent).toContain(translations.en.vacancies.error)
 })
 
@@ -105,7 +105,7 @@ test('formats canonical skill names for display', () => {
 
 test('uses matches passed by the page instead of loading them again', async () => {
   const matches = { status: 'done', data: { profession: 'Data Engineer', total: 1, days: 30, ready: [job('shared')], almost: [] } }
-  await act(async () => root.render(<AppProvider initialLanguage="en"><VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['Python']} matches={matches} /></AppProvider>))
+  await act(async () => root.render(<AppProvider initialLanguage="en"><VacancyMatches profession="Data Engineer" skills={['Python']} matches={matches} /></AppProvider>))
   expect(api.getVacancyMatches).not.toHaveBeenCalled()
   expect(container.textContent).toContain('shared')
 })
@@ -218,9 +218,9 @@ test.each(['en', 'ru', 'kk'])('the Russian market has its own wording and places
     ready: [job('office', { source: 'hh', url: 'https://hh.ru/vacancy/1', is_remote: false, location_country: 'RU', eligibility: 'ru' }),
       job('listed', { is_remote: true, eligibility: 'ru_listed' })] })
   await act(async () => root.render(<AppProvider initialLanguage={lang}>
-    <VacancyMatches profession="Data Engineer" professionLabel="Data Engineer" skills={['SQL']} country="RU" /></AppProvider>))
+    <VacancyMatches profession="Data Engineer" skills={['SQL']} country="RU" /></AppProvider>))
   expect(api.getVacancyMatches).toHaveBeenCalledWith('Data Engineer', ['SQL'], 'RU')
-  for (const part of [text.russia.summary(2, 'Data Engineer', 30), text.russia.onsiteKz, text.russia.kzListed, text.russia.sourceNote, 'hh.ru']) {
+  for (const part of [text.russia.summary(2), text.russia.onsiteKz, text.russia.kzListed, text.russia.sourceNote, 'hh.ru']) {
     expect(container.textContent).toContain(part)
   }
   expect(container.textContent).not.toMatch(/Kazakhstan|Казахстан|Қазақстан|hh\.kz/)

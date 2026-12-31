@@ -18,11 +18,11 @@ const siteOf = url => { try { return new URL(url).hostname.replace(/^www\./, '')
 const day = (value, lang) => value ? formatDay(value.slice(0, 10), lang, { day: 'numeric', month: 'short' }) : ''
 
 export default function Applications() {
-  const { t, lang } = useApp()
+  const { t, lang, link } = useApp()
   const { user } = useAuth()
   const text = t.applications
   const { status, items, summary } = useApplications(user?.id, { refresh: true })
-  if (!user) return <Login />
+  if (!user) return <Login title={text.signInTitle} subtitle={text.intro} other={{ href: link('/market'), label: text.openMarket }} />
   const percent = summary?.answer_rate == null ? '—' : `${Math.round(summary.answer_rate * 100)}%`
   return <main id="main" className={styles.page}>
     <header className={styles.header}>

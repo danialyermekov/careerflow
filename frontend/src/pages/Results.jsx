@@ -934,7 +934,11 @@ export default function Results({ results: initialResults, formData, onBack, onR
       <a className={styles.guestSignIn} href={link(`/market?profession=${encodeURIComponent(target)}${country === 'RU' ? '&country=ru' : ''}`)}>{t.shell.marketFor(profLabel(target))}</a></p>
   const showVacancies = () => {
     setTab('best')
-    setTimeout(() => document.getElementById('vacancy-matches-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+    setTimeout(() => {
+      const title = document.getElementById('vacancy-matches-title')
+      title?.focus({ preventScroll: true })
+      title?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 50)
   }
   const market = useMarket(activeProfName, 30, { country })
   // The PDF lists the vacancies and the day of the data: pressed before they load, it came out without them.
@@ -1059,12 +1063,12 @@ export default function Results({ results: initialResults, formData, onBack, onR
             <BestMatchPanel profession={activeProf} rank={professionRanks[activeProf.name]} total={rankedProfessions.length}
               isTop={activeProf.name === top_profession} byDemand={byDemand} name={profLabel(activeProf.name)} t={t} profLabel={profLabel} headingRef={careerHeading}
               alternatives={rankedProfessions.filter(p => p.name !== activeProf.name).slice(0, 3)} ranks={professionRanks}
-              onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')}
+              onSelect={handleSelectProf} onRoadmap={() => setTab('roadmap')} onCompare={() => setTab('all')} onVacancies={showVacancies}
               country={country} matches={matches} market={market} missingSkills={missingSkills}
               progressImpact={progressImpact} hasMarkedSkills={doneSkills.size > 0} previousVisit={previousVisit} planNext={planNext} planNextPending={planNextPending}
               incompleteProfile={profileNotice ? <p className={styles.profileNotice}>{profileNotice} <button type="button" className={styles.secondaryAction} onClick={() => onEditProfile ? onEditProfile(profile) : onRetry?.()}>{unknownSkills.length || noFit ? t.shell.editSkills : t.review.addSkills}</button></p> : null} targetNotice={targetNotice}
               scoring={<ScoringFormulaHeader results={results} profession={activeProf.name} t={t} />}
-              vacancies={(!noSkills || learnedSkills.length > 0) && <VacancyMatches profession={activeProf.name} professionLabel={profLabel(activeProf.name)} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
+              vacancies={(!noSkills || learnedSkills.length > 0) && <VacancyMatches profession={activeProf.name} skills={profile.skills || []} learned={learnedSkills} matches={matches} country={country} />}
             />
           )}
 
@@ -1083,7 +1087,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
             <LearningRoadmapPanel
               profession={profLabel(activeProfName)} onAddSkills={!isDemo && profile.skills?.length === 0 ? () => (onEditProfile ? onEditProfile(profile) : onRetry?.()) : null} entries={orderedRoadmapEntries} total={totalRoadmapSteps} completed={doneRoadmapSteps}
               doneSkills={doneSkills} onToggleSkill={toggleSkill} path={learningPath.data?.profession === activeProfName || learningPath.loading || learningPath.error ? learningPath : null}
-              impact={progressImpact} onShowVacancies={showVacancies} priority={priority} lang={lang}
+              impact={progressImpact} onShowVacancies={showVacancies} covered={missingSkills?.length === 0} priority={priority} lang={lang}
               weeklyHours={weeklyHours} onWeeklyHours={setWeeklyHours} project={portfolioProject(activeProfName, lang)}
               remind={user && !isDemo && results.session_id ? { on: remindWeekly, set: setRemindWeekly } : null}
               t={t} formatSkill={formatSkill} showRejections={!isDemo} demand={matches.status === 'done' ? matches.data.market?.skills : null}
