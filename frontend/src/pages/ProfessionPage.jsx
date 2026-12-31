@@ -433,7 +433,7 @@ export default function ProfessionPage({ page, onPlanFromZero, planLoading = fal
       </dl>
       <section className={styles.card} aria-labelledby="profession-trend">
         <h2 id="profession-trend" className={own.hidden}>{text.trendTitle}</h2>
-        <MarketChart series={data.series} title={name} countedSince={data.counted_since} notes={data.notes} country={country} />
+        <MarketChart series={data.series} title={name} countedSince={data.counted_since} comparedFrom={data.compared_from} notes={data.notes} country={country} />
       </section>
       <Languages profession={profession} country={country} withCountry={withCountry} />
       <Salaries profession={profession} country={country} withCountry={withCountry} />

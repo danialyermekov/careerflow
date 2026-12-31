@@ -131,3 +131,23 @@ test('"X instead" is said only when the person has X', async () => {
   expect(rows[1]).toContain(text.missing)
   expect(container.textContent).not.toContain(text.instead('Python'))
 })
+
+test('the chart starts at comparedFrom, waits when fewer than five comparable days exist, and toggles full history with notes', async () => {
+  const series = Array.from({ length: 10 }, (_, index) => ({ day: `2026-12-${20 + index}`, open: index < 5 ? 3000 : 1900 - index, new: 1, reconstructed: false }))
+  const notes = [{ day: '2026-12-22', kind: 'rules', source: null }, { day: '2026-12-25', kind: 'rules', source: null }]
+  const shown = () => container.querySelector('svg')?.getAttribute('aria-label') || ''
+  await render(<MarketChart series={series} title="Open" comparedFrom="2026-12-25" notes={notes} />)
+  expect(shown()).not.toContain('3000')
+  expect(container.textContent).not.toContain(translations.en.shell.chartNoteRules('2026-12-25'))
+  await act(async () => container.querySelector('figure button').click())
+  expect(shown()).toContain('3000')
+  expect(container.textContent).toContain(translations.en.shell.chartNoteRules('2026-12-25'))
+  await render(<MarketChart key="few" series={series} title="Open" comparedFrom="2026-12-28" notes={notes} country="RU" />)
+  expect(container.querySelector('svg')).toBeNull()
+  expect(container.textContent).toContain(translations.en.shell.chartFewDays)
+  expect(container.textContent).toContain('1,891')
+  await act(async () => container.querySelector('figure button').click())
+  expect(shown()).toContain('3000')
+  expect(container.textContent).toContain(translations.en.shell.chartNoteRules('2026-12-25'))
+})
+

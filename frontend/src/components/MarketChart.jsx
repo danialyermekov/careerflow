@@ -32,12 +32,32 @@ export const formatCount = (value, lang) => formatNumber(value, lang, { maximumF
 // legend gives every part's number for the day shown. `detail` replaces the note on how the history was counted;
 // `controls` stand in the header beside the day's number. `failed`: how to load again when the numbers did not come, which
 // is not the same as having no history yet.
-export default function MarketChart({ series, title, countedSince, notes = [], parts = null, detail = '', controls = null, country = 'KZ', failed = null }) {
+const MIN_COMPARABLE = 5 // a line through fewer days says nothing
+
+export default function MarketChart({ series: allDays, comparedFrom = null, title, countedSince, notes = [], parts = null, detail = '', controls = null, country = 'KZ', failed = null }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [active, setActive] = useState(null)
+  const [whole, setWhole] = useState(false)
+  // Days before `comparedFrom` were counted by other rules: a line through them shows a fall the market did not have.
+  const from = comparedFrom ? allDays?.findIndex(point => point.day >= comparedFrom) ?? -1 : -1
+  const cut = from > 0
+  const comparableCount = from >= 0 ? allDays.length - from : 0
+  const few = from >= 0 && !whole && comparableCount < MIN_COMPARABLE
+  const series = cut && !whole ? allDays.slice(from) : allDays
   if (failed) return <figure className={styles.chart}><figcaption>{title}{controls}</figcaption><ErrorState message={text.marketPage.error} retryLabel={t.product.retry} onRetry={failed} /></figure>
   if (!series?.length) return <figure className={styles.chart}><figcaption>{title}{controls}</figcaption><p className={styles.empty}>{text.chartEmpty}</p></figure>
+  const toggle = cut && <button type="button" className={styles.history} aria-expanded={whole} onClick={() => { setWhole(!whole); setActive(null) }}>
+    {whole ? text.chartComparable(formatDay(comparedFrom, lang)) : text.chartWhole(formatDay(comparedFrom, lang))}</button>
+  if (few) {
+    const today = series[series.length - 1]
+    return <figure className={styles.chart}>
+      <figcaption><span className={styles.title}>{title}</span>
+        <strong className={styles.readout}>{text.chartPoint(formatDay(today.day, lang, { day: 'numeric', month: 'short' }), formatCount(today.open, lang))}</strong></figcaption>
+      <p className={styles.note}>{cut ? text.chartFewDays : `${text.chartSince(formatDay(comparedFrom, lang))} · ${text.chartFewDays}`}</p>
+      {toggle}
+    </figure>
+  }
   const values = series.map(point => point.open)
   const ticks = axisTicks(Math.min(...values), Math.max(...values), { zero: !!parts })
   const low = ticks[0]
@@ -62,7 +82,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const split = firstCounted === -1 ? series.length - 1 : firstCounted
   const rebuilt = series.slice(0, split + 1).map((point, index) => [index, point.open])
   const counted = series.slice(split).map((point, index) => [index + split, point.open])
-  const shown = active ?? series.length - 1
+  const shown = Math.min(active ?? series.length - 1, series.length - 1)
   const point = series[shown]
   const last = series[series.length - 1]
   const pick = event => {
@@ -73,7 +93,7 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
   const onKey = event => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const current = active ?? series.length - 1
+    const current = Math.min(active ?? series.length - 1, series.length - 1)
     const next = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: series.length - 1 }[event.key]
     setActive(Math.max(0, Math.min(series.length - 1, next)))
   }
@@ -87,6 +107,10 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
     .sort((a, b) => a.day.localeCompare(b.day)).map(note => ({ ...note, index: series.findIndex(item => item.day === note.day) }))
     .filter(note => note.index > 0)
   const noteText = note => note.kind === 'rules' ? text.chartNoteRules(note.day) : note.kind === 'russia' ? text.chartNoteRussia : text.chartNoteSource(sourceName(note.source, country))
+  const notesList = <ul className={styles.notes}>{marks.map(note =>
+    <li key={`${note.day}-${note.kind}-${note.source}`}>
+      <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
+    </li>)}</ul>
 
   return (
     <figure className={styles.chart}>
@@ -130,11 +154,9 @@ export default function MarketChart({ series, title, countedSince, notes = [], p
       {parts && <ul className={styles.legend}>{parts.map(part => <li key={part.key}>
         <span className={`${styles.swatch} ${styles[part.key]}`} aria-hidden="true" />{part.label} <strong>{formatCount(point[part.key], lang)}</strong>
       </li>)}</ul>}
-      {marks.length > 0 && <details className={styles.why}><summary>{text.chartWhy(marks.length)}</summary><ul className={styles.notes}>{marks.map(note =>
-        <li key={`${note.day}-${note.kind}-${note.source}`}>
-          <span className={styles.noteDay}>{formatDay(note.day, lang, { day: 'numeric', month: 'short' })}</span> {noteText(note)}
-        </li>)}</ul></details>}
-      {countedSince && <p className={styles.note}>{[text.chartSince(firstDay), detail || (series.some(item => item.reconstructed) && text.chartReconstructed)].filter(Boolean).join(' · ')}</p>}
+      {toggle}
+      {marks.length > 0 && (whole ? notesList : <details className={styles.why}><summary>{text.chartWhy(marks.length)}</summary>{notesList}</details>)}
+      {countedSince && !(cut && !whole) && <p className={styles.note}>{[text.chartSince(firstDay), detail || (series.some(item => item.reconstructed) && text.chartReconstructed)].filter(Boolean).join(' · ')}</p>}
     </figure>
   )
 }

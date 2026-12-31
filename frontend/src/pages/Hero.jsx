@@ -102,7 +102,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
         ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
           detail={everywhere[0].reconstructed && rebuiltUntil
             ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
-        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
+        : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} comparedFrom={data?.compared_from} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
       <dl className={styles.marketLinks}>{links.map(([label, items]) => <div key={label}><dt>{label}</dt>
         {items.map(([path, name]) => <dd key={path}><a className={styles.textLink} href={link(path)}>{name}</a></dd>)}</div>)}</dl>
     </section>
