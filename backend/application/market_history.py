@@ -18,9 +18,10 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, timedelta
-from threading import Lock, Thread
+from threading import BoundedSemaphore, Lock, Thread, Timer
 
 from application.data_version import STALE_SECONDS
+from core.errors import ServiceError
 from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, listed_at, market_day, matches_level, posted_at,
@@ -322,6 +323,40 @@ def _skills(rows: list[dict], first: date, last: date, first_total: int, last_to
 # Counting a filtered view loads every posting of a market (about 20,000 in Russia). One at a time across markets:
 # several at once neared the host's 512 MB, and a repeated request finds the first one's result in the cache.
 BUILDING = Lock()
+# A filtered view of Russia takes up to ten seconds to build, so a visitor waits for the one before it. Only a few wait at once:
+# each holds a server thread, and one address asking for many views would take all of them.
+BUILD_WAIT_SECONDS = 20.0
+BUILD_WAITERS = BoundedSemaphore(8)
+BUSY_RETRY_AFTER = '5'
+POSTINGS_SECONDS = 60.0
+_POSTINGS_CACHE: tuple[str, date, object, Callable[[date], list[dict]], date, float, list[dict]] | None = None
+
+
+def _acquire_build_lock() -> None:
+    if BUILDING.acquire(blocking=False):
+        return
+    if BUILD_WAITERS.acquire(blocking=False):
+        try:
+            if BUILDING.acquire(timeout=BUILD_WAIT_SECONDS):
+                return
+        finally:
+            BUILD_WAITERS.release()
+    raise ServiceError(503, 'Market history is busy. Please retry shortly.', headers={'Retry-After': BUSY_RETRY_AFTER})
+
+
+def _keep_postings(snapshot: tuple[str, date, object, Callable[[date], list[dict]], date, float, list[dict]]) -> None:
+    """Keep the postings for the next filters, and free their memory when they expire."""
+    global _POSTINGS_CACHE
+    _POSTINGS_CACHE = snapshot
+    timer = Timer(POSTINGS_SECONDS, _drop_postings, args=(snapshot,))
+    timer.daemon = True
+    timer.start()
+
+
+def _drop_postings(snapshot: tuple) -> None:
+    global _POSTINGS_CACHE
+    if _POSTINGS_CACHE is snapshot:
+        _POSTINGS_CACHE = None
 
 
 class MarketHistory:
@@ -412,14 +447,42 @@ class MarketHistory:
             else:
                 self._versions[key] = version
 
+    def _load_filtered_postings(self, today: date, version: object | None, since: date) -> list[dict]:
+        """Load filtered postings, reusing one recent in-memory snapshot across distinct filter combinations.
+        Call with BUILDING held."""
+        global _POSTINGS_CACHE
+        assert self._load_postings is not None
+        kept = _POSTINGS_CACHE  # read once: the timer may drop it meanwhile
+        if (
+            version is not None
+            and kept is not None
+            and kept[0] == self._country
+            and kept[1] == today
+            and kept[2] == version
+            and kept[3] is self._load_postings
+            and kept[4] <= since
+            and kept[5] > self._clock()
+        ):
+            return kept[6]
+        kept = _POSTINGS_CACHE = None  # not two markets in memory at once
+        fetch_since = min(since, today - timedelta(days=29)) if version is not None else since
+        postings = self._load_postings(fetch_since)
+        if version is not None:
+            _keep_postings((self._country, today, version, self._load_postings, fetch_since,
+                            self._clock() + POSTINGS_SECONDS, postings))
+        return postings
+
     def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
         key = (profession, days, place, level)
         if (cached := self._cached(key, lambda: self._build(key, profession, days, place, level))) is not None:
             return cached
-        with BUILDING:
+        _acquire_build_lock()
+        try:
             if (cached := self._cached(key)) is not None:
                 return cached
             return self._build(key, profession, days, place, level)
+        finally:
+            BUILDING.release()
 
     def _tables(self, profession: str | None, days: int, place: str | None,
                 level: str | None) -> tuple[list[dict], list[dict], dict]:
@@ -430,10 +493,11 @@ class MarketHistory:
             return self._load(profession, since)
         now = self._clock()
         self._counts = {key: entry for key, entry in self._counts.items() if entry[0] > now}
-        key = (today, self._version(), profession, days, place, level)
+        version = self._version()
+        key = (today, version, profession, days, place, level)
         if key in self._counts:
             return self._counts[key][1]
-        return self._count(key, self._load_postings(since))
+        return self._count(key, self._load_filtered_postings(today, version, since))
 
     def _count(self, key: tuple, postings: list[dict]) -> tuple[list[dict], list[dict], dict]:
         """The tables of one filtered view counted from `postings`, kept for COUNTS_SECONDS. Call with BUILDING held."""
@@ -454,7 +518,12 @@ class MarketHistory:
         if self._load_postings is None:
             return
         today, version = self._today(), self._version()
-        postings = self._load_postings(today - timedelta(days=days - 1))
+        since = today - timedelta(days=days - 1)
+        postings = self._load_postings(since)
+        if version is not None:
+            with BUILDING:
+                _keep_postings((self._country, today, version, self._load_postings, since,
+                                self._clock() + POSTINGS_SECONDS, postings))
         for place, level in SEGMENTS:
             with BUILDING:
                 self._count((today, version, None, days, place, level), postings)
@@ -498,10 +567,13 @@ class MarketHistory:
         if (cached := self._cached(key, lambda: self._build_skills(
                 key, profession, days, skills_filter, limit, place, level))) is not None:
             return cached
-        with BUILDING:
+        _acquire_build_lock()
+        try:
             if (cached := self._cached(key)) is not None:
                 return cached
             return self._build_skills(key, profession, days, skills_filter, limit, place, level)
+        finally:
+            BUILDING.release()
 
     def _build_skills(self, key: tuple, profession: str | None, days: int, skills_filter: tuple[str, ...], limit: int,
                       place: str | None, level: str | None) -> dict:

@@ -79,4 +79,3 @@ def test_rate_limiter_sweeps_periodically_and_preserves_bucket_cap(monkeypatch):
     assert security._allowed(('ip-5', 'market-read'), 10) is True
     assert list(security.buckets.keys()) == [('ip-5', 'market-read')]
     security.buckets.clear()
-

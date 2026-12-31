@@ -54,6 +54,7 @@ def _tool_def(name: str, description: str, properties: dict[str, Any], required:
         'inputSchema': {
             'type': 'object',
             'properties': properties,
+            'additionalProperties': False,
             **({'required': required} if required else {}),
         },
         'annotations': dict(_READONLY_ANNOTATIONS),

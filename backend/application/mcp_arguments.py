@@ -28,7 +28,6 @@ RUSSIA_SINCE = date(2026, 12, 20)
 MAX_SINCE = timedelta(days=90)
 
 _SINCE_RE = re.compile(r'^\s*(\d+)\s*([hdw])\s*$', re.IGNORECASE)
-_MIN_SALARY_RE = re.compile(r'^\s*([\$€₽])?\s*(\d+(?:[.,]\d+)?)\s*(k|к|m|м)?\s*(kzt|rub|usd|eur|тг|тенге|руб|₽|\$|€)?\s*$', re.IGNORECASE)
 _CURRENCY_TO_MARKET_RATE = {
     'KZ': {'KZT': 1.0, 'USD': 500.0, 'EUR': 540.0, 'RUB': 5.0},
     'RU': {'RUB': 1.0, 'USD': 100.0, 'EUR': 108.0, 'KZT': 0.2},
@@ -181,26 +180,73 @@ def parse_since(raw: Any, now: datetime) -> datetime | None:
     return now - min(timedelta(hours=min(hours, 10**6)), MAX_SINCE)
 
 
+_MIN_SALARY_RE = re.compile(
+    r'^\s*([\$€₽])?\s*(\d{1,3}(?:[\s\u00a0,.]\d{3})+|\d+(?:[.,]\d+)?)\s*(k|к|m|м)?\s*'
+    r'(kzt|rub|usd|eur|тг|тенге|руб\.?|₽|\$|€)?\s*$',
+    re.IGNORECASE,
+)
+_THOUSANDS_RE = re.compile(r'^\d{1,3}(?:[\s\u00a0,.]\d{3})+$')
+_CUR_MAP = {
+    '$': 'USD', 'usd': 'USD',
+    '€': 'EUR', 'eur': 'EUR',
+    '₽': 'RUB', 'rub': 'RUB', 'руб': 'RUB', 'руб.': 'RUB',
+    'kzt': 'KZT', 'тг': 'KZT', 'тенге': 'KZT',
+}
+
+
+def parse_bool(raw: Any, field: str = 'value') -> bool:
+    if raw is None:
+        return False
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, str):
+        low = raw.strip().lower()
+        if low in {'true', '1', 'yes'}:
+            return True
+        if low in {'false', '0', 'no', ''}:
+            return False
+    raise ValueError(f'Invalid {field} "{raw}". Expected a boolean (true or false).')
+
+
 def parse_min_salary(raw: Any, country: str) -> int | None:
-    if raw is None or not str(raw).strip():
+    if raw is None or isinstance(raw, bool):
+        if isinstance(raw, bool):
+            raise ValueError(f'Invalid min_salary "{raw}". Examples: "500k", "200k₽", "$3k", "2500eur".')
         return None
-    m = _MIN_SALARY_RE.match(str(raw)) if len(str(raw)) <= 40 else None  # its spaces backtrack cubically
+    text = str(raw).strip()
+    if not text:
+        return None
+    m = _MIN_SALARY_RE.match(text) if len(text) <= 40 else None  # bounded length avoids backtracking
     if not m:
         raise ValueError(f'Invalid min_salary "{raw}". Examples: "500k", "200k₽", "$3k", "2500eur".')
     prefix, num_str, mult, suffix = m.groups()
-    value = float(num_str.replace(',', '.'))
+    if prefix and suffix and _CUR_MAP.get(prefix.lower()) != _CUR_MAP.get(suffix.lower()):
+        raise ValueError(f'Conflicting currencies in min_salary "{raw}".')
+    seps = set(re.findall(r'[\s\u00a0,.]', num_str))
+    if seps:
+        if len(seps) > 1:
+            raise ValueError(f'Invalid min_salary "{raw}". Examples: "500k", "200k₽", "$3k", "2500eur".')
+        if mult:
+            # With k/m multiplier: accept thousands-grouped integer ("1,500k") or decimal ("1,5m", "1.5k").
+            if _THOUSANDS_RE.fullmatch(num_str):
+                value = float(re.sub(r'[\s\u00a0,.]', '', num_str))
+            else:
+                value = float(num_str.replace(',', '.'))
+        else:
+            # Without k/m multiplier: separators are allowed only between 3-digit thousands groups.
+            if not _THOUSANDS_RE.fullmatch(num_str):
+                raise ValueError(f'Invalid min_salary "{raw}". Examples: "500k", "500 000", "3,000 USD".')
+            value = float(re.sub(r'[\s\u00a0,.]', '', num_str))
+    else:
+        value = float(num_str)
     if mult and mult.lower() in {'k', 'к'}:
         value *= 1_000
     elif mult and mult.lower() in {'m', 'м'}:
         value *= 1_000_000
+    if value <= 0:
+        raise ValueError(f'Invalid min_salary "{raw}". Amount must be positive.')
     cur_token = (suffix or prefix or '').lower()
-    cur_map = {
-        '$': 'USD', 'usd': 'USD',
-        '€': 'EUR', 'eur': 'EUR',
-        '₽': 'RUB', 'rub': 'RUB', 'руб': 'RUB',
-        'kzt': 'KZT', 'тг': 'KZT', 'тенге': 'KZT',
-    }
-    currency = cur_map.get(cur_token, 'RUB' if country == 'RU' else 'KZT')
+    currency = _CUR_MAP.get(cur_token, 'RUB' if country == 'RU' else 'KZT')
     rate = _CURRENCY_TO_MARKET_RATE[country][currency]
     return max(1, round(value * rate))
 

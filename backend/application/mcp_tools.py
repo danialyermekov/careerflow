@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from difflib import get_close_matches
 from functools import cached_property
 from typing import Any
 from urllib.parse import urlparse
@@ -24,6 +25,7 @@ from application.mcp_arguments import (
     join_notes,
     listed_but_unknown,
     normalize_level,
+    parse_bool,
     parse_min_salary,
     parse_since,
     parse_skills_arg,
@@ -37,7 +39,7 @@ from application.mcp_arguments import (
     translate_sources,
     unrecognized,
 )
-from application.mcp_catalog import VACANCY_SOURCES
+from application.mcp_catalog import MCP_TOOLS, VACANCY_SOURCES
 from application.profession_names import LANGUAGE_ALIASES, PROFESSION_ALIASES, PROFESSIONS, resolve_profession
 from application.profession_pages import MIN_SAMPLE, newly_posted, professions_overview, salaries_by_level, salary_summary
 from application.skill_pages import resolve_skill, skill_overview
@@ -223,30 +225,44 @@ def _by_link(rows: list[dict], link: str) -> dict | None:
     return next(iter(same.values())) if len(same) == 1 else None  # several: the query tells them apart, and it did not match
 
 
-@tool
-def get_vacancy(call: ToolCall) -> dict[str, Any]:
-    args, country, postings = call.args, call.country, call.postings
-    raw_id = str(args.get('id') or '').strip()
-    if not raw_id:
-        raise ValueError('`id` is required (pass id from search_vacancies, e.g. "hh:12345", or vacancy url).')
-    rows = [posting for row in postings.open_postings(None) for posting in (row, *(row.get('elsewhere') or ()))]
-    matched_row: dict | None = None
+def _find_vacancy(rows: list[dict], raw_id: str) -> dict | None:
     if ':' in raw_id and not raw_id.startswith(('http://', 'https://')):
         src, sid = raw_id.split(':', 1)
         src_low = src.strip().lower()
         sid_clean = sid.strip()
         for r in rows:
             if (r.get('source') or '').lower() == src_low and str(r.get('source_id') or '') == sid_clean:
-                matched_row = r
-                break
+                return r
+    for r in rows:
+        if str(r.get('url') or '').strip() == raw_id or str(r.get('source_id') or '') == raw_id:
+            return r
+    return _by_link(rows, raw_id)
+
+
+@tool
+def get_vacancy(call: ToolCall) -> dict[str, Any]:
+    args = call.args
+    raw_id = str(args.get('id') or '').strip()
+    if not raw_id:
+        raise ValueError('`id` is required (pass id from search_vacancies, e.g. "hh:12345", or vacancy url).')
+    explicit_country = args.get('country')
+    if explicit_country is not None and str(explicit_country).strip():
+        candidates = (resolve_country(explicit_country),)
+    else:
+        candidates = MARKET_CODES
+    country = candidates[0]
+    matched_row: dict | None = None
+    for candidate in candidates:
+        rows = [posting for row in call.get_postings(candidate).open_postings(None) for posting in (row, *(row.get('elsewhere') or ()))]
+        found = _find_vacancy(rows, raw_id)
+        if found is not None:
+            matched_row = found
+            country = candidate
+            break
     if matched_row is None:
-        for r in rows:
-            if str(r.get('url') or '').strip() == raw_id or str(r.get('source_id') or '') == raw_id:
-                matched_row = r
-                break
-    matched_row = matched_row or _by_link(rows, raw_id)
-    if matched_row is None:
-        raise ValueError(f'Open vacancy "{raw_id}" not found in {country} market.')
+        if len(candidates) == 1:
+            raise ValueError(f'Open vacancy "{raw_id}" not found in {country} market.')
+        raise ValueError(f'Open vacancy "{raw_id}" not found in any market ({", ".join(MARKET_CODES)}).')
     req_skills = list(dict.fromkeys(matched_row.get('skills') or ()))
     nice_skills = [s for s in dict.fromkeys(matched_row.get('nice_skills') or ()) if s not in req_skills]
     pub = matched_row.get('published_at') or matched_row.get('first_seen_at')
@@ -358,7 +374,7 @@ def search_vacancies(call: ToolCall) -> dict[str, Any]:
     city = resolve_city(args.get('city'), country)
     pub_after = parse_since(args.get('since'), call.now())
     min_sal = parse_min_salary(args.get('min_salary'), country)
-    has_sal = bool(args.get('salary_only')) or (min_sal is not None)
+    has_sal = parse_bool(args.get('salary_only'), 'salary_only') or (min_sal is not None)
     limit = call.number('limit', 20, 1, 50)
     q = str(args['query']).strip()[:100] if args.get('query') else None
     company = str(args['company']).strip()[:100] if args.get('company') else None
@@ -1078,6 +1094,27 @@ def what_if_skills(call: ToolCall) -> dict[str, Any]:
     }
 
 
+_TOOL_PROPS: dict[str, tuple[str, ...]] = {
+    entry['name']: tuple(entry['inputSchema'].get('properties', {}).keys()) for entry in MCP_TOOLS
+}
+
+
+def _check_arguments(name: str, args: dict[str, Any]) -> None:
+    allowed = _TOOL_PROPS.get(name, ())
+    unknown = [key for key in args if key not in allowed]
+    if not unknown:
+        return
+    bad = unknown[0]
+    close = get_close_matches(str(bad), allowed, n=3, cutoff=0.6)
+    if len(close) == 1:
+        hint = f' Did you mean "{close[0]}"?'
+    elif close:
+        hint = f' Did you mean: {", ".join(close)}?'
+    else:
+        hint = f' Allowed: {", ".join(allowed) or "none"}.'
+    raise ValueError(f'Unknown argument "{bad}".{hint}')
+
+
 def execute_tool(
     name: str,
     args: dict[str, Any],
@@ -1090,6 +1127,7 @@ def execute_tool(
     """Execute one read-only MCP market tool against in-process cached services."""
     if name not in TOOLS:
         raise KeyError(f'Unknown tool: {name}')
+    _check_arguments(name, args)
     call = ToolCall(args, get_history, get_postings, get_analytics, now_fn)
     answer = TOOLS[name](call)
     return {**answer, 'adjusted': call.adjusted} if call.adjusted else answer

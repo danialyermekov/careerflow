@@ -237,3 +237,93 @@ def test_skills_history_supports_place_level_and_chart_notes(client, monkeypatch
     assert {row['skill'] for row in body['skills']} == {'sql', 'python'}
     assert any(note['kind'] == 'source' and note['source'] == 'hh' for note in body['notes'])
     assert client.get('/market/skills/history', params={'place': 'invalid'}).status_code == 422
+
+
+def test_history_returns_503_retry_after_when_build_lock_is_busy(client, monkeypatch):
+    from application import market_history as mh
+    from api.routes import vacancies
+
+    monkeypatch.setattr(mh, 'BUILD_WAIT_SECONDS', 0.05)
+    monkeypatch.setattr(vacancies.market_history, '_cache', {})
+    mh.BUILDING.acquire()
+    try:
+        res = client.get('/market/history', params={'profession': 'Data Analyst', 'days': 7})
+        assert res.status_code == 503
+        assert res.headers.get('retry-after') == mh.BUSY_RETRY_AFTER
+        skills_res = client.get('/market/skills/history', params={'profession': 'Data Analyst', 'days': 7})
+        assert skills_res.status_code == 503
+        assert skills_res.headers.get('retry-after') == mh.BUSY_RETRY_AFTER
+    finally:
+        mh.BUILDING.release()
+
+
+def test_filtered_history_reuses_one_postings_snapshot_across_filters_and_days(monkeypatch):
+    from application import market_history as mh
+
+    mh._POSTINGS_CACHE = None
+    loads = []
+    seen = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+    rows = [
+        {'source': 'freehire', 'profession': 'Data Analyst', 'skills': ['sql'], 'company': 'A', 'title': 'Junior DA',
+         'seniority': 'Entry-level', 'location_country': 'KZ', 'published_at': seen, 'first_seen_at': seen, 'last_seen_at': seen},
+    ]
+
+    def load_postings(since):
+        loads.append(since)
+        return rows
+
+    history = MarketHistory(
+        lambda profession, since: ([], [], {'open': 0}),
+        lambda: date(2026, 12, 16),
+        clock=lambda: 100.0,
+        load_postings=load_postings,
+        country='KZ',
+        version=lambda: 1,
+    )
+    history.get('Data Analyst', 12, place='country', level=None)
+    history.get('Data Analyst', 15, place=None, level='junior')
+    history.get(None, 21, place='remote', level='middle')
+    assert len(loads) == 1
+    assert loads[0] == date(2026, 12, 16) - timedelta(days=29)
+    mh._POSTINGS_CACHE = None
+
+
+def test_a_visitor_waits_for_a_view_being_built_and_gets_an_answer(client, monkeypatch):
+    from threading import Timer
+    from application import market_history as mh
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_history, '_cache', {})
+    mh.BUILDING.acquire()
+    Timer(0.3, mh.BUILDING.release).start()
+    assert client.get('/market/history', params={'profession': 'Data Analyst', 'days': 7}).status_code == 200
+
+
+def test_only_a_few_requests_wait_for_a_build(monkeypatch):
+    """Each waiting request holds a server thread: the ones beyond the limit are refused at once."""
+    import time
+    from threading import BoundedSemaphore
+    import pytest
+    from application import market_history as mh
+    from core.errors import ServiceError
+
+    waiters = BoundedSemaphore(1)
+    monkeypatch.setattr(mh, 'BUILD_WAITERS', waiters)
+    with mh.BUILDING, waiters:
+        started = time.monotonic()
+        with pytest.raises(ServiceError) as refused:
+            mh._acquire_build_lock()
+        assert refused.value.status_code == 503 and time.monotonic() - started < 1
+
+
+def test_the_kept_postings_are_freed_when_they_expire(monkeypatch):
+    import time
+    from application import market_history as mh
+
+    monkeypatch.setattr(mh, 'POSTINGS_SECONDS', 0.05)
+    mh._keep_postings(('KZ', date(2026, 12, 16), 1, lambda since: [], date(2026, 12, 1), 0.0, []))
+    assert mh._POSTINGS_CACHE is not None
+    deadline = time.monotonic() + 5
+    while mh._POSTINGS_CACHE is not None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert mh._POSTINGS_CACHE is None
