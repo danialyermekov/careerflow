@@ -17,7 +17,7 @@ from datetime import date
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
 # (nice-to-have skills as required ones, QA/QC of building sites as software testing, a job published again as a new one), so
 # changes are not measured across it. It is the first collection after the merge: move it if the change is merged later.
-RULES_SINCE = date(2027, 1, 2)
+RULES_SINCE = date(2027, 1, 1)
 # The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
 # in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
 SKILLS_SINCE = date(2026, 12, 31)
