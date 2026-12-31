@@ -113,3 +113,23 @@ test('marks a median of few vacancies, for a profession, a level and a city, and
   await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Lead').click())
   expect(card('salaries-professions').textContent).toContain(text.fewNote(10))
 })
+
+test('puts the overall median in the page heading and separates low-sample professions below reliable ones', async () => {
+  const mixed = {
+    ...overview,
+    professions: [
+      { profession: 'Backend Developer', slug: 'backend-developer', salary: pay(700000, 15), levels },
+      { profession: 'Machine Learning Engineer', slug: 'ml-engineer', salary: pay(975000, 6), levels },
+    ],
+  }
+  api.getMarketSalariesOverview.mockResolvedValue(mixed)
+  await render()
+  expect(container.querySelector('h1').textContent).toMatch(/600\s?000/)
+  const tables = container.querySelectorAll('[aria-labelledby=salaries-professions] table')
+  expect(tables).toHaveLength(2)
+  expect(tables[0].textContent).toContain(translations.ru.professions['Backend Developer'])
+  expect(tables[1].textContent).toContain(translations.ru.professions['Machine Learning Engineer'])
+  expect(container.querySelector('[aria-labelledby=salaries-professions] h3').textContent)
+    .toBe(translations.ru.shell.salariesPage.fewGroupTitle(10))
+})
+

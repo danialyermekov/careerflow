@@ -224,7 +224,39 @@ describe('design report follow-ups', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  test('MarketPage keeps small profession deltas neutral and colors notable changes (>=5 vacancies and >=5%)', async () => {
+    const { default: MarketPage } = await import('./MarketPage')
+    api.getMarket.mockResolvedValue({
+      days: 14,
+      updated: '2026-12-30',
+      counted_since: '2026-12-16',
+      compared_from: '2026-12-26',
+      skills_compared_from: '2026-12-26',
+      snapshot: { open: 1805, country: 737, remote: 1068 },
+      series: Array.from({ length: 6 }, (_, i) => ({ day: `2026-12-${25 + i}`, open: 1810 - i, new: 5, reconstructed: false })),
+      notes: [],
+      professions: [
+        { profession: 'Security Engineer', open: 160, series: [161, 161, 161, 161, 161, 160] },
+        { profession: 'Backend Developer', open: 109, series: [125, 125, 120, 115, 112, 109] },
+        { profession: 'Data Analyst', open: 66, series: [58, 58, 60, 62, 64, 66] },
+      ],
+      skills: [],
+    })
+    api.getMarketVacancies.mockResolvedValue({ total: 0, cities: [], items: [] })
+    api.getMarketCompanies.mockResolvedValue({ items: [] })
+    localStorage.setItem('lang', 'ru')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => root.render(<AppProvider><MarketPage /></AppProvider>))
+    const deltas = [...container.querySelectorAll('#market-professions + table tbody td[data-change]')].map(td => td.getAttribute('data-change'))
+    expect(deltas).toEqual(['0', '-1', '1'])
+    act(() => root.unmount())
+    container.remove()
+  })
 })
+
 
 
 

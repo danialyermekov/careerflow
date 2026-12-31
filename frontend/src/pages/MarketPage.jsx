@@ -184,7 +184,12 @@ export default function MarketPage() {
             <tbody>{data.professions.map(row => <tr key={row.profession}>
               <th scope="row"><a className={styles.rowLink} href={link(`${professionPath(row.profession)}${country === 'KZ' ? '' : '?country=ru'}`)}>{name(row.profession)}</a></th>
               <td>{count(row.open)}</td>
-              {showProfessionChange && <td data-change={Math.sign(professionChange(row))}>{signed(professionChange(row))}</td>}
+              {showProfessionChange && (() => {
+                const delta = professionChange(row)
+                const base = Math.max(row.open - delta, 1)
+                const tone = Math.abs(delta) >= 5 && Math.abs(delta) / base >= 0.05 ? Math.sign(delta) : 0
+                return <td data-change={tone}>{signed(delta)}</td>
+              })()}
             </tr>)}</tbody>
           </table>
           {moreRows('professions', data.professions.length)}
