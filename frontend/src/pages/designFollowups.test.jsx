@@ -1,0 +1,96 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppProvider } from '../context/AppContext'
+import { translations } from '../i18n'
+import * as api from '../utils/api'
+import { salaryText } from '../utils/salaryText'
+import MarketVacancyList from '../components/MarketVacancyList'
+import BestMatchPanel from './results/BestMatchPanel'
+import { stepMeta } from './results/LearningRoadmapPanel'
+
+vi.mock('../utils/api')
+
+describe('design report follow-ups', () => {
+  beforeEach(() => {
+    global.IS_REACT_ACT_ENVIRONMENT = true
+    localStorage.clear()
+    localStorage.setItem('lang', 'en')
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('stepMeta shows cumulative ready_after counts for first and later steps', () => {
+    const t = translations.en
+    expect(stepMeta({ gain: 3, ready_after: 19, hours: 10, hours_estimated: true }, null, t, { first: true }))
+      .toContain(t.plan.readyAfterFirst(19))
+    expect(stepMeta({ gain: 6, ready_after: 25, hours: 5, hours_estimated: true }, null, t, { first: false }))
+      .toContain(t.plan.readyAfterLater(25))
+    expect(stepMeta({ gain: 2, hours: 4 }, null, t, { first: true }))
+      .toContain(t.plan.gain(2))
+  })
+
+  test('salaryText appends gross/net labels only when salary_gross is boolean', () => {
+    const t = translations.ru.vacancies
+    const base = { salary_min: 500000, salary_max: 700000, salary_currency: 'KZT', salary_period: 'month' }
+    expect(salaryText({ ...base, salary_gross: true }, 'ru', t)).toContain('(до вычета)')
+    expect(salaryText({ ...base, salary_gross: false }, 'ru', t)).toContain('(на руки)')
+    expect(salaryText({ ...base, salary_gross: null }, 'ru', t)).not.toMatch(/до вычета|на руки/)
+    expect(salaryText(base, 'ru', t)).not.toMatch(/до вычета|на руки/)
+  })
+
+  test('BestMatchPanel uses native dialog, moves focus inside on open, and restores it on close', async () => {
+    api.getMarketSalaries.mockResolvedValue({ groups: [] })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    const prof = {
+      name: 'Data Analyst',
+      final_score: 0.85,
+      vacancy_count: 10,
+      skillCoverage: { known: ['sql'], missing: ['python'], total: 2 },
+    }
+    await act(async () => root.render(
+      <AppProvider>
+        <BestMatchPanel profession={prof} rank={1} total={2} isTop name="Data Analyst" t={translations.en}
+          scoring={<p>Breakdown</p>} matches={{ status: 'done', data: { ready: [{ missing_skills: [] }], market: { skills: [] } } }}
+          market={{ status: 'done', data: { series: [], snapshot: { open: 10 } } }}
+          missingSkills={[{ skill: 'python' }]} alternatives={[]} ranks={{ 'Data Analyst': 1 }}
+          profLabel={x => x} onSelect={() => {}} onRoadmap={() => {}} onCompare={() => {}} onVacancies={() => {}} />
+      </AppProvider>,
+    ))
+    const trigger = container.querySelector('.formulaTrigger')
+    await act(async () => { trigger.focus(); trigger.click() })
+    const dialog = container.querySelector('dialog[aria-labelledby="formula-dialog-title"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain(translations.en.shell.scoring.salaryMixNote)
+    expect(document.activeElement).toBe(dialog.querySelector('.formulaClose'))
+    await act(async () => { dialog.querySelector('.formulaClose').click() })
+    expect(container.querySelector('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  test('MarketVacancyList shows seniority tag when known and hides unknown values', async () => {
+    api.getMarketVacancies.mockResolvedValue({
+      total: 2,
+      cities: [],
+      items: [
+        { url: 'https://hh.kz/vacancy/1', title: 'Senior Analyst', company: 'Acme', source: 'hh', seniority: 'Senior', location_country: 'KZ', skills: ['sql'] },
+        { url: 'https://hh.kz/vacancy/2', title: 'Analyst', company: 'Beta', source: 'hh', seniority: 'unknown', location_country: 'KZ', skills: ['sql'] },
+      ],
+    })
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => root.render(<AppProvider><MarketVacancyList country="KZ" /></AppProvider>))
+    const rows = [...container.querySelectorAll('ul.jobs > li')]
+    expect(rows).toHaveLength(2)
+    expect(rows[0].querySelector('.jobTags').textContent).toContain(translations.en.vacancies.seniority.Senior)
+    expect(rows[1].querySelector('.jobTags').textContent).not.toMatch(/unknown|Senior|Mid|Entry/i)
+    act(() => root.unmount())
+    container.remove()
+  })
+})

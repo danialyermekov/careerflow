@@ -92,7 +92,7 @@ def test_how_the_place_is_calculated_opens_on_the_screen(page, phone):
     for screen in (page, phone):
         recommend(screen)
         screen.locator('button[aria-haspopup=dialog]', has_text='Как считается').click()
-        window = screen.locator('[role=dialog][aria-labelledby=formula-dialog-title]')
+        window = screen.locator('dialog[aria-labelledby=formula-dialog-title]')
         expect(window).to_be_in_viewport(ratio=1)
         screen.keyboard.press('Escape')
         expect(window).to_have_count(0)

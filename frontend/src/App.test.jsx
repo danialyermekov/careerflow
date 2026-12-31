@@ -206,16 +206,12 @@ test('an empty profile asks for a skill and a skills-only profile is submitted',
   expect(container.querySelector('.demoBadge')).toBeNull()
 })
 
-test('profile help has three steps and links to the existing methodology, with definitions shown once', async () => {
+test('landing shows methodology definitions once and profile omits the redundant help guide', async () => {
   await act(async () => root.render(<App />))
   expect(container.querySelectorAll('#interactive-preview .previewSignals')).toHaveLength(0)
   expect(container.querySelectorAll('#methodology article[data-signal]')).toHaveLength(2)
   await act(async () => button('Create your profile').click())
-  const guide = container.querySelector('.guide')
-  expect(guide.querySelectorAll('li')).toHaveLength(3)
-  expect(guide.querySelector('table,.formula')).toBeNull()
-  expect(guide.textContent).not.toMatch(/TF-IDF|Cloud Computing|Final Score|Data Analyst/)
-  expect(guide.querySelector('a').getAttribute('href')).toBe('/#methodology')
+  expect(container.querySelector('.guide')).toBeNull()
 })
 
 test('editorial landing explains career exploration, four-step flow, profession tracks and scroll-only section navigation', async () => {
@@ -253,7 +249,7 @@ test('profile keyboard skill entry can leave an empty combobox and reset a norma
   expect(container.querySelector('button[aria-label="Remove skill: Python"]')).toBeNull()
   expect(input.value).toBe('')
   expect(container.querySelector('details')).toBeNull()
-  expect(container.querySelector('.guide')).not.toBeNull()
+  expect(container.querySelector('.guide')).toBeNull()
 })
 
 test.each(['ru', 'kk'])('profile in %s submits only skills and the interface language', async lang => {

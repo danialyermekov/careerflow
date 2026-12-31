@@ -14,6 +14,8 @@ export default {
   practicePassed: 'Практика тапсырмаларының көбін шештіңіз.',
   practiceMark: 'Қадамды меңгерілді деп белгілеу',
   gain: n => `өтініш беруге болатын +${count(n)}`,
+  readyAfterFirst: n => `қолжетімді болады: ${count(n)}`,
+  readyAfterLater: n => `алдыңғы қадамдармен бірге: ${count(n)}`,
   share: n => `бос орындардың ${n}%-ында сұралады`,
   hours: (n, estimated) => estimated ? `≈\u00a0${n}\u00a0сағ` : `≈\u00a0${n}\u00a0сағ, курс ұзақтығы`,
   summary: (before, after, total) => `Қазір ${total} бос орынның ${before}-іне өтініш беруге болады, бүкіл жоспардан кейін — ${after}-іне.`,

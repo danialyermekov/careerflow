@@ -625,7 +625,10 @@ describe('editorial All Professions master-detail', () => {
     for (const row of rows()) {
       expect(row.querySelector('.careerRank').textContent).toBe(`#${overall.indexOf(names.indexOf(row.dataset.profession)) + 1}`)
       expect(row.querySelector('.careerRank').getAttribute('aria-label')).toContain(translations.en.results.overallRank)
-      expect(row.querySelector('.careerScore strong').textContent).toBe(`${(result.final_scores[row.dataset.profession] * 100).toFixed(1)} / 100`)
+      const count = result.demand_scores[row.dataset.profession]?.vacancies
+      expect(row.querySelector('.careerScore strong').textContent).toBe(count != null ? String(count) : '—')
+      expect(row.querySelector('.careerScore small').textContent).toBe(translations.en.shell.openVacancies(count ?? 0))
+      expect(row.querySelector('.careerScore').textContent).not.toContain('/ 100')
       if (sort === 'market') expect(row.querySelector('.careerRowMeta').textContent).toBe(`${translations.en.review.demandShare}: ${translations.en.review.marketPercentage(result.demand_scores[row.dataset.profession].market_share)}`)
       else if (sort !== 'score') expect(row.querySelector('.careerRowMeta').textContent).toContain(translations.en.review.index)
       else expect(row.querySelector('.careerRowMeta').textContent).toContain(translations.en.review.skillGaps)
@@ -998,7 +1001,7 @@ describe('editorial Learning Roadmap', () => {
     expect(stepOrder()).toEqual(['tableau', 'python', 'r', 'pandas', 'numpy'])
     const now = container.querySelector('.planNow')
     expect(now.textContent).toContain(translations.en.plan.stepOf(1, 5))
-    expect(now.textContent).toContain(translations.en.plan.gain(3))
+    expect(now.textContent).toContain(translations.en.plan.readyAfterFirst(5))
     expect(now.textContent).toContain(translations.en.plan.hours(15, true))
     expect(skill('python').textContent).toContain(translations.en.plan.share(60))
     expect(container.querySelector('.planSummary').textContent).toContain(translations.en.plan.summary(2, 5, 20))
@@ -1048,15 +1051,25 @@ describe('editorial Learning Roadmap', () => {
     expect(api.saveRoadmapProgress).toHaveBeenLastCalledWith('reminded', expect.objectContaining({ weeklyHours: 3, remindWeekly: false }))
   })
 
-  test('a course link can be reported as broken once, with the bare link as the event detail', async () => {
+  test('a course link can be reported as broken once inside the course modal, not repeated on cards', async () => {
     const trackSpy = vi.spyOn(usage, 'track')
     await click(skill('python').querySelector('.moreCoursesSummary'))
-    const card = skill('python').querySelector('.courseBrokenBtn').closest('.courseWrap')
-    expect(skill('python').querySelectorAll('.courseBrokenBtn')).toHaveLength(1) // the course with no link gets no button
-    await click(card.querySelector('.courseBrokenBtn'))
+    expect(skill('python').querySelectorAll('.courseBrokenBtn')).toHaveLength(0)
+    const buttons = [...skill('python').querySelectorAll('button.course')]
+    const noLinkCard = buttons.find(btn => !btn.closest('.courseWrap').querySelector('a[href^="https://example.com/python"]'))
+    const linkedCard = buttons.find(btn => btn.closest('.courseWrap').querySelector('a[href^="https://example.com/python"]'))
+    if (noLinkCard) {
+      await click(noLinkCard)
+      expect(document.querySelector('.modalBox .courseBrokenBtn')).toBeNull()
+      await click(document.querySelector('.modalClose'))
+    }
+    await click(linkedCard)
+    const reportBtn = document.querySelector('.modalBox .courseBrokenBtn')
+    expect(reportBtn).not.toBeNull()
+    await click(reportBtn)
     expect(trackSpy).toHaveBeenCalledWith('course_broken', 'results', 'example.com/python')
-    expect(card.querySelector('.courseBrokenBtn')).toBeNull()
-    expect(card.querySelector('[role="status"]').textContent).toBe(translations.en.results.courseBrokenThanks)
+    expect(document.querySelector('.modalBox .courseBrokenBtn')).toBeNull()
+    expect(document.querySelector('.modalBox [role="status"]').textContent).toBe(translations.en.results.courseBrokenThanks)
     trackSpy.mockRestore()
     expect(brokenLinkDetail('https://www.coursera.org/learn/sql?utm=x#top')).toBe('coursera.org/learn/sql')
   })
@@ -1151,7 +1164,8 @@ describe('editorial Learning Roadmap', () => {
     const primary = courses[0]
     expect(primary.textContent).toContain('Python на русском')
     expect(primary.textContent).toContain(translations.en.results.freeAudit)
-    expect(primary.textContent).toMatch(/Link checked 14 December|Link checked December 14/)
+    expect(primary.textContent).not.toMatch(/Link checked/)
+    expect(container.querySelector('[data-course-links-footer]').textContent).toMatch(/Link checked 14 December|Link checked December 14/)
     const primaryLink = primary.querySelector('a')
     expect(primaryLink.className).toContain('courseOpenPrimary')
     expect(primaryLink.href).toBe('https://www.coursera.org/search?query=Python%20%D0%BD%D0%B0%20%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC')
@@ -1181,8 +1195,9 @@ describe('editorial Learning Roadmap', () => {
     await act(async () => { modalLink.click() })
     expect(trackSpy).toHaveBeenCalledWith('course_opened', 'results', 'Udemy')
     expect(document.activeElement).toBe(close)
+    const reportBroken = container.querySelector('.courseBrokenBtn')
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })))
-    expect(document.activeElement).toBe(modalLink)
+    expect(document.activeElement).toBe(reportBroken)
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })))
     expect(document.activeElement).toBe(close)
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))

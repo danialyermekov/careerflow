@@ -14,6 +14,8 @@ export default {
   practicePassed: 'You solved most of the practice tasks.',
   practiceMark: 'Mark this step as learned',
   gain: n => `+${count(n)} you could apply to`,
+  readyAfterFirst: n => `opens up to ${count(n)}`,
+  readyAfterLater: n => `with earlier steps: ${count(n)}`,
   share: n => `asked in ${n}% of vacancies`,
   hours: (n, estimated) => estimated ? `≈\u00a0${n}\u00a0h` : `≈\u00a0${n}\u00a0h, course length`,
   summary: (before, after, total) => `You could apply to ${count(before)} of ${total} now, and to ${after} after the whole plan.`,

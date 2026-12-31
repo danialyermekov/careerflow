@@ -62,11 +62,24 @@ def test_pages_run_only_their_own_scripts_and_cannot_be_framed(built_client, tmp
     assert live['strict-transport-security'] == 'max-age=15552000'
 
 
-@pytest.mark.parametrize('path', ['/not-a-page', '/api/missing', '/static/missing.js', '/app-shell.html', '/about/index.html', '/.env', '/build/index.html', '/static/%2e%2e/app-shell.html'])
+@pytest.mark.parametrize('path', ['/not-a-page', '/api/missing', '/static/missing.js', '/app-shell.html', '/about/index.html', '/.env', '/build/index.html', '/static/%2e%2e/app-shell.html', '/en/not-a-page', '/en/ru/market'])
 def test_unknown_routes_and_unlisted_files_are_real_404(built_client, path):
     response = built_client.get(path)
     assert response.status_code == 404
     assert response.headers['X-Robots-Tag'] == 'noindex, follow'
+
+
+@pytest.mark.parametrize('path,expected', [
+    ('/en', '/'),
+    ('/en/', '/'),
+    ('/en/market?country=ru', '/market?country=ru'),
+    ('/en/professions/data-analyst/', '/professions/data-analyst'),
+    ('/en/professions/compare?a=1', '/professions/compare?a=1'),
+])
+def test_english_prefix_redirects_to_unprefixed_url(built_client, path, expected):
+    response = built_client.get(path, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers['location'].endswith(expected)
 
 
 def test_unknown_browser_html_route_serves_404_app_shell(built_client):

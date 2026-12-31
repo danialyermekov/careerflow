@@ -35,6 +35,7 @@ export default {
   worldwide: 'Из любой страны', remote: 'Удалённо', onsiteKz: 'Офис в Казахстане', kzListed: 'Удалённо · Казахстан в списке стран',
   openOn: source => `Открыть на ${source}`,
   perYear: '/год', perMonth: '/мес.', perHour: '/час',
+  salaryGross: 'до вычета', salaryNet: 'на руки',
   sourceNote: 'Источники: hh.kz, hh.ru, freehire.me, Himalayas, Remote OK, обновляются каждый день. Навыки найдены автоматически: сверяйтесь с самой вакансией.',
   marketTitle: 'Что требуют в этих вакансиях',
   coverage: percent => `Вы закрываете ${percent}% навыков, которые требуют эти вакансии (с учётом того, как часто нужен каждый навык).`,

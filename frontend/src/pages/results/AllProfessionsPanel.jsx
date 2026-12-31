@@ -1,6 +1,6 @@
 import { useApp } from '../../context/AppContext'
 import styles from '../Results.module.css'
-import { formatMatchScore, formatNumber } from '../../utils/scoring'
+import { formatNumber } from '../../utils/scoring'
 
 export default function AllProfessionsPanel({ professions, selected, ranks, topName, profLabel, t,
   sortOptions, sortBy, onSort, onSelect, onOpenDetails, marketTrackCount, formatSkill = skill => skill }) {
@@ -46,8 +46,8 @@ export default function AllProfessionsPanel({ professions, selected, ranks, topN
                 <small>{t.shell.keySkills}</small>
               </span>
               <span className={styles.careerScore}>
-                <strong>{profession.final_score == null ? '—' : formatMatchScore(profession.final_score, lang)}</strong>
-                <small>{t.shell.rankIndex}</small>
+                <strong>{profession.vacancy_count != null ? formatNumber(profession.vacancy_count, lang) : '—'}</strong>
+                <small>{t.shell.openVacancies(profession.vacancy_count ?? 0)}</small>
               </span>
             </span>
             <span className={styles.careerRowMeta}>{secondary(profession)}</span>

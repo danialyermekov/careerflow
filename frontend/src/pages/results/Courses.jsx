@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatDay } from '../../components/MarketChart'
 import { CheckIcon, CloseIcon, CopyIcon } from '../../components/icons'
 import { useApp } from '../../context/AppContext'
 import {
@@ -12,11 +11,6 @@ import styles from '../Results.module.css'
 export function CourseCard({ course, t, onOpen, onCopy, copied, primary = false }) {
   const { lang } = useApp()
   const providerUrl = getCourseProviderUrl(course)
-  const [reported, setReported] = useState(false)
-  const reportBroken = () => {
-    track('course_broken', 'results', brokenLinkDetail(course.url))
-    setReported(true)
-  }
   return (
     <div className={styles.courseWrap}>
       <button type="button" className={styles.course} onClick={() => onOpen(course)}>
@@ -33,7 +27,6 @@ export function CourseCard({ course, t, onOpen, onCopy, copied, primary = false 
           {course.hasLevel !== false && <span className={styles.courseReviews}>{t.results.courseFilters?.levels?.[course.level] || course.level}</span>}
           {formatCoursePrice(course, t) && <span className={styles.coursePrice}>{formatCoursePrice(course, t)}</span>}
           {course.hours > 0 && <span className={styles.courseReviews}>{t.plan.courseHours(course.hours)}</span>}
-          {course.checked_at && <span className={styles.courseReviews}>{t.results.courseChecked(formatDay(course.checked_at, lang))}</span>}
         </span>
       </button>
       <div className={styles.roadmapCourseActions}>
@@ -41,9 +34,6 @@ export function CourseCard({ course, t, onOpen, onCopy, copied, primary = false 
         <button type="button" className={styles.courseCopyBtn} aria-label={`${t.results.copy}: ${course.title || t.review.courseUntitled}`} onClick={onCopy}>
         {copied ? <CheckIcon/> : <CopyIcon/>}
         </button>
-        {course.url && (reported
-          ? <span className={styles.courseBrokenThanks} role="status">{t.results.courseBrokenThanks}</span>
-          : <button type="button" className={styles.courseBrokenBtn} onClick={reportBroken}>{t.results.courseBroken}</button>)}
       </div>
     </div>
   )
@@ -156,6 +146,8 @@ export function CourseFilters({ filters, options, onChange, onReset, loading, t 
 
 export function CourseModal({ course, onClose, t }) {
   const dialog = useRef(null)
+  const [reported, setReported] = useState(false)
+  useEffect(() => { setReported(false) }, [course])
   useEffect(() => {
     const trigger = document.activeElement
     dialog.current.querySelector('button').focus()
@@ -199,9 +191,14 @@ export function CourseModal({ course, onClose, t }) {
             ? t.results.openCourse
             : (t.results.openCourseSearch?.replace('{provider}', course.platform || 'Provider') || `${t.results.openCourse} (${course.platform})`)
           return (
-            <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.modalLink} onClick={() => track('course_opened', 'results', course.platform)}>
-              {linkLabel} →
-            </a>
+            <div className={styles.roadmapCourseActions}>
+              <a href={providerUrl} target="_blank" rel="noopener noreferrer" className={styles.modalLink} onClick={() => track('course_opened', 'results', course.platform)}>
+                {linkLabel} →
+              </a>
+              {course.url && (reported
+                ? <span className={styles.courseBrokenThanks} role="status">{t.results.courseBrokenThanks}</span>
+                : <button type="button" className={styles.courseBrokenBtn} onClick={() => { track('course_broken', 'results', brokenLinkDetail(course.url)); setReported(true) }}>{t.results.courseBroken}</button>)}
+            </div>
           )
         })()}
         <p className={styles.modalCatalogNote}>

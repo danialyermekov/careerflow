@@ -28,9 +28,13 @@ export function orderSteps(entries, pathSteps, priority = []) {
 
 // What a step gives, in one line: the vacancies it opens or, when it opens none, how often it is asked and is the last gap;
 // then its hours. "+1" next to "the only gap in 2" reads as a contradiction: a gain counts vacancies with one skill missing at most.
-export function stepMeta(step, demand, t) {
+export function stepMeta(step, demand, t, { first = false } = {}) {
   const parts = []
-  if (step?.gain > 0) parts.push(t.plan.gain(step.gain))
+  if (step?.gain > 0) {
+    parts.push(step.ready_after != null
+      ? (first ? t.plan.readyAfterFirst : t.plan.readyAfterLater)(step.ready_after)
+      : t.plan.gain(step.gain))
+  }
   const share = step ? step.share : demand?.share
   if (!(step?.gain > 0) && share > 0) parts.push(t.plan.share(Math.round(share * 100)))
   const unlocks = step ? step.unlocks : demand?.unlocks
@@ -97,6 +101,11 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
   const numberOf = new Map(steps.map((entry, index) => [entry, index + 1]))
   const totalHours = steps.reduce((sum, entry) => sum + (entry.step?.hours || 0), 0)
   const lastReady = pathData?.steps?.length ? pathData.steps[pathData.steps.length - 1].ready_after : null
+  const latestCourseCheck = steps.flatMap(entry => entry.item.courses || [])
+    .map(course => course.checked_at)
+    .filter(Boolean)
+    .sort()
+    .pop() || null
   const dates = stepDates(open, weeklyHours)
   const dueOf = entry => dates?.get(entry) ? t.plan.dueBy(formatDay(dates.get(entry), lang)) : null
 
@@ -198,7 +207,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           <h3 id="plan-now-title" className={styles.planNowTitle}>{checkbox(next)}</h3>
           {badges(next)}
         </div>
-        <p className={styles.planStepMeta}>{stepMeta(next.step, demandOf(next.item.skill), t)}</p>
+        <p className={styles.planStepMeta}>{stepMeta(next.step, demandOf(next.item.skill), t, { first: done.length === 0 })}</p>
         <Practice skill={next.item.skill} t={t} lang={lang} done={isDone(next)} onMark={() => onToggleSkill(next.cat, next.item.skill)} />
         {renderCourses(next.item, next.cat)}
       </section>}
@@ -208,7 +217,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
           <span className={styles.planStepNumber} aria-hidden="true">{numberOf.get(entry)}</span>
           <div className={styles.planStepBody}>
             <div className={styles.skillTopRow}>{checkbox(entry)}{badges(entry)}</div>
-            <p className={styles.planStepMeta}>{stepMeta(entry.step, demandOf(entry.item.skill), t)}</p>
+            <p className={styles.planStepMeta}>{stepMeta(entry.step, demandOf(entry.item.skill), t, { first: false })}</p>
             <Practice skill={entry.item.skill} t={t} lang={lang} done={isDone(entry)} onMark={() => onToggleSkill(entry.cat, entry.item.skill)} />
             {renderCourses(entry.item, entry.cat)}
           </div>
@@ -230,7 +239,9 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
         </li>)}</ul>
       </section>}
     </>}
-    {(total > 0 || !covered) && <p className={styles.methodNote}>{t.review.roadmapNote}</p>}
+    {(total > 0 || !covered) && <p className={styles.methodNote} data-course-links-footer>
+      {t.review.roadmapNote}{latestCourseCheck && ` ${t.results.courseChecked(formatDay(latestCourseCheck, lang))}.`}
+    </p>}
     {advisor}
   </section>
 }
