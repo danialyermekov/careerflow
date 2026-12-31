@@ -282,8 +282,21 @@ _LOOK_ALIKES = str.maketrans('асеорхукнвмт', 'aceopxykhbmt')
 _COMPANY_STRIP = re.compile(r'\([^)]*\)|[«»"“”]')
 _NOT_WORD = re.compile(r'[^\w+#]+')
 _LEGAL_FORM = re.compile(r'\b(?:ао|тоо|ооо|оао|зао|ип|кгу|ркп|гу|llp|llc|jsc|inc|ltd|limited|plc|gmbh|тм|tm)\b')
-_DEPARTMENT = re.compile(r'\.\s.*$|,\s.*$')  # "Заммлер Казахстан. ИТ Департамент", "Beeline, ТМ"
+_COMMA_DEPARTMENT = re.compile(r',\s.*$')  # "Beeline, ТМ"
+_DOT_DEPARTMENT = re.compile(r'\.\s.*$')  # "Заммлер Казахстан. ИТ Департамент", "BI Group. BI Service"
 _DOMAIN_SUFFIX = re.compile(r'\.(?:kz|com|io|ru|org|net|ai|tech|dev)\b', re.IGNORECASE)
+
+
+def _strip_department(name: str) -> str:
+    cleaned = _COMMA_DEPARTMENT.sub('', name.strip())
+    match = _DOT_DEPARTMENT.search(cleaned)
+    if match:
+        prefix = cleaned[:match.start()]
+        letters = sum(ch.isalpha() for ch in prefix)
+        words = re.findall(r'[^\W\d_]+', prefix)
+        if letters >= 4 and words and len(words[-1]) >= 2:
+            return prefix
+    return cleaned
 
 
 def _loose(text: str) -> str:
@@ -293,7 +306,7 @@ def _loose(text: str) -> str:
 @lru_cache(maxsize=4096)
 def company_key(company: str | None) -> str:
     name = _COMPANY_STRIP.sub(' ', (company or '').lower())
-    name = _DEPARTMENT.sub('', name.strip())
+    name = _strip_department(name)
     return _loose(_LEGAL_FORM.sub(' ', ' '.join(_NOT_WORD.sub(' ', name).split())))
 
 

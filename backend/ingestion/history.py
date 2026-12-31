@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from domain.languages import counted_as
-from domain.postings import MARKETS, STALE_AFTER, distinct_postings, eligibility, market_day, posted_at
+from domain.postings import MARKETS, STALE_AFTER, distinct_postings, eligibility, listed_at, market_day, posted_at
 from infrastructure.market_store import _open_to, list_place_postings
 from infrastructure.tables import PLACE_CODES, POSTING_ORDER, vacancies, vacancy_days
 
@@ -84,7 +84,7 @@ def daily_counts(rows: Iterable[dict], day: date) -> dict[Key, tuple[int, int]]:
     open_count: Counter = Counter()
     new_count: Counter = Counter()
     for row in open_on(rows, day):
-        first = market_day(row['first_seen_at'])
+        first = market_day(listed_at(row))
         keys = [(name, skill) for name in counted_as(row) for skill in dict.fromkeys((TOTAL, *(row['skills'] or ())))]
         open_count.update(keys)
         if first == day:

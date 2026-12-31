@@ -160,3 +160,40 @@ def test_every_count_keeps_the_same_of_two_copies_published_at_one_moment(isolat
                    distinct_postings(market_store.list_market_postings('KZ', since)),
                    distinct_postings(market_store.list_analytics_postings('KZ'))):
         assert [list(item['skills']) for item in listed] == [['sql']]
+
+
+def test_repost_is_not_counted_as_new_in_pages_history_or_analytics():
+    from application.profession_pages import newly_posted
+    from application.weekly_summary import weekly_summary
+    from ingestion import analytics
+
+    now = datetime(2026, 12, 30, 22, tzinfo=timezone.utc)
+    today = market_day(now)
+    old_copy = row('old', published=now - timedelta(days=30), first_seen_at=now - timedelta(days=30), last_seen_at=now, location_country='KZ')
+    repost = row('new', published=now, first_seen_at=now, last_seen_at=now, location_country='KZ')
+    distinct = distinct_postings([old_copy, repost])
+    assert len(distinct) == 1
+    assert newly_posted(distinct, now) == 0
+    assert history.daily_counts([old_copy, repost], today)[('Data Analyst', history.TOTAL)] == (1, 0)
+    breakdown = analytics.compute_breakdown_daily(distinct, today, 'KZ', False)
+    assert all(item['new_vacancies'] == 0 for item in breakdown)
+    metrics = analytics.compute_profession_metrics_daily([old_copy, repost], distinct, today, 'KZ', False)
+    assert all(item['new_vacancies'] == 0 for item in metrics)
+    assert weekly_summary(distinct, 'Data Analyst', ['sql'])['new'] == 0
+
+
+def test_company_key_does_not_merge_short_dot_prefixes():
+    from domain.postings import company_key
+
+    assert company_key('Dr. Web') != company_key('Dr. Reddy')
+    assert company_key('А. Иванов') != company_key('А. Петров')
+    assert company_key('М. Видео') != company_key('М. Тест')
+    assert company_key('St. Petersburg Bank') != company_key('St. George Bank')
+    assert company_key('ТОО. Kaspi') == company_key('Kaspi')
+    assert company_key('1С. Франчайзи') != company_key('1С. Рарус')
+    assert company_key('А. О. Smith') != company_key('А. О. Jones')
+    assert company_key('И.П. Ким') != company_key('И.П. Ли')
+    assert company_key('Заммлер Казахстан. ИТ Департамент') == company_key('Заммлер Казахстан')
+    assert company_key('BI Group. BI Service') == company_key('BI Group')
+    assert company_key('Beeline, ТМ') == company_key('Beeline')
+

@@ -36,7 +36,7 @@ def _open_now(conn: sa.Connection, country: str, since: datetime) -> list:
     return [vacancies.c.last_seen_at >= max(start, since), _fresh(latest), _open_to(country)]
 
 
-_OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format', 'skills_partial'})
+_OPTIONAL_VACANCY_COLUMNS = frozenset({'location_city', 'work_format', 'skills_partial', 'salary_gross'})
 
 
 def _execute_vacancy_select(conn: sa.Connection, columns: list, build_query):

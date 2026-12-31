@@ -202,3 +202,61 @@ def test_no_experience_counts_as_junior_and_one_to_three_years_does_not():
     assert is_junior({'title': 'Аналитик данных', 'seniority': None, 'experience': 'none'})
     assert not is_junior({'title': 'Аналитик данных', 'seniority': None, 'experience': '1-3'})
     assert is_junior({'title': 'Junior аналитик', 'seniority': None, 'experience': '1-3'})  # the title still says so
+
+
+def test_parse_preserves_salary_gross_flag():
+    gross = hh.parse({**item('g1', 'Аналитик данных'),
+                      'salary_range': {'from': 1000000, 'to': 1000000, 'currency': 'KZT', 'gross': True, 'mode': {'id': 'MONTH'}},
+                      '_skills': (('sql',), ())})
+    net = hh.parse({**item('g2', 'Аналитик данных'),
+                    'salary_range': {'from': 1000000, 'to': 1000000, 'currency': 'KZT', 'gross': False, 'mode': {'id': 'MONTH'}},
+                    '_skills': (('sql',), ())})
+    unknown = hh.parse({**item('g3', 'Аналитик данных'),
+                        'salary_range': {'from': 1000000, 'to': 1000000, 'currency': 'KZT', 'mode': {'id': 'MONTH'}},
+                        '_skills': (('sql',), ())})
+    assert gross is not None and gross.salary_gross is True
+    assert net is not None and net.salary_gross is False
+    assert unknown is not None and unknown.salary_gross is None
+
+
+def test_partial_hh_read_in_main_deletes_no_existing_postings(isolated_db, monkeypatch):
+    import sqlalchemy as sa
+    from infrastructure import database, tables
+    from ingestion.record import Vacancy
+
+    now = database.now()
+    existing = {
+        'source': 'hh', 'source_id': '100', 'title': 'Data Analyst', 'company': 'Kaspi',
+        'url': 'https://hh.kz/vacancy/100', 'profession': 'Data Analyst', 'skills': ['sql'], 'nice_skills': [],
+        'is_remote': False, 'worldwide': False, 'location_country': 'KZ', 'eligible_countries': ['KZ'],
+        'first_seen_at': now, 'last_seen_at': now,
+    }
+    with isolated_db.begin() as conn:
+        conn.execute(sa.insert(tables.vacancies), [existing])
+
+    fresh_job = Vacancy(
+        source='hh', source_id='101', title='Data Analyst', company='Halyk',
+        url='https://hh.kz/vacancy/101', profession='Data Analyst', skills=('sql',),
+        is_remote=False, worldwide=False, location_country='KZ', eligible_countries=('KZ',),
+    )
+    monkeypatch.setattr(run, 'hh_client', lambda client: object())
+    monkeypatch.setattr(run, 'partial_column', lambda _conn: True)
+    monkeypatch.setattr(run, 'gross_column', lambda _conn: True)
+    monkeypatch.setattr(run, 'stored_skills', lambda _conn, _src: {})
+    monkeypatch.setattr(run, 'stored_before', lambda _conn, _src, _day: set())
+    monkeypatch.setattr(run, 'upsert', lambda _conn, jobs, seen_at, **_kw: len(jobs))
+    monkeypatch.setattr(run, 'read_in_full', lambda _conn, _src, _now, _sites: True)
+    monkeypatch.setattr(run, 'carry_over', lambda _conn, _src, _now, _reread=None: 0)
+    monkeypatch.setattr(run, 'collect', lambda *args, **kwargs: ([fresh_job], {'hh': Counter(fetched=1)}, ['hh: ReadTimeout: mid-read']))
+    monkeypatch.setattr('ingestion.history.record', lambda *args, **kwargs: 0)
+    monkeypatch.setattr('ingestion.history.record_places', lambda *args, **kwargs: 0)
+    monkeypatch.setattr('ingestion.analytics.record_analytics', lambda *args, **kwargs: {'salary': 0, 'breakdown': 0, 'metrics': 0, 'companies': 0})
+    monkeypatch.setattr('ingestion.courses.refresh', lambda *args, **kwargs: 0)
+
+    rc = run.main(['--sources', 'hh', '--countries', 'KZ'])
+    assert rc == 1
+    with isolated_db.connect() as conn:
+        ids = {row.source_id for row in conn.execute(sa.select(tables.vacancies.c.source_id).where(tables.vacancies.c.source == 'hh'))}
+    assert '100' in ids
+
+

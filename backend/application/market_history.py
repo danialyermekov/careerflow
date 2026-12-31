@@ -23,7 +23,8 @@ from threading import Lock, Thread
 from application.data_version import STALE_SECONDS
 from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
-    STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
+    STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, listed_at, market_day, matches_level, posted_at,
+    posting_key,
 )
 from ingestion.classify import RULES_CHANGES
 from ingestion.history import TOTAL
@@ -157,13 +158,20 @@ def counted_tables(rows: list[dict], country: str, since: date, today: date,
         g_start = min(item[0] for item in items)
         g_end = max(item[1] for item in items)
         for day_i in range(g_start, g_end + 1):
-            best = None
-            for item in items:
-                if item[0] <= day_i <= item[1]:
-                    if best is None or item[3] > best[3]:  # type: ignore[operator]
-                        best = item
-            if best is not None and keep(best[6]):
-                add_span(best[4], best[5], day_i, day_i, best[2])
+            active = [item for item in items if item[0] <= day_i <= item[1]]
+            if not active:
+                continue
+            best = active[0]
+            for item in active[1:]:
+                if item[3] > best[3]:  # type: ignore[operator]
+                    best = item
+            if keep(best[6]):
+                city = best[6].get('location_city')
+                listed_i = min(
+                    (market_day(listed_at(item[6])) - since).days
+                    for item in active if item[6].get('location_city') == city
+                )
+                add_span(best[4], best[5], day_i, day_i, listed_i)
 
     totals: list[dict] = []
     for profession, p_diff in prof_open_diff.items():

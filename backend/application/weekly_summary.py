@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 
 from application.vacancy_matches import match_vacancies
+from domain.postings import listed_at
 
 WEEK_DAYS = 7
 SHOWN = 5
@@ -23,7 +24,7 @@ def weekly_summary(rows: Iterable[dict], profession: str, skills: Iterable[str],
     rows = list(rows)
     latest = max((_aware(row['last_seen_at']) for row in rows), default=None)
     since = latest - timedelta(days=WEEK_DAYS) if latest else None
-    fresh = [row for row in rows if since and _aware(row['first_seen_at']) > since]
+    fresh = [row for row in rows if since and listed_at(row) > since]
     matched = match_vacancies(fresh, skills, country)
     fitting = matched['ready'] + matched['almost']
     in_country = sum(item.get('location_country') == country for item in fitting)

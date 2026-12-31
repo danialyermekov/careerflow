@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from statistics import median
 
 from domain.languages import LANGUAGE_MIN_JOBS, LANGUAGES, counted_as
-from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, is_junior, matches_level
+from domain.postings import MARKET_CURRENCY, VACANCY_LEVELS, is_junior, listed_at, matches_level
 from ingestion.classify import PROFESSION_RULES
 
 MIN_SAMPLE = 5
@@ -88,7 +88,10 @@ def salaries_by_level(rows: list[dict]) -> list[dict]:
 def newly_posted(rows: Iterable[dict], now: datetime) -> int:
     """How many of the open postings were first seen in the last seven days."""
     since = _aware(now) - timedelta(days=7)
-    return sum(isinstance(row.get('first_seen_at'), datetime) and _aware(row['first_seen_at']) >= since for row in rows)
+    return sum(
+        isinstance(row.get('first_listed_at') or row.get('first_seen_at'), datetime) and listed_at(row) >= since
+        for row in rows
+    )
 
 
 def professions_overview(rows: Iterable[dict], now: datetime | None = None,

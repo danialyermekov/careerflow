@@ -26,7 +26,8 @@ from ingestion.classify import SKILLS_SINCE, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
 from ingestion.store import (
-    carry_over, merge_duplicates, partial_column, purge, purge_unseen, read_in_full, stored_before, stored_skills, upsert,
+    carry_over, gross_column, merge_duplicates, partial_column, purge, purge_unseen, read_in_full, stored_before,
+    stored_skills, upsert,
 )
 
 COUNTRIES = ('KZ',)  # markets collected by default; --countries adds Russia (RU)
@@ -116,10 +117,12 @@ def main(argv: list[str] | None = None) -> int:
         stored = {}
         reread: set[str] = set()
         partial = True  # postings beyond the read-in-full limit are still counted (needs 0019_skills_partial)
+        has_gross = True  # needs 0025_vacancy_salary_gross
         if not args.dry_run:
             from infrastructure.database import get_connection
             with get_connection() as connection:
                 partial = partial_column(connection)
+                has_gross = gross_column(connection)
                 if hh_api:
                     stored = stored_skills(connection, hh.NAME)
                     reread = stored_before(connection, hh.NAME, SKILLS_SINCE)
@@ -165,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
 
         now = datetime.now(timezone.utc).replace(microsecond=0)  # see store.carry_over
         with get_connection() as connection:
-            written = upsert(connection, jobs, now, partial_column=partial)
+            written = upsert(connection, jobs, now, partial_column=partial, gross_column=has_gross)
             hh_sites = [f'https://{hh.HOSTS[country]}/' for country in countries]
             if hh_complete and not read_in_full(connection, hh.NAME, now, hh_sites):
                 hh_complete = False

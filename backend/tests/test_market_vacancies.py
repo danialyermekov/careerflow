@@ -383,3 +383,36 @@ def test_the_cities_beside_a_skill_match_count_only_the_chosen_company():
     market = MarketVacancies(lambda profession: rows, clock=lambda: 0)
     cities = market.match(['sql'], None, None, None, 0, 10, city='almaty', company='Kaspi')['cities']
     assert {row['city']: row['count'] for row in cities} == {'almaty': 1, 'astana': 1}
+
+
+def test_annual_salary_is_divided_by_12_for_min_salary_and_sort(client, monkeypatch):
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'now', lambda: NOW)
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Annual 60k USD', salary_min=60_000, salary_max=60_000, salary_currency='USD', salary_period='annual', days_ago=1),
+        posting('Monthly 6k USD', salary_min=6_000, salary_max=6_000, salary_currency='USD', salary_period='month', days_ago=1),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    # 10,000 USD/mo == 5,000,000 KZT/mo. 60,000 USD/yr is 5,000 USD/mo (2.5M KZT) and must NOT pass.
+    high = client.get('/market/vacancies', params={'min_salary': 5_000_000}).json()
+    assert high['total'] == 0
+    by_sal = client.get('/market/vacancies', params={'sort': 'salary'}).json()
+    assert [i['title'] for i in by_sal['items']] == ['Monthly 6k USD', 'Annual 60k USD']
+
+
+def test_vacancy_response_includes_salary_gross(client, monkeypatch):
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_vacancies, 'now', lambda: NOW)
+    monkeypatch.setattr(vacancies.market_vacancies, 'load', lambda profession: [
+        posting('Gross Role', salary_min=1_000_000, salary_currency='KZT', salary_period='month', salary_gross=True, days_ago=1),
+        posting('Net Role', salary_min=1_000_000, salary_currency='KZT', salary_period='month', salary_gross=False, days_ago=1),
+    ])
+    monkeypatch.setattr(vacancies.market_vacancies, '_cache', {})
+
+    items = {i['title']: i for i in client.get('/market/vacancies').json()['items']}
+    assert items['Gross Role']['salary_gross'] is True
+    assert items['Net Role']['salary_gross'] is False
+
