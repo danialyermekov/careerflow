@@ -179,6 +179,52 @@ describe('design report follow-ups', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  test('Hero Neat layout shows KZ snapshot matching MarketPage and live vacancy/salary numbers for professions', async () => {
+    const { default: Hero } = await import('./Hero')
+    api.getMarket.mockResolvedValue({
+      snapshot: { open: 1805, country: 737, remote: 1068 },
+      updated: '2026-12-30',
+      counted_since: '2026-12-16',
+      compared_from: '2026-12-26',
+      series: [{ day: '2026-12-30', open: 1805, new: 10, reconstructed: false }],
+      notes: [],
+      everywhere: [{ day: '2026-12-30', kazakhstan: 735, russia: 10900, remote: 2968 }],
+      professions: [
+        { profession: 'Data Analyst', open: 66 },
+        { profession: 'Backend Developer', open: 109 },
+      ],
+    })
+    api.getMarketSalariesOverview.mockResolvedValue({
+      currency: 'KZT',
+      levels: {},
+      professions: [
+        { profession: 'Backend Developer', salary: { median: 700000, count: 12 } },
+        { profession: 'Data Analyst', salary: { median: 800000, count: 4 } },
+      ],
+    })
+    api.getVacancyMatches.mockResolvedValue({ total: 66, ready: [], market: { skills: [] } })
+    localStorage.setItem('lang', 'ru')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    await act(async () => root.render(<AppProvider><Hero onStart={() => {}} onDemo={() => {}} /></AppProvider>))
+    const marketSection = container.querySelector('#market').textContent
+    expect(marketSection).toContain('1')
+    expect(marketSection).toContain('805')
+    expect(marketSection).toContain('737')
+    expect(marketSection).toContain('10')
+    const tracksSection = container.querySelector('#career-tracks')
+    expect(tracksSection.querySelectorAll('article')).toHaveLength(20)
+    const rows = [...tracksSection.querySelectorAll('article')].map(el => el.textContent)
+    expect(rows[0]).toContain('109')
+    expect(rows[0]).toContain('700')
+    expect(rows[1]).toContain('66')
+    expect(rows[1]).not.toContain('800')
+    act(() => root.unmount())
+    container.remove()
+  })
 })
+
 
 

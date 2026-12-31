@@ -14,8 +14,11 @@ const landing = {
   previewTitle: 'Так выглядит результат',
   previewProfile: 'Демо-профиль',
   sources: 'Вакансии с hh.kz, hh.ru, freehire.me, Himalayas и Remote OK · обновляются каждый день',
-  marketTitle: 'Рынок меняется каждый день',
+  marketTitle: 'Рынок сейчас',
   marketIntro: 'Каждое утро CareerFlow считает открытые и новые вакансии и навыки, которые в них требуют.',
+  openForKz: 'Открыто для Казахстана',
+  russiaLink: n => n ? `Рынок России: ${n}` : 'Рынок России',
+  tracksDate: date => `Открытые вакансии, доступные из Казахстана, ${date}.`,
   professions: 'профессий в рейтинге',
 }
 

@@ -11,8 +11,11 @@ const landing = {
   previewTitle: 'Нәтиже осылай көрінеді',
   previewProfile: 'Демо-профиль',
   sources: 'Бос орындар hh.kz, hh.ru, freehire.me, Himalayas және Remote OK сайттарынан · күн сайын жаңартылады',
-  marketTitle: 'Нарық күн сайын өзгереді',
+  marketTitle: 'Нарық қазір',
   marketIntro: 'CareerFlow күн сайын таңертең ашық және жаңа бос орындарды әрі олар талап ететін дағдыларды санайды.',
+  openForKz: 'Қазақстан үшін ашық',
+  russiaLink: n => n ? `Ресей нарығы: ${n}` : 'Ресей нарығы',
+  tracksDate: date => `Қазақстаннан қолжетімді ашық бос орындар, ${date}.`,
   professions: 'рейтингтегі мамандық',
 }
 

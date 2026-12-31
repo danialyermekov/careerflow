@@ -13,8 +13,11 @@ const landing = {
   previewTitle: 'What the result looks like',
   previewProfile: 'Demo profile',
   sources: 'Vacancies from hh.kz, hh.ru, freehire.me, Himalayas and Remote OK · updated every day',
-  marketTitle: 'The market changes every day',
+  marketTitle: 'Market now',
   marketIntro: 'Every morning CareerFlow counts open vacancies, new vacancies and the skills they ask for.',
+  openForKz: 'Open for Kazakhstan',
+  russiaLink: n => n ? `Russia market: ${n}` : 'Russia market',
+  tracksDate: date => `Open vacancies available from Kazakhstan, ${date}.`,
   professions: 'professions in the ranking',
 }
 
