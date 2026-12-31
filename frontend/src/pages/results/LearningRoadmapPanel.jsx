@@ -76,7 +76,7 @@ function Practice({ skill, done, onMark, t, lang }) {
 }
 
 export default function LearningRoadmapPanel({ profession, entries, total, completed, doneSkills, onToggleSkill, t, formatSkill,
-  demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, priority,
+  demand, fallbackNotice, dependencies, filters, renderCourses, advisor, showRejections = true, path, impact, onShowVacancies, covered = false, priority,
   lang = 'en', weeklyHours = null, onWeeklyHours, remind = null, project = null, onAddSkills = null }) {
   const [view, setView] = useState('steps')
   const percentage = total ? Math.round(completed / total * 100) : 0
@@ -124,7 +124,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       <div className={styles.roadmapOverviewHead}>
         <div>
           <h2 id="learning-roadmap-title" className={styles.roadmapHint}>{onAddSkills ? t.plan.zeroTitle(profession) : t.plan.title(profession)}</h2>
-          <p>{onAddSkills && `${t.plan.zeroText} `}{t.plan.method}</p>
+          <p>{covered && !total ? t.plan.covered : <>{onAddSkills && `${t.plan.zeroText} `}{t.plan.method}</>}</p>
           {onAddSkills && <button type="button" className={styles.planAddSkills} onClick={onAddSkills}>{t.review.addSkills}</button>}
         </div>
         {showDepsToggle && <div className={styles.roadmapViewToggle} role="group" aria-label={t.plan.moreTools}>
@@ -152,7 +152,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
       {done.length > 0 && <p className={styles.planImpact} role="status">
         {impact?.loading && !impact?.data ? t.plan.impactLoading : impact?.data?.ready_vacancies_after != null && <>
           {t.plan.impact(impact.data.ready_vacancies_before, impact.data.ready_vacancies_after)}
-          {impact.data.rank_before && impact.data.rank_after ? t.plan.impactRank(impact.data.rank_before, impact.data.rank_after) : ''}
+          {impact.data.rank_before && impact.data.rank_after ? t.plan.impactRank(impact.data.rank_before, impact.data.rank_after, impact.data.total_professions) : ''}
           {onShowVacancies && <> <button type="button" className={styles.inlineLink} onClick={onShowVacancies}>{t.plan.seeVacancies} →</button></>}
         </>}
       </p>}
@@ -188,7 +188,8 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
 
       {total > 0 && filters}
 
-      {!total && <p className={styles.courseEmptyState}>{t.review.learningEmpty}</p>}
+      {!total && !covered && <p className={styles.courseEmptyState}>{t.review.learningEmpty}</p>}
+      {!total && covered && onShowVacancies && <button type="button" className={styles.planVacancies} onClick={onShowVacancies}>{t.shell.seeVacancies}</button>}
       {total > 0 && !next && <p className={styles.planAllDone}>{t.plan.allDone}{onShowVacancies && <> <button type="button" className={styles.inlineLink} onClick={onShowVacancies}>{t.plan.seeVacancies} →</button></>}</p>}
 
       {next && <section className={styles.planNow} aria-labelledby="plan-now-title" data-skill={next.item.skill}>
@@ -229,7 +230,7 @@ export default function LearningRoadmapPanel({ profession, entries, total, compl
         </li>)}</ul>
       </section>}
     </>}
-    <p className={styles.methodNote}>{t.review.roadmapNote}</p>
+    {(total > 0 || !covered) && <p className={styles.methodNote}>{t.review.roadmapNote}</p>}
     {advisor}
   </section>
 }

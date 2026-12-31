@@ -26,7 +26,7 @@ export default {
   impact: (before, after) => after > before
     ? `С отмеченными навыками: ${count(after)}, куда можно откликаться, вместо ${before}.`
     : `С отмеченными навыками можно откликаться на ${toCount(after)}.`,
-  impactRank: (before, after) => before !== after ? ` Профессия поднялась с ${before}-го на ${after}-е место из 20.` : '',
+  impactRank: (before, after, total) => before !== after ? ` Профессия поднялась с ${before}-го на ${after}-е место из ${total}.` : '',
   impactLoading: 'Считаем вакансии…',
   seeVacancies: 'Открыть эти вакансии',
   loading: 'Расставляем шаги по порядку…',
@@ -38,6 +38,7 @@ export default {
   openPlan: 'Открыть план',
   zeroTitle: name => `План с нуля: ${name}`,
   zeroText: 'Вы не указали навыки, поэтому план начинается с самого нужного.',
+  covered: 'Вы знаете все ключевые навыки этой профессии. Посмотрите вакансии.',
   stepsLeft: n => `${plural('ru', n, ['остался', 'осталось', 'осталось'])} ${n} ${plural('ru', n, ['шаг', 'шага', 'шагов'])}`,
   courseHours: n => `${n} ч`,
   paceLabel: 'Часов в неделю',

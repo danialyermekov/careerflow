@@ -38,15 +38,16 @@ function GithubIcon() {
   )
 }
 
-export function Login() {
+// `title`, `subtitle` and `other` ({ href, label }) say what a page needs the account for and where to go without one.
+export function Login({ title, subtitle, other }) {
   const { t } = useApp()
   const { signIn, error, configured, loading } = useAuth()
 
   return (
     <main id="main" className="betaPage loginPage">
       <section className="loginCard" aria-label={t.beta.login}>
-        <h1 className="loginTitle">{t.beta.welcome}</h1>
-        <p className="loginSubtitle">{t.beta.loginSubtitle}</p>
+        <h1 className="loginTitle">{title || t.beta.welcome}</h1>
+        <p className="loginSubtitle">{subtitle || t.beta.loginSubtitle}</p>
 
         <div className="loginOAuthGroup">
           <button
@@ -82,11 +83,11 @@ export function Login() {
           <span>{t.beta.or}</span>
         </div>
 
-        <a href="#profile" className="loginGuestBtn">
-          {t.beta.guest}
+        <a href={other?.href || '#profile'} className="loginGuestBtn">
+          {other?.label || t.beta.guest}
         </a>
 
-        <p className="loginGuestMuted">{t.beta.guestShortNote}</p>
+        {!other && <p className="loginGuestMuted">{t.beta.guestShortNote}</p>}
       </section>
     </main>
   )

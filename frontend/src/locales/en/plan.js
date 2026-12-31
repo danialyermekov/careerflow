@@ -25,7 +25,7 @@ export default {
   impact: (before, after) => after > before
     ? `With what you marked: ${count(after)} you could apply to, instead of ${before}.`
     : `With what you marked you could apply to ${count(after)}.`,
-  impactRank: (before, after) => before !== after ? ` The profession moved from #${before} to #${after} among the 20.` : '',
+  impactRank: (before, after, total) => before !== after ? ` The profession moved from #${before} to #${after} of ${total}.` : '',
   impactLoading: 'Counting the vacancies…',
   seeVacancies: 'Open these vacancies',
   loading: 'Putting the steps in order…',
@@ -37,6 +37,7 @@ export default {
   openPlan: 'Open the plan',
   zeroTitle: name => `Plan from zero: ${name}`,
   zeroText: 'You named no skills, so the plan starts with what is needed most.',
+  covered: 'You know every key skill of this profession. Look through the vacancies.',
   stepsLeft: n => `${n} ${n === 1 ? 'step' : 'steps'} left`,
   courseHours: n => `${n} h`,
   paceLabel: 'Hours a week',

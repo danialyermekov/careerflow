@@ -112,7 +112,7 @@ def test_the_russian_market_stays_russian_through_its_links(page):
 def test_a_result_for_russia_shows_russian_vacancies(page):
     recommend(page, '/ru?country=ru#profile')
     vacancies = page.locator('section[aria-labelledby=vacancy-matches-title]')
-    expect(vacancies).to_contain_text('доступных из России', timeout=15_000)
+    expect(vacancies).to_contain_text('для работы из России', timeout=15_000)
     expect(vacancies.locator('a[href^="https://hh.ru/vacancy/"]').first).to_be_visible()
     expect(vacancies.locator('a[href^="https://hh.kz/"]')).to_have_count(0)
 

@@ -418,6 +418,7 @@ export default {
   chartNoteRussia: 'Russia added',
   chartSince: date => `History since ${date}`,
   chartReconstructed: 'dashed: rebuilt from stored vacancies',
+  chartWhy: n => `What changed in the counting (${n})`,
   chartNoteSource: source => `${source} added as a source`,
   // What changed, by the days of RULES_CHANGES in backend/ingestion/classify.py
   chartNoteRules: day => ({
@@ -441,6 +442,7 @@ export default {
   nextUnlock: (skill, n) => `Learn ${skill}: it is the only skill you miss in ${n} more ${plural('en', n, vacanciesWord)}.`,
   nextLearn: skill => `Start with ${skill}: vacancies ask for it most among the skills you do not have yet.`,
   nextDone: 'You cover every key skill. Look through the vacancies below.',
+  seeVacancies: 'See vacancies',
   otherProfessions: 'Other professions',
   compareAll: 'Compare all',
   vacanciesCount: (n, shown = n) => `${shown} ${plural('en', n, vacanciesWord)}`,

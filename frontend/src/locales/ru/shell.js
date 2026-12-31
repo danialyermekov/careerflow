@@ -419,6 +419,7 @@ export default {
   chartNoteRussia: 'добавлена Россия',
   chartSince: date => `История с ${date}`,
   chartReconstructed: 'пунктир — восстановлено по сохранённым вакансиям',
+  chartWhy: n => `Что менялось в подсчёте (${n})`,
   chartNoteSource: source => `добавлен источник ${source}`,
   // What changed, by the days of RULES_CHANGES in backend/ingestion/classify.py
   chartNoteRules: day => ({
@@ -442,6 +443,7 @@ export default {
   nextUnlock: (skill, n) => `Выучите навык «${skill}»: это единственный недостающий навык ещё в ${n} ${plural('ru', n, vacanciesWord)}.`,
   nextLearn: skill => `Начните с навыка «${skill}»: его чаще всего требуют среди навыков, которых у вас пока нет.`,
   nextDone: 'Вы покрываете все ключевые навыки. Посмотрите вакансии ниже.',
+  seeVacancies: 'Смотреть вакансии',
   otherProfessions: 'Другие профессии',
   compareAll: 'Сравнить все',
   vacanciesCount: (n, shown = n) => `${shown} ${plural('ru', n, ['вакансия', 'вакансии', 'вакансий'])}`,

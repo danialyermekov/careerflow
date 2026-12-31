@@ -89,7 +89,7 @@ function pageItems(current, total) {
 
 // Pass `matches` (from useVacancyMatches) to share one request with the rest of the page.
 // `learned`: steps of the plan marked as done; the vacancies are matched with them too.
-export default function VacancyMatches({ profession, professionLabel, skills, learned = [], matches, country = 'KZ' }) {
+export default function VacancyMatches({ profession, skills, learned = [], matches, country = 'KZ' }) {
   const { lang, t, link } = useApp()
   const { user } = useAuth()
   const text = vacanciesText(t.vacancies, country)
@@ -190,7 +190,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, le
 
   return <section className={styles.panel} aria-labelledby="vacancy-matches-title" aria-busy={state.status === 'loading'}>
     <header className={styles.head}>
-      <h2 id="vacancy-matches-title">{text.title}</h2>
+      <h2 id="vacancy-matches-title" tabIndex={-1}>{text.title}</h2>
       {data && !!data.total && <div className={styles.toggle} role="group" aria-label={text.title}>
         <button type="button" aria-pressed={view === 'matched'} onClick={() => switchView('matched')}>{text.allMatched(scopedJobs.length)}</button>
         <button type="button" aria-pressed={view === 'exact'} onClick={() => switchView('exact')}>{text.exact(exactJobs.length)}</button>
@@ -202,7 +202,7 @@ export default function VacancyMatches({ profession, professionLabel, skills, le
     {state.status === 'error' && <ErrorState message={text.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {data && !data.total && <EmptyState message={text.noJobs} />}
     {data && !!data.total && <>
-      <p className={styles.summary}>{text.summary(data.total, professionLabel, data.days)}{!!learned.length && ` ${text.learned(learned.map(skill => skillLabel(skill, lang)).join(', '))}`}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
+      <p className={styles.summary}>{text.summary(data.total)}{!!learned.length && ` ${text.learned(learned.map(skill => skillLabel(skill, lang)).join(', '))}`}{!user && <> <a href={link('/#login')} onClick={() => rememberReturn()}>{t.applications.signInTitle}</a></>}</p>
       <div className={styles.filters}>
         <input
           type="search"

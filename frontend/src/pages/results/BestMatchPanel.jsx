@@ -10,10 +10,9 @@ import { placeLabels, sourceName } from '../../data/marketText'
 
 const SENIORITY = ['junior', 'middle', 'senior', 'lead', 'unknown']
 
-// For when the plan has no open step. With all its steps marked nothing is left to name: the skills it leaves out (C++ beside
+// For a result whose gaps are unknown. With a plan that has no open step nothing is named: the skills it leaves out (C++ beside
 // Python) are not a next step.
-function nextStep(matches, missingSkills, text, lang, instead = {}) {
-  if (missingSkills?.length) return text.nextDone
+function nextStep(matches, text, lang, instead = {}) {
   const skills = matches?.data?.market?.skills || []
   const missing = skills.filter(item => !item.known && !instead[item.skill])
   const unlocking = [...missing].sort((a, b) => b.unlocks - a.unlocks)[0]
@@ -141,7 +140,7 @@ function PreviousVisitCard({ previousVisit, text, lang }) {
 }
 
 export default function BestMatchPanel({ profession, rank, total, isTop, byDemand = false, name, t, scoring, vacancies, matches, market,
-  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, incompleteProfile, targetNotice = null, headingRef, planNext, planNextPending = false,
+  missingSkills, alternatives, ranks, profLabel, onSelect, onRoadmap, onCompare, onVacancies, incompleteProfile, targetNotice = null, headingRef, planNext, planNextPending = false,
   progressImpact, hasMarkedSkills = false, previousVisit = null, country = 'KZ' }) {
   const { lang, link } = useApp()
   const text = t.shell
@@ -166,6 +165,8 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
 
   const coverage = profession.skillCoverage
   const known = coverage?.known.length ?? 0
+  // With nothing left to learn the plan is empty, so the main button leads to the vacancies.
+  const nothingToLearn = !planNext && missingSkills != null
   const series = market?.data?.series || []
   const counted = series.filter(point => !point.reconstructed)
   // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
@@ -234,9 +235,9 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
           {planNextPending && missingSkills?.length > 0 ? <SkeletonLines lines={2} label={text.loading} /> : planNext ? <div className={styles.nextText}>
             <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
             {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
-          </div> : <p className={styles.nextText}>{nextStep(matches, missingSkills, text, lang, coverage?.instead)}</p>}
+          </div> : <p className={styles.nextText}>{nothingToLearn ? text.nextDone : nextStep(matches, text, lang, coverage?.instead)}</p>}
           <div className={styles.nextActions}>
-            <button type="button" className={styles.primary} onClick={onRoadmap}>{t.results.viewFullRoadmap}</button>
+            <button type="button" className={styles.primary} onClick={nothingToLearn ? onVacancies : onRoadmap}>{nothingToLearn ? text.seeVacancies : t.results.viewFullRoadmap}</button>
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
             {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href={link('/learn/python')}>{t.shell.practicePython} →</a>}
           </div>

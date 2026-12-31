@@ -5,7 +5,6 @@ import { useApp } from '../../context/AppContext'
 import {
   COURSE_FILTER_KEYS, activeCourseFilterCount, brokenLinkDetail, formatCoursePrice, getCourseProviderUrl, normalizeFilterValue,
 } from '../../utils/courses'
-import { isPhone } from '../../utils/isPhone'
 import { formatNumber } from '../../utils/scoring'
 import { track } from '../../utils/usage'
 import styles from '../Results.module.css'
@@ -74,8 +73,8 @@ export function CourseFilters({ filters, options, onChange, onReset, loading, t 
   const labels = t.results.courseFilters
   const languageLabels = t.results.courseLanguages || {}
   const activeCount = activeCourseFilterCount(filters)
-  // Five lists take a whole phone screen before the first step, so there they wait behind their title.
-  const [open, setOpen] = useState(() => !isPhone())
+  // The first step comes before the filters: five lists wait behind their title.
+  const [open, setOpen] = useState(false)
   const setFilter = (key, value) => onChange({ ...filters, [key]: value })
   const languageOptions = ['en', 'ru', 'kk', 'other', ...(options.languages || [])]
     .filter((value, index, arr) => arr.indexOf(value) === index)
@@ -92,7 +91,7 @@ export function CourseFilters({ filters, options, onChange, onReset, loading, t 
         <small role="status">
           {loading
             ? t.review.loadingCourses
-            : labels.active(activeCount)}
+            : activeCount > 0 && labels.active(activeCount)}
         </small>
       </summary>
       <div className={styles.courseFilterGrid}>

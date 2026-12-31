@@ -256,7 +256,10 @@ test('signed-out visitors see the sign-in page instead of the tracker', async ()
   useAuth.mockReturnValue({ user: null, signIn: vi.fn(), configured: true, loading: false, error: null })
   await render(<Applications />)
   expect(api.getApplications).not.toHaveBeenCalled()
-  expect(container.textContent).toContain(translations.en.beta.welcome)
+  expect(container.querySelector('h1').textContent).toBe(translations.en.applications.signInTitle)
+  const other = container.querySelector('.loginGuestBtn')
+  expect(other.textContent).toBe(translations.en.applications.openMarket)
+  expect(other.getAttribute('href')).toMatch(/\/market$/)
 })
 
 const job = { source: 'hh', source_id: '1', title: 'Data Analyst', url: 'https://hh.kz/vacancy/1' }
