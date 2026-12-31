@@ -11,7 +11,6 @@ lock = Lock()
 # Read-only market data (site, CLI, bot) shares one bucket per address. A CLI `compare` of every profession sends
 # about 40 requests at once, so a person stays far below this; a script polling in a loop does not.
 MARKET_READ_LIMIT = 240
-MARKET_HISTORY_LIMIT = 40
 MCP_LIMIT = 120
 MAX_BUCKETS = 10000
 SWEEP_INTERVAL = 5.0
@@ -99,10 +98,6 @@ class PublicRequestLimits:
         # Everything after this middleware reads request.client.
         scope["client"] = (client, (scope.get("client") or ("", 0))[1])
         if scope["method"] in {"GET", "HEAD"} and path.startswith("/market/"):
-            if path in {"/market/history", "/market/skills/history"} and not _allowed(
-                (client, "market-history"), MARKET_HISTORY_LIMIT
-            ):
-                return await _too_many()(scope, receive, send)
             if not _allowed((client, "market-read"), MARKET_READ_LIMIT):
                 return await _too_many()(scope, receive, send)
             return await self.app(scope, receive, send)

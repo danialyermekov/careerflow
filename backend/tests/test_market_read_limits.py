@@ -79,25 +79,3 @@ def test_rate_limiter_sweeps_periodically_and_preserves_bucket_cap(monkeypatch):
     assert security._allowed(('ip-5', 'market-read'), 10) is True
     assert list(security.buckets.keys()) == [('ip-5', 'market-read')]
     security.buckets.clear()
-
-
-def test_market_history_has_stricter_per_address_limit(client, monkeypatch):
-    from application.market_history import MarketHistory
-    from datetime import date
-
-    monkeypatch.setattr(vacancies, 'market_history', MarketHistory(
-        lambda p, s: ([], [], {'open': 0, 'country': 0, 'remote': 0, 'sources': {}}),
-        lambda: date(2026, 12, 16),
-    ))
-    security.buckets.clear()
-    monkeypatch.setattr(security, 'MARKET_HISTORY_LIMIT', 2)
-    monkeypatch.setattr(security, 'MARKET_READ_LIMIT', 100)
-    assert client.get('/market/history').status_code == 200
-    assert client.get('/market/skills/history').status_code == 200
-    blocked = client.get('/market/history')
-    assert blocked.status_code == 429 and blocked.headers['retry-after'] == '60'
-    use_rows(monkeypatch)
-    assert client.get('/market/professions').status_code == 200
-    security.buckets.clear()
-
-
