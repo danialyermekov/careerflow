@@ -287,3 +287,43 @@ def test_filtered_history_reuses_one_postings_snapshot_across_filters_and_days(m
     assert loads[0] == date(2026, 12, 16) - timedelta(days=29)
     mh._POSTINGS_CACHE = None
 
+
+def test_a_visitor_waits_for_a_view_being_built_and_gets_an_answer(client, monkeypatch):
+    from threading import Timer
+    from application import market_history as mh
+    from api.routes import vacancies
+
+    monkeypatch.setattr(vacancies.market_history, '_cache', {})
+    mh.BUILDING.acquire()
+    Timer(0.3, mh.BUILDING.release).start()
+    assert client.get('/market/history', params={'profession': 'Data Analyst', 'days': 7}).status_code == 200
+
+
+def test_only_a_few_requests_wait_for_a_build(monkeypatch):
+    """Each waiting request holds a server thread: the ones beyond the limit are refused at once."""
+    import time
+    from threading import BoundedSemaphore
+    import pytest
+    from application import market_history as mh
+    from core.errors import ServiceError
+
+    waiters = BoundedSemaphore(1)
+    monkeypatch.setattr(mh, 'BUILD_WAITERS', waiters)
+    with mh.BUILDING, waiters:
+        started = time.monotonic()
+        with pytest.raises(ServiceError) as refused:
+            mh._acquire_build_lock()
+        assert refused.value.status_code == 503 and time.monotonic() - started < 1
+
+
+def test_the_kept_postings_are_freed_when_they_expire(monkeypatch):
+    import time
+    from application import market_history as mh
+
+    monkeypatch.setattr(mh, 'POSTINGS_SECONDS', 0.05)
+    mh._keep_postings(('KZ', date(2026, 12, 16), 1, lambda since: [], date(2026, 12, 1), 0.0, []))
+    assert mh._POSTINGS_CACHE is not None
+    deadline = time.monotonic() + 5
+    while mh._POSTINGS_CACHE is not None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert mh._POSTINGS_CACHE is None
