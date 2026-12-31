@@ -5,6 +5,9 @@ import MarketChart, { formatDay } from '../../components/MarketChart'
 import { SkeletonLines, SkeletonPill } from '../../components/Skeleton'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../data/skillLabels'
+import { useMarketSalaries } from '../../utils/useMarketData'
+import { money } from '../../utils/money'
+import { FEW_SALARIES } from '../../components/SalaryBand'
 import styles from './Overview.module.css'
 import { placeLabels, sourceName } from '../../data/marketText'
 
@@ -164,11 +167,16 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
   }, [formulaOpen])
 
   const coverage = profession.skillCoverage
+  // The median in the money of the market; the profession's page has the other currencies.
+  const salaries = useMarketSalaries(profession.name, country)
+  const salary = salaries.data?.groups.find(group => group.currency === (country === 'RU' ? 'RUB' : 'KZT'))
   const known = coverage?.known.length ?? 0
   // With nothing left to learn the plan is empty, so the main button leads to the vacancies.
   const nothingToLearn = !planNext && missingSkills != null
   const series = market?.data?.series || []
-  const counted = series.filter(point => !point.reconstructed)
+  // Vacancies missing at most one of the user's skills, as the plan counts them. Without skills there is nothing to count.
+  const ready = matches?.status === 'done' && Array.isArray(matches.data?.ready) ? matches.data.ready : null
+  const canApply = known > 0 && ready ? ready.length : null
   // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
   // The count saved with the result is of another day: it stands in for the live one only when that did not load.
   const openPending = market?.status === 'loading' || (market?.data?.snapshot?.open == null && matches?.status === 'loading')
@@ -178,7 +186,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
     <header className={styles.head}>
       <p className={styles.bestRank}>{isTop ? (byDemand ? text.demandEyebrow : text.bestEyebrow)(total) : text.selectedEyebrow(rank, total)}</p>
       <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
-      <p className={styles.lede}>{coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
+      <p className={styles.lede}>{canApply != null ? text.canApplyExact(ready.filter(job => !job.missing_skills?.length).length, canApply) : coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
       {/* Which skills are present or missing is shown once, in the skill demand table below. */}
       {missingSkills == null && <p className={`${styles.note} gapUnavailable`}>{t.review.gapUnavailable}</p>}
     </header>
@@ -186,7 +194,11 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
     {targetNotice}
 
     <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
-      <div className={styles.stat} data-main="true">
+      {canApply != null && <div className={styles.stat} data-main="true">
+        <strong>{formatNumber(canApply, lang)}</strong>
+        <span>{text.canApply(canApply)}</span>
+      </div>}
+      <div className={styles.stat} data-main={canApply == null || undefined}>
         <strong>{coverage ? text.coverageOf(known, coverage.total) : '—'}</strong>
         <span>{text.keySkills}</span>
       </div>
@@ -194,9 +206,9 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <strong>{openPending ? <SkeletonPill label={text.loading} /> : openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
         <span>{text.openVacancies(openCount ?? 0)}</span>
       </div>
-      {market?.data?.counted_since && <div className={styles.stat}>
-        <strong>{formatNumber(counted.reduce((sum, point) => sum + point.new, 0), lang)}</strong>
-        <span>{text.newSince(formatDay(market.data.counted_since, lang))}</span>
+      {salary && <div className={styles.stat} data-salary>
+        <strong>{money(salary.median, salary.currency, lang)}</strong>
+        <span>{text.medianSalary(salary.count, salary.count < FEW_SALARIES)}</span>
       </div>}
       <div className={styles.stat} data-rank-index>
         <div className={styles.rankValueRow}>

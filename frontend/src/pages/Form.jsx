@@ -140,7 +140,7 @@ export const similarSkills = (typed, chosen, lang, limit = 3) => {
 
 const DEFAULT = { skills: [] }
 
-export default function Form({ onSubmit, loading, error = '', initialDemo = false, initialProfile }) {
+export default function Form({ onSubmit, onPlanFromZero = null, loading, error = '', initialDemo = false, initialProfile }) {
   const { t, lang, link } = useApp()
   const [draft] = useState(() => (initialDemo ? null : readDraft()) || initialProfile)
   const [form,       setForm]       = useState(() => draft ? { skills: [...(draft.skills || [])] } : initialDemo ? { ...DEMO_PROFILE, skills: [...DEMO_PROFILE.skills] } : DEFAULT)
@@ -434,6 +434,7 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
               </div>
               {target && !form.skills.length && <div className={styles.noSkills}>
                 <span className={styles.hint}>{t.form.noSkills.text}</span>
+                {onPlanFromZero && <button type="button" className={styles.zeroPlan} disabled={loading} onClick={() => onPlanFromZero(target, country)}>{t.form.noSkills.plan}</button>}
                 <a className={styles.skillQuickBtn} href={`${link(professionPath(target))}${country === 'RU' ? '?country=ru' : ''}`}>{t.form.noSkills.open(t.professions[target] || target)}</a>
               </div>}
               {target && targetMarket.status === 'loading' && <p className={styles.hint}>{t.form.target.loading}</p>}

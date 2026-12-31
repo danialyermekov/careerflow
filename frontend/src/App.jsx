@@ -259,6 +259,7 @@ function AppInner() {
       if (pendingRequest.current === request) cancelPendingRequest()
     }
   }
+  const handlePlanFromZero = (profession, country) => handleSubmit({ skills: [], lang, ...countryParam(country) }, false, profession, 'roadmap')
 
   const hashTarget = typeof window !== 'undefined' ? window.location.hash : ''
   // A result that did not open leaves the menu and the footer: there is nothing else to go on with.
@@ -286,7 +287,7 @@ function AppInner() {
       {page === 'market' && <MarketPage />}
       {page === 'juniors' && <JuniorsPage />}
       {(page === 'professions' || page.startsWith('professions/')) && <ProfessionPage page={page} planLoading={loading} planError={error}
-        onPlanFromZero={(profession, country) => handleSubmit({ skills: [], lang, ...countryParam(country) }, false, profession, 'roadmap')} />}
+        onPlanFromZero={handlePlanFromZero} />}
       {(page === 'skills' || page.startsWith('skills/')) && <SkillPage page={page} />}
       {(page === 'cities' || page.startsWith('cities/')) && <CityPage page={page} />}
       {page === 'salaries' && <SalariesPage />}
@@ -340,7 +341,7 @@ function AppInner() {
       {page === 'form' && (
         <main id="main" data-page="form" className="pageEnter">
           {advisorRequested && <p className="advisorFlowNote" role="status">{t.product.aiNext}</p>}
-          <Form onSubmit={handleSubmit} loading={loading} error={error} initialDemo={demo} initialProfile={profileDraft} />
+          <Form onSubmit={handleSubmit} onPlanFromZero={handlePlanFromZero} loading={loading} error={error} initialDemo={demo} initialProfile={profileDraft} />
         </main>
       )}
 
