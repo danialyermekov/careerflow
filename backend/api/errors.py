@@ -16,7 +16,7 @@ def llm_http_error(error: Exception) -> HTTPException:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ServiceError)
     async def service_error(request, error: ServiceError):
-        return JSONResponse({'detail': error.detail}, status_code=error.status_code)
+        return JSONResponse({'detail': error.detail}, status_code=error.status_code, headers=error.headers)
 
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request, error):

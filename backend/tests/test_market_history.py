@@ -237,3 +237,53 @@ def test_skills_history_supports_place_level_and_chart_notes(client, monkeypatch
     assert {row['skill'] for row in body['skills']} == {'sql', 'python'}
     assert any(note['kind'] == 'source' and note['source'] == 'hh' for note in body['notes'])
     assert client.get('/market/skills/history', params={'place': 'invalid'}).status_code == 422
+
+
+def test_history_returns_503_retry_after_when_build_lock_is_busy(client, monkeypatch):
+    from application import market_history as mh
+    from api.routes import vacancies
+
+    monkeypatch.setattr(mh, 'BUILD_WAIT_SECONDS', 0.05)
+    monkeypatch.setattr(vacancies.market_history, '_cache', {})
+    mh.BUILDING.acquire()
+    try:
+        res = client.get('/market/history', params={'profession': 'Data Analyst', 'days': 7})
+        assert res.status_code == 503
+        assert res.headers.get('retry-after') == mh.BUSY_RETRY_AFTER
+        skills_res = client.get('/market/skills/history', params={'profession': 'Data Analyst', 'days': 7})
+        assert skills_res.status_code == 503
+        assert skills_res.headers.get('retry-after') == mh.BUSY_RETRY_AFTER
+    finally:
+        mh.BUILDING.release()
+
+
+def test_filtered_history_reuses_one_postings_snapshot_across_filters_and_days(monkeypatch):
+    from application import market_history as mh
+
+    mh._POSTINGS_CACHE = None
+    loads = []
+    seen = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+    rows = [
+        {'source': 'freehire', 'profession': 'Data Analyst', 'skills': ['sql'], 'company': 'A', 'title': 'Junior DA',
+         'seniority': 'Entry-level', 'location_country': 'KZ', 'published_at': seen, 'first_seen_at': seen, 'last_seen_at': seen},
+    ]
+
+    def load_postings(since):
+        loads.append(since)
+        return rows
+
+    history = MarketHistory(
+        lambda profession, since: ([], [], {'open': 0}),
+        lambda: date(2026, 12, 16),
+        clock=lambda: 100.0,
+        load_postings=load_postings,
+        country='KZ',
+        version=lambda: 1,
+    )
+    history.get('Data Analyst', 12, place='country', level=None)
+    history.get('Data Analyst', 15, place=None, level='junior')
+    history.get(None, 21, place='remote', level='middle')
+    assert len(loads) == 1
+    assert loads[0] == date(2026, 12, 16) - timedelta(days=29)
+    mh._POSTINGS_CACHE = None
+

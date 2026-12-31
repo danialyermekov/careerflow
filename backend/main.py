@@ -33,13 +33,24 @@ def create_app() -> FastAPI:
     app.middleware('http')(site.indexing_and_canonical_host)
     register_error_handlers(app)
     app.add_middleware(PublicRequestLimits)
-    app.add_middleware(
-        CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=True,
-        allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-        allow_headers=['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Visitor', 'X-Demo-Session',
-                       'X-Filename', 'X-LLM-Provider', 'X-LLM-API-Key'],
-        expose_headers=['Server-Timing'],
-    )
+    class _SiteCORSMiddleware:
+        """Site CORS applies to the API except /mcp, which answers browser MCP clients with its own headers."""
+        def __init__(self, asgi_app):
+            self.app = asgi_app
+            self.cors = CORSMiddleware(
+                app=asgi_app, allow_origins=CORS_ORIGINS, allow_credentials=True,
+                allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+                allow_headers=['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Visitor', 'X-Demo-Session',
+                               'X-Filename', 'X-LLM-Provider', 'X-LLM-API-Key'],
+                expose_headers=['Server-Timing'],
+            )
+
+        async def __call__(self, scope, receive, send):
+            if scope['type'] == 'http' and scope['path'] == '/mcp':
+                return await self.app(scope, receive, send)
+            return await self.cors(scope, receive, send)
+
+    app.add_middleware(_SiteCORSMiddleware)
     # Pages and JSON; the built scripts and styles are already compressed (site._file). Level 5 is within a few percent
     # of 9 and several times faster.
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)

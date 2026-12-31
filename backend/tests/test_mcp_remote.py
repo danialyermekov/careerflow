@@ -557,7 +557,8 @@ def test_trends_across_a_change_of_the_rules_reach_the_assistant(client, mcp_mar
         ('market_breakdown_trend', {'dimension': 'work_format'}), ('profession_trend', {'profession': 'da'}), ('skill_trend', {'skills': ['sql']}),
         ('rising_skills', {}), ('salary_trend', {'profession': 'da'}), ('hiring_velocity', {'profession': 'da'}), ('market_overview', {}),
     ):
-        result = _rpc(client, 'tools/call', {'name': name, 'arguments': {**arguments, 'days': 7}}).json()['result']
+        call_args = arguments if name == 'market_overview' else {**arguments, 'days': 7}
+        result = _rpc(client, 'tools/call', {'name': name, 'arguments': call_args}).json()['result']
         assert result['isError'] is False, (name, result)
         if name == 'market_breakdown_trend':
             assert result['structuredContent']['notes'] == [{'day': str(today - timedelta(days=1)), 'kind': 'rules', 'source': None}]
@@ -583,3 +584,98 @@ def test_every_number_of_an_answer_is_of_the_same_day(client, mcp_market_data, m
     assert seen[0]['top_professions'] == [{'profession': 'Data Analyst', 'open': 6, 'change': None}]
     assert _answer(client, 'top_skills', {'profession': 'da', 'limit': 1})['skills'] == [{'skill': 'python', 'open': 6, 'share_pct': 100.0}]
     assert next(role['open'] for role in _answer(client, 'list_roles')['roles'] if role['profession'] == 'Data Analyst') == 6
+
+
+@pytest.mark.parametrize(('raw', 'country', 'expected'), [
+    ('500,000', 'KZ', 500_000),
+    ('1,200,000', 'KZ', 1_200_000),
+    ('500 000', 'KZ', 500_000),
+    ('500\u00a0000', 'KZ', 500_000),
+    ('500.000', 'KZ', 500_000),
+    ('3,000 USD', 'KZ', 1_500_000),
+    ('$3,000', 'KZ', 1_500_000),
+    ('500k', 'KZ', 500_000),
+    ('200к', 'RU', 200_000),
+    ('1,5m', 'KZ', 1_500_000),
+    ('1.5м', 'RU', 1_500_000),
+    ('200k₽', 'RU', 200_000),
+    ('2500eur', 'KZ', 1_350_000),
+    ('1,500k', 'KZ', 1_500_000),
+    (500_000, 'KZ', 500_000),
+])
+def test_parse_min_salary_thousands_and_units(raw, country, expected):
+    from application.mcp_arguments import parse_min_salary
+    assert parse_min_salary(raw, country) == expected
+
+
+@pytest.mark.parametrize('raw', ['от 500к', 'abc', '1,23', '500.5', '1,200.000', '$500 RUB', '0', '0k', '-100k', True])
+def test_parse_min_salary_rejects_invalid_values(raw):
+    from application.mcp_arguments import parse_min_salary
+    with pytest.raises(ValueError):
+        parse_min_salary(raw, 'KZ')
+
+
+def test_mcp_rejects_unknown_arguments_and_parses_boolean_strings(client, mcp_market_data, monkeypatch):
+    from api.routes import vacancies as vacancy_routes
+    from application.market_vacancies import MarketVacancies
+
+    tools = _rpc(client, 'tools/list').json()['result']['tools']
+    assert all(t['inputSchema'].get('additionalProperties') is False for t in tools)
+
+    typo = _rpc(client, 'tools/call', {'name': 'search_vacancies', 'arguments': {'professions': 'da'}}).json()['result']
+    assert typo['isError'] is True
+    assert 'Unknown argument "professions"' in typo['structuredContent']['error']
+    assert 'Did you mean "profession"' in typo['structuredContent']['error']
+
+    extra = _rpc(client, 'tools/call', {'name': 'search_vacancies', 'arguments': {'unknown_arg': 1}}).json()['result']
+    assert extra['isError'] is True and 'Unknown argument "unknown_arg"' in extra['structuredContent']['error']
+
+    # salary_only="false" must behave as False, not True
+    now = mcp_market_data
+    no_sal_row = {
+        'source': 'freehire', 'source_id': 'no-sal', 'title': 'Data Analyst', 'company': 'NoPay',
+        'url': 'https://freehire.me/jobs/no-sal', 'profession': 'Data Analyst', 'skills': ['sql'],
+        'location_country': 'KZ', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['KZ'],
+        'published_at': now, 'first_seen_at': now, 'last_seen_at': now,
+    }
+    monkeypatch.setattr(vacancy_routes, 'market_vacancies', MarketVacancies(lambda p: [no_sal_row], 'KZ', now=lambda: now))
+    no_sal_vac = _rpc(client, 'tools/call', {'name': 'search_vacancies', 'arguments': {'salary_only': 'false'}}).json()['result']
+    assert no_sal_vac['isError'] is False and no_sal_vac['structuredContent']['total'] == 1
+    sal_only = _rpc(client, 'tools/call', {'name': 'search_vacancies', 'arguments': {'salary_only': 'true'}}).json()['result']
+    assert sal_only['isError'] is False and sal_only['structuredContent']['total'] == 0
+    bad_bool = _rpc(client, 'tools/call', {'name': 'search_vacancies', 'arguments': {'salary_only': 'maybe'}}).json()['result']
+    assert bad_bool['isError'] is True
+
+
+def test_mcp_get_vacancy_searches_both_markets_when_country_omitted(client, mcp_market_data, monkeypatch):
+    from application.mcp_tools import execute_tool
+    from application.market_vacancies import MarketVacancies
+    from application.market_history import MarketHistory
+
+    now = mcp_market_data
+    ru_row = {
+        'source': 'hh', 'source_id': 'ru-999', 'title': 'Backend Developer', 'company': 'RuCorp',
+        'url': 'https://hh.ru/vacancy/999', 'profession': 'Backend Developer', 'skills': ['python'],
+        'location_country': 'RU', 'is_remote': False, 'worldwide': False, 'eligible_countries': ['RU'],
+        'published_at': now, 'first_seen_at': now, 'last_seen_at': now,
+    }
+    kz_mv = MarketVacancies(lambda p: [], 'KZ', now=lambda: now)
+    ru_mv = MarketVacancies(lambda p: [ru_row] if p in (None, 'Backend Developer') else [], 'RU', now=lambda: now)
+    found = execute_tool(
+        'get_vacancy',
+        {'id': 'hh:ru-999'},
+        get_history=lambda c: MarketHistory(lambda p, s: ([], [], {'open': 0}), lambda: now.date(), country=c),
+        get_postings=lambda c: ru_mv if c == 'RU' else kz_mv,
+        now_fn=lambda: now,
+    )
+    assert found['id'] == 'hh:ru-999' and found['country'] == 'RU' and found['source'] == 'hh.ru'
+
+    with pytest.raises(ValueError, match='not found in KZ market'):
+        execute_tool(
+            'get_vacancy',
+            {'id': 'hh:ru-999', 'country': 'KZ'},
+            get_history=lambda c: MarketHistory(lambda p, s: ([], [], {'open': 0}), lambda: now.date(), country=c),
+            get_postings=lambda c: ru_mv if c == 'RU' else kz_mv,
+            now_fn=lambda: now,
+        )
+

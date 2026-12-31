@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from threading import Lock, Thread
 
 from application.data_version import STALE_SECONDS
+from core.errors import ServiceError
 from domain.languages import LANGUAGES, is_counted_as
 from domain.postings import (
     STALE_AFTER, VACANCY_LEVELS, distinct_postings, is_fresh, market_day, matches_level, posted_at, posting_key,
@@ -314,6 +315,15 @@ def _skills(rows: list[dict], first: date, last: date, first_total: int, last_to
 # Counting a filtered view loads every posting of a market (about 20,000 in Russia). One at a time across markets:
 # several at once neared the host's 512 MB, and a repeated request finds the first one's result in the cache.
 BUILDING = Lock()
+BUILD_WAIT_SECONDS = 2.5
+BUSY_RETRY_AFTER = '5'
+POSTINGS_SECONDS = 60.0
+_POSTINGS_CACHE: tuple[str, date, object, Callable[[date], list[dict]], date, float, list[dict]] | None = None
+
+
+def _acquire_build_lock() -> None:
+    if not BUILDING.acquire(timeout=BUILD_WAIT_SECONDS):
+        raise ServiceError(503, 'Market history is busy. Please retry shortly.', headers={'Retry-After': BUSY_RETRY_AFTER})
 
 
 class MarketHistory:
@@ -376,8 +386,12 @@ class MarketHistory:
 
         def refresh() -> None:
             try:
-                with BUILDING:
+                if not BUILDING.acquire(timeout=BUILD_WAIT_SECONDS):
+                    return
+                try:
                     rebuild()
+                finally:
+                    BUILDING.release()
             except Exception:
                 log.exception('Could not refresh the market history of %s', self._country)
             finally:
@@ -404,14 +418,40 @@ class MarketHistory:
             else:
                 self._versions[key] = version
 
+    def _load_filtered_postings(self, today: date, version: object | None, since: date) -> list[dict]:
+        """Load filtered postings, reusing one recent in-memory snapshot across distinct filter combinations.
+        Call with BUILDING held."""
+        global _POSTINGS_CACHE
+        assert self._load_postings is not None
+        now = self._clock()
+        if (
+            version is not None
+            and _POSTINGS_CACHE is not None
+            and _POSTINGS_CACHE[0] == self._country
+            and _POSTINGS_CACHE[1] == today
+            and _POSTINGS_CACHE[2] == version
+            and _POSTINGS_CACHE[3] is self._load_postings
+            and _POSTINGS_CACHE[4] <= since
+            and _POSTINGS_CACHE[5] > now
+        ):
+            return _POSTINGS_CACHE[6]
+        fetch_since = min(since, today - timedelta(days=29)) if version is not None else since
+        postings = self._load_postings(fetch_since)
+        if version is not None:
+            _POSTINGS_CACHE = (self._country, today, version, self._load_postings, fetch_since, now + POSTINGS_SECONDS, postings)
+        return postings
+
     def get(self, profession: str | None, days: int, place: str | None = None, level: str | None = None) -> dict:
         key = (profession, days, place, level)
         if (cached := self._cached(key, lambda: self._build(key, profession, days, place, level))) is not None:
             return cached
-        with BUILDING:
+        _acquire_build_lock()
+        try:
             if (cached := self._cached(key)) is not None:
                 return cached
             return self._build(key, profession, days, place, level)
+        finally:
+            BUILDING.release()
 
     def _tables(self, profession: str | None, days: int, place: str | None,
                 level: str | None) -> tuple[list[dict], list[dict], dict]:
@@ -422,10 +462,11 @@ class MarketHistory:
             return self._load(profession, since)
         now = self._clock()
         self._counts = {key: entry for key, entry in self._counts.items() if entry[0] > now}
-        key = (today, self._version(), profession, days, place, level)
+        version = self._version()
+        key = (today, version, profession, days, place, level)
         if key in self._counts:
             return self._counts[key][1]
-        return self._count(key, self._load_postings(since))
+        return self._count(key, self._load_filtered_postings(today, version, since))
 
     def _count(self, key: tuple, postings: list[dict]) -> tuple[list[dict], list[dict], dict]:
         """The tables of one filtered view counted from `postings`, kept for COUNTS_SECONDS. Call with BUILDING held."""
@@ -443,10 +484,16 @@ class MarketHistory:
     def warm_up_filters(self, days: int = 30, limit: int = 15) -> None:
         """Build the filtered views of the whole market from one reading of the postings. Reading them is what takes long:
         each view opened by a visitor first would read them again."""
+        global _POSTINGS_CACHE
         if self._load_postings is None:
             return
         today, version = self._today(), self._version()
-        postings = self._load_postings(today - timedelta(days=days - 1))
+        since = today - timedelta(days=days - 1)
+        postings = self._load_postings(since)
+        if version is not None:
+            with BUILDING:
+                _POSTINGS_CACHE = (self._country, today, version, self._load_postings, since,
+                                   self._clock() + POSTINGS_SECONDS, postings)
         for place, level in SEGMENTS:
             with BUILDING:
                 self._count((today, version, None, days, place, level), postings)
@@ -490,10 +537,13 @@ class MarketHistory:
         if (cached := self._cached(key, lambda: self._build_skills(
                 key, profession, days, skills_filter, limit, place, level))) is not None:
             return cached
-        with BUILDING:
+        _acquire_build_lock()
+        try:
             if (cached := self._cached(key)) is not None:
                 return cached
             return self._build_skills(key, profession, days, skills_filter, limit, place, level)
+        finally:
+            BUILDING.release()
 
     def _build_skills(self, key: tuple, profession: str | None, days: int, skills_filter: tuple[str, ...], limit: int,
                       place: str | None, level: str | None) -> dict:
