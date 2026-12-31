@@ -881,6 +881,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
       const dateText = formatVacancyDate(job.published_at, lang, text)
       const locationTag = buildLocationTag(job, lang, text, country)
       const eligibilityTag = job.eligibility && job.eligibility !== 'kz' ? text.eligibility[job.eligibility] : ''
+      const seniorityTag = job.seniority && job.seniority !== 'unknown' ? (vacText.seniority?.[job.seniority] || t.shell.seniority?.[job.seniority] || job.seniority) : ''
       return <li key={job.url}>
         <div className={styles.jobBody}>
           <div className={styles.jobRowTop}>
@@ -896,6 +897,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
             {/* "Remote · any country" already says remote: a bare "Remote" chip beside it would repeat it. */}
             {!(eligibilityTag && locationTag === text.places.remote) && <span className={styles.jobTag}>{locationTag}</span>}
             {eligibilityTag && <span className={styles.jobTag}>{eligibilityTag}</span>}
+            {seniorityTag && <span className={styles.jobTag}>{seniorityTag}</span>}
           </div>
           {useSkillMatching ? <div className={styles.jobMatchMeta}>
             {matchedSkills.length > 0 && <p className={styles.jobHave}>{vacText.have}: {matchedSkills.map(skill => skillLabel(skill, lang)).join(', ')}</p>}

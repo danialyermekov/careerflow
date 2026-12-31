@@ -260,6 +260,10 @@ def serve_og_image(slug: str, request: Request):
 @frontend_router.api_route('/{full_path:path}', methods=['GET', 'HEAD'], include_in_schema=False)
 def serve_frontend_routes(full_path: str, request: Request):
     page = full_path.rstrip('/')
+    if page == 'en' or page.startswith('en/'):
+        rest = '' if page == 'en' else page.removeprefix('en/')
+        if rest in ENGLISH_PAGES or (rest in NOINDEX_SPA_PAGES and not rest.startswith(('ru/', 'kk/'))):
+            return RedirectResponse(str(request.url.replace(path='/' + rest)), status_code=308)
     if page in PUBLIC_PAGES:
         if full_path.endswith('/'):
             return RedirectResponse(str(request.url.replace(path='/' + page)), status_code=308)

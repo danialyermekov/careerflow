@@ -467,8 +467,9 @@ export default {
     skillMatch: 'Skill match with vacancies',
     skillMatchNote: 'Coverage of required skills weighted by vacancy share and share of your skills used',
     marketShare: 'Share of market vacancies',
-    marketShareNote: 'Smoothed share of this profession among open vacancies over 30 days',
+    marketShareNote: 'Smoothed share of this profession among vacancies open now',
     total: 'Ranking index',
+    salaryMixNote: 'Salary medians combine gross and net offers where sources state both.',
     legacyNote: 'Calculated with the previous method. Run a new analysis to recalculate on current market vacancies.',
   },
   closer: {

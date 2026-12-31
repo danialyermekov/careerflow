@@ -15,6 +15,8 @@ export default {
   practicePassed: 'Вы решили большую часть задач практики.',
   practiceMark: 'Отметить шаг изученным',
   gain: n => `+${count(n)}, куда можно откликаться`,
+  readyAfterFirst: n => `станет доступно: ${count(n)}`,
+  readyAfterLater: n => `вместе с предыдущими шагами: ${count(n)}`,
   share: n => `нужен в ${n}% вакансий`,
   hours: (n, estimated) => estimated ? `≈\u00a0${n}\u00a0ч` : `≈\u00a0${n}\u00a0ч, длина курса`,
   summary: (before, after, total) => `Сейчас можно откликаться на ${toCount(before)} из ${total}, после всего плана — на ${after}.`,

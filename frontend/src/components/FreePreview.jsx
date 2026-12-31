@@ -14,6 +14,7 @@ export default function FreePreview({ sessionId, careerContext, onByok, onAction
   if (!user) return (
     <section className="freePreview" aria-label={t.experience.free}>
       <p>{t.experience.signInRequired}</p>
+      {t.experience.guestHint && <p>{t.experience.guestHint}</p>}
       <div className="betaActions">
         <a href={link('/#login')} className="v3PrimaryBtn" onClick={() => rememberReturn()}>{t.beta.login}</a>
         {onByok && <button type="button" onClick={onByok}>{t.experience.connectKey}</button>}

@@ -35,6 +35,7 @@ export default {
   worldwide: 'Кез келген елден', remote: 'Қашықтан', onsiteKz: 'Қазақстандағы кеңсе', kzListed: 'Қашықтан · Қазақстан елдер тізімінде',
   openOn: source => `${source} сайтында ашу`,
   perYear: '/жыл', perMonth: '/ай', perHour: '/сағ',
+  salaryGross: 'салыққа дейін', salaryNet: 'қолға',
   sourceNote: 'Дереккөздер: hh.kz, hh.ru, freehire.me, Himalayas, Remote OK, күн сайын жаңарады. Дағдылар автоматты түрде анықталған: түпнұсқа хабарландырумен салыстырыңыз.',
   marketTitle: 'Бұл бос орындар не талап етеді',
   coverage: percent => `Сіз бұл бос орындар талап ететін дағдылардың ${percent}%-ын жабасыз (әр дағдының қаншалықты жиі сұралатыны ескеріледі).`,

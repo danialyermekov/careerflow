@@ -488,17 +488,6 @@ export default function Form({ onSubmit, onPlanFromZero = null, loading, error =
           </form>
         </div>
       </div>
-
-      <section className={styles.guide} aria-labelledby="profile-guide-title">
-        <div className={styles.guideHead}>
-          <h2 id="profile-guide-title">{t.review.guideTitle}</h2>
-          <a href={link('/#methodology')}>{t.review.dataTitle} →</a>
-        </div>
-        <ol className={styles.guideList}>{t.review.guideSteps.map((step, index) => <li key={step}>
-          <span className={styles.guideStepNum}>{String(index + 1).padStart(2, '0')}</span>
-          <span>{step}</span>
-        </li>)}</ol>
-      </section>
     </div>
   )
 }

@@ -921,7 +921,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
   const planNextPending = !learningPath.error && learningPath.key !== pathKey
   const planNext = planNextEntry ? {
     skill: formatSkill(planNextEntry.item.skill),
-    meta: stepMeta(planNextEntry.step, null, t),
+    meta: stepMeta(planNextEntry.step, null, t, { first: doneSkills.size === 0 }),
     course: prioritizeCourses(filterCourses(planNextEntry.item.courses || [], COURSE_FILTER_DEFAULTS))[0] || null,
   } : null
   // The target chosen in the form: its place while another profession is open, or why the ranking does not have it.
@@ -995,7 +995,8 @@ export default function Results({ results: initialResults, formData, onBack, onR
         crumbs={shellCrumbs}
         actions={<>
           {market.data?.updated && <span className={styles.dataDate}>{t.shell.dataOn(formatDay(market.data.updated, lang))}</span>}
-          <button type="button" className={`${styles.barButton} ${styles.assistantBarBtn}`} data-assistant-open aria-label={aiCtaInfo.buttonFull} onClick={handleOpenAiAdvisor}>
+          <button type="button" className={`${styles.barButton} ${styles.assistantBarBtn}`} data-assistant-open aria-label={aiCtaInfo.buttonFull}
+            title={!user && !llmProvider ? t.experience.signInRequired : undefined} onClick={handleOpenAiAdvisor}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span className={styles.assistantLabel}>{t.shell.assistant}</span>
           </button>

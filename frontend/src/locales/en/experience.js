@@ -1,5 +1,6 @@
 export default {
   signInRequired: 'Sign in to ask up to 3 questions with Gemini for free.',
+  guestHint: 'Ask why a role fits, what skill to learn first, or how to close your gaps.',
   preparingDemo: 'Preparing your example…', demoFailed: 'Could not prepare the demo. Please try again.', demoBusy: 'Too many requests. Please wait a moment and try again.',
   liveDemo: 'Try the demo',
   temporary: 'This demo is temporary and will not be added to your account.',

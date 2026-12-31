@@ -149,21 +149,38 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
   const text = t.shell
   const [formulaOpen, setFormulaOpen] = useState(false)
   const formulaBtnRef = useRef(null)
+  const formulaDialogRef = useRef(null)
+  const formulaCloseRef = useRef(null)
   const closeFormula = () => {
     setFormulaOpen(false)
     formulaBtnRef.current?.focus()
   }
   useEffect(() => {
     if (!formulaOpen) return undefined
+    const dialog = formulaDialogRef.current
+    if (dialog) {
+      if (typeof dialog.showModal === 'function') {
+        if (!dialog.open) dialog.showModal()
+      } else {
+        dialog.setAttribute('open', '')
+      }
+    }
+    formulaCloseRef.current?.focus()
     const onKey = event => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && typeof dialog?.showModal !== 'function') {
         event.preventDefault()
         setFormulaOpen(false)
         formulaBtnRef.current?.focus()
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (dialog) {
+        if (typeof dialog.close === 'function' && dialog.open) dialog.close()
+        else dialog.removeAttribute('open')
+      }
+    }
   }, [formulaOpen])
 
   const coverage = profession.skillCoverage
@@ -206,7 +223,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <strong>{openPending ? <SkeletonPill label={text.loading} /> : openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
         <span>{text.openVacancies(openCount ?? 0)}</span>
       </div>
-      {salary && <div className={styles.stat} data-salary>
+      {salary && <div className={styles.stat} data-salary title={text.scoring?.salaryMixNote}>
         <strong>{money(salary.median, salary.currency, lang)}</strong>
         <span>{text.medianSalary(salary.count, salary.count < FEW_SALARIES)}</span>
       </div>}
@@ -225,17 +242,20 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       </div>
     </section>
 
-    {formulaOpen && <div className={styles.formulaOverlay} role="presentation" onClick={event => { if (event.target === event.currentTarget) closeFormula() }}>
-      <div className={styles.formulaDialog} role="dialog" aria-modal="true" aria-labelledby="formula-dialog-title">
+    {formulaOpen && <dialog ref={formulaDialogRef} className={styles.formulaDialog} aria-labelledby="formula-dialog-title"
+      onCancel={event => { event.preventDefault(); closeFormula() }}
+      onClick={event => { if (event.target === event.currentTarget) closeFormula() }}>
+      <div className={styles.formulaDialogInner}>
         <header className={styles.formulaDialogHead}>
           <h3 id="formula-dialog-title">{text.howCalculated}</h3>
-          <button type="button" className={styles.formulaClose} onClick={closeFormula} aria-label={t.results.close}>×</button>
+          <button ref={formulaCloseRef} type="button" className={styles.formulaClose} onClick={closeFormula} aria-label={t.results.close}>×</button>
         </header>
         <p className={styles.formulaIndex}>{text.rankIndex}: <strong>{formatMatchScore(profession.final_score, lang)}</strong></p>
         <p className={styles.note}>{text.rankIndexNote}</p>
         {scoring}
+        {text.scoring?.salaryMixNote && <p className={styles.note}>{text.scoring.salaryMixNote}</p>}
       </div>
-    </div>}
+    </dialog>}
 
     <div className={styles.grid}>
       <div className={styles.mainColumn}>
