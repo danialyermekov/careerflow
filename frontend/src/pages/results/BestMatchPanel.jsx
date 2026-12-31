@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { formatMatchScore, formatNumber } from '../../utils/scoring'
 import MarketChart, { formatDay } from '../../components/MarketChart'
-import { SkeletonLines, SkeletonPill } from '../../components/Skeleton'
+import { SkeletonLines } from '../../components/Skeleton'
 import SkillDemand from '../../components/SkillDemand'
 import { skillLabel } from '../../data/skillLabels'
 import { useMarketSalaries } from '../../utils/useMarketData'
@@ -195,53 +195,68 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
   // Vacancies missing at most one of the user's skills, as the plan counts them. Without skills there is nothing to count.
   const ready = matches?.status === 'done' && Array.isArray(matches.data?.ready) ? matches.data.ready : null
   const canApply = known > 0 && ready ? ready.length : null
-  // Today's count first, the same one the chart beside it ends on; a saved result's own count is from its day.
-  // The count saved with the result is of another day: it stands in for the live one only when that did not load.
+  const exactCount = canApply != null ? ready.filter(job => !job.missing_skills?.length).length : 0
   const openPending = market?.status === 'loading' || (market?.data?.snapshot?.open == null && matches?.status === 'loading')
   const openCount = market?.data?.snapshot?.open ?? matches?.data?.total ?? profession.vacancy_count ?? null
 
+  const nextAndAlternatives = <>
+    <section className={styles.card} aria-labelledby="next-step-title">
+      <h2 id="next-step-title">{text.nextStep}</h2>
+      {planNextPending && missingSkills?.length > 0 ? <SkeletonLines lines={2} label={text.loading} /> : planNext ? <div className={styles.nextText}>
+        <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
+        {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
+      </div> : <p className={styles.nextText}>{nothingToLearn ? text.nextDone : nextStep(matches, text, lang, coverage?.instead)}</p>}
+      <div className={styles.nextActions}>
+        <button type="button" className={styles.primary} onClick={nothingToLearn ? onVacancies : onRoadmap}>{nothingToLearn ? text.seeVacancies : t.results.viewFullRoadmap}</button>
+        {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
+        {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href={link('/learn/python')}>{t.shell.practicePython} →</a>}
+      </div>
+    </section>
+    {hasMarkedSkills && <CloserCard impact={progressImpact?.data} loading={progressImpact?.loading} text={text} lang={lang} />}
+    <PreviousVisitCard previousVisit={previousVisit} text={text} lang={lang} />
+    {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>
+      <header className={styles.cardHead}><h2>{text.otherProfessions}</h2>
+        <button type="button" className={styles.inlineLink} onClick={onCompare}>{text.compareAll}</button></header>
+      <ul className={styles.alternativeGrid}>{alternatives.map(p => <li key={p.name}>
+        <button type="button" onClick={() => onSelect(p.name)}>
+          <span className={styles.alternativeName}><span className={styles.alternativeRank}>#{ranks[p.name]}</span>{profLabel(p.name)}</span>
+          <span className={styles.num}>{[p.skillCoverage && text.coverageOf(p.skillCoverage.known.length, p.skillCoverage.total),
+            p.vacancy_count != null && text.vacanciesCount(p.vacancy_count, formatNumber(p.vacancy_count, lang))].filter(Boolean).join(' · ')}</span>
+        </button>
+      </li>)}</ul>
+    </section>}
+  </>
+
+  const skillsCard = <SkillDemand matches={matches} country={country} instead={coverage?.instead}
+    title={coverage ? text.yourSkillsTitle(known, coverage.total) : ''} />
+
+  const breakdownAndChart = <>
+    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} country={country} />
+    <section className={styles.card} aria-label={text.chartTitle}>
+      <MarketChart series={series} title={!openPending && openCount != null ? `${text.chartTitle}: ${formatNumber(openCount, lang)}` : text.chartTitle}
+        countedSince={market?.data?.counted_since} comparedFrom={market?.data?.compared_from} notes={market?.data?.notes} country={country}
+        failed={market?.status === 'error' ? market.retry : null} />
+      <a className={styles.inlineLink} href={link(`/market?profession=${encodeURIComponent(profession.name)}${country === 'RU' ? '&country=ru' : ''}`)}>{text.marketFor(name)}</a>
+    </section>
+  </>
+
   return <div className={styles.bestPanel}>
     <header className={styles.head}>
-      <p className={styles.bestRank}>{isTop ? (byDemand ? text.demandEyebrow : text.bestEyebrow)(total) : text.selectedEyebrow(rank, total)}</p>
-      <h2 className="bestName" ref={headingRef} tabIndex={-1}>{name}</h2>
-      <p className={styles.lede}>{canApply != null ? text.canApplyExact(ready.filter(job => !job.missing_skills?.length).length, canApply) : coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
+      <div className={styles.eyebrowRow}>
+        <p className={styles.bestRank} data-rank-index>{isTop ? (byDemand ? text.demandEyebrow : text.bestEyebrow)(total) : text.selectedEyebrow(rank, total)}</p>
+        <button ref={formulaBtnRef} type="button" className={styles.formulaTrigger} aria-haspopup="dialog" aria-expanded={formulaOpen}
+          onClick={() => setFormulaOpen(true)}>{text.howCalculated}</button>
+      </div>
+      <h2 className="bestName" ref={headingRef} tabIndex={-1}>{canApply != null ? text.resultHeadline(name, formatNumber(canApply, lang), canApply) : name}</h2>
+      <p className={styles.lede}>{canApply != null ? text.canApplyExact(exactCount, canApply) : coverage ? text.coverageSentence(known, coverage.total) : text.coverageUnknown}</p>
+      {salary && <p className={styles.salaryLine} data-salary title={text.scoring?.salaryMixNote}>
+        {text.resultSalaryLine(money(salary.median, salary.currency, lang), salary.count, salary.count < FEW_SALARIES)}
+      </p>}
       {/* Which skills are present or missing is shown once, in the skill demand table below. */}
       {missingSkills == null && <p className={`${styles.note} gapUnavailable`}>{t.review.gapUnavailable}</p>}
     </header>
     {incompleteProfile}
     {targetNotice}
-
-    <section className={`${styles.card} ${styles.stats}`} aria-label={text.keySkills}>
-      {canApply != null && <div className={styles.stat} data-main="true">
-        <strong>{formatNumber(canApply, lang)}</strong>
-        <span>{text.canApply(canApply)}</span>
-      </div>}
-      <div className={styles.stat} data-main={canApply == null || undefined}>
-        <strong>{coverage ? text.coverageOf(known, coverage.total) : '—'}</strong>
-        <span>{text.keySkills}</span>
-      </div>
-      <div className={styles.stat}>
-        <strong>{openPending ? <SkeletonPill label={text.loading} /> : openCount != null ? formatNumber(openCount, lang) : '—'}</strong>
-        <span>{text.openVacancies(openCount ?? 0)}</span>
-      </div>
-      {salary && <div className={styles.stat} data-salary title={text.scoring?.salaryMixNote}>
-        <strong>{money(salary.median, salary.currency, lang)}</strong>
-        <span>{text.medianSalary(salary.count, salary.count < FEW_SALARIES)}</span>
-      </div>}
-      <div className={styles.stat} data-rank-index>
-        <div className={styles.rankValueRow}>
-          {/* The index is a comparison with the other professions, so the place is what it says; the number is in the dialog. */}
-          <strong>{rank ?? '—'}</strong>
-          <button ref={formulaBtnRef} type="button" className={styles.formulaTrigger} aria-haspopup="dialog" aria-expanded={formulaOpen}
-            onClick={() => setFormulaOpen(true)}>{text.howCalculated}</button>
-        </div>
-        <span>{text.rankPlace(total)}</span>
-      </div>
-      <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} comparedFrom={market?.data?.compared_from} notes={market?.data?.notes} country={country} failed={market?.status === 'error' ? market.retry : null} />
-        <a className={styles.inlineLink} href={link(`/market?profession=${encodeURIComponent(profession.name)}${country === 'RU' ? '&country=ru' : ''}`)}>{text.marketFor(name)}</a>
-      </div>
-    </section>
 
     {formulaOpen && <dialog ref={formulaDialogRef} className={styles.formulaDialog} aria-labelledby="formula-dialog-title"
       onCancel={event => { event.preventDefault(); closeFormula() }}
@@ -258,39 +273,21 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
       </div>
     </dialog>}
 
-    <div className={styles.grid}>
-      <div className={styles.mainColumn}>
-        <SkillDemand matches={matches} country={country} instead={coverage?.instead} />
+    {vacancies ? <>
+      <div className={styles.grid}>
+        <div className={styles.mainColumn}>{vacancies}</div>
+        <aside className={styles.sideColumn} aria-label={text.nextStep}>{nextAndAlternatives}</aside>
       </div>
+      <div className={styles.grid}>
+        <div className={styles.mainColumn}>{skillsCard}</div>
+        <div className={styles.sideColumn}>{breakdownAndChart}</div>
+      </div>
+    </> : <div className={styles.grid}>
+      <div className={styles.mainColumn}>{skillsCard}</div>
       <aside className={styles.sideColumn} aria-label={text.nextStep}>
-        <section className={styles.card} aria-labelledby="next-step-title">
-          <h2 id="next-step-title">{text.nextStep}</h2>
-          {planNextPending && missingSkills?.length > 0 ? <SkeletonLines lines={2} label={text.loading} /> : planNext ? <div className={styles.nextText}>
-            <p><strong>{planNext.skill}</strong>{planNext.meta && <> · {planNext.meta}</>}</p>
-            {planNext.course && <p className={styles.note}>{planNext.course.title} · {planNext.course.platform}</p>}
-          </div> : <p className={styles.nextText}>{nothingToLearn ? text.nextDone : nextStep(matches, text, lang, coverage?.instead)}</p>}
-          <div className={styles.nextActions}>
-            <button type="button" className={styles.primary} onClick={nothingToLearn ? onVacancies : onRoadmap}>{nothingToLearn ? text.seeVacancies : t.results.viewFullRoadmap}</button>
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'sql') && <a className={styles.inlineLink} href={link('/learn')}>{t.shell.practiceSql} →</a>}
-            {missingSkills?.some(item => String(item.skill).toLowerCase() === 'python') && <a className={styles.inlineLink} href={link('/learn/python')}>{t.shell.practicePython} →</a>}
-          </div>
-        </section>
-        {hasMarkedSkills && <CloserCard impact={progressImpact?.data} loading={progressImpact?.loading} text={text} lang={lang} />}
-        <PreviousVisitCard previousVisit={previousVisit} text={text} lang={lang} />
-        {!!alternatives.length && <section className={styles.card} aria-label={t.review.alternatives}>
-          <header className={styles.cardHead}><h2>{text.otherProfessions}</h2>
-            <button type="button" className={styles.inlineLink} onClick={onCompare}>{text.compareAll}</button></header>
-          <ul className={styles.alternativeGrid}>{alternatives.map(p => <li key={p.name}>
-            <button type="button" onClick={() => onSelect(p.name)}>
-              <span className={styles.alternativeName}><span className={styles.alternativeRank}>#{ranks[p.name]}</span>{profLabel(p.name)}</span>
-              <span className={styles.num}>{[p.skillCoverage && text.coverageOf(p.skillCoverage.known.length, p.skillCoverage.total),
-                p.vacancy_count != null && text.vacanciesCount(p.vacancy_count, formatNumber(p.vacancy_count, lang))].filter(Boolean).join(' · ')}</span>
-            </button>
-          </li>)}</ul>
-        </section>}
+        {nextAndAlternatives}
+        {breakdownAndChart}
       </aside>
-    </div>
-    <Breakdown breakdown={matches?.data?.breakdown} total={matches?.data?.total} text={text} lang={lang} country={country} />
-    {vacancies}
+    </div>}
   </div>
 }

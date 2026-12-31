@@ -13,13 +13,14 @@ import styles from './SkillDemand.module.css'
 // Skills the user has are green; missing ones stay calm, with the vacancies where they are the only gap.
 // `instead`: skills the plan leaves out and the person's own one that does the same job (Java for a PHP developer).
 // `compact` leaves out the frame, the heading and the button for the example on the home page.
-export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ', instead = {} }) {
+export default function SkillDemand({ matches, visible = 8, compact = false, country = 'KZ', instead = {}, title = '' }) {
   const { lang, t } = useApp()
   const text = t.shell
   const [expanded, setExpanded] = useState(false)
   const market = matches?.data?.market
   const frame = compact ? styles.compact : styles.card
-  if (matches?.status === 'loading') return <section className={frame} aria-busy="true">{!compact && <h2>{text.skillDemand}</h2>}<SkeletonLines lines={6} label={text.loading} /></section>
+  const heading = title || text.skillDemand
+  if (matches?.status === 'loading') return <section className={frame} aria-busy="true">{!compact && <h2>{heading}</h2>}<SkeletonLines lines={6} label={text.loading} /></section>
   if (!market?.skills?.length) return null
   const skills = expanded ? market.skills : market.skills.slice(0, visible)
   // Results saved earlier also name a skill the person does not have; that one is missing as well, nothing does its job.
@@ -28,7 +29,7 @@ export default function SkillDemand({ matches, visible = 8, compact = false, cou
   return (
     <section className={frame} aria-labelledby={compact ? undefined : 'skill-demand-title'}>
       {!compact && <header className={styles.head}>
-        <h2 id="skill-demand-title">{text.skillDemand}</h2>
+        <h2 id="skill-demand-title">{heading}</h2>
         <p className={styles.note}>{text.skillDemandNote(formatNumber(market.sample, lang))}</p>
       </header>}
       {!market.reliable && <p className={styles.note}>{t.vacancies.unreliable(market.sample)}</p>}
