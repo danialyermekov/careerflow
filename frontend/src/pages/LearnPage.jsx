@@ -79,7 +79,12 @@ export default function LearnPage({ skill: skillProp, page }) {
   useEffect(() => {
     if (progress.skill !== skill) return
     const { solved, topic, drafts } = progress
-    try { localStorage.setItem(storageKey(skill), JSON.stringify({ solved, topic, drafts })) } catch { /* storage may be unavailable */ }
+    try {
+      const stored = loadProgress(skill)
+      const mergedSolved = [...new Set([...stored.solved, ...solved])]
+      const mergedDrafts = { ...stored.drafts, ...drafts }
+      localStorage.setItem(storageKey(skill), JSON.stringify({ solved: mergedSolved, topic, drafts: mergedDrafts }))
+    } catch { /* storage may be unavailable */ }
   }, [skill, progress])
 
   const activeProgress = progress.skill === skill ? progress : loadProgress(skill)

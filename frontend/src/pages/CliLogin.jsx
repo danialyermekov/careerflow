@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { ErrorState } from '../components/DataState'
 import { cliAuthRequest } from '../utils/api'
-import { CLI_RETURN_KEY } from '../utils/authReturn'
+import { CLI_RETURN_KEY, rememberCliReturn } from '../utils/authReturn'
 import { formatDate } from '../utils/scoring'
 import styles from './CliLogin.module.css'
 
@@ -125,10 +125,8 @@ export default function CliLogin() {
   const [attempt, setAttempt] = useState(0)
 
   const rememberReturnPath = currentCode => {
-    try {
-      const target = currentCode ? `/cli?code=${encodeURIComponent(currentCode)}` : '/cli'
-      sessionStorage.setItem(CLI_RETURN_KEY, target)
-    } catch {}
+    const target = currentCode ? `/cli?code=${encodeURIComponent(currentCode)}` : '/cli'
+    rememberCliReturn(target)
   }
 
   useEffect(() => {

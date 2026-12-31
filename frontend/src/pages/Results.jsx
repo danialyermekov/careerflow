@@ -719,9 +719,14 @@ export default function Results({ results: initialResults, formData, onBack, onR
     )
     if (isDefault) {
       setFilteredRoadmap(null)
+      setFilterLoading(false)
       return
     }
-    if (!gapSkillsList.length) return
+    if (!gapSkillsList.length) {
+      setFilteredRoadmap(null)
+      setFilterLoading(false)
+      return
+    }
 
     let cancelled = false
     setFilterLoading(true)
@@ -825,12 +830,17 @@ export default function Results({ results: initialResults, formData, onBack, onR
     if (state.filters) setCourseFilters({ ...COURSE_FILTER_DEFAULTS, ...state.filters })
   }
 
-  const clearHistory = () => {
+  const clearHistory = async () => {
     if (!window.confirm(t.review.clearHistoryConfirm)) return
-    setHistory([])
-    clearLastResult()
-    notifyHistoryCleared()
-    clearRecommendationHistory().catch(() => {})
+    try {
+      await clearRecommendationHistory()
+      setHistory([])
+      clearLastResult()
+      notifyHistoryCleared()
+      setPersistenceError(current => (current === 'clear' ? '' : current))
+    } catch {
+      setPersistenceError('clear')
+    }
   }
 
   const startChatResize = e => {
@@ -1035,7 +1045,7 @@ export default function Results({ results: initialResults, formData, onBack, onR
             {!user ? <p className={styles.guestNotice}>{t.beta.guestResultsNotice}{' '}
               <a className={styles.guestSignIn} href="#login" onClick={() => rememberReturn()}>{t.beta.signInToSave}</a></p>
               : isDemo && <p>{t.experience.temporary}</p>}
-            {persistenceError && <p role="alert">{{ load: t.beta.progressLoadError, save: t.beta.saveError, open: t.review.resultWaitingTitle }[persistenceError]}{' '}
+            {persistenceError && <p role="alert">{{ load: t.beta.progressLoadError, save: t.beta.saveError, open: t.review.resultWaitingTitle, clear: t.beta.clearHistoryError }[persistenceError]}{' '}
               {persistenceError === 'load' && <button type="button" className={styles.noticeButton} onClick={() => setLoadAttempt(n => n + 1)}>{t.product.retry}</button>}
               {persistenceError === 'save' && <button type="button" className={styles.noticeButton} onClick={() => sendChanges()}>{t.beta.saveNow}</button>}</p>}
           </div> : <span hidden />}

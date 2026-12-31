@@ -18,7 +18,7 @@ import { PROFESSION_PAGES } from './data/professionPages'
 import { SKILL_ROUTES } from './data/skillPages'
 import { CITY_ROUTES } from './data/cityPages'
 import { pageName, track } from './utils/usage'
-import { CLI_RETURN_KEY, rememberReturn } from './utils/authReturn'
+import { rememberReturn, takeCliReturn } from './utils/authReturn'
 import SiteFrame from './components/SiteFrame'
 import SiteNav from './components/SiteNav'
 import { updatePageMetadata } from './utils/seo'
@@ -104,9 +104,8 @@ function AppInner() {
       // The form is the same for a guest and an account, so it does not wait for the account service.
       if (authLoading) { if (hash === '#profile') setPage('form'); return }
       if (user) {
-        const cliReturn = sessionStorage.getItem(CLI_RETURN_KEY)
-        if (cliReturn && /^\/cli(\?code=[A-Za-z0-9-]+)?$/.test(cliReturn)) {
-          sessionStorage.removeItem(CLI_RETURN_KEY)
+        const cliReturn = takeCliReturn()
+        if (cliReturn) {
           window.history.replaceState({}, '', cliReturn)
           setPage('cli'); return
         }

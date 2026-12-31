@@ -10,16 +10,16 @@ import { cap } from '../../utils/skillName'
 import { createWavRecorder } from '../../utils/voiceRecorder'
 import styles from '../Results.module.css'
 
-const stripMarkdown = text => text
-  .replace(/#{1,6}\s/g, '')
+export const stripMarkdown = text => text
+  .replace(/```[\s\S]*?```/g, '')
+  .replace(/^#{1,6}\s+/gm, '')
   .replace(/\*\*(.+?)\*\*/g, '$1')
-  .replace(/\*(.+?)\*/g, '$1')
-  .replace(/_{1,3}(.+?)_{1,3}/g, '$1')
-  .replace(/- /gm, '\u2022 ')
+  .replace(/(^|[^\p{L}\p{N}*])\*([^\s*](?:.*?[^\s*])?)\*(?=[^\p{L}\p{N}*]|$)/gu, '$1$2')
+  .replace(/(^|[^\p{L}\p{N}_])_{1,3}(.+?)_{1,3}(?=[^\p{L}\p{N}_]|$)/gu, '$1$2')
+  .replace(/^(\s*)[-*+]\s+/gm, '$1\u2022 ')
   .replace(/\[(.+?)\]\(.+?\)/g, '$1')
   .replace(/`(.+?)`/g, '$1')
-  .replace(/```[\s\S]*?```/g, '')
-  .replace(/> /gm, '')
+  .replace(/^>\s?/gm, '')
   .trim()
 
 const isCareerChatAllowed = message => {

@@ -66,7 +66,7 @@ function parseThousandsToKzt(raw) {
   const cleaned = String(raw || '').replace(/[^\d]/g, '')
   if (!cleaned) return null
   const num = Number.parseInt(cleaned, 10)
-  return Number.isFinite(num) && num > 0 ? num * 1000 : null
+  return Number.isFinite(num) && num > 0 ? (num >= 10000 ? num : num * 1000) : null
 }
 
 function readInitialUrlFilters() {
@@ -350,6 +350,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
   const filterKey = [
     profession || '', skill, place || '', level || '', q, hasSalary ? '1' : '0', source, city, workFormat,
     freshDays, eligibility, minSalary || '', exclude, effectiveSort, effectiveMissingMax, skillsKey, activeBucket,
+    onlyNew ? '1' : '0',
   ].join('\u0001')
   const [paging, setPaging] = useState({ key: filterKey, offset: 0 })
   const offset = paging.key === filterKey ? paging.offset : 0
@@ -573,6 +574,7 @@ export default function MarketVacancyList({ profession, place, level, skill: pag
         ...(exclude ? { exclude } : {}),
         ...(minSalary ? { minSalary } : {}),
         ...(effectiveSort !== 'newest' ? { sort: effectiveSort } : {}),
+        ...(newSince ? { newSince, onlyNew } : {}),
       }
       const fetchPage = (pageOffset, pageLimit) => (
         useSkillMatching

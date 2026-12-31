@@ -11,10 +11,12 @@ export function rememberReturn(destination) {
 }
 
 export function ensureReturn() {
-  if (sessionStorage.getItem(KEY)) return
-  const { hash } = window.location
-  if (['#login', '#account'].includes(hash)) sessionStorage.setItem(KEY, '#account')
-  else rememberReturn()
+  try {
+    if (sessionStorage.getItem(KEY)) return
+    const { hash } = window.location
+    if (['#login', '#account'].includes(hash)) sessionStorage.setItem(KEY, '#account')
+    else rememberReturn()
+  } catch { /* storage unavailable */ }
 }
 
 // A page of this site only: an address that names another host, in any spelling, becomes the account page.
@@ -32,10 +34,37 @@ export function safeReturn(intended) {
 }
 
 export function takeReturn() {
-  const intended = sessionStorage.getItem(KEY)
-  sessionStorage.removeItem(KEY)
+  let intended = null
+  try {
+    intended = sessionStorage.getItem(KEY)
+    sessionStorage.removeItem(KEY)
+  } catch { /* storage unavailable */ }
   return safeReturn(intended || '#account')
 }
 
 // The CLI's sign-in page waits for the visitor to log in (pages/CliLogin.jsx).
 export const CLI_RETURN_KEY = 'careerflow-cli-return'
+export const CLI_RETURN_TTL_MS = 10 * 60 * 1000
+const CLI_RETURN_PATTERN = /^\/cli(\?code=[A-Za-z0-9-]+)?$/
+
+export function rememberCliReturn(target) {
+  if (!CLI_RETURN_PATTERN.test(String(target || ''))) return
+  try {
+    sessionStorage.setItem(CLI_RETURN_KEY, JSON.stringify({ target, at: Date.now() }))
+  } catch { /* storage unavailable */ }
+}
+
+export function takeCliReturn(now = Date.now()) {
+  try {
+    const raw = sessionStorage.getItem(CLI_RETURN_KEY)
+    if (!raw) return null
+    sessionStorage.removeItem(CLI_RETURN_KEY)
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw)
+      if (!parsed || typeof parsed.target !== 'string' || typeof parsed.at !== 'number') return null
+      if (now - parsed.at > CLI_RETURN_TTL_MS || now < parsed.at) return null
+      return CLI_RETURN_PATTERN.test(parsed.target) ? parsed.target : null
+    }
+    return null
+  } catch { return null }
+}

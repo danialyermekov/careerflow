@@ -76,10 +76,10 @@ export async function refreshAuthHeaders() {
 
 export function getGuestHeaders() {
   if (!guestToken) {
-    guestToken = sessionStorage.getItem('careerflow-guest-token')
+    try { guestToken = sessionStorage.getItem('careerflow-guest-token') } catch { /* storage unavailable */ }
     if (!guestToken) {
       guestToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('')
-      sessionStorage.setItem('careerflow-guest-token', guestToken)
+      try { sessionStorage.setItem('careerflow-guest-token', guestToken) } catch { /* storage unavailable */ }
     }
   }
   return { 'X-Guest-Token': guestToken, ...visitorHeader() }
@@ -103,14 +103,17 @@ function visitorHeader() {
 // Everything about the person that the next one at this browser must not find: a guest profile left behind would be
 // calculated again into the next person's account. Practice progress stays: it belongs to the browser, as /learn says.
 const PRIVATE_KEYS = ['careerflow-guest-token', 'careerflow-last-result', 'careerflow-profile-skills', 'careerflow-market-skills',
-  'careerflow-profile-draft', 'careerflow-demo-sessions', 'careerflow-auth-return', 'careerflow-cli-return', VISITOR_KEY]
+  'careerflow-profile-draft', 'careerflow-demo-sessions', 'careerflow-auth-return', 'careerflow-cli-return',
+  'careerflow-ai-consent', VISITOR_KEY]
 const LEGACY_PREFIXES = ['career-result:', 'career-recommendation-']
 
 export function clearPrivateBrowserState({ guest = true } = {}) {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) {
       if (LEGACY_PREFIXES.some(prefix => key.startsWith(prefix))
-        || (guest && (PRIVATE_KEYS.includes(key) || key.startsWith('careerflow-guest-profile:')))) storage.removeItem(key)
+        || (guest && (PRIVATE_KEYS.includes(key)
+          || key.startsWith('careerflow-guest-profile:')
+          || key.startsWith('careerflow-target:')))) storage.removeItem(key)
     }
   }
   if (guest) {
