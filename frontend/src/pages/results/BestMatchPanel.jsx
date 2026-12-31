@@ -39,6 +39,7 @@ function Breakdown({ breakdown, total, text, lang, country }) {
           <span className={styles.num}>{formatNumber(breakdown.seniority[key], lang)}</span>
         </li>)}</ul>
         {breakdown.seniority?.unknown > 0 && <p className={styles.note}>{text.seniorityNote(share(breakdown.seniority.unknown))}</p>}
+        {seniority.length > 0 && <p className={styles.note}>{text.seniorityJuniorNote}</p>}
       </div>
       <dl className={styles.pairs}>
         {['country', 'remote'].map(key => <div key={key}><dt>{placeLabels(text, country)[key]}</dt><dd>{formatNumber(breakdown.place?.[key] || 0, lang)}</dd></div>)}

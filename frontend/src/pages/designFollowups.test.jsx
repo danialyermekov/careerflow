@@ -93,4 +93,47 @@ describe('design report follow-ups', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  test('BestMatchPanel breakdown shows unified level labels and explains how Junior differs from Market', async () => {
+    api.getMarketSalaries.mockResolvedValue({ groups: [] })
+    localStorage.setItem('lang', 'ru')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    const prof = {
+      name: 'Data Analyst',
+      final_score: 0.85,
+      vacancy_count: 10,
+      skillCoverage: { known: ['sql'], missing: ['python'], total: 2 },
+    }
+    await act(async () => root.render(
+      <AppProvider>
+        <BestMatchPanel profession={prof} rank={1} total={2} isTop name="Аналитик данных" t={translations.ru}
+          scoring={<p>Breakdown</p>}
+          matches={{
+            status: 'done',
+            data: {
+              total: 10,
+              ready: [{ missing_skills: [] }],
+              market: { skills: [] },
+              breakdown: { seniority: { junior: 2, middle: 3, senior: 2, lead: 1, unknown: 2 }, place: { country: 8, remote: 2 }, sources: { hh: 10 } },
+            },
+          }}
+          market={{ status: 'done', data: { series: [], snapshot: { open: 10 } } }}
+          missingSkills={[{ skill: 'python' }]} alternatives={[]} ranks={{ 'Data Analyst': 1 }}
+          profLabel={x => x} onSelect={() => {}} onRoadmap={() => {}} onCompare={() => {}} onVacancies={() => {}} />
+      </AppProvider>,
+    ))
+    const text = container.textContent
+    expect(text).toContain('Junior')
+    expect(text).toContain('Middle')
+    expect(text).toContain('Senior')
+    expect(text).toContain('Lead')
+    expect(text).toContain('Не указан')
+    expect(text).toContain(translations.ru.shell.seniorityJuniorNote)
+    expect(text).not.toMatch(/Начальный|Средний|Старший|Ведущий/)
+    act(() => root.unmount())
+    container.remove()
+  })
 })
+

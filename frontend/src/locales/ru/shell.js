@@ -371,7 +371,7 @@ const juniorsPage = {
   salaryTitle: 'Зарплаты джуниоров',
   salaryNone: (n, number = 0) => `Зарплата указана только в ${n} ${plural('ru', number, ['джуниорской вакансии', 'джуниорских вакансиях', 'джуниорских вакансиях'])} — слишком мало для честной цифры.`,
   companiesTitle: 'Кто чаще берёт джуниоров',
-  columns: { junior: 'Джуниор', share: 'Доля', company: 'Компания' },
+  columns: { junior: 'Junior', share: 'Доля', company: 'Компания' },
   method: 'Вакансия считается джуниорской, если опыт в ней не нужен (hh.kz), уровень отмечен как junior, entry level или стажировка, либо это сказано в названии. Режим «1–3 года» добавляет вакансии hh.kz с фильтром «от 1 года до 3 лет»: работодатели часто ставят его для junior+ и начинающих middle, но на практике туда нередко берут и после стажировки или с сильными проектами. Примерно в половине вакансий уровень не указан — здесь они не учитываются.',
   marketLink: 'Все вакансии на странице рынка',
 }
@@ -450,10 +450,11 @@ export default {
   compareAll: 'Сравнить все',
   vacanciesCount: (n, shown = n) => `${shown} ${plural('ru', n, ['вакансия', 'вакансии', 'вакансий'])}`,
   whoIsWanted: 'Кого ищут',
-  seniority: { junior: 'Начальный', middle: 'Средний', senior: 'Старший', lead: 'Ведущий', unknown: 'Не указан' },
+  seniority: { junior: 'Junior', middle: 'Middle', senior: 'Senior', lead: 'Lead', unknown: 'Не указан' },
   place: { country: 'В Казахстане', remote: 'Удалённо' },
   sources: 'Источники',
   seniorityNote: percent => `В ${percent}% вакансий уровень не указан.`,
+  seniorityJuniorNote: 'Junior здесь — только вакансии с указанным уровнем; на странице рынка туда входят и вакансии без опыта.',
   loading: 'Загрузка…',
   vacanciesPagination: {
     nav: 'Страницы вакансий',
