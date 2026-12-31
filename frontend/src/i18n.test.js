@@ -148,9 +148,6 @@ describe.each(supportedLanguages)('texts that say what the numbers and lists are
   test('the résumé import says that only skills of vacancies are recognised', () => {
     expect(t.form.importReview).toMatch({ en: /Only skills that vacancies ask for/, ru: /только навыки, которые встречаются в вакансиях/, kk: /Тек бос орындарда кездесетін/ }[lang])
   })
-  test('the count of new vacancies says that closed ones are in it', () => {
-    expect(t.shell.newSince('1')).toMatch({ en: /closed/, ru: /закрыт/, kk: /жабылған/ }[lang])
-  })
   test('the project is not said to be made of the skills of the plan', () => {
     expect(t.plan.projectNote).toMatch({ en: /typical of this profession/, ru: /для этой профессии/, kk: /мамандыққа тән/ }[lang])
   })

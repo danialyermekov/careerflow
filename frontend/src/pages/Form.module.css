@@ -129,3 +129,5 @@
   .submit { width: 100%; }
   .resetButton { align-self: flex-start; }
 }
+.zeroPlan { min-height: var(--control-md); padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-contrast); font-weight: 600; }
+.zeroPlan:hover:not(:disabled) { background: var(--primary-hover); }
