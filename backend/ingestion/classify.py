@@ -15,14 +15,14 @@ import re
 from datetime import date
 
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
-# (nice-to-have skills as required ones, QA/QC of building sites as software testing), so changes are not measured across it.
-# Both days are the first collection after the merge: move them if the change is merged later.
-RULES_SINCE = date(2026, 12, 31)
+# (nice-to-have skills as required ones, QA/QC of building sites as software testing, a job published again as a new one), so
+# changes are not measured across it. It is the first collection after the merge: move it if the change is merged later.
+RULES_SINCE = date(2027, 1, 2)
 # The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
 # in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
 SKILLS_SINCE = date(2026, 12, 31)
 # Every such day: the charts keep a mark on each.
-RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), RULES_SINCE)
+RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 31), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
