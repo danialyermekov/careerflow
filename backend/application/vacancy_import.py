@@ -20,16 +20,24 @@ HH_URL = re.compile(r'^https?://(?:[\w-]+\.)*(?:hh\.(?:kz|ru|uz)|headhunter\.(?:
 # Bounded and never across a '<': the page is a stranger's, and an open-ended pattern takes hours on '<meta<meta<meta'.
 _LD = re.compile(r'<script\b[^<>]{0,500}?type=["\']application/ld\+json["\'][^<>]{0,500}>', re.I)
 _SCRIPT_END = re.compile(r'</script>', re.I)
-_META = r'<meta\b[^<>]{{0,300}}?(?:property|name)=["\']{}["\'][^<>]{{0,300}}?content=["\']([^"\']{{0,3000}})["\']'
+_META = r'<meta\b[^<>]{{0,300}}?(?:property|name)=["\']{}["\'][^<>]{{0,300}}?content=(?:"([^"]{{0,3000}})"|\'([^\']{{0,3000}})\')'
 _TITLE = re.compile(r'<title\b[^<>]{0,300}>([^<]{0,1000})', re.I)
 _BREAK = re.compile(r'<\s*(?:br|/p|/div|/h[1-6]|/tr|/ul|/ol)\b[^<>]*>', re.I)
 _ITEM = re.compile(r'<\s*li\b[^<>]*>', re.I)
 _TAGS = re.compile(r'<[^<>]+>')
 
 
+def _meta_value(pattern: str, page: str) -> str | None:
+    match = re.search(_META.format(pattern), page, re.I)
+    if not match:
+        return None
+    return match.group(1) if match.group(1) is not None else match.group(2)
+
+
 def text_of(markup: str | None, limit: int = DESCRIPTION_MAX) -> str:
     """Readable text of an HTML fragment, with its paragraphs and list items kept on their own lines."""
-    text = _TAGS.sub(' ', _ITEM.sub('\n• ', _BREAK.sub('\n', markup or '')))
+    decoded = html.unescape(markup or '')
+    text = _TAGS.sub(' ', _ITEM.sub('\n• ', _BREAK.sub('\n', decoded)))
     lines = [' '.join(html.unescape(line).split()) for line in text.split('\n')]
     text = re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
     return text[:limit].rstrip()
@@ -93,12 +101,17 @@ def from_page(page: str) -> dict | None:
             return {'title': title, 'company': _name(posting.get('hiringOrganization')), 'description': description or None,
                     'published_at': _date(posting.get('datePosted')),
                     'skills': list(extract_skills(title, description, listed[:DESCRIPTION_MAX] if isinstance(listed, str) else None))}
-    match = re.search(_META.format('og:title'), page, re.I) or _TITLE.search(page)
-    title = (_name(match.group(1)) or '')[:300] if match else None
+    raw_title = _meta_value('og:title', page)
+    if raw_title is None:
+        match = _TITLE.search(page)
+        raw_title = match.group(1) if match else None
+    title = (_name(raw_title) or '')[:300] if raw_title is not None else None
     if not title:
         return None
-    meta = re.search(_META.format('og:description'), page, re.I) or re.search(_META.format('description'), page, re.I)
-    description = text_of(meta.group(1)) if meta else ''
+    raw_desc = _meta_value('og:description', page)
+    if raw_desc is None:
+        raw_desc = _meta_value('description', page)
+    description = text_of(raw_desc) if raw_desc else ''
     return {'title': title, 'company': None, 'description': description or None, 'published_at': None,
             'skills': list(extract_skills(title, description))}
 

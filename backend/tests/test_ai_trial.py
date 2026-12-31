@@ -313,3 +313,28 @@ def test_preview_question_carries_live_market_context(client, recommendation_res
     monkeypatch.setattr(market_store, 'list_recent_vacancies', lambda *args: rows)
     assert client.post('/ai/preview', json=payload(recommendation_response['session_id'])).status_code == 200
     assert '## Live job market for' in provider.call_args.args[4]
+
+
+def test_minute_rate_limit_keeps_preview_available_and_daily_closes_it(client, recommendation_response, provider, signed_in):
+    minute_err = RuntimeError('429 RESOURCE_EXHAUSTED GenerateRequestsPerMinutePerProjectPerModel-FreeTier')
+    minute_err.code = 429
+    minute_err.details = {'error': {'code': 429, 'details': [
+        {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '17s'},
+        {'violations': [{'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier'}]},
+    ]}}
+    provider.side_effect = minute_err
+    res = client.post('/ai/preview', json=payload(recommendation_response['session_id']))
+    assert res.status_code == 429 and res.json()['detail']['code'] == 'trial_rate_limited'
+    status = client.get('/ai/preview').json()
+    assert status['available'] is True and status['remaining'] == 3
+
+    daily_err = RuntimeError('429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier')
+    daily_err.code = 429
+    daily_err.details = {'error': {'code': 429, 'details': [
+        {'violations': [{'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'}]},
+    ]}}
+    provider.side_effect = daily_err
+    res_day = client.post('/ai/preview', json=payload(recommendation_response['session_id']))
+    assert res_day.status_code == 503 and res_day.json()['detail']['code'] == 'trial_unavailable'
+    assert client.get('/ai/preview').json()['available'] is False
+

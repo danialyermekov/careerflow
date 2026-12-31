@@ -179,3 +179,23 @@ def test_a_page_of_unclosed_tags_is_read_at_once():
     for piece in ('<meta ', '<script type=', '<title', '<li ', '<p'):
         vacancy_import.from_page(piece * 100_000)
     assert time.perf_counter() - started < 5
+
+
+def test_from_page_strips_html_entities_and_keeps_apostrophes():
+    page = (
+        '<html><script type="application/ld+json">'
+        '{"@type":"JobPosting","title":"Python Developer",'
+        '"description":"&lt;p&gt;We need &lt;b&gt;SQL&lt;/b&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Docker&lt;/li&gt;&lt;/ul&gt;"}'
+        '</script></html>'
+    )
+    parsed = vacancy_import.from_page(page)
+    assert parsed is not None
+    assert '<p>' not in parsed['description'] and '<b>' not in parsed['description']
+    assert 'SQL' in parsed['description'] and 'Docker' in parsed['description']
+
+    og = vacancy_import.from_page('<meta property="og:title" content="Python Developer at L\'Oreal Kazakhstan">')
+    assert og is not None and og['title'] == "Python Developer at L'Oreal Kazakhstan"
+
+    og_single = vacancy_import.from_page("<meta property='og:title' content='Data Analyst'>")
+    assert og_single is not None and og_single['title'] == 'Data Analyst'
+
