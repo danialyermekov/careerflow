@@ -58,7 +58,7 @@ class VacancyRow(_SlotRow):
         'skills', 'nice_skills', 'location_country', 'location_city',
         'work_format', 'is_remote', 'worldwide', 'eligible_countries',
         'seniority', 'experience', 'salary_min', 'salary_max',
-        'salary_currency', 'salary_period', 'published_at', 'first_seen_at', 'last_seen_at',
+        'salary_currency', 'salary_period', 'salary_gross', 'published_at', 'first_seen_at', 'last_seen_at',
     )
     _FIELD_SET = frozenset((*_FIELDS, 'elsewhere', 'first_listed_at'))
     __slots__ = (*_FIELDS, 'elsewhere', 'first_listed_at')
@@ -86,6 +86,7 @@ class VacancyRow(_SlotRow):
         self.salary_max = mapping['salary_max']
         self.salary_currency = _intern_str(mapping['salary_currency'])
         self.salary_period = _intern_str(mapping['salary_period'])
+        self.salary_gross = mapping.get('salary_gross')
         self.published_at = mapping['published_at']
         self.first_seen_at = mapping['first_seen_at']
         self.last_seen_at = mapping['last_seen_at']

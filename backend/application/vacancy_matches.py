@@ -36,7 +36,7 @@ SENIORITY_ORDER = {'entry-level': 0, 'intern': 0, 'mid-level': 1, None: 2, 'seni
 SENIORITY_LEVEL = {'intern': 'junior', 'entry-level': 'junior', 'mid-level': 'middle', 'senior': 'senior',
                    'manager': 'lead', 'director': 'lead'}
 PUBLIC_FIELDS = ('title', 'company', 'url', 'source', 'source_id', 'seniority', 'salary_min', 'salary_max',
-                 'salary_currency', 'salary_period', 'worldwide', 'is_remote', 'location_country',
+                 'salary_currency', 'salary_period', 'salary_gross', 'worldwide', 'is_remote', 'location_country',
                  'location_city', 'work_format', 'published_at')
 
 

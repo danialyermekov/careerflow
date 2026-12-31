@@ -258,6 +258,7 @@ def parse(item: dict) -> Vacancy | None:
         salary_currency=CURRENCIES.get(currency, currency)[:3] or None,
         # Older postings have no mode; hh's salary was monthly before modes existed.
         salary_period=PERIODS.get(mode or 'MONTH') if salary.get('from') or salary.get('to') else None,
+        salary_gross=salary.get('gross') if isinstance(salary.get('gross'), bool) and (salary.get('from') or salary.get('to')) else None,
         published_at=_date(item.get('published_at')),
     )
 

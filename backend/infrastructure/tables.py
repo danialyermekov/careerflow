@@ -130,6 +130,7 @@ vacancies = sa.Table('vacancies', metadata,
     sa.Column('salary_max', sa.Integer),
     sa.Column('salary_currency', sa.String(3)),
     sa.Column('salary_period', sa.String(10)),
+    sa.Column('salary_gross', sa.Boolean),
     # hh postings counted from the search list before their full text was read: skills come from the snippet until a
     # later run reads them (ingestion.sources.hh.fetch). Every other field is complete.
     sa.Column('skills_partial', sa.Boolean, nullable=False, server_default=sa.false()),

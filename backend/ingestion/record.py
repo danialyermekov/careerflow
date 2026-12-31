@@ -28,6 +28,7 @@ class Vacancy:
     salary_max: int | None = None
     salary_currency: str | None = None
     salary_period: str | None = None
+    salary_gross: bool | None = None
     published_at: datetime | None = None
     nice_skills: tuple[str, ...] = field(default=())  # listed only as nice to have
     skills_partial: bool = False  # skills read from a search snippet; a later run reads the full posting

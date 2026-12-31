@@ -121,6 +121,7 @@ class VacancyMatch(BaseModel):
     salary_max: int | None = None
     salary_currency: str | None = None
     salary_period: str | None = None
+    salary_gross: bool | None = None
     worldwide: bool
     is_remote: bool = True
     location_country: str | None = None

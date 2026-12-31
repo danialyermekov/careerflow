@@ -37,7 +37,8 @@ def merge_duplicates(items: Iterable[Vacancy]) -> list[Vacancy]:
     return list(merged.values())
 
 
-def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, partial_column: bool = True) -> int:
+def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, partial_column: bool = True,
+           gross_column: bool = True) -> int:
     """Insert new postings and refresh stored ones. A posting stored with a text it no longer carries (the texts
     of sources other than Himalayas are not kept since December 2026) loses it here.
 
@@ -49,6 +50,9 @@ def upsert(connection: sa.Connection, items: list[Vacancy], seen_at: datetime, p
         if not partial_column:  # 0019_skills_partial not migrated yet: the run stores no partial postings then
             for row in rows:
                 row.pop('skills_partial', None)
+        if not gross_column:  # 0025_vacancy_salary_gross not migrated yet
+            for row in rows:
+                row.pop('salary_gross', None)
         statement = insert(vacancies)
         updated = {column: statement.excluded[column] for column in rows[0]
                    if column not in {'source', 'source_id', 'first_seen_at'}}
@@ -151,4 +155,10 @@ def _row(item: Vacancy, seen_at: datetime) -> dict:
 def partial_column(connection: sa.Connection) -> bool:
     """Whether careerflow.vacancies has skills_partial (migration 0019)."""
     return any(column['name'] == 'skills_partial'
+               for column in sa.inspect(connection).get_columns('vacancies', schema='careerflow'))
+
+
+def gross_column(connection: sa.Connection) -> bool:
+    """Whether careerflow.vacancies has salary_gross (migration 0025)."""
+    return any(column['name'] == 'salary_gross'
                for column in sa.inspect(connection).get_columns('vacancies', schema='careerflow'))

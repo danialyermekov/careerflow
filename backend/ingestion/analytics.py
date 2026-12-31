@@ -29,6 +29,7 @@ from domain.postings import (
     is_lead,
     is_middle,
     is_senior,
+    listed_at,
     market_day,
     matches_level,
     normalize_city,
@@ -178,7 +179,7 @@ def _breakdown_rows_for_slice(
     new_counts: dict[str, Counter[str]] = {dim: Counter() for dim in BREAKDOWN_DIMENSIONS}
 
     for row in rows:
-        is_new = market_day(row['first_seen_at']) == day
+        is_new = market_day(listed_at(row)) == day
         values = {
             'level': _primary_level(row),
             'experience': ((row.get('experience') or '').strip()[:60] or 'unspecified'),
@@ -193,7 +194,7 @@ def _breakdown_rows_for_slice(
         for posting in every_city(row):  # a job open in several cities counts in each, so these add up to more than the jobs
             city = normalize_city(posting.get('location_city'), country) or (posting.get('location_city') or '').strip().lower()[:60] or 'unspecified'
             open_counts['city'][city] += 1
-            if market_day(posting['first_seen_at']) == day:  # new in this city, wherever the job was open before
+            if market_day(listed_at(posting)) == day:  # new in this city, wherever the job was open before
                 new_counts['city'][city] += 1
 
     out: list[dict] = []
@@ -207,7 +208,7 @@ def _breakdown_rows_for_slice(
                 'dimension': SEGMENT_DIMENSION,
                 'value': segment_name(place, level),
                 'open_vacancies': len(chosen),
-                'new_vacancies': sum(1 for row in chosen if market_day(row['first_seen_at']) == day),
+                'new_vacancies': sum(1 for row in chosen if market_day(listed_at(row)) == day),
                 'reconstructed': reconstructed,
             })
 
@@ -294,7 +295,7 @@ def _metrics_row(
     profession: str,
     reconstructed: bool,
 ) -> dict:
-    new_count = sum(1 for row in open_rows if market_day(row['first_seen_at']) == day)
+    new_count = sum(1 for row in open_rows if market_day(listed_at(row)) == day)
     companies = {
         key for row in open_rows
         if (key := employer_key(row.get('company')))

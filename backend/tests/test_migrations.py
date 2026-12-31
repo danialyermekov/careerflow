@@ -176,3 +176,13 @@ def test_compact_history_migration_copies_the_days_and_keeps_the_old_table():
     assert 'REVOKE ALL ON TABLE careerflow.vacancy_days FROM PUBLIC, anon, authenticated' in sql
     assert 'FROM careerflow.vacancy_daily GROUP BY country, day, profession' in sql
     assert 'DROP' not in sql and 'DELETE' not in sql
+
+
+def test_salary_gross_migration_only_adds_nullable_column():
+    output = StringIO()
+    config = Config(str(Path(__file__).parents[1] / 'alembic.ini'), output_buffer=output)
+    command.upgrade(config, '0024_vacancy_days:0025_vacancy_salary_gross', sql=True)
+    sql = output.getvalue()
+    assert 'ALTER TABLE careerflow.vacancies ADD COLUMN salary_gross BOOLEAN' in sql
+    assert 'NOT NULL' not in sql and 'UPDATE careerflow.vacancies' not in sql and 'DROP' not in sql
+
