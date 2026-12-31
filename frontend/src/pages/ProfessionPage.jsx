@@ -137,6 +137,8 @@ export function ProfessionIndex() {
   const text = pageText(t, country)
   const cmp = text.compare
   const [selected, setSelected] = useCompareSlugs()
+  const [sort, setSort] = useState('open')
+  const [dir, setDir] = useState('desc')
   const overview = useMarketProfessions(country)
   const market = useMarket(overview.status === 'error' ? '' : null, 30, countryParam(country))
   const byName = Object.fromEntries(
@@ -146,9 +148,25 @@ export function ProfessionIndex() {
         ? market.data.professions.map(row => [row.profession, { profession: row.profession, open: row.open }])
         : []
   )
-  // The cards are in the order of the numbers, so they wait for them. A page built for search engines links every profession at once.
+  const toggleSort = column => {
+    if (sort === column) setDir(current => current === 'desc' ? 'asc' : 'desc')
+    else { setSort(column); setDir('desc') }
+  }
+  const sortList = list => [...list].sort((a, b) => {
+    const sign = dir === 'desc' ? 1 : -1
+    if (sort === 'salary') {
+      const sa = medianKztFor(byName[a])
+      const sb = medianKztFor(byName[b])
+      if (sa == null && sb == null) return (byName[b]?.open || 0) - (byName[a]?.open || 0)
+      if (sa == null) return 1
+      if (sb == null) return -1
+      return (sb - sa) * sign || (byName[b]?.open || 0) - (byName[a]?.open || 0)
+    }
+    return ((byName[b]?.open || 0) - (byName[a]?.open || 0)) * sign
+  })
+  // The rows are in the order of the numbers, so they wait for them. A page built for search engines links every profession at once.
   const loading = !import.meta.env.SSR && (overview.status === 'loading' || market.status === 'loading')
-  const names = [...PROFESSION_NAMES].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
+  const names = sortList(PROFESSION_NAMES)
   const toggleCompare = slug => {
     setSelected(prev => {
       if (prev.includes(slug)) return prev.filter(item => item !== slug)
@@ -158,59 +176,96 @@ export function ProfessionIndex() {
   }
   const bySlug = Object.fromEntries(PAGE_NAMES.map(name => [professionSlug(name), name]))
   const compareHref = withCountry(`${link('/professions/compare')}?p=${selected.join(',')}`)
-  const languages = [...offeredLanguages(overview)].sort((a, b) => (byName[b]?.open || 0) - (byName[a]?.open || 0))
-  const card = name => {
-    const slug = professionSlug(name)
-    const info = byName[name]
-    const openCount = info?.open || 0
-    const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
-    const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
-    // Known only from the overview: the plain market summary has no salaries at all.
-    const salaryFew = !medianText && overview.status === 'done'
-    const topSkills = info?.top_skills || []
-    const isSelected = selected.includes(slug)
-    const disabled = !isSelected && selected.length >= MAX_COMPARE
-    return <li key={name} className={`${own.indexCard}${isSelected ? ` ${own.indexCardSelected}` : ''}`}>
-      <div className={own.indexHead}>
-        <a className={own.indexLink} href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}</a>
-        {openCount > 0 && <span className={own.indexOpen}>{text.openCount(formatCount(openCount, lang))}</span>}
-      </div>
-      {(medianText || salaryFew || juniorPct != null) && <div className={own.indexStats}>
-        {medianText && <strong>{medianText}</strong>}
-        {salaryFew && <span>{text.salaryFew}</span>}
-        {juniorPct != null && <span>{text.juniorShare(formatCount(juniorPct, lang))}</span>}
-      </div>}
-      {topSkills.length > 0 && <p role="group" className={own.indexSkills} aria-label={text.topSkillsLabel}>
-        {topSkills.map(skill => <span key={skill}>{skillLabel(skill, lang)}</span>)}
-      </p>}
-      <div className={own.indexFooter}>
-        <label className={own.compareCheck}>
-          <input
-            type="checkbox"
-            checked={isSelected}
-            disabled={disabled}
-            aria-label={`${cmp.checkbox}: ${t.professions[name] || name}`}
-            onChange={() => toggleCompare(slug)}
-          />
-          <span>{cmp.checkbox}</span>
-        </label>
-      </div>
-    </li>
+  const languages = sortList(offeredLanguages(overview))
+  const cols = {
+    profession: t.shell.marketPage.columns.profession,
+    open: t.shell.marketPage.columns.open,
+    salary: t.shell.salariesPage.median,
+    junior: cmp.rows.juniorShare,
+    skills: text.topSkillsLabel,
+    compare: cmp.checkbox,
   }
+  const sortMark = column => sort !== column ? '↕' : dir === 'desc' ? '↓' : '↑'
+  const sortAria = column => sort !== column ? 'none' : dir === 'desc' ? 'descending' : 'ascending'
+
+  const renderTable = (list, labelId) => <div className={own.catalogCard}>
+    <table className={own.catalogTable} aria-labelledby={labelId}>
+      <thead>
+        <tr>
+          <th scope="col">{cols.profession}</th>
+          <th scope="col" className={own.numCol} aria-sort={sortAria('open')}>
+            <button type="button" className={own.sortBtn} data-active={sort === 'open' || undefined} onClick={() => toggleSort('open')}>
+              {cols.open} <span aria-hidden="true">{sortMark('open')}</span>
+            </button>
+          </th>
+          <th scope="col" className={own.numCol} aria-sort={sortAria('salary')}>
+            <button type="button" className={own.sortBtn} data-active={sort === 'salary' || undefined} onClick={() => toggleSort('salary')}>
+              {cols.salary} <span aria-hidden="true">{sortMark('salary')}</span>
+            </button>
+          </th>
+          <th scope="col" className={own.numCol}>{cols.junior}</th>
+          <th scope="col">{cols.skills}</th>
+          <th scope="col" className={own.cmpCol}>{cols.compare}</th>
+        </tr>
+      </thead>
+      <tbody>{list.map(name => {
+        const slug = professionSlug(name)
+        const info = byName[name]
+        const openCount = info?.open || 0
+        const juniorPct = info?.junior_share != null && openCount > 0 ? Math.round(info.junior_share * 100) : null
+        const medianText = info?.salary ? text.medianShort(money(info.salary.median, info.salary.currency, lang)) : null
+        const salaryFew = !medianText && overview.status === 'done'
+        const topSkills = info?.top_skills || []
+        const isSelected = selected.includes(slug)
+        const disabled = !isSelected && selected.length >= MAX_COMPARE
+        return <tr key={name} className={isSelected ? own.rowSelected : undefined}>
+          <th scope="row" className={own.nameCell}>
+            <a className={own.tableLink} href={withCountry(link(professionPath(name)))}>{t.professions[name] || name}</a>
+          </th>
+          <td className={own.numCell} data-label={cols.open}>{openCount > 0 ? formatCount(openCount, lang) : '—'}</td>
+          <td className={own.numCell} data-label={cols.salary}>
+            {medianText ? <strong>{medianText}</strong> : <span className={own.mutedCell}>{salaryFew ? text.salaryFew : '—'}</span>}
+          </td>
+          <td className={own.numCell} data-label={cols.junior}>{juniorPct != null ? `${formatCount(juniorPct, lang)}%` : '—'}</td>
+          <td className={own.skillsCell} data-label={cols.skills}>
+            {topSkills.length > 0 ? <span className={own.indexSkills}>{topSkills.map(skill => <span key={skill}>{skillLabel(skill, lang)}</span>)}</span> : '—'}
+          </td>
+          <td className={own.cmpCell} data-label={cols.compare}>
+            <label className={own.compareCheck}>
+              <input
+                type="checkbox"
+                checked={isSelected}
+                disabled={disabled}
+                aria-label={`${cmp.checkbox}: ${t.professions[name] || name}`}
+                onChange={() => toggleCompare(slug)}
+              />
+              <span className={own.mobileOnly}>{cmp.checkbox}</span>
+            </label>
+          </td>
+        </tr>
+      })}</tbody>
+    </table>
+  </div>
 
   return <main id="main" className={styles.page}>
     <MarketNav current="professions" />
-    <header className={styles.header}><h1>{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
-    <CountrySwitch country={country} onChange={setCountry} />
+    <header className={styles.header}><h1 id="professions-heading">{text.indexTitle}</h1><p>{text.indexIntro}</p></header>
+    <div className={styles.controls}>
+      <CountrySwitch country={country} onChange={setCountry} />
+      <div className={`${styles.periods} ${own.mobileSort}`} role="group" aria-label={cols.open}>
+        <button type="button" aria-pressed={sort === 'open'} onClick={() => toggleSort('open')}>{cols.open} {sortMark('open')}</button>
+        <button type="button" aria-pressed={sort === 'salary'} onClick={() => toggleSort('salary')}>{cols.salary} {sortMark('salary')}</button>
+      </div>
+    </div>
     <p className={styles.muted}><a href={withCountry(link('/professions/compare'))}>{cmp.title}</a></p>
     {overview.status === 'error' && market.status === 'error' && <ErrorState message={t.shell.marketPage.error} retryLabel={t.product.retry} onRetry={() => { overview.retry(); market.retry() }} />}
     {loading ? <SkeletonCards count={8} rows={2} label={t.shell.loading} />
-      : <ul className={own.index}>{names.map(card)}</ul>}
+      : renderTable(names, 'professions-heading')}
     {/* Which languages have enough vacancies is known with the numbers: before them all six would be offered to compare. */}
     {!loading && languages.length > 0 && <section className={own.languages} aria-labelledby="professions-languages">
       <h2 id="professions-languages">{text.languagesTitle}</h2>
       <p className={styles.muted}>{text.languagesNote(languageProfessions(t, text))}</p>
-      <ul className={own.index}>{languages.map(card)}</ul>
+      {renderTable(languages, 'professions-languages')}
     </section>}
     {selected.length >= 2 && <div className={own.compareBar} role="region" aria-label={cmp.title}>
       <div className={own.compareBarNames}>

@@ -26,12 +26,27 @@
 
 .sample { color: var(--text-3); white-space: nowrap; }
 
-/* /professions index catalog */
-/* Twenty cards: whole rows with 4, 2 or 1 in each. */
-.index { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* /professions index catalog table */
+.catalogCard { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); overflow: hidden; }
+.catalogTable { width: 100%; border-collapse: collapse; font-size: var(--text-ui); }
+.catalogTable th, .catalogTable td { padding: 11px 14px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: middle; }
+.catalogTable thead th { font-size: var(--text-caption); font-weight: 600; color: var(--text-3); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.catalogTable tbody tr:last-child th, .catalogTable tbody tr:last-child td { border-bottom: 0; }
+.catalogTable tbody tr:hover { background: var(--bg-tertiary); }
+.rowSelected { background: var(--bg-tertiary); }
+.numCol, .numCell { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.numCell strong { color: var(--text); font-weight: 600; }
+.mutedCell { color: var(--text-3); font-size: var(--text-caption); }
+.cmpCol, .cmpCell { text-align: center; width: 1%; white-space: nowrap; }
+.nameCell { font-weight: 600; }
+.tableLink { color: var(--text); text-decoration: none; }
+.tableLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tableLink:focus-visible, .sortBtn:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.sortBtn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sortBtn[data-active], .sortBtn:hover { color: var(--text); }
+.skillsCell { min-width: 140px; }
 .languages { display: grid; gap: 12px; margin-top: var(--space-5); }
 .languages h2 { margin: 0; }
-.languages .index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .languageLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .languageLinks a {
   display: inline-flex;
@@ -46,38 +61,7 @@
 }
 .languageLinks a:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
 .languageLinks span { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.indexCard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  transition: border-color var(--transition), background var(--transition);
-}
-.indexCard:hover { border-color: var(--border-hover); background: var(--bg-tertiary); }
-.indexHead { display: grid; gap: 2px; }
-.indexLink { color: var(--text); font-weight: 600; font-size: var(--text-body); text-decoration: none; }
-.indexLink::after { content: ''; position: absolute; inset: 0; }
-.indexCard:hover .indexLink { text-decoration: underline; text-underline-offset: 3px; }
-.indexOpen {
-  color: var(--text-2);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.indexStats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  font-size: var(--text-caption);
-  color: var(--text-3);
-}
-.indexStats strong { color: var(--text); font-weight: 600; }
-.indexSkills { display: flex; flex-wrap: wrap; gap: 5px; margin: auto 0 0; }
+.indexSkills { display: flex; flex-wrap: wrap; gap: 5px; }
 .indexSkills span {
   padding: 2px 7px;
   border-radius: var(--radius-sm);
@@ -85,35 +69,37 @@
   color: var(--text-2);
   font-size: var(--text-micro);
 }
-.indexCardSelected { border-color: var(--text); }
-.indexFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border-subtle);
-}
 .compareCheck {
-  position: relative;
-  z-index: 2;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 32px;
   min-height: 32px;
   color: var(--text-2);
   font-size: var(--text-caption);
   cursor: pointer;
   user-select: none;
 }
-.compareCheck input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--text);
-  cursor: pointer;
-}
+.compareCheck input { width: 16px; height: 16px; accent-color: var(--text); cursor: pointer; }
 .compareCheck input:disabled { cursor: not-allowed; }
+.mobileSort, .mobileOnly { display: none; }
+@media (max-width: 760px) {
+  .mobileSort { display: inline-flex; }
+  .mobileOnly { display: inline; }
+  .catalogTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .catalogTable, .catalogTable tbody, .catalogTable tr { display: block; width: 100%; }
+  .catalogTable tr { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .catalogTable tbody tr:last-child { border-bottom: 0; }
+  .catalogTable tbody th, .catalogTable tbody td { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 4px 0; border-bottom: 0; text-align: right; white-space: normal; }
+  .catalogTable tbody th.nameCell { display: block; padding: 0 0 6px; text-align: left; font-size: var(--text-body); }
+  .catalogTable tbody td::before { content: attr(data-label); color: var(--text-3); font-size: var(--text-caption); text-align: left; flex-shrink: 0; }
+  .skillsCell { align-items: flex-start; }
+  .skillsCell .indexSkills { justify-content: flex-end; }
+  .cmpCell { padding-top: 6px; }
+  .catalogTable tbody td.cmpCell::before { content: none; }
+  .compareCheck { min-height: 44px; justify-content: flex-start; }
+}
 .compareBar {
   position: sticky;
   bottom: 16px;

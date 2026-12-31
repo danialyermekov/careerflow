@@ -91,23 +91,34 @@ test('the index links every profession, busiest first, and shows open count, med
     ],
   })
   await render(<ProfessionPage page="professions" />, 'ru')
-  const links = [...container.querySelectorAll('main > ul a, main > section ul a')]
+  const links = [...container.querySelectorAll('table tbody th a')]
   expect(links).toHaveLength(PROFESSION_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/ru/professions/qa-engineer', '/ru/professions/data-analyst'])
-  const firstCard = container.querySelector('main > ul li').textContent
-  expect(firstCard).toContain('199 открыто сейчас')
-  expect(firstCard).toMatch(/650\s?000/)
-  expect(firstCard).toContain('20% джуниорам')
-  expect(firstCard).toContain('SQL')
-  expect(firstCard).toContain('Python')
-  expect(firstCard).toContain('Jira')
+  const firstRow = container.querySelector('table tbody tr').textContent
+  expect(firstRow).toContain('199')
+  expect(firstRow).toMatch(/650\s?000/)
+  expect(firstRow).toContain('20%')
+  expect(firstRow).toContain('SQL')
+  expect(firstRow).toContain('Python')
+  expect(firstRow).toContain('Jira')
+  // Sort by median salary (Data Analyst $2500 = ~1.25M KZT > QA Engineer 650k KZT)
+  const salarySort = [...container.querySelectorAll('table thead th button')][1]
+  await act(async () => salarySort.click())
+  expect(salarySort.closest('th').getAttribute('aria-sort')).toBe('descending')
+  expect([...container.querySelectorAll('table tbody th a')].slice(0, 2).map(link => link.getAttribute('href')))
+    .toEqual(['/ru/professions/data-analyst', '/ru/professions/qa-engineer'])
+  // Toggle salary sort ascending
+  await act(async () => salarySort.click())
+  expect(salarySort.closest('th').getAttribute('aria-sort')).toBe('ascending')
+  expect([...container.querySelectorAll('table tbody th a')].slice(0, 2).map(link => link.getAttribute('href')))
+    .toEqual(['/ru/professions/qa-engineer', '/ru/professions/data-analyst'])
 })
 
 test('the index falls back to market summary when /market/professions is unavailable', async () => {
   api.getMarketProfessions.mockRejectedValue(new Error('404'))
   api.getMarket.mockResolvedValue(market)
   await render(<ProfessionPage page="professions" />)
-  const links = [...container.querySelectorAll('main > ul a, main > section ul a')]
+  const links = [...container.querySelectorAll('table tbody th a')]
   expect(links).toHaveLength(PAGE_NAMES.length)
   expect(links.slice(0, 2).map(link => link.getAttribute('href'))).toEqual(['/professions/qa-engineer', '/professions/data-analyst'])
 })
@@ -285,7 +296,7 @@ test('the index offers the languages with enough vacancies, apart from the profe
   api.getMarketProfessions.mockResolvedValue(overview)
   await render(<ProfessionPage page="professions" />, 'ru')
   const section = container.querySelector('[aria-labelledby="professions-languages"]')
-  expect([...section.querySelectorAll('ul a')].map(link => link.getAttribute('href'))).toEqual(['/ru/professions/java-developer', '/ru/professions/csharp-developer'])
+  expect([...section.querySelectorAll('table tbody th a')].map(link => link.getAttribute('href'))).toEqual(['/ru/professions/java-developer', '/ru/professions/csharp-developer'])
   expect(section.textContent).toContain('«Бэкенд-разработчик» и «Инженер-программист»')
 })
 
@@ -339,12 +350,13 @@ test('a card without a median says there is little data, but only once the figur
     { profession: 'Data Scientist', slug: 'data-scientist', open: 22, junior: 2, junior_share: 0.1, top_skills: [], salary: null },
   ] })
   await render(<ProfessionPage page="professions" />, 'ru')
-  const cards = () => [...container.querySelectorAll('main > ul li')].map(card => card.textContent)
-  expect(cards()[0]).not.toContain(text.salaryFew)
-  expect(cards()[1]).toContain(text.salaryFew)
+  const rows = () => [...container.querySelectorAll('table tbody tr')].map(row => row.textContent)
+  expect(rows()[0]).not.toContain(text.salaryFew)
+  expect(rows()[1]).toContain(text.salaryFew)
   act(() => root.unmount()); root = createRoot(container)
   api.getMarketProfessions.mockRejectedValue(new Error('404'))
   api.getMarket.mockResolvedValue(market)
   await render(<ProfessionPage page="professions" />, 'ru')
-  expect(cards()[0]).not.toContain(text.salaryFew)
+  expect(rows()[0]).not.toContain(text.salaryFew)
 })
+
