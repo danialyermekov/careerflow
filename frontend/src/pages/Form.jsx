@@ -213,9 +213,11 @@ export default function Form({ onSubmit, loading, error = '', initialDemo = fals
   }
 
   const mergeSkills = (skills) => {
-    const next = withSkills(form.skills, skills)
-    set('skills', next)
-    if (next.length) setErrors({})
+    setForm(current => {
+      const next = withSkills(current.skills, skills)
+      if (next.length) setErrors({})
+      return { ...current, skills: next }
+    })
   }
 
   const removeSkill = (s) => set('skills', form.skills.filter(x => x !== s))

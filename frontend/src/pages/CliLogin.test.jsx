@@ -51,7 +51,7 @@ test('signed-out /cli stores return path with code and triggers OAuth sign-in', 
     )
   })
 
-  expect(sessionStorage.getItem(CLI_RETURN_KEY)).toBe('/cli?code=ABCD-EFGH')
+  expect(JSON.parse(sessionStorage.getItem(CLI_RETURN_KEY))).toMatchObject({ target: '/cli?code=ABCD-EFGH' })
   expect(container.textContent).toContain('ABCD-EFGH')
   const googleBtn = container.querySelector('.loginGoogleBtn')
   await act(async () => googleBtn.click())
