@@ -171,3 +171,15 @@ def test_a_change_answers_with_the_new_summary(client, identities):
     assert rejected['summary'] == listed['summary'] and listed['summary']['reached']['interview'] == 1
     assert 'summary' not in listed['items'][0]
     assert client.delete(path, headers=a).json()['summary']['total'] == 0
+
+
+def test_manual_application_deduplicated_within_minute(client, identities):
+    a, _ = identities
+    payload = {'title': 'Data Analyst', 'company': 'Kaspi', 'url': 'https://example.com/1'}
+    first = client.post('/applications', headers=a, json=payload)
+    second = client.post('/applications', headers=a, json=payload)
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert first.json()['id'] == second.json()['id']
+    assert len(client.get('/applications', headers=a).json()['items']) == 1
+

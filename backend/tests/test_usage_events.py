@@ -195,3 +195,15 @@ def test_reported_broken_course_links_are_kept_and_listed_first(isolated_db, mon
     ])
     text = usage_report.report(7)
     assert text.index('course_broken: stepik.org/course/123/promo 1') < text.index('recommendation: Data Analyst')
+
+
+def test_tracker_sweeps_expired_visitors():
+    from datetime import datetime
+
+    t = [0.0]
+    tr = usage.Tracker(lambda rows: None, datetime.now, clock=lambda: t[0])
+    for i in range(15_000):
+        t[0] += 1.0
+        tr.track(str(i), 'page_view', 'landing')
+    assert len(tr._recent) <= int(usage.RATE_WINDOW) + 10
+

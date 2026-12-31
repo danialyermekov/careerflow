@@ -3,9 +3,10 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 
 from infrastructure import database
-from infrastructure.tables import saved_searches
+from infrastructure.tables import saved_searches, users
 
 MAX_SAVED_SEARCHES = 10
 
@@ -50,6 +51,7 @@ def get_saved_search(search_id: str, user_id: str) -> dict | None:
 
 def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram: bool = False, seen_at: datetime | None = None) -> tuple[dict | None, str | None]:
     with database.get_connection() as conn:
+        conn.execute(sa.select(users.c.id).where(users.c.id == user_id).with_for_update()).first()
         count = conn.scalar(sa.select(sa.func.count()).select_from(saved_searches).where(saved_searches.c.user_id == user_id))
         if (count or 0) >= MAX_SAVED_SEARCHES:
             return None, 'limit'
@@ -60,10 +62,14 @@ def create_saved_search(user_id: str, name: str, filters: dict, notify_telegram:
             return None, 'duplicate'
         at = database.now()
         search_id = str(uuid4())
-        conn.execute(saved_searches.insert().values(
-            id=search_id, user_id=user_id, name=name, filters=filters,
-            notify_telegram=bool(notify_telegram), last_seen_at=seen_at or at, last_notified_at=None, created_at=at,
-        ))
+        try:
+            with conn.begin_nested():
+                conn.execute(saved_searches.insert().values(
+                    id=search_id, user_id=user_id, name=name, filters=filters,
+                    notify_telegram=bool(notify_telegram), last_seen_at=seen_at or at, last_notified_at=None, created_at=at,
+                ))
+        except IntegrityError:
+            return None, 'duplicate'
         row = conn.execute(sa.select(saved_searches).where(saved_searches.c.id == search_id)).mappings().first()
     return (_saved_search_out(row), None) if row else (None, 'error')
 

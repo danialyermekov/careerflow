@@ -1,13 +1,15 @@
 """Vacancies a user applied to."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 
 from infrastructure import database
-from infrastructure.tables import job_application_events, job_applications
+from infrastructure.tables import job_application_events, job_applications, users
 
 MAX_APPLICATIONS = 1000  # per user
+MANUAL_DEDUP_WINDOW = timedelta(seconds=60)
 
 
 def _application_out(row, events: list[dict]) -> dict:
@@ -53,21 +55,43 @@ def create_job_application(user_id: str, values: dict) -> tuple[dict | None, boo
     """(application, created). An application for a posting the user already tracks is returned as it is; None when
     the user reached MAX_APPLICATIONS."""
     with database.get_connection() as conn:
+        conn.execute(sa.select(users.c.id).where(users.c.id == user_id).with_for_update()).first()
+        at = database.now()
         if values.get('source'):
             existing = conn.execute(sa.select(job_applications.c.id).where(
                 job_applications.c.user_id == user_id, job_applications.c.source == values['source'],
                 job_applications.c.source_id == values['source_id'])).scalar()
             if existing:
                 return _get_application(conn, existing), False
+        else:
+            existing = conn.execute(sa.select(job_applications.c.id).where(
+                job_applications.c.user_id == user_id,
+                job_applications.c.source.is_(None),
+                job_applications.c.title == values.get('title'),
+                job_applications.c.company == values.get('company'),
+                job_applications.c.url == values.get('url'),
+                job_applications.c.created_at >= at - MANUAL_DEDUP_WINDOW,
+            ).order_by(job_applications.c.created_at.desc()).limit(1)).scalar()
+            if existing:
+                return _get_application(conn, existing), False
         count = conn.scalar(sa.select(sa.func.count()).select_from(job_applications).where(job_applications.c.user_id == user_id))
         if (count or 0) >= MAX_APPLICATIONS:
             return None, False
-        at = database.now()
         application_id = str(uuid4())
-        conn.execute(job_applications.insert().values(id=application_id, user_id=user_id, created_at=at, updated_at=at,
-                                                       **{'applied_at': at, **values}))
-        conn.execute(job_application_events.insert().values(id=str(uuid4()), application_id=application_id,
-                                                            status=values['status'], created_at=at))
+        try:
+            with conn.begin_nested():
+                conn.execute(job_applications.insert().values(id=application_id, user_id=user_id, created_at=at, updated_at=at,
+                                                               **{'applied_at': at, **values}))
+                conn.execute(job_application_events.insert().values(id=str(uuid4()), application_id=application_id,
+                                                                    status=values['status'], created_at=at))
+        except IntegrityError:
+            if values.get('source'):
+                existing = conn.execute(sa.select(job_applications.c.id).where(
+                    job_applications.c.user_id == user_id, job_applications.c.source == values['source'],
+                    job_applications.c.source_id == values['source_id'])).scalar()
+                if existing:
+                    return _get_application(conn, existing), False
+            raise
         return _get_application(conn, application_id), True
 
 

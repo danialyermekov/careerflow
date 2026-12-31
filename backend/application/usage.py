@@ -81,6 +81,7 @@ class Tracker:
         self._lock = Lock()
         self._recent: dict[str, deque] = defaultdict(deque)
         self._global: deque = deque()
+        self._last_sweep: float = self._clock()
 
     def track(self, visitor: str | None, name: str, page: str | None = None, detail: str | None = None) -> bool:
         """Queue one event; False when it is not allowed, not identified or over the rate limit."""
@@ -94,6 +95,12 @@ class Tracker:
     def _allow(self, visitor: str) -> bool:
         now = self._clock()
         with self._lock:
+            cutoff = now - RATE_WINDOW
+            if len(self._recent) > 10_000 or now - self._last_sweep >= RATE_WINDOW or now < self._last_sweep:
+                self._recent = defaultdict(deque, {
+                    key: value for key, value in self._recent.items() if value and value[-1] > cutoff
+                })
+                self._last_sweep = now
             for times, window in ((self._global, 60.0), (self._recent[visitor], RATE_WINDOW)):
                 while times and times[0] <= now - window:
                     times.popleft()
@@ -101,8 +108,6 @@ class Tracker:
                 return False
             self._global.append(now)
             self._recent[visitor].append(now)
-            if len(self._recent) > 10_000:
-                self._recent = defaultdict(deque, {key: value for key, value in self._recent.items() if value})
             return True
 
     def _store(self, row: dict) -> None:

@@ -42,6 +42,27 @@ def safe_llm_error(error: Exception) -> LLMError:
     return LLMError(503, "provider_unavailable", "Provider temporarily unavailable. Please try again later.")
 
 
+def is_minute_rate_limit(error: Exception) -> bool:
+    """True when a 429 explicitly reflects a per-minute quota rather than daily exhaustion or billing."""
+    details = getattr(error, "details", None)
+    entries = details.get("error", {}).get("details", []) if isinstance(details, dict) else []
+    quota_ids: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for violation in entry.get("violations") or ():
+            if isinstance(violation, dict) and violation.get("quotaId"):
+                quota_ids.append(str(violation["quotaId"]).lower())
+    if quota_ids:
+        if any("perday" in qid or "daily" in qid for qid in quota_ids):
+            return False
+        return any("perminute" in qid or "per_minute" in qid for qid in quota_ids)
+    text = str(error).lower()
+    if "perday" in text or "daily" in text:
+        return False
+    return "perminute" in text or "per_minute" in text
+
+
 class GeminiProvider:
     @staticmethod
     def _client(api_key):

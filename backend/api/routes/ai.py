@@ -18,7 +18,7 @@ from application.course_lookup import StoredCourses
 from domain.chat_policy import is_career_chat_allowed, off_topic_response
 from core.logging import log_failure
 from infrastructure import guest_sessions
-from infrastructure.llm import safe_llm_error
+from infrastructure.llm import is_minute_rate_limit, safe_llm_error
 
 router = APIRouter()
 
@@ -60,7 +60,10 @@ def preview_chat(payload: TrialRequest, request: Request, response: Response, us
     except Exception as exc:
         log_failure('Preview generation', exc)
         ai_trial.finish(key, reservation, refund=True)
-        if safe_llm_error(exc).code in ('rate_limited', 'key_rejected'):
+        safe = safe_llm_error(exc)
+        if safe.code == 'rate_limited' and is_minute_rate_limit(exc):
+            ai_trial.error('trial_rate_limited', 429)
+        if safe.code in ('rate_limited', 'key_rejected'):
             # Out of quota or credit, or the key was revoked: retrying today would only fail again.
             ai_trial.close_for_today()
             ai_trial.error('trial_unavailable')
