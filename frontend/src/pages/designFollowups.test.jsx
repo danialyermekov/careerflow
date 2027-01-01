@@ -213,7 +213,6 @@ describe('design report follow-ups', () => {
     expect(marketSection).toContain('1')
     expect(marketSection).toContain('805')
     expect(marketSection).toContain('737')
-    expect(marketSection).toContain('10')
     const tracksSection = container.querySelector('#career-tracks')
     expect(tracksSection.querySelectorAll('article')).toHaveLength(20)
     const rows = [...tracksSection.querySelectorAll('article')].map(el => el.textContent)

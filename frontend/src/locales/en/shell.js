@@ -16,7 +16,7 @@ const landing = {
   marketTitle: 'Market now',
   marketIntro: 'Every morning CareerFlow counts open vacancies, new vacancies and the skills they ask for.',
   openForKz: 'Open for Kazakhstan',
-  russiaLink: n => n ? `Russia market: ${n}` : 'Russia market',
+  russiaLink: 'Russia market',
   tracksDate: date => `Open vacancies available from Kazakhstan, ${date}.`,
   professions: 'professions in the ranking',
 }

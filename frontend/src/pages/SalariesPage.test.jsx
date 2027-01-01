@@ -125,6 +125,7 @@ test('puts the overall median in the page heading and separates low-sample profe
   api.getMarketSalariesOverview.mockResolvedValue(mixed)
   await render()
   expect(container.querySelector('h1').textContent).toMatch(/600\s?000/)
+  expect(container.querySelector('[aria-labelledby=salaries-professions] [aria-live=polite]')).toBeNull() // said once, in the heading
   const tables = container.querySelectorAll('[aria-labelledby=salaries-professions] table')
   expect(tables).toHaveLength(2)
   expect(tables[0].textContent).toContain(translations.ru.professions['Backend Developer'])

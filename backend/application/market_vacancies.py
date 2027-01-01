@@ -158,8 +158,10 @@ class MarketVacancies:
                 self._cache.pop(key, None)  # taken again from the whole market below
                 continue
             if not current and self._unchanged(key):
-                cached = (now, cached[1])
-                self._cache[key] = cached
+                with self._refresh_lock:
+                    # While the version was read, another thread may have stored the new list: it must not be replaced.
+                    cached = (now, self._cache.get(key, cached)[1])
+                    self._cache[key] = cached
                 current = True
             if not current and (self._too_old(cached[0], now) or not self._refresh_in_background(key)):
                 self._cache.pop(key, None)
@@ -168,9 +170,11 @@ class MarketVacancies:
                 return cached[1]
             part = [row for row in cached[1] if is_counted_as(row, profession)]
             if current:
-                self._prune_cache(now)
-                self._cache[profession] = (cached[0], part)
-                self._versions[profession] = self._versions.get(None)
+                with self._refresh_lock:
+                    if self._cache.get(None) is cached:  # else the part is of a list that was just replaced
+                        self._prune_cache(now)
+                        self._cache[profession] = (cached[0], part)
+                        self._versions[profession] = self._versions.get(None)
             return part
         return None
 
@@ -211,11 +215,12 @@ class MarketVacancies:
         current = type(rows)(row for row in rows if market_day(row['last_seen_at']) == latest)  # stays marked as DistinctPostings
         current.sort(key=lambda row: row.get('published_at') or row['first_seen_at'], reverse=True)
         now = self.clock()
-        self._prune_cache(now)
-        if profession is None:
-            self._cache.clear()  # the parts were taken from the previous list
-        self._cache[profession] = (now, current)
-        self._versions[profession] = version
+        with self._refresh_lock:  # the list and its version change together
+            self._prune_cache(now)
+            if profession is None:
+                self._cache.clear()  # the parts were taken from the previous list
+            self._cache[profession] = (now, current)
+            self._versions[profession] = version
         return current
 
     def _filtered(

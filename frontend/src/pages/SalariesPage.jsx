@@ -94,7 +94,8 @@ export default function SalariesPage() {
         <div className={own.levels}><div className={styles.periods} role="group" aria-label={marketText.level}>
           {LEVELS.map(value => <button key={value || 'all'} type="button" aria-pressed={level === value} onClick={() => chooseLevel(value)}>{marketText.levels[value || 'all']}</button>)}
         </div></div>
-        {overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}</span></p>}
+        {/* The median of all levels is the heading of the page. */}
+        {level && overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}</span></p>}
         {rows.length > 0 ? <>
           {reliableRows.length > 0 && renderRows(reliableRows)}
           {fewRows.length > 0 && <div className={own.fewGroup}>
