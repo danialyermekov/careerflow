@@ -1,6 +1,7 @@
 {
  "professions": [
   "Machine Learning Engineer",
+  "AI Engineer",
   "Data Scientist",
   "Data Engineer",
   "Business Analyst",
@@ -24,7 +25,8 @@
  "profession_aliases": {
   "1c": "1C Developer",
   "1с": "1C Developer",
-  "ai engineer": "Machine Learning Engineer",
+  "ai": "AI Engineer",
+  "ai инженер": "AI Engineer",
   "android": "Mobile Developer",
   "architect": "Solutions Architect",
   "ba": "Business Analyst",
@@ -53,6 +55,7 @@
   "infosec": "Security Engineer",
   "ios": "Mobile Developer",
   "it support / helpdesk": "IT Support Specialist",
+  "llm engineer": "AI Engineer",
   "ml": "Machine Learning Engineer",
   "ml engineer": "Machine Learning Engineer",
   "mle": "Machine Learning Engineer",
@@ -61,6 +64,7 @@
   "product": "Product Manager",
   "proj": "Project Manager",
   "project": "Project Manager",
+  "prompt engineer": "AI Engineer",
   "qa": "QA Engineer",
   "se": "Software Engineer",
   "sec": "Security Engineer",

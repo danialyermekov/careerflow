@@ -31,6 +31,12 @@ const PROJECTS = {
     ru: ['Классификатор текстов за API', 'Дообучите небольшую модель, которая раскладывает обращения в поддержку по темам, отдайте её через FastAPI в Docker-контейнере и измерьте скорость и качество ответов.'],
     kk: ['API артындағы мәтін классификаторы', 'Қолдау қызметіне келген хаттарды тақырыптарға бөлетін шағын модельді қосымша үйретіп, оны Docker контейнерінде FastAPI арқылы ұсыныңыз және жауап жылдамдығы мен сапасын өлшеңіз.'],
   },
+  'AI Engineer': {
+    skills: ['python', 'llm', 'rag'],
+    en: ['Answers from your own documents', 'Take twenty public documents, build a search over them, and let an LLM answer questions with a link to the source. Write thirty questions with known answers and measure how many it gets right.'],
+    ru: ['Ответы по своим документам', 'Возьмите двадцать открытых документов, сделайте по ним поиск и пусть LLM отвечает на вопросы со ссылкой на источник. Составьте тридцать вопросов с известными ответами и измерьте долю верных.'],
+    kk: ['Өз құжаттарыңыз бойынша жауаптар', 'Жиырма ашық құжат алып, олар бойынша іздеу жасаңыз, ал LLM сұрақтарға дереккөзге сілтемемен жауап берсін. Жауабы белгілі отыз сұрақ құрастырып, дұрыс жауаптардың үлесін өлшеңіз.'],
+  },
   'Software Engineer': {
     skills: ['python', 'sql', 'git'],
     en: ['A link shortener with tests', 'Build a small web service that shortens links and counts clicks, with a database, tests and a README. Keep the history in Git with clear commits.'],

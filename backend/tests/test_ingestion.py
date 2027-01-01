@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from ingestion import run
-from ingestion.classify import extract_skills, profession_for_title
+from ingestion.classify import ai_or_ml, extract_skills, profession_for_title
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, himalayas, remoteok
 from ingestion.store import merge_duplicates
@@ -61,10 +61,10 @@ from ingestion.store import merge_duplicates
     ('Инженер по администрированию баз данных Oracle', 'System Administrator'),
     ('Data-аналитик', 'Data Analyst'),
     ('Стажер по анализу данных и геоаналитике', 'Data Analyst'),
-    ('AI-инженер / Forward Deployed Engineer', 'Machine Learning Engineer'),
+    ('AI-инженер / Forward Deployed Engineer', 'AI Engineer'),
     ('Pre-sale инженер', 'Solutions Architect'),
     ('Senior Backend-разработчик (Node.js / TypeScript, интеграции и AI-агенты)', 'Backend Developer'),
-    ('Инженер по внедрению AI-агентов и CRM', 'Machine Learning Engineer'),
+    ('Инженер по внедрению AI-агентов и CRM', 'AI Engineer'),
     ('Team Lead QA / Руководитель команды тестирования', 'QA Engineer'),
     ('Инженер встраиваемых систем (Embedded Linux / NVIDIA Jetson)', 'Software Engineer'),
     ('Специалист поддержки клиентов банка', None),
@@ -565,7 +565,7 @@ def test_russian_wording_that_names_no_skill(text):
     ('Python Team Lead', 'Backend Developer'), ('Тимлид PHP', 'Backend Developer'), ('Java', 'Backend Developer'),
     ('Программист 1С-Битрикс', 'Backend Developer'), ('Разработчик Битрикс24', 'Backend Developer'), ('Программист 1С', '1C Developer'),
     ('Vue.js Middle', 'Frontend Developer'), ('React Team Lead', 'Frontend Developer'), ('React Native Developer', 'Mobile Developer'),
-    ('ИИ-инженер', 'Machine Learning Engineer'), ('Промпт-инженер', 'Machine Learning Engineer'), ('Бизнес-аналитик по внедрению ИИ', 'Business Analyst'),
+    ('ИИ-инженер', 'AI Engineer'), ('Промпт-инженер', 'AI Engineer'), ('Бизнес-аналитик по внедрению ИИ', 'Business Analyst'),
     ('Автоматизатор тестирования', 'QA Engineer'), ('Тест-аналитик', 'QA Engineer'), ('Lead QA', 'QA Engineer'),
     ('Linux-инженер', 'System Administrator'), ('Сисадмин', 'System Administrator'), ('Embedded Linux Engineer', 'Software Engineer'),
     ('ИТ-инженер', 'IT Support Specialist'), ('Техник ПК', 'IT Support Specialist'),
@@ -577,3 +577,17 @@ def test_russian_wording_that_names_no_skill(text):
 ])
 def test_titles_no_rule_knew_before_december_25(title, expected):
     assert profession_for_title(title) == expected
+
+
+@pytest.mark.parametrize('title, skills, expected', [
+    ('AI Engineer', ('pytorch', 'pandas'), 'AI Engineer'),  # one of the two in the title decides alone
+    ('ML Engineer', ('llm', 'rag'), 'Machine Learning Engineer'),
+    ('ML Engineer (ML/LLM, AI-агенты для MedTech)', ('llm', 'rag', 'pytorch'), 'AI Engineer'),
+    ('ML-разработчик (NLP/LLM)', ('llm', 'pytorch', 'mlops'), 'Machine Learning Engineer'),
+    ('AI / ML Engineer', ('llm', 'pytorch'), 'Machine Learning Engineer'),
+    ('AI/ML Engineer', (), 'Machine Learning Engineer'),
+    ('Data Scientist (LLM)', ('pandas', 'statistics'), 'AI Engineer'),
+    ('Data Scientist', ('llm', 'rag'), 'Data Scientist'),
+])
+def test_ai_and_machine_learning_are_told_apart(title, skills, expected):
+    assert ai_or_ml(profession_for_title(title), title, skills) == expected

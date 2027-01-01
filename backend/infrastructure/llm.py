@@ -223,6 +223,7 @@ PROFESSION_DESCRIPTIONS = {
     'Data Engineer':             'Builds data infrastructure, ETL pipelines, and data warehouses.',
     'Business Analyst':          'Serves as a bridge between business and IT, gathers requirements and analyzes processes.',
     'Machine Learning Engineer': 'Deploys and optimizes ML models in production.',
+    'AI Engineer':               'Builds products on ready AI models: LLM features, RAG, agents and integrations.',
     'Software Engineer':         'Develops software products and services.',
     'Cloud Engineer':            'Designs and manages cloud infrastructure.',
     'Backend Developer':         'Builds server-side services, APIs and databases.',

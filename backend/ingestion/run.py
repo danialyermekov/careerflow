@@ -17,12 +17,13 @@ import os
 import sys
 from collections import Counter
 from collections.abc import Collection
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import httpx
 
 from domain.postings import MARKETS
-from ingestion.classify import SKILLS_SINCE, is_it_role
+from ingestion.classify import SKILLS_SINCE, ai_or_ml, is_it_role
 from ingestion.record import Vacancy
 from ingestion.sources import freehire, hh, himalayas, remoteok
 from ingestion.store import (
@@ -72,6 +73,8 @@ def collect(client: httpx.Client, sources: set[str], hh_api: hh.Client | None = 
                 except (ValueError, KeyError, TypeError, AttributeError):  # one odd posting costs only itself
                     counter['unreadable'] += 1
                     continue
+                if item:
+                    item = replace(item, profession=ai_or_ml(item.profession, item.title, item.skills))
                 if item and not is_it_role(item.profession, item.title, item.skills + item.nice_skills):
                     counter['not IT'] += 1
                     continue

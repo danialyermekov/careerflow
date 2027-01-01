@@ -29,6 +29,9 @@ PROFESSION_CATEGORIES = {
     'Machine Learning Engineer': [
         'programming', 'libraries', 'cloud', 'webframeworks','other'
     ],
+    'AI Engineer': [
+        'programming', 'libraries', 'webframeworks', 'databases', 'cloud', 'other'
+    ],
     'Software Engineer': [
         'programming', 'webframeworks', 'databases', 'cloud', 'other'
     ],
