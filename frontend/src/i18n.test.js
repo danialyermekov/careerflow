@@ -162,4 +162,14 @@ describe.each(supportedLanguages)('texts that say what the numbers and lists are
   test('the terms carry the day of their last change', () => {
     expect(t.beta.termsUpdated).toMatch(/2026/)
   })
+  test('vacancy and breakdown levels use unified Junior/Middle/Senior/Lead/Intern labels while course levels stay localized', () => {
+    expect(t.shell.seniority).toMatchObject({ junior: 'Junior', middle: 'Middle', senior: 'Senior', lead: 'Lead' })
+    expect(t.shell.seniority.unknown).toBeTruthy()
+    expect(t.shell.seniorityJuniorNote).toBeTruthy()
+    expect(t.vacancies.seniority).toMatchObject({ 'Entry-level': 'Junior', 'Mid-level': 'Middle', Senior: 'Senior', Intern: 'Intern' })
+    expect(t.shell.juniorsPage.columns.junior).toBe('Junior')
+    expect(t.results.courseFilters.levels.Beginner).toBe({ en: 'Beginner', ru: 'Начальный', kk: 'Бастапқы' }[lang])
+    expect(t.results.courseFilters.levels.Intermediate).toBe({ en: 'Intermediate', ru: 'Средний', kk: 'Орта' }[lang])
+  })
 })
+

@@ -42,5 +42,5 @@ export default {
   marketShare: percent => `в ${percent}% вакансий`,
   known: 'Есть у вас', toLearnShort: 'Изучить', nice: 'Будет плюсом',
   unreliable: count => `По этой профессии собрано всего ${count} вакансий — для надёжной статистики мало. Считайте это предварительным сигналом.`,
-  seniority: { 'Entry-level': 'Начальный уровень', 'Mid-level': 'Средний уровень', Senior: 'Старший уровень', Manager: 'Руководитель', Intern: 'Стажировка' },
+  seniority: { 'Entry-level': 'Junior', 'Mid-level': 'Middle', Senior: 'Senior', Manager: 'Руководитель', Intern: 'Intern' },
 }

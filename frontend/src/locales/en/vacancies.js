@@ -42,5 +42,5 @@ export default {
   marketShare: percent => `in ${percent}% of jobs`,
   known: 'You have it', toLearnShort: 'To learn', nice: 'Nice to have',
   unreliable: count => `Only ${count} ${count === 1 ? 'job was' : 'jobs were'} collected for this profession, too few for reliable shares. Treat them as an early signal.`,
-  seniority: { 'Entry-level': 'Entry level', 'Mid-level': 'Mid level', Senior: 'Senior', Manager: 'Manager', Intern: 'Internship' },
+  seniority: { 'Entry-level': 'Junior', 'Mid-level': 'Middle', Senior: 'Senior', Manager: 'Manager', Intern: 'Intern' },
 }

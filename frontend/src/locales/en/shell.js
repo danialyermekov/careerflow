@@ -453,6 +453,7 @@ export default {
   place: { country: 'In Kazakhstan', remote: 'Remote' },
   sources: 'Sources',
   seniorityNote: percent => `${percent}% of vacancies do not state a level.`,
+  seniorityJuniorNote: 'Junior here counts only vacancies with a stated level; the market page also includes no-experience jobs.',
   loading: 'Loading…',
   vacanciesPagination: {
     nav: 'Vacancy pages',

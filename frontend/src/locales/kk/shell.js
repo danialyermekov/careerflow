@@ -368,7 +368,7 @@ const juniorsPage = {
   salaryTitle: 'Джуниорлардың жалақысы',
   salaryNone: n => `Жалақыны тек ${n} джуниор бос орны көрсетеді — әділ сан үшін тым аз.`,
   companiesTitle: 'Джуниорларды кім жиі алады',
-  columns: { junior: 'Джуниор', share: 'Үлес', company: 'Компания' },
+  columns: { junior: 'Junior', share: 'Үлес', company: 'Компания' },
   method: 'Бос орын тәжірибесіз болса (hh.kz), junior, entry level не тағылымдама деп белгіленсе немесе атауында көрсетілсе, джуниорлық саналады. «1–3 жыл» режимі hh.kz-тегі «1 жылдан 3 жылға дейін» санатындағы бос орындарды қосады: жұмыс берушілер оны көбіне junior+ және бастаушы middle рөлдеріне қояды, бірақ тәжірибеде тағылымдамадан немесе жобалардан кейін де қарастырады. Бос орындардың жартысына жуығында деңгей көрсетілмейді — олар мұнда есептелмейді.',
   marketLink: 'Нарық бетіндегі барлық бос орындар',
 }
@@ -447,10 +447,11 @@ export default {
   compareAll: 'Барлығын салыстыру',
   vacanciesCount: (n, shown = n) => `${shown} бос орын`,
   whoIsWanted: 'Кімді іздейді',
-  seniority: { junior: 'Бастапқы', middle: 'Орта', senior: 'Аға', lead: 'Жетекші', unknown: 'Көрсетілмеген' },
+  seniority: { junior: 'Junior', middle: 'Middle', senior: 'Senior', lead: 'Lead', unknown: 'Көрсетілмеген' },
   place: { country: 'Қазақстанда', remote: 'Қашықтан' },
   sources: 'Дереккөздер',
   seniorityNote: percent => `Бос орындардың ${percent}%-ында деңгей көрсетілмеген.`,
+  seniorityJuniorNote: 'Мұндағы Junior — тек деңгейі көрсетілген бос орындар; нарық бетінде тәжірибесіз бос орындар да қосылады.',
   loading: 'Жүктелуде…',
   vacanciesPagination: {
     nav: 'Бос орын беттері',
