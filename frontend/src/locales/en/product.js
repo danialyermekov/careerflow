@@ -113,7 +113,7 @@ export default {
     'kazakh-materials': 'Materials in Kazakh',
     'recommendation-quality': 'Checking recommendation quality',
     'live-market': 'Daily vacancy market',
-    'career-ranking': 'Ranking of 20 professions',
+    'career-ranking': 'Ranking of 21 professions',
     'vacancy-matches': 'Vacancies for your skills',
     'learning-roadmaps': 'Learning plan',
     'ai-assistant': 'AI Assistant',

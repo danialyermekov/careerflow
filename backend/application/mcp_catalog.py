@@ -20,7 +20,7 @@ SERVER_INSTRUCTIONS = (
     'Pass country="RU" for Russian cities or RUB. '
     'Tracked professions (accepts canonical names or aliases; call list_roles for live counts): '
     'Data Analyst (da), Data Scientist (ds), Data Engineer (de), Business Analyst (ba), '
-    'Machine Learning Engineer (ml), QA Engineer (qa), Product Manager (pm), Project Manager (proj), '
+    'Machine Learning Engineer (ml), AI Engineer (ai), QA Engineer (qa), Product Manager (pm), Project Manager (proj), '
     'UI/UX Designer (ux), Mobile Developer (mobile), Frontend Developer (fe), Full-stack Developer (fs), '
     'Backend Developer (be), 1C Developer (1c), Cloud Engineer (devops/cloud), '
     'Security Engineer (sec), System Administrator (sysadmin), IT Support Specialist (support), '

@@ -17,12 +17,12 @@ from datetime import date
 # The first collected day under the current rules. Earlier days in the history were counted under other rules
 # (nice-to-have skills as required ones, QA/QC of building sites as software testing, a job published again as a new one), so
 # changes are not measured across it. It is the first collection after the merge: move it if the change is merged later.
-RULES_SINCE = date(2027, 1, 1)
+RULES_SINCE = date(2027, 1, 2)
 # The day the rules for skills last changed. Postings stored before it are read in full once more, for the skills the rules now find
 # in them (ingestion.run); a change of the rules for titles needs no reading, every run sees the titles.
 SKILLS_SINCE = date(2026, 12, 31)
 # Every such day: the charts keep a mark on each.
-RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 31), RULES_SINCE)
+RULES_CHANGES = (date(2026, 12, 19), date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 31), date(2027, 1, 1), RULES_SINCE)
 
 # The languages of server code. C++ is not here: its postings ask for Linux and embedded work, not for web services.
 _SERVER_LANGUAGE = r'(?:java|python|golang|go|\.net|c#|php|ruby|node(?:\.?js)?|rust|scala|kotlin)'
@@ -52,15 +52,20 @@ FIRST_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # A title that names both is Machine Learning here; ai_or_ml decides by the skills.
     ('Machine Learning Engineer', (
-        r'\bmachine[\s-]+learning\b', r'\bml\b', r'\bmlops\b', r'\bai\s+(?:\w+\s+)?engineer', r'\bdeep\s+learning\b',
-        r'\bcomputer\s+vision\b', r'\bnlp\b', r'\bllm\b', r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bprompt\s+engineer',
-        r'\bai\s+(?:\w+\s+)?(?:developer|specialist|architect)', r'машинн\w+\s+обучени', r'\bml[\s-]инженер',
-        r'\bai[\s-]разработчик', r'компьютерн\w+\s+зрени', r'\bai[\s-]инженер', r'инженер\s+(?:\w+\s+){0,2}ai\b',
+        r'\bmachine[\s-]+learning\b', r'\bml\b', r'\bmlops\b', r'\bdeep\s+learning\b', r'\bcomputer\s+vision\b', r'\bnlp\b', r'машинн\w+\s+обучени',
+        r'\bml[\s-]инженер', r'компьютерн\w+\s+зрени', r'\bcv[\s-](?:engineer|инженер)',
+    )),
+    ('AI Engineer', (
+        r'\bai\s+(?:\w+\s+)?engineer', r'\bllm\b', r'\bgenai\b', r'\bgenerative\s+ai\b', r'\bprompt\s+engineer',
+        r'\bai\s+(?:\w+\s+)?(?:developer|specialist|architect)', r'\bai[\s-]разработчик', r'\bai[\s-]инженер', r'инженер\s+(?:\w+\s+){0,2}ai\b',
         r'\bai[\s-]интегратор', r'специалист\w*\s+по\s+ии\b',
-        r'^(?!.*(?<!\w)1[сc](?!\w))(?!.*(?:full|фул)).*(?<!\w)(?:ии|ai)[\s-]*(?:инженер|разработчик|специалист|архитектор|автоматизатор)', r'инженер\w*\s+(?:по\s+)?ии(?!\w)',
+        r'^(?!.*(?<!\w)1[сc](?!\w))(?!.*(?:full|фул)).*(?<!\w)(?:ии|ai)[\s-]*(?:инженер|разработчик|специалист|архитектор|автоматизатор)',
+        r'инженер\w*\s+(?:по\s+)?ии(?!\w)',
         r'^(?!.*(?:аналитик|поддержк|программист)).*(?:специалист|инженер|менеджер|руководител)\w*\s+(?:по\s+)?внедрени\w+\s+(?:ии|ai)(?!\w)',
-        r'^(?!.*(?<!\w)1[сc](?!\w)).*(?:специалист|инженер|разработчик|эксперт|внедрени)\w*\s+(?:в\s+области\s+|по\s+(?:внедрению\s+)?)?искусственн\w+\s+интеллект', r'(?:промпт|prompt)[\s-]*инженер', r'\bcv[\s-](?:engineer|инженер)',
+        r'^(?!.*(?<!\w)1[сc](?!\w)).*(?:специалист|инженер|разработчик|эксперт|внедрени)\w*\s+(?:в\s+области\s+|по\s+(?:внедрению\s+)?)?искусственн\w+\s+интеллект',
+        r'(?:промпт|prompt)[\s-]*инженер',
     )),
     ('Data Scientist', (r'\bdata\s+scien', r'\bdata\s+science\b', r'дата[\s-]сайент', r'специалист\s+по\s+данным', r'\bapplied\s+scientist')),
     ('Data Engineer', (
@@ -482,6 +487,23 @@ def profession_for_title(title: str) -> str | None:
         if pattern.search(title):
             return name
     return None
+
+
+# Building with ready models, and training one's own.
+_AI_TITLE = re.compile(r'(?<!\w)(?:ai|ии|llm\w*|genai|generative|agents?|агент\w*|rag|prompt|промпт|искусственн\w*)(?!\w)', re.IGNORECASE)
+_AI_SKILLS = frozenset({'llm', 'rag', 'ai agents'})
+_ML_SKILLS = frozenset({'pytorch', 'tensorflow', 'scikit-learn', 'mlops', 'computer vision', 'deep learning', 'statistics',
+                        'pandas', 'numpy', 'airflow'})
+
+
+def ai_or_ml(profession: str, title: str, skills: tuple[str, ...]) -> str:
+    """The profession of a posting whose title names both AI and machine learning: the one more of its skills belong to.
+
+    Any other title decides alone: people search by it. Equal skills leave it in Machine Learning."""
+    if profession != 'Machine Learning Engineer' or not _AI_TITLE.search(title):
+        return profession
+    found = set(skills)
+    return 'AI Engineer' if len(found & _AI_SKILLS) > len(found & _ML_SKILLS) else profession
 
 
 def plain_text(markup: str | None) -> str:

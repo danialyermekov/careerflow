@@ -113,7 +113,7 @@ export default {
     'kazakh-materials': 'Қазақ тіліндегі материалдар',
     'recommendation-quality': 'Ұсыныстар сапасын тексеру',
     'live-market': 'Күнделікті бос орындар нарығы',
-    'career-ranking': '20 мамандық рейтингі',
+    'career-ranking': '21 мамандық рейтингі',
     'vacancy-matches': 'Дағдыларыңызға сай бос орындар',
     'learning-roadmaps': 'Оқу жоспары',
     'ai-assistant': 'AI-көмекші',

@@ -51,7 +51,7 @@ LOCAL_NAMES = {
     'ru': {
         JUNIORS: 'Вакансии для джуниоров',
         'Data Scientist': 'Специалист по Data Science', 'Data Analyst': 'Аналитик данных', 'Data Engineer': 'Инженер данных',
-        'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML-инженер', 'Software Engineer': 'Инженер-программист',
+        'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML-инженер', 'AI Engineer': 'AI-инженер', 'Software Engineer': 'Инженер-программист',
         'Cloud Engineer': 'Облачный инженер', 'Backend Developer': 'Бэкенд-разработчик', 'Frontend Developer': 'Фронтенд-разработчик',
         'Full-stack Developer': 'Fullstack-разработчик', 'Mobile Developer': 'Мобильный разработчик', 'QA Engineer': 'QA-инженер',
         '1C Developer': 'Программист 1С', 'Security Engineer': 'Специалист по информационной безопасности',
@@ -64,7 +64,7 @@ LOCAL_NAMES = {
     'kk': {
         JUNIORS: 'Джуниорларға арналған бос орындар',
         'Data Scientist': 'Data Science маманы', 'Data Analyst': 'Деректер аналитигі', 'Data Engineer': 'Деректер инженері',
-        'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML инженері', 'Software Engineer': 'Бағдарламалық инженер',
+        'Business Analyst': 'Бизнес-аналитик', 'Machine Learning Engineer': 'ML инженері', 'AI Engineer': 'AI инженері', 'Software Engineer': 'Бағдарламалық инженер',
         'Cloud Engineer': 'Бұлттық инженер', 'Backend Developer': 'Бэкенд-әзірлеуші', 'Frontend Developer': 'Фронтенд-әзірлеуші',
         'Full-stack Developer': 'Fullstack-әзірлеуші', 'Mobile Developer': 'Мобильді әзірлеуші', 'QA Engineer': 'QA инженері',
         '1C Developer': '1С бағдарламашысы', 'Security Engineer': 'Ақпараттық қауіпсіздік маманы',

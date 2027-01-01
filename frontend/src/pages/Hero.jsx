@@ -12,7 +12,7 @@ import styles from './Hero.module.css'
 
 // Professions with enough current vacancies when this list was written; the ranking itself uses whatever the data holds.
 const tracks = ['Software Engineer', 'Backend Developer', 'Frontend Developer', 'Full-stack Developer', 'Mobile Developer',
-  'QA Engineer', '1C Developer', 'Machine Learning Engineer', 'Data Scientist', 'Data Engineer', 'Data Analyst', 'Business Analyst',
+  'QA Engineer', '1C Developer', 'Machine Learning Engineer', 'AI Engineer', 'Data Scientist', 'Data Engineer', 'Data Analyst', 'Business Analyst',
   'Cloud Engineer', 'System Administrator', 'IT Support Specialist', 'Security Engineer', 'Solutions Architect',
   'Product Manager', 'Project Manager', 'UI/UX Designer']
 // The preview shows the demo profile against the profession it ranks first.

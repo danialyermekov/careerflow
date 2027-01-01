@@ -219,7 +219,7 @@ test('editorial landing explains career exploration, four-step flow, profession 
   expect(container.querySelector('h1').textContent).toBe('Which IT profession fits your stack')
   expect(button('Create your profile')).toBeTruthy()
   expect(container.querySelectorAll('#how-it-works ol > li')).toHaveLength(4)
-  expect(container.querySelectorAll('#career-tracks article')).toHaveLength(20)
+  expect(container.querySelectorAll('#career-tracks article')).toHaveLength(21)
   expect(container.querySelector('#interactive-preview').textContent).toContain('Pandas')
   expect(container.querySelector('#interactive-preview').textContent).not.toContain('GPA')
   expect(container.querySelector('#interactive-preview').textContent).not.toMatch(/94\.3|High Confidence|100k/)

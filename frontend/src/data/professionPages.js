@@ -3,6 +3,7 @@
 // backend's, and seo.json holds each page's English title and description.
 export const PROFESSION_NAMES = [
   'Machine Learning Engineer',
+  'AI Engineer',
   'Data Scientist',
   'Data Engineer',
   'Business Analyst',

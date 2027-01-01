@@ -26,9 +26,9 @@ def test_a_bare_qa_qc_title_needs_a_sign_of_software():
     ('Entry-Level Remote Job - Generative AI Content Reviewer', None),
     ('Malay AI Evaluation Specialist (Singaporean Dialect)', None),
     ('AI Language Specialist | Danish L2 Expertise', None),
-    ('LLM Evaluation Engineer', 'Machine Learning Engineer'),
-    ('AI Specialist', 'Machine Learning Engineer'),
-    ('Generative AI Engineer', 'Machine Learning Engineer'),
+    ('LLM Evaluation Engineer', 'AI Engineer'),
+    ('AI Specialist', 'AI Engineer'),
+    ('Generative AI Engineer', 'AI Engineer'),
 ])
 def test_raters_of_model_answers_are_not_ml_engineers(title, profession):
     assert profession_for_title(title) == profession
