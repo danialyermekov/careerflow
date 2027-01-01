@@ -167,7 +167,7 @@ export default function MarketPage() {
       </dl>
       {data.updated && <p className={styles.muted}>{text.statsBase(count(data.snapshot.open), formatDay(String(data.updated).slice(0, 10), lang))}</p>}
       <section className={styles.card} aria-busy={changingPeriod || undefined}>
-        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} notes={data.notes} country={country}
+        <MarketChart series={data.series} title={profession ? name(profession) : t.shell.chartTitle} countedSince={since} comparedFrom={data.compared_from} notes={data.notes} country={country}
           controls={!fewDays && <div className={styles.periods} role="group" aria-label={text.period}>
             {PERIODS.map(value => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{text.days(value)}</button>)}
           </div>} />

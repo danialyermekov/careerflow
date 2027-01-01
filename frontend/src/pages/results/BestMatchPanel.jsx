@@ -238,7 +238,7 @@ export default function BestMatchPanel({ profession, rank, total, isTop, byDeman
         <span>{text.rankPlace(total)}</span>
       </div>
       <div className={styles.chartCell}>
-        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} notes={market?.data?.notes} country={country} failed={market?.status === 'error' ? market.retry : null} />
+        <MarketChart series={series} title={text.chartTitle} countedSince={market?.data?.counted_since} comparedFrom={market?.data?.compared_from} notes={market?.data?.notes} country={country} failed={market?.status === 'error' ? market.retry : null} />
         <a className={styles.inlineLink} href={link(`/market?profession=${encodeURIComponent(profession.name)}${country === 'RU' ? '&country=ru' : ''}`)}>{text.marketFor(name)}</a>
       </div>
     </section>

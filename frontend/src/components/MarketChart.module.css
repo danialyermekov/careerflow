@@ -36,6 +36,9 @@
 .why > summary { width: fit-content; padding: 4px 0; font-size: var(--text-caption); line-height: var(--leading-ui); color: var(--text-2); cursor: pointer; }
 .why > summary:hover { color: var(--text); }
 .notes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: var(--text-caption); color: var(--text-3); line-height: var(--leading-ui); }
+.history { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--text-caption); text-align: left; text-decoration: underline; text-decoration-color: var(--border-control); text-underline-offset: 3px; cursor: pointer; }
+.history:hover { color: var(--text); text-decoration-color: currentColor; }
+.history:focus-visible { outline: 1.5px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 .noteDay { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .dot {
   position: absolute;
@@ -74,4 +77,5 @@
 
 @media (max-width: 640px) {
   .chart { --plot-height: 168px; }
+  .history { min-height: 44px; }
 }

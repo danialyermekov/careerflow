@@ -98,7 +98,7 @@ export default function SkillPage({ page }) {
         <div><dt>{text.junior}</dt><dd>{formatCount(data.junior, lang)}</dd></div>
       </dl>
       {data.history?.series.length > 1 && <section className={styles.card} aria-label={text.trend(name)}>
-        <MarketChart series={data.history.series} title={text.trend(name)} countedSince={data.history.counted_since} notes={data.history.notes} country={country} />
+        <MarketChart series={data.history.series} title={text.trend(name)} countedSince={data.history.counted_since} comparedFrom={data.history.compared_from} notes={data.history.notes} country={country} />
       </section>}
       <div className={styles.grid}>
         <ShareTable id="skill-professions" title={text.professionsTitle(name)} note={text.professionsNote(name)} head={[columns.profession, text.professionsShare]}

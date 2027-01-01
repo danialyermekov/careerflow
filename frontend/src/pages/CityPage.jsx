@@ -91,7 +91,7 @@ export default function CityPage({ page }) {
         <div><dt>{text.junior}</dt><dd>{formatCount(data.junior, lang)}</dd></div>
       </dl>
       {data.history?.series.length > 1 && <section className={styles.card} aria-label={text.trend(inside)}>
-        <MarketChart series={data.history.series} title={text.trend(inside)} countedSince={data.history.counted_since} notes={data.history.notes} country={country} />
+        <MarketChart series={data.history.series} title={text.trend(inside)} countedSince={data.history.counted_since} comparedFrom={data.history.compared_from} notes={data.history.notes} country={country} />
       </section>}
       <div className={styles.grid}>
         <ShareTable id="city-professions" title={text.professionsTitle(inside)} note={text.shareNote} head={[columns.profession, text.shareColumn]}
