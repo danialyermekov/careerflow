@@ -407,7 +407,7 @@ describe('editorial results navigation and Best Match', () => {
     expect(note).not.toBeNull()
     expect(note.textContent).toBe(translations[lang].shell.scoring.legacyNote)
     expect(container.textContent).not.toContain('0.123456')
-    expect(container.querySelector('[data-rank-index] strong').textContent).toBe('1')
+    expect(container.querySelector('[data-rank-index]').textContent).toContain('1')
     expect(container.querySelector('.formulaIndex').textContent).toContain(lang === 'en' ? '95.0' : '95,0')
   })
 
@@ -658,7 +658,7 @@ describe('editorial All Professions master-detail', () => {
     expect(container.querySelector('.bestName').textContent).toBe(names[1])
     expect(document.activeElement).toBe(container.querySelector('.bestName'))
     expect(container.querySelector('.bestRank').textContent).toContain('#2')
-    expect(container.querySelector('[data-rank-index] strong').textContent).toBe('2')
+    expect(container.querySelector('[data-rank-index]').textContent).toContain('2')
     await act(async () => container.querySelector('.formulaTrigger').click())
     expect(container.querySelector('.formulaIndex').textContent).toContain('56.0 / 100')
     expect(container.querySelector('[data-scoring-method="legacy"]').textContent).toBe(translations.en.shell.scoring.legacyNote)

@@ -135,5 +135,50 @@ describe('design report follow-ups', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  test('BestMatchPanel Bold layout leads with matching vacancies, median pay note, and places chart last', async () => {
+    api.getMarketSalaries.mockResolvedValue({ groups: [{ currency: 'KZT', median: 800000, count: 7 }] })
+    localStorage.setItem('lang', 'ru')
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    const prof = {
+      name: 'Data Analyst',
+      final_score: 0.85,
+      vacancy_count: 66,
+      skillCoverage: { known: ['sql', 'python'], missing: ['stats'], total: 3 },
+    }
+    await act(async () => root.render(
+      <AppProvider>
+        <BestMatchPanel profession={prof} rank={1} total={18} isTop name="Аналитик данных" t={translations.ru}
+          scoring={<p>Breakdown</p>}
+          vacancies={<section data-testid="vacancies-slot">Вакансии под ваши навыки</section>}
+          matches={{
+            status: 'done',
+            data: {
+              total: 66,
+              ready: [{ missing_skills: [] }, { missing_skills: ['stats'] }, { missing_skills: ['stats'] }],
+              market: { sample: 66, reliable: true, skills: [{ skill: 'sql', share: 0.7, known: true, unlocks: 0 }] },
+              breakdown: { seniority: { junior: 3, middle: 22 }, place: { country: 36, remote: 30 }, sources: { hh: 33 } },
+            },
+          }}
+          market={{ status: 'done', data: { series: [], snapshot: { open: 66 } } }}
+          missingSkills={[{ skill: 'stats' }]} alternatives={[]} ranks={{ 'Data Analyst': 1 }}
+          profLabel={x => x} onSelect={() => {}} onRoadmap={() => {}} onCompare={() => {}} onVacancies={() => {}} />
+      </AppProvider>,
+    ))
+    const head = container.querySelector('.head').textContent
+    expect(head).toContain('Аналитик данных: по навыкам подходят 3 вакансии')
+    expect(head).toContain('В 1 у вас есть все навыки, в 2 не хватает одного')
+    expect(head).toContain('800')
+    expect(head).toContain('7')
+    expect(head).not.toContain('можно откликнуться')
+    const allText = container.textContent
+    expect(allText.indexOf('Вакансии под ваши навыки')).toBeLessThan(allText.indexOf('Ваши навыки: 2 из 3 ключевых'))
+    expect(allText.indexOf('Ваши навыки: 2 из 3 ключевых')).toBeLessThan(allText.indexOf('Открытые вакансии: 66'))
+    act(() => root.unmount())
+    container.remove()
+  })
 })
+
 
