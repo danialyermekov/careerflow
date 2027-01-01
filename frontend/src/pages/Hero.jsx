@@ -2,8 +2,10 @@ import { useEffect } from 'react'
 import { useApp } from '../context/AppContext'
 import MarketChart, { formatCount, formatDay } from '../components/MarketChart'
 import SkillDemand from '../components/SkillDemand'
+import { FEW_SALARIES } from '../components/SalaryBand'
 import { DEMO_PROFILE } from '../utils/demoProfile'
-import { useMarket, useVacancyMatches } from '../utils/useMarketData'
+import { useMarket, useMarketSalariesOverview, useVacancyMatches } from '../utils/useMarketData'
+import { money } from '../utils/money'
 import { ButtonSpinner, SkeletonLines } from '../components/Skeleton'
 import { professionPath } from '../data/professionPages'
 import styles from './Hero.module.css'
@@ -20,6 +22,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const { t, lang, link } = useApp()
   const text = t.shell.landing
   const market = useMarket('')
+  const salaries = useMarketSalariesOverview('KZ')
   const preview = useVacancyMatches(PREVIEW_PROFESSION, DEMO_PROFILE.skills)
   const demoButton = <>
     <button className={`${styles.secondaryCta} ${styles.demoCta}`} onClick={onDemo} disabled={demoLoading}
@@ -46,22 +49,21 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
-  // Both markets together: open vacancies of each day in Kazakhstan, in Russia and remote.
-  const everywhere = data?.everywhere?.length
-    ? data.everywhere.map(point => ({ ...point, open: point.kazakhstan + point.russia + point.remote })) : null
-  const latest = everywhere?.[everywhere.length - 1]
-  const places = t.shell.chartPlaces
-  const parts = ['kazakhstan', 'russia', 'remote'].map(key => ({ key, label: places[key] }))
-  const firstRussia = everywhere?.findIndex(point => point.russia > 0) ?? -1
-  const placeNotes = everywhere && [...(data.notes || []).filter(note => note.kind === 'source'),
-    ...(firstRussia > 0 ? [{ day: everywhere[firstRussia].day, kind: 'russia', source: null }] : [])]
-  const rebuiltUntil = everywhere?.find(point => !point.reconstructed)
+  const latestEverywhere = data?.everywhere?.length ? data.everywhere[data.everywhere.length - 1] : null
+  const russiaCount = latestEverywhere?.russia > 0 ? count(latestEverywhere.russia) : ''
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
-  const professionCount = data?.professions?.length || tracks.length
+
+  const openByProfession = new Map((data?.professions || []).map(row => [row.profession, row.open]))
+  const salaryCurrency = salaries.status === 'done' ? salaries.data?.currency : null
+  const salaryByProfession = new Map((salaries.status === 'done' ? salaries.data?.professions || [] : [])
+    .map(row => [row.profession, row.salary]))
+  const orderedTracks = data?.professions?.length
+    ? [...tracks].sort((a, b) => (openByProfession.get(b) ?? -1) - (openByProfession.get(a) ?? -1))
+    : tracks
 
   const links = [
     [t.shell.nav.market, [['/market', t.shell.marketOverview], ['/salaries', t.shell.salariesPage.nav], ['/cities', t.shell.cityPage.breadcrumb],
-      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav]]],
+      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav], ['/market?country=ru', text.russiaLink(russiaCount)]]],
     [t.product.footerProduct, [['/learn', t.learn.title], ['/learn/python', t.learn.python.title], ['/tools', t.shell.toolsPage.nav]]],
   ]
 
@@ -89,19 +91,13 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.marketFirst}`} id="market" aria-labelledby="market-title">
       <header className={styles.sectionHeader}><h2 id="market-title">{text.marketTitle}</h2><p>{text.marketIntro}</p></header>
-      {latest || market.status === 'loading' ? <dl className={styles.marketStats}>
-        <div><dt>{text.bothMarkets}</dt><dd>{latest ? count(latest.open) : '—'}</dd></div>
-        {parts.map(part => <div key={part.key}><dt>{part.label}</dt><dd>{latest ? count(latest[part.key]) : '—'}</dd></div>)}
-      </dl> : snapshot && <dl className={styles.marketStats}>
-        <div><dt>{t.shell.marketPage.open}</dt><dd>{count(snapshot.open)}</dd></div>
-        <div><dt>{t.shell.marketPage.country}</dt><dd>{count(snapshot.country)}</dd></div>
-        <div><dt>{t.shell.marketPage.remote}</dt><dd>{count(snapshot.remote)}</dd></div>
-        <div><dt>{text.professions}</dt><dd>{count(professionCount)}</dd></div>
+      {(snapshot || market.status === 'loading') && <dl className={styles.marketStats}>
+        <div><dt>{text.openForKz}</dt><dd>{snapshot ? count(snapshot.open) : '—'}</dd></div>
+        <div><dt>{t.shell.marketPage.country}</dt><dd>{snapshot ? count(snapshot.country) : '—'}</dd></div>
+        <div><dt>{t.shell.marketPage.remote}</dt><dd>{snapshot ? count(snapshot.remote) : '—'}</dd></div>
       </dl>}
-      <div className={styles.marketChart} aria-busy={market.status === 'loading' || undefined}>{market.status === 'loading' ? <SkeletonLines lines={4} label={t.shell.loading} /> : everywhere
-        ? <MarketChart series={everywhere} parts={parts} title={t.shell.chartPlacesTitle} countedSince={everywhere[0].day} notes={placeNotes}
-          detail={everywhere[0].reconstructed && rebuiltUntil
-            ? t.shell.chartPlacesDetail(formatDay(rebuiltUntil.day, lang, { day: 'numeric', month: 'short' })) : ''} />
+      <div className={styles.marketChart} aria-busy={market.status === 'loading' || undefined}>{market.status === 'loading'
+        ? <SkeletonLines lines={4} label={t.shell.loading} />
         : <MarketChart series={data?.series} title={t.shell.chartTitle} countedSince={data?.counted_since} comparedFrom={data?.compared_from} notes={data?.notes} failed={market.status === 'error' ? market.retry : null} />}</div>
       <dl className={styles.marketLinks}>{links.map(([label, items]) => <div key={label}><dt>{label}</dt>
         {items.map(([path, name]) => <dd key={path}><a className={styles.textLink} href={link(path)}>{name}</a></dd>)}</div>)}</dl>
@@ -114,10 +110,19 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
     <section className={`${styles.container} ${styles.section}`} id="career-tracks" tabIndex={-1}>
       <header className={styles.sectionHeader}><h2>{t.hero.tracksTitle}</h2><p>{t.review.tracksNote}</p></header>
-      <div className={styles.trackGrid}>{tracks.map(track => <article key={track}>
-        <h3><a className={styles.trackLink} href={link(professionPath(track))}>{t.professions[track]}</a></h3>
-        <p>{t.hero.professionDescriptions[track]}</p>
-      </article>)}</div>
+      <div className={styles.trackGrid}>{orderedTracks.map(track => {
+        const open = openByProfession.get(track)
+        const salary = salaryByProfession.get(track)
+        const showSalary = salary && salary.count >= FEW_SALARIES && salaryCurrency
+        return <article key={track} className={styles.trackRow}>
+          <h3><a className={styles.trackLink} href={link(professionPath(track))}>{t.professions[track]}</a></h3>
+          <p className={styles.trackMeta}>
+            <span>{open != null ? count(open) : '—'}</span>
+            {showSalary && <span className={styles.trackSalary}>{money(salary.median, salaryCurrency, lang)}</span>}
+          </p>
+        </article>
+      })}</div>
+      {data?.updated && <p className={styles.note}>{text.tracksDate(formatDay(String(data.updated).slice(0, 10), lang))}</p>}
     </section>
 
     <section className={`${styles.container} ${styles.section}`} id="methodology" tabIndex={-1}>

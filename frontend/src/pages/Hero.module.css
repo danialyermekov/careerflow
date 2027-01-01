@@ -83,11 +83,32 @@
 .marketChart { margin-bottom: 14px; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--panel); }
 .marketChart[aria-busy] { min-height: 359px; } /* as tall as the chart, so what is under it stays */
 
-.trackGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 32px; }
-.trackGrid article { position: relative; display: grid; align-content: start; gap: 4px; }
+.trackGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
+.trackGrid + .note { margin-top: 14px; }
+.trackRow {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.trackRow h3 { min-width: 0; font-size: var(--text-ui); font-weight: 500; }
 .trackLink { color: var(--text); text-decoration: none; }
 .trackLink::after { content: ''; position: absolute; inset: 0; }
-.trackGrid article:hover .trackLink { text-decoration: underline; text-underline-offset: 3px; }
+.trackRow:hover .trackLink { text-decoration: underline; text-underline-offset: 3px; }
+.trackMeta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-shrink: 0;
+  color: var(--text-2);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.trackSalary { color: var(--text-3); }
 
 .closing { display: grid; justify-items: start; gap: 10px; padding-top: 72px; padding-bottom: 64px; }
 .closing h2 { margin: 0; font-size: var(--text-h1); font-weight: 600; line-height: var(--leading-tight); letter-spacing: -.025em; }

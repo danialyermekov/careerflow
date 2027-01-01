@@ -162,26 +162,24 @@ test.each(['en', 'ru', 'kk'])('landing states live counts and the sources it rea
   expect(container.querySelector(`a[href="${lang === 'en' ? '' : `/${lang}`}/market"]`)).toBeTruthy()
 })
 
-test.each(['en', 'ru', 'kk'])('landing charts open vacancies in both countries and remote by day in %s', async lang => {
+test.each(['en', 'ru', 'kk'])('landing shows Kazakhstan snapshot matching the market page, single-line chart, and Russia link in %s', async lang => {
   const point = (date, kazakhstan, russia, remote, reconstructed) => ({ day: date, kazakhstan, russia, remote, reconstructed })
-  api.getMarket.mockResolvedValue(market([day('2026-12-17', 3440), day('2026-12-18', 1946), day('2026-12-19', 2035)], {
+  api.getMarket.mockResolvedValue(market([day('2026-12-17', 3440), day('2026-12-18', 1946), day('2026-12-19', 1980), day('2026-12-20', 2010), day('2026-12-21', 2035)], {
     everywhere: [point('2026-12-17', 819, 0, 1427, true), point('2026-12-18', 770, 0, 1160, true), point('2026-12-19', 777, 11900, 3200, false)],
     notes: [{ day: '2026-12-18', kind: 'source', source: 'hh' }, { day: '2026-12-19', kind: 'rules', source: null }],
   }))
+  api.getMarketSalariesOverview.mockResolvedValue({ currency: 'KZT', levels: {}, professions: [] })
   api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, lang)
   const text = translations[lang].shell
   const format = value => value.toLocaleString(lang === 'kk' ? 'kk-KZ' : lang)
-  expect([...container.querySelectorAll('#market dl:first-of-type dd')].map(node => node.textContent)).toEqual([15877, 777, 11900, 3200].map(format))
+  expect([...container.querySelectorAll('#market dl:first-of-type dd')].map(node => node.textContent)).toEqual([3645, 553, 3092].map(format))
   const chart = container.querySelector('#market figure')
-  expect(chart.querySelectorAll('path')).toHaveLength(3)
-  expect(chart.querySelector('figcaption strong').textContent).toContain(format(15877))
-  expect(chart.textContent).toContain(text.chartNoteRussia)
+  expect(chart.querySelector('figcaption strong').textContent).toContain(format(2035))
   expect(chart.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(chart.textContent).not.toContain(text.chartNoteRules('2026-12-19'))
+  expect(container.querySelector('#market a[href*="country=ru"]').textContent).toContain(format(11900))
   await act(async () => chart.querySelector('svg').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
-  expect(chart.querySelector('figcaption strong').textContent).toContain(format(2246))
-  expect(chart.querySelector('ul').textContent).toContain(`${text.chartPlaces.kazakhstan} ${format(819)}`)
+  expect(chart.querySelector('figcaption strong').textContent).toContain(format(3440))
 })
 
 const job = (title, extra = {}) => ({ title, company: `Co ${title}`, url: `https://example.org/${title}`, source: 'freehire',
