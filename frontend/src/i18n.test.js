@@ -173,3 +173,9 @@ describe.each(supportedLanguages)('texts that say what the numbers and lists are
   })
 })
 
+
+test('a lead posting has one name everywhere, as the market counts it', () => {
+  for (const lang of ['en', 'ru', 'kk']) {
+    expect(translations[lang].vacancies.seniority).toMatchObject({ Manager: 'Lead', Director: 'Lead' })
+  }
+})

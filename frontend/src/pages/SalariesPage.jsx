@@ -65,10 +65,25 @@ export default function SalariesPage() {
     .sort((a, b) => b.salary.median - a.salary.median) : []
   // One scale for every level, so that switching between them moves the bands and not the ruler.
   const limit = data ? salaryLimit(data.professions.flatMap(row => [row.salary, ...Object.values(row.levels)]).filter(Boolean).map(salary => salary.p75)) : 1
+  const reliableRows = rows.filter(row => !isFew(row.salary))
+  const fewRows = rows.filter(row => isFew(row.salary))
+  const renderRows = list => <table className={`${styles.table} ${own.table}`}>
+    <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.median}</th>
+      <th scope="col" className={own.rangeCell}>{text.half} <span className={own.scale} aria-hidden="true">0–{amount(limit)}</span></th><th scope="col" className={own.count}>{text.sample}</th></tr></thead>
+    <tbody>{list.map(row => <tr key={row.profession}>
+      <th scope="row"><a className={styles.rowLink} href={withCountry(link(professionPath(row.profession)))}>{t.professions[row.profession] || row.profession}</a></th>
+      <td>{amount(row.salary.median)}</td>
+      <td className={own.rangeCell}><RangeBand salary={row.salary} limit={limit} /><span className={own.range}>{range(row.salary)}<span className={own.phoneCount}> · {text.sample.toLowerCase()}: <Sample salary={row.salary} /></span></span></td>
+      <td className={own.count}><Sample salary={row.salary} /></td>
+    </tr>)}</tbody>
+  </table>
   const chooseLevel = value => { setLevel(value); track('market_filtered', 'salaries', `level:${value || 'all'}`) }
   return <main id="main" className={styles.page}>
     <MarketNav current="salaries" />
-    <header className={styles.header}><h1>{text.title}</h1><p>{text.intro}</p></header>
+    <header className={styles.header}>
+      <h1>{data?.salary ? text.headline(amount(data.salary.median)) : text.title}</h1>
+      <p>{data?.salary ? text.headlineSub(range(data.salary), formatCount(data.salary.count, lang), formatCount(data.open, lang)) : text.intro}</p>
+    </header>
     <CountrySwitch country={country} onChange={setCountry} />
     {state.status === 'error' && <ErrorState message={marketText.error} retryLabel={t.product.retry} onRetry={state.retry} />}
     {state.status === 'loading' && <SkeletonCards count={2} rows={6} label={t.shell.loading} />}
@@ -79,17 +94,15 @@ export default function SalariesPage() {
         <div className={own.levels}><div className={styles.periods} role="group" aria-label={marketText.level}>
           {LEVELS.map(value => <button key={value || 'all'} type="button" aria-pressed={level === value} onClick={() => chooseLevel(value)}>{marketText.levels[value || 'all']}</button>)}
         </div></div>
-        {overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}</span></p>}
-        {rows.length > 0 ? <table className={`${styles.table} ${own.table}`}>
-          <thead><tr><th scope="col">{marketText.columns.profession}</th><th scope="col">{text.median}</th>
-            <th scope="col" className={own.rangeCell}>{text.half} <span className={own.scale} aria-hidden="true">0–{amount(limit)}</span></th><th scope="col" className={own.count}>{text.sample}</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={row.profession}>
-            <th scope="row"><a className={styles.rowLink} href={withCountry(link(professionPath(row.profession)))}>{t.professions[row.profession] || row.profession}</a></th>
-            <td>{amount(row.salary.median)}</td>
-            <td className={own.rangeCell}><RangeBand salary={row.salary} limit={limit} /><span className={own.range}>{range(row.salary)}<span className={own.phoneCount}> · {text.sample.toLowerCase()}: <Sample salary={row.salary} /></span></span></td>
-            <td className={own.count}><Sample salary={row.salary} /></td>
-          </tr>)}</tbody>
-        </table> : <p className={styles.muted}>{text.noneAtLevel}</p>}
+        {/* The median of all levels is the heading of the page. */}
+        {level && overall && <p className={own.overall} aria-live="polite"><strong>{amount(overall.median)}</strong> <span>{text.overall(range(overall), formatCount(overall.count, lang))}</span></p>}
+        {rows.length > 0 ? <>
+          {reliableRows.length > 0 && renderRows(reliableRows)}
+          {fewRows.length > 0 && <div className={own.fewGroup}>
+            <h3 className={own.fewTitle}>{text.fewGroupTitle(FEW_SALARIES)}</h3>
+            {renderRows(fewRows)}
+          </div>}
+        </> : <p className={styles.muted}>{text.noneAtLevel}</p>}
         {[overall, ...rows.map(row => row.salary)].some(salary => salary && isFew(salary)) && <p className={styles.muted}>{text.fewNote(FEW_SALARIES)} {text.fewLevels}</p>}
         <p className={styles.muted}>{text.note(formatCount(data.with_salary, lang), formatCount(data.open, lang), percentOf(data.with_salary / data.open))}</p>
       </section>

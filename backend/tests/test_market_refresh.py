@@ -171,3 +171,24 @@ def test_an_old_view_is_better_than_none_while_the_database_is_away():
     first = market.get(None, 30)
     version[0], clock[0] = None, 4 * 86400.0
     assert market.get(None, 30) is first
+
+
+def test_a_list_read_while_the_version_was_checked_is_not_replaced_by_the_old_one():
+    """One request asks for the version while another thread stores the new list: the old list came back, marked with the
+    new version, and stayed until the next collection."""
+    clock, rows, during_check = [0.0], [[posting(1)]], []
+
+    def version():
+        if during_check:
+            during_check.pop()()
+        return len(rows[0])
+
+    market = MarketVacancies(lambda profession: list(rows[0]), 'KZ', clock=lambda: clock[0], version=version)
+    assert len(market.open_postings(None)) == 1
+    clock[0] = CACHE_SECONDS + 1
+    rows[0] = [posting(1), posting(2)]
+    during_check.append(lambda: market._read(None))
+
+    assert len(market.open_postings(None)) == 2
+    clock[0] += CACHE_SECONDS + 1
+    assert len(market.open_postings(None)) == 2

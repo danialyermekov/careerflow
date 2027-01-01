@@ -42,5 +42,5 @@ export default {
   marketShare: percent => `бос орындардың ${percent}%-ында`,
   known: 'Сізде бар', toLearnShort: 'Үйрену керек', nice: 'Артықшылық болады',
   unreliable: count => `Бұл мамандық бойынша небәрі ${count} бос орын жиналды — сенімді статистика үшін аз. Мұны алдын ала белгі ретінде қараңыз.`,
-  seniority: { 'Entry-level': 'Junior', 'Mid-level': 'Middle', Senior: 'Senior', Manager: 'Басшы', Intern: 'Intern' },
+  seniority: { 'Entry-level': 'Junior', 'Mid-level': 'Middle', Senior: 'Senior', Manager: 'Lead', Director: 'Lead', Intern: 'Intern' },
 }

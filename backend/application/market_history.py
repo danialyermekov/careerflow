@@ -405,6 +405,9 @@ class MarketHistory:
             known = self._versions.get(key)
         version = self._version() if known is not None else None
         with self._lock:
+            if self._cache.get(key) is not cached:  # replaced while the version was read
+                cached = self._cache.get(key)
+                return cached[1] if cached else None
             if known is not None and version == known:
                 self._cache[key] = (now + CACHE_SECONDS, cached[1])
                 return cached[1]

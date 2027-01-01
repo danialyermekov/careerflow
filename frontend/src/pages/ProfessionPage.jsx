@@ -15,6 +15,7 @@ import { useMarket, useMarketProfessions, useMarketSalaries, usePlanFromZero } f
 import { LANGUAGE_NAMES, LANGUAGE_PROFESSIONS, PAGE_NAMES, PROFESSION_NAMES, professionFromPage, professionPath, professionSlug } from '../data/professionPages'
 import { countryParam, marketText as textFor, profileRoute } from '../data/marketText'
 import { money } from '../utils/money'
+import { FEW_SALARIES } from '../components/SalaryBand'
 import styles from './MarketPage.module.css'
 import own from './ProfessionPage.module.css'
 
@@ -224,7 +225,7 @@ export function ProfessionIndex() {
           </th>
           <td className={own.numCell} data-label={cols.open}>{openCount > 0 ? formatCount(openCount, lang) : '—'}</td>
           <td className={own.numCell} data-label={cols.salary}>
-            {medianText ? <strong>{medianText}</strong> : <span className={own.mutedCell}>{salaryFew ? text.salaryFew : '—'}</span>}
+            {medianText ? <><strong>{medianText}</strong>{info.salary.count < FEW_SALARIES && <span className={own.mutedCell}> · {t.shell.salariesPage.few}</span>}</> : <span className={own.mutedCell}>{salaryFew ? text.salaryFew : '—'}</span>}
           </td>
           <td className={own.numCell} data-label={cols.junior}>{juniorPct != null ? `${formatCount(juniorPct, lang)}%` : '—'}</td>
           <td className={own.skillsCell} data-label={cols.skills}>

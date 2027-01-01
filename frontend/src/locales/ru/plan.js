@@ -3,7 +3,6 @@ import { plural } from '../plural'
 
 const vacancyWords = ['вакансия', 'вакансии', 'вакансий']
 const count = n => `${n} ${plural('ru', n, vacancyWords)}`
-const toCount = n => `${n} ${plural('ru', n, ['вакансию', 'вакансии', 'вакансий'])}` // «откликаться на 81 вакансию»
 
 export default {
   title: profession => `План: ${profession}`,
@@ -14,20 +13,20 @@ export default {
   practiceContinue: 'Продолжить',
   practicePassed: 'Вы решили большую часть задач практики.',
   practiceMark: 'Отметить шаг изученным',
-  gain: n => `+${count(n)}, куда можно откликаться`,
+  gain: n => `+${count(n)} по навыкам`,
   readyAfterFirst: n => `станет доступно: ${count(n)}`,
   readyAfterLater: n => `вместе с предыдущими шагами: ${count(n)}`,
   share: n => `нужен в ${n}% вакансий`,
   hours: (n, estimated) => estimated ? `≈\u00a0${n}\u00a0ч` : `≈\u00a0${n}\u00a0ч, длина курса`,
-  summary: (before, after, total) => `Сейчас можно откликаться на ${toCount(before)} из ${total}, после всего плана — на ${after}.`,
+  summary: (before, after, total) => `Сейчас по навыкам ${plural('ru', before, ['подходит', 'подходят', 'подходит'])} ${count(before)} из ${total}, после всего плана — ${after}.`,
   readyNote: 'Считается как на обзоре: вакансии, где не хватает не больше одного навыка. Вакансии, где названо меньше двух навыков, не считаются.',
   totalHours: hours => `Всего ≈\u00a0${hours}\u00a0ч учёбы.`,
   learned: 'Изучено',
   completedTitle: 'Изучено',
   allDone: 'Все шаги отмечены. Посмотрите вакансии, которые теперь вам подходят.',
   impact: (before, after) => after > before
-    ? `С отмеченными навыками: ${count(after)}, куда можно откликаться, вместо ${before}.`
-    : `С отмеченными навыками можно откликаться на ${toCount(after)}.`,
+    ? `С отмеченными навыками: ${count(after)} по навыкам вместо ${before}.`
+    : `С отмеченными навыками по навыкам ${plural('ru', after, ['подходит', 'подходят', 'подходит'])} ${count(after)}.`,
   impactRank: (before, after, total) => before !== after ? ` Профессия поднялась с ${before}-го на ${after}-е место из ${total}.` : '',
   impactLoading: 'Считаем вакансии…',
   seeVacancies: 'Открыть эти вакансии',

@@ -297,7 +297,10 @@ export default function SkillTrendsCard({
                         />
                       </td>
                     )}
-                    {showChange && <td data-change={Math.sign(pointsOf(row.change))}>{text.points(pointsOf(row.change))}</td>}
+                    {showChange && (() => {
+                      const pts = pointsOf(row.change)
+                      return <td data-change={Math.abs(pts) < NOTABLE_POINTS ? 0 : Math.sign(pts)}>{text.points(pts)}</td>
+                    })()}
                   </tr>
                 )
               })}

@@ -49,8 +49,6 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
   const data = market.status === 'done' ? market.data : null
   const snapshot = data?.snapshot
   const count = value => formatCount(value, lang)
-  const latestEverywhere = data?.everywhere?.length ? data.everywhere[data.everywhere.length - 1] : null
-  const russiaCount = latestEverywhere?.russia > 0 ? count(latestEverywhere.russia) : ''
   const previewOpen = data?.professions?.find(row => row.profession === PREVIEW_PROFESSION)?.open ?? preview?.data?.total ?? null
 
   const openByProfession = new Map((data?.professions || []).map(row => [row.profession, row.open]))
@@ -63,7 +61,7 @@ export default function Hero({ onStart, onDemo, demoLoading = false, error = '' 
 
   const links = [
     [t.shell.nav.market, [['/market', t.shell.marketOverview], ['/salaries', t.shell.salariesPage.nav], ['/cities', t.shell.cityPage.breadcrumb],
-      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav], ['/market?country=ru', text.russiaLink(russiaCount)]]],
+      ['/skills', t.shell.skillPage.breadcrumb], ['/juniors', t.shell.juniorsPage.nav], ['/market?country=ru', text.russiaLink]]],
     [t.product.footerProduct, [['/learn', t.learn.title], ['/learn/python', t.learn.python.title], ['/tools', t.shell.toolsPage.nav]]],
   ]
 

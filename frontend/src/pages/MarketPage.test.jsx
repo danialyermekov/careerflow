@@ -177,7 +177,7 @@ test.each(['en', 'ru', 'kk'])('landing shows Kazakhstan snapshot matching the ma
   const chart = container.querySelector('#market figure')
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(2035))
   expect(chart.textContent).toContain(text.chartNoteSource('hh.kz'))
-  expect(container.querySelector('#market a[href*="country=ru"]').textContent).toContain(format(11900))
+  expect(container.querySelector('#market a[href*="country=ru"]').textContent).not.toContain(format(11900)) // the office part alone is not Russia's market
   await act(async () => chart.querySelector('svg').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
   expect(chart.querySelector('figcaption strong').textContent).toContain(format(3440))
 })
