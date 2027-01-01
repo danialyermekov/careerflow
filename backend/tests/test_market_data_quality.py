@@ -31,7 +31,7 @@ def test_financial_analysts_and_graphic_designers_are_not_it_professions():
     ('Инженер нагрузочного тестирования (антифрод)', 'QA Engineer'), ('Стажер QA', 'QA Engineer'), ('Начальник отдела тестирования', 'QA Engineer'),
     ('Инженер‑технолог по сборке и тестированию электронных модулей', None), ('Ведущий специалист центра языкового тестирования', None),
     ('Администратор геологических баз данных/специалист QA/QC', 'System Administrator'),
-    ('Cистемный аналитик', 'Business Analyst'), ('Системный-аналитик (аутстаф)', 'Business Analyst'),  # the first has a Latin C
+    ('Cистемный аналитик', 'System Analyst'), ('Системный-аналитик (аутстаф)', 'System Analyst'),  # the first has a Latin C
     ('Специалист техподдержки', 'IT Support Specialist'), ('Инженер второй линии поддержки', 'IT Support Specialist'),
     ('Специалист поддержки клиентов', None), ('Инженер по безопасной разработке', 'Security Engineer'),
     ('Специалист по управлению уязвимостями', 'Security Engineer'), ('Специалист по промышленной безопасности', None),

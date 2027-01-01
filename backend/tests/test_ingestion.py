@@ -17,7 +17,7 @@ from ingestion.store import merge_duplicates
     ('Analytics Engineer', 'Data Engineer'),
     ('Senior Data Analyst - SQL, R Shiny and Snowflake', 'Data Analyst'),
     ('Business Analyst', 'Business Analyst'),
-    ('Системный аналитик', 'Business Analyst'),
+    ('Системный аналитик', 'System Analyst'),
     ('Аналитик данных', 'Data Analyst'),
     ('Senior Site Reliability Engineer - Public Cloud', 'Cloud Engineer'),
     ("Senior DevOp's Engineer", 'Cloud Engineer'),
@@ -66,7 +66,7 @@ from ingestion.store import merge_duplicates
     ('Senior Backend-разработчик (Node.js / TypeScript, интеграции и AI-агенты)', 'Backend Developer'),
     ('Инженер по внедрению AI-агентов и CRM', 'AI Engineer'),
     ('Team Lead QA / Руководитель команды тестирования', 'QA Engineer'),
-    ('Инженер встраиваемых систем (Embedded Linux / NVIDIA Jetson)', 'Software Engineer'),
+    ('Инженер встраиваемых систем (Embedded Linux / NVIDIA Jetson)', 'Embedded Engineer'),
     ('Специалист поддержки клиентов банка', None),
     ('Специалист службы заботы о клиентах', None),
     ('Сервисный инженер', 'IT Support Specialist'),
@@ -514,7 +514,7 @@ def test_a_posting_whose_link_would_run_a_script_is_not_stored():
     # not IT
     ('Инженер-программист станков с ЧПУ', None),
     ('Инженер‑разработчик ВЧ/СВЧ‑устройств', None),
-    ('Программист ПЛИС (FPGA)', 'Software Engineer'),
+    ('Программист ПЛИС (FPGA)', 'Embedded Engineer'),
     ('Дизайнер-верстальщик', None),
     ('Верстальщик', 'Frontend Developer'),
     ('Специалист клиентской поддержки', None),
@@ -567,7 +567,7 @@ def test_russian_wording_that_names_no_skill(text):
     ('Vue.js Middle', 'Frontend Developer'), ('React Team Lead', 'Frontend Developer'), ('React Native Developer', 'Mobile Developer'),
     ('ИИ-инженер', 'AI Engineer'), ('Промпт-инженер', 'AI Engineer'), ('Бизнес-аналитик по внедрению ИИ', 'Business Analyst'),
     ('Автоматизатор тестирования', 'QA Engineer'), ('Тест-аналитик', 'QA Engineer'), ('Lead QA', 'QA Engineer'),
-    ('Linux-инженер', 'System Administrator'), ('Сисадмин', 'System Administrator'), ('Embedded Linux Engineer', 'Software Engineer'),
+    ('Linux-инженер', 'System Administrator'), ('Сисадмин', 'System Administrator'), ('Embedded Linux Engineer', 'Embedded Engineer'),
     ('ИТ-инженер', 'IT Support Specialist'), ('Техник ПК', 'IT Support Specialist'),
     ('BI-разработчик', 'Data Analyst'), ('Веб-аналитик', 'Data Analyst'), ('Аналитик бизнес-процессов', 'Business Analyst'),
     ('Менеджер ИТ-проектов', 'Project Manager'), ('Дизайнер интерфейсов', 'UI/UX Designer'), ('Инженер СЗИ', 'Security Engineer'),
@@ -591,3 +591,17 @@ def test_titles_no_rule_knew_before_december_25(title, expected):
 ])
 def test_ai_and_machine_learning_are_told_apart(title, skills, expected):
     assert ai_or_ml(profession_for_title(title), title, skills) == expected
+
+
+@pytest.mark.parametrize('title, expected', [
+    ('Системный аналитик', 'System Analyst'),
+    ('Senior Systems Analyst', 'System Analyst'),
+    ('Бизнес/системный аналитик', 'Business Analyst'),
+    ('Системный аналитик 1С', 'Business Analyst'),
+    ('Программист микроконтроллеров STM32', 'Embedded Engineer'),
+    ('Firmware Developer', 'Embedded Engineer'),
+    ('QA Engineer (Embedded)', 'QA Engineer'),
+    ('Инженер-программист АСУ ТП', 'Software Engineer'),
+])
+def test_system_analysts_and_embedded_engineers_are_professions_of_their_own(title, expected):
+    assert profession_for_title(title) == expected

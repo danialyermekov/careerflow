@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Any
 
 # The professions whose postings are split. Full-stack, mobile and data jobs name languages too, but are other jobs.
-LANGUAGE_PROFESSIONS = ('Backend Developer', 'Software Engineer')
+LANGUAGE_PROFESSIONS = ('Backend Developer', 'Software Engineer', 'Embedded Engineer')
 # A language with fewer open postings in a market is not offered there: its figures would be noise.
 LANGUAGE_MIN_JOBS = 25
 

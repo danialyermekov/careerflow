@@ -297,7 +297,7 @@ test('the index offers the languages with enough vacancies, apart from the profe
   await render(<ProfessionPage page="professions" />, 'ru')
   const section = container.querySelector('[aria-labelledby="professions-languages"]')
   expect([...section.querySelectorAll('table tbody th a')].map(link => link.getAttribute('href'))).toEqual(['/ru/professions/java-developer', '/ru/professions/csharp-developer'])
-  expect(section.textContent).toContain('«Бэкенд-разработчик» и «Инженер-программист»')
+  expect(section.textContent).toContain('«Бэкенд-разработчик», «Инженер-программист» и «Embedded-разработчик»')
 })
 
 test('a market with too few vacancies in any language shows no languages', async () => {
@@ -315,7 +315,7 @@ test('Backend Developer links its languages, and a language links back to the pr
   expect(links()).toEqual(['/professions/java-developer', '/professions/csharp-developer'])
   await render(<ProfessionPage key="b" page="professions/java-developer" />)
   expect(api.getMarket).toHaveBeenLastCalledWith('Java Developer', 30, { place: '', level: '' })
-  expect(links()).toEqual(['/professions/backend-developer', '/professions/software-engineer', '/professions/csharp-developer'])
+  expect(links()).toEqual(['/professions/backend-developer', '/professions/software-engineer', '/professions/embedded-engineer', '/professions/csharp-developer'])
   await render(<ProfessionPage key="c" page="professions/data-analyst" />)
   expect(links()).toEqual([])
   expect(LANGUAGE_NAMES).toHaveLength(6)

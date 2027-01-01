@@ -7,6 +7,7 @@ export const PROFESSION_NAMES = [
   'Data Scientist',
   'Data Engineer',
   'Business Analyst',
+  'System Analyst',
   'Data Analyst',
   'Product Manager',
   'Project Manager',
@@ -23,6 +24,7 @@ export const PROFESSION_NAMES = [
   'IT Support Specialist',
   'Solutions Architect',
   'Software Engineer',
+  'Embedded Engineer',
 ]
 
 // Developers of one language (backend/domain/languages.py): pages of their own, counted inside LANGUAGE_PROFESSIONS.
@@ -34,7 +36,7 @@ export const LANGUAGE_NAMES = [
   'PHP Developer',
   'C++ Developer',
 ]
-export const LANGUAGE_PROFESSIONS = ['Backend Developer', 'Software Engineer']
+export const LANGUAGE_PROFESSIONS = ['Backend Developer', 'Software Engineer', 'Embedded Engineer']
 export const PAGE_NAMES = [...PROFESSION_NAMES, ...LANGUAGE_NAMES]
 
 // 'UI/UX Designer' -> 'ui-ux-designer', 'C++ Developer' -> 'cpp-developer'; the same rule as application/profession_pages.py.

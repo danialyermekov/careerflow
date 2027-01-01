@@ -25,6 +25,18 @@ const PROJECTS = {
     ru: ['Требования к приложению доставки еды', 'Опишите функцию приложения доставки: пользовательские истории, BPMN-схему процесса заказа и критерии приёмки. Подкрепите одно решение SQL-запросом к примеру заказов.'],
     kk: ['Тамақ жеткізу қосымшасына талаптар', 'Жеткізу қосымшасының бір функциясын сипаттаңыз: пайдаланушы тарихтары, тапсырыс процесінің BPMN сызбасы және қабылдау критерийлері. Бір шешімді тапсырыстар үлгісіне SQL сұрауымен дәлелдеңіз.'],
   },
+  'System Analyst': {
+    skills: ['rest api', 'sql', 'bpmn'],
+    en: ['The specification of a delivery service', 'Describe one scenario of a delivery app from order to payment: a BPMN diagram, the tables, and a REST API with requests, answers and errors. A developer should be able to build it without asking you.'],
+    ru: ['Спецификация сервиса доставки', 'Опишите один сценарий доставки от заказа до оплаты: схему BPMN, таблицы и REST API с запросами, ответами и ошибками. Разработчик должен суметь сделать это без вопросов к вам.'],
+    kk: ['Жеткізу сервисінің спецификациясы', 'Тапсырыстан төлемге дейінгі бір сценарийді сипаттаңыз: BPMN сызбасы, кестелер және сұраулары, жауаптары мен қателері бар REST API. Әзірлеуші оны сізден сұрамай-ақ жасай алуы керек.'],
+  },
+  'Embedded Engineer': {
+    skills: ['c', 'microcontrollers', 'linux'],
+    en: ['A weather station on a microcontroller', 'Read a temperature sensor with an STM32 or ESP32 board or its simulator, keep the last day of values and send them over UART. Handle a lost sensor and describe how you tested it.'],
+    ru: ['Метеостанция на микроконтроллере', 'Считывайте датчик температуры на плате STM32 или ESP32 либо в симуляторе, храните значения за сутки и отправляйте их по UART. Обработайте отключение датчика и опишите, как вы это проверили.'],
+    kk: ['Микроконтроллердегі метеостанция', 'STM32 немесе ESP32 платасында не симуляторда температура датчигін оқып, бір тәуліктік мәндерді сақтаңыз және UART арқылы жіберіңіз. Датчиктің ажырауын өңдеп, оны қалай тексергеніңізді сипаттаңыз.'],
+  },
   'Machine Learning Engineer': {
     skills: ['python', 'pytorch', 'docker'],
     en: ['A text classifier behind an API', 'Fine-tune a small model that sorts support messages into topics, serve it with FastAPI in a Docker container, and measure how fast and how well it answers.'],

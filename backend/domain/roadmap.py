@@ -26,6 +26,12 @@ PROFESSION_CATEGORIES = {
     'Business Analyst': [
         'programming', 'analyst_tools', 'databases'
     ],
+    'System Analyst': [
+        'programming', 'databases', 'webframeworks', 'analyst_tools', 'other'
+    ],
+    'Embedded Engineer': [
+        'programming', 'libraries', 'other'
+    ],
     'Machine Learning Engineer': [
         'programming', 'libraries', 'cloud', 'webframeworks','other'
     ],

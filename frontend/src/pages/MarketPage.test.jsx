@@ -305,12 +305,12 @@ test('matches market vacancies against user skills across professions and filter
   expect(list.textContent).not.toContain('Almost DE')
 })
 
-test('landing links all 21 profession cards to /professions/<slug>', async () => {
+test('landing links all 23 profession cards to /professions/<slug>', async () => {
   api.getMarket.mockResolvedValue(market([day('2026-12-16', 3645)]))
   api.getVacancyMatches.mockResolvedValue({ total: 0, ready: [], almost: [], market: { sample: 0, reliable: false, coverage: 0, skills: [] } })
   await render(<Hero onStart={() => {}} onDemo={() => {}} />, 'en')
   const links = [...container.querySelectorAll('#career-tracks a')]
-  expect(links).toHaveLength(21)
+  expect(links).toHaveLength(23)
   expect(links.every(link => link.getAttribute('href').startsWith('/professions/'))).toBe(true)
   expect(links.map(link => link.getAttribute('href'))).toContain('/professions/data-analyst')
   expect(links.map(link => link.getAttribute('href'))).toContain('/professions/ui-ux-designer')

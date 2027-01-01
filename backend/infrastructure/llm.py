@@ -222,6 +222,8 @@ PROFESSION_DESCRIPTIONS = {
     'Data Analyst':              'Analyzes data to support business decisions, builds dashboards and reports.',
     'Data Engineer':             'Builds data infrastructure, ETL pipelines, and data warehouses.',
     'Business Analyst':          'Serves as a bridge between business and IT, gathers requirements and analyzes processes.',
+    'System Analyst':            'Turns business needs into technical requirements: APIs, integrations, data models and processes.',
+    'Embedded Engineer':         'Writes software for devices: microcontrollers, embedded Linux and FPGA.',
     'Machine Learning Engineer': 'Deploys and optimizes ML models in production.',
     'AI Engineer':               'Builds products on ready AI models: LLM features, RAG, agents and integrations.',
     'Software Engineer':         'Develops software products and services.',
