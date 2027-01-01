@@ -204,7 +204,7 @@ def list_roles(call: ToolCall) -> dict[str, Any]:
             }
             for item in postings.cached_view('all_languages', lambda rows: professions_overview(rows, names=LANGUAGES, country=country))
         ],
-        'languages_note': 'Developers by language, counted inside Backend Developer and Software Engineer; a posting '
+        'languages_note': 'Developers by language, counted inside Backend Developer, Software Engineer and Embedded Engineer; a posting '
                           'naming two languages is in both, so do not add these to the roles. The site lists a language from '
                           f'{LANGUAGE_MIN_JOBS} open vacancies: with fewer its shares and salaries are noise.',
     }

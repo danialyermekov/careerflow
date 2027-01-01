@@ -34,7 +34,7 @@
     },
     "/professions": {
       "title": "IT Professions in Kazakhstan: Demand, Skills and Salaries | CareerFlow",
-      "description": "Twenty-one IT professions compared by open vacancies available from Kazakhstan: daily demand, the skills employers ask for and salaries where postings state them."
+      "description": "Twenty-three IT professions compared by open vacancies available from Kazakhstan: daily demand, the skills employers ask for and salaries where postings state them."
     },
     "/professions/machine-learning-engineer": {
       "title": "Machine Learning Engineer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
@@ -45,6 +45,16 @@
       "title": "AI Engineer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
       "description": "Open AI Engineer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
       "image": "https://careerflow.live/og/ai-engineer.png"
+    },
+    "/professions/embedded-engineer": {
+      "title": "Embedded Engineer Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open Embedded Engineer vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/embedded-engineer.png"
+    },
+    "/professions/system-analyst": {
+      "title": "System Analyst Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",
+      "description": "Open System Analyst vacancies available from Kazakhstan, counted every day: demand trend, the skills they require, stated salaries and links to the postings.",
+      "image": "https://careerflow.live/og/system-analyst.png"
     },
     "/professions/data-scientist": {
       "title": "Data Scientist Jobs in Kazakhstan: Demand, Skills, Salaries | CareerFlow",

@@ -261,7 +261,7 @@ def test_mcp_all_twelve_readonly_tools_and_privacy_rules(client, mcp_market_data
 
     # list_roles returns all 20 tracked roles with aliases and counts
     roles = call('list_roles', {'country': 'KZ'})
-    assert len(roles['roles']) == 21
+    assert len(roles['roles']) == 23
     da_role = next(r for r in roles['roles'] if r['profession'] == 'Data Analyst')
     assert 'da' in da_role['aliases'] and da_role['open'] == 6
 

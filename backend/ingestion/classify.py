@@ -72,6 +72,8 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'\bdata\s+engineer', r'\banalytics\s+engineer', r'\betl\b', r'\bbig\s+data\b', r'\bdata\s+platform\b',
         r'\bdwh\b', r'\bdata\s+architect', r'\bdata\s+governance', r'\bdata\s+steward', r'инженер\s+данных', r'дата[\s-]инженер', r'\bdataops\s+(?:engineer|инженер)', r'^(?!.*devops).*(?:engineer|инженер)\s+hadoop\b',
     )),
+    # A title that names a business analyst too stays with them, and so does an analyst of 1C (FIRST_RULES).
+    ('System Analyst', (r'^(?!.*(?:бизнес|business)).*(?:системн\w*[\s-]+(?:\w+[\s-]+)?аналитик|\bsystems?[\s-]+analyst)',)),
     ('Business Analyst', (
         r'\bbusiness\s+analy', r'\bsystems?\s+analy', r'\bbusiness\s+process\s+analy', r'\bfunctional\s+analy',
         r'\banalista\s+funcional', r'бизнес[\s-]аналитик', r'системн\w+[\s-]+(?:\w+[\s-]+)?аналитик', r'аналитик\w*\s+(?:по\s+)?информационн\w+\s+систем', r'процессн\w+\s+аналитик',
@@ -194,6 +196,10 @@ PROFESSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         r'инфраструктур|сет|безопасност|bi|dwh|хранилищ|интеграц|enterprise|solution|software|data|cloud|бизнес-?систем)',
         r'(?:ит|it|solutions?|data|enterprise|software|cloud|системн\w*|сетев\w*|облачн\w*|корпоративн\w*|программн\w*|'
         r'технич\w*|технологич\w*|бизнес|интеграцион\w*)[\s-]+архитектор',
+    )),
+    ('Embedded Engineer', (
+        r'\bembedded\b', r'встраиваем', r'встроенн\w+\s+(?:систем|по(?!\w)|программ)', r'микроконтроллер', r'\bfirmware\b', r'прошивк',
+        r'\bfpga\b', r'(?<!\w)плис(?!\w)', r'микропроцессор', r'\bstm32\b', r'\brtos\b',
     )),
     ('Software Engineer', (
         r'(?<!\w)[cс]\+\+',
